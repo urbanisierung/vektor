@@ -19,6 +19,7 @@ import {
 } from "@vektor/formula-wasm";
 import { rotate } from "@vektor/racing";
 import { Cue, CUE_STRIDE, type Sim } from "@vektor/shell";
+import { SCRAPE, TIPS } from "../cars/places";
 
 /** Hubs from the centre of mass, metres, in the order of the sim (sheet.rs); and the radius of a tyre. */
 const WHEELS = [
@@ -149,8 +150,6 @@ const L = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, 
 /** A lap and a half: who comes round again finds the marks. */
 const FRONT: SkidMark = { width: 0.27, step: 2.2, hold: 110 };
 const REAR: SkidMark = { ...FRONT, width: 0.36 };
-/** Ends of the rear wing, from the centre of mass. */
-const TIP = [0.5, 0.62, 2.35] as const;
 /** Metres pressed in at the back from which the floor touches, and m/s. */
 const STRIKES = 0.029;
 const FAST = 52;
@@ -300,24 +299,29 @@ export function createThrower(effects: OutdoorEffects, sim: Sim, amount: number)
     const low = 0.5 * (floats[o + Car.press + 2]! + floats[o + Car.press + 3]!);
     if (speed > FAST && low > STRIKES && wet < 0.4) {
       const hard = share((low - STRIKES) / 0.012) * 0.8 + 0.2;
-      place(o, 0, -0.27, 1.1);
-      effects.emit(
-        ParticleKind.spark,
-        at[0]!,
-        at[1]!,
-        at[2]!,
-        vx * 0.8,
-        1.2,
-        vz * 0.8,
-        1500 * hard * many,
-      );
+      // The blocks at the back: there it lies lowest.
+      for (let i = 2; i < SCRAPE.length; i++) {
+        const block = SCRAPE[i]!;
+        place(o, block[0], block[1], block[2]);
+        effects.emit(
+          ParticleKind.spark,
+          at[0]!,
+          at[1]!,
+          at[2]!,
+          vx * 0.8,
+          1.2,
+          vz * 0.8,
+          750 * hard * many,
+        );
+      }
     }
     // Mist in the core of the whirls: on damp days always, on dry ones when the wing works hardest.
     const pull =
       share((speed - 48) / 30) * (1 - floats[o + Car.wings]!) * (0.25 + 0.75 * share(wet * 5));
     if (pull > 0.05 && near > 0.5 && dt > 0) {
       for (let side = -1; side <= 1; side += 2) {
-        place(o, side * TIP[0], TIP[1], TIP[2]);
+        const tip = TIPS[side < 0 ? 0 : 1]!;
+        place(o, tip[0], tip[1], tip[2]);
         effects.plume(L.thread, at[0]!, at[1]!, at[2]!, vx, vy, vz, 1, at[1]! - 1, pull);
       }
     }

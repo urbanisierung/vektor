@@ -2,6 +2,7 @@
 import { Car, CAR_STRIDE, Own, OWN_AT } from "@vektor/formula-wasm";
 import { chaseCamera, cockpitCamera, type Followed, mountCamera, type Watch } from "@vektor/racing";
 import type { Controls } from "@vektor/shell";
+import { EYE } from "../cars/places";
 import type { Part, Stage, View } from "../part";
 import { createControls, type Inputs } from "./controls";
 import { createLane } from "./lane";
@@ -25,7 +26,8 @@ export function createFeel(stage: Stage): Feel {
   const { engine, sim, view, road, session, still } = stage;
   const cameras: Record<Ours, Watch> = {
     chase: chaseCamera({ back: 5.2, up: 1.55, fov: 50, fovFast: 70, fast: 90 }),
-    cockpit: cockpitCamera({ eye: [0, 0.42, 0.05], fov: 62 }),
+    // z is back there, ahead here.
+    cockpit: cockpitCamera({ eye: [EYE[0], EYE[1], -EYE[2]], fov: 66 }),
     pod: mountCamera({ eye: [0, 0.86, -0.35], fov: 58, fovFast: 68, fast: 90, down: 0.12 }),
     nose: mountCamera({ eye: [0, 0.24, 1.55], fov: 60, fovFast: 74, fast: 90, down: 0.03 }),
   };

@@ -3,6 +3,7 @@ import { type Lens, MAX_HEAT } from "@vektor/engine";
 import { Car, CAR_STRIDE, Word } from "@vektor/formula-wasm";
 import { rotate } from "@vektor/racing";
 import type { Sim } from "@vektor/shell";
+import { EXHAUST } from "../cars/places";
 
 /** Metres: beyond it nobody sees any. */
 const REACH = 90;
@@ -28,7 +29,7 @@ export function createHeat(lens: Lens, sim: Sim) {
         }
         near[i] = away;
         // Standing it rises, at speed it lies flat behind the car.
-        rotate(floats, o + Car.rot, 0, 0.85 - speed * 0.006, 1.5 + speed * 0.008, at);
+        rotate(floats, o + Car.rot, 0, EXHAUST[1] + 0.55 - speed * 0.006, EXHAUST[2] - 0.5, at);
         for (let k = 0; k < 3; k++) lens.heat[i * 4 + k] = at[k]! + floats[o + k]!;
         lens.heat[i * 4 + 3] = 1.15 - speed * 0.011;
         lens.heats = Math.min(MAX_HEAT, lens.heats + 1);

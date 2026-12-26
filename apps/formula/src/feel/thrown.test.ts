@@ -67,7 +67,7 @@ test("gravel gives sand and stones, water spray, the floor sparks", () => {
   expect(thrown(wet).plumes["spray"]).toBeGreaterThan(0.8);
   const low = cars(80, Surface.asphalt);
   low.floats.fill(0.04, Car.press, Car.press + 4);
-  expect(thrown(low).sparks).toBe(1);
+  expect(thrown(low).sparks).toBe(2);
 });
 
 test("the air shimmers over the eight nearest cars, not at full speed", () => {
