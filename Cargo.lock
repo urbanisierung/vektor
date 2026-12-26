@@ -375,6 +375,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "formula-wasm"
+version = "0.0.0"
+dependencies = [
+ "formula",
+ "netplay",
+ "racing",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"

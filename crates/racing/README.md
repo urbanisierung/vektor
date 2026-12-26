@@ -3,15 +3,15 @@
 Cars, road, contacts, laps, ideal line and computer drivers in Rust, no game rules. Used by `crates/formula`.
 The same bits in server and browser; no allocation per tick. Metres, seconds, kilograms; a car looks along its own -z.
 
-| Module | What a game takes from it |
-| --- | --- |
-| `sheet` | `Sheet`: everything that makes one car another one. `FORMULA`, `ROAD`. For drifting: more `counter`, more `tyre.slide`. |
-| `ribbon` | `Ribbon::new(nodes, closed)` or `read(bytes)` ("TRK1", 4 + 4 + 4 bytes, then 19 f32 a node). Each side has width, camber, kerb, verge, apron, wall, surfaces. `at(s, d)` gives a point, `locate(pos, near)` the place, open or closed. |
-| `car` | `Car` (Copy), `Control`, `Help`, `Weather`. `Car::place`. Wheels have a `grip` that the rules set (wear, a puncture); `aero`, `power` for damage; `draft` for slipstream. |
-| `contact` | `step(cars, controls, sheet_of, road, weather, blocks)`: one tick for all cars, 6 substeps. `Block`: an upright box that moves, its pose from the tick alone: trams, barriers, gates. |
-| `laps` | `Progress` of a car (lap line at any `s`, laps lost on the way back, wrong way), `drafts` for slipstreams. |
-| `line` | `Line::new(road, sheet, margin)`: where to drive and how fast; about 30 ms for 4 km, so at load. |
-| `driver` | `drive(...)`: the controls of a computer driver with `Skill` and `Mind`. |
+| Module    | What a game takes from it                                                                                                                                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sheet`   | `Sheet`: everything that makes one car another one. `FORMULA`, `ROAD`. For drifting: more `counter`, more `tyre.slide`.                                                                                                                |
+| `ribbon`  | `Ribbon::new(nodes, closed)` or `read(bytes)` ("TRK1", 4 + 4 + 4 bytes, then 19 f32 a node). Each side has width, camber, kerb, verge, apron, wall, surfaces. `at(s, d)` gives a point, `locate(pos, near)` the place, open or closed. |
+| `car`     | `Car` (Copy), `Control`, `Help`, `Weather`. `Car::place`. Wheels have a `grip` that the rules set (wear, a puncture); `aero`, `power` for damage; `draft` for slipstream.                                                              |
+| `contact` | `step(cars, controls, sheet_of, road, weather, blocks)`: one tick for all cars, 6 substeps. `Block`: an upright box that moves, its pose from the tick alone: trams, barriers, gates.                                                  |
+| `laps`    | `Progress` of a car (lap line at any `s`, laps lost on the way back, wrong way), `drafts` for slipstreams.                                                                                                                             |
+| `line`    | `Line::new(road, sheet, margin)`: where to drive and how fast; about 30 ms for 4 km, so at load.                                                                                                                                       |
+| `driver`  | `drive(...)`: the controls of a computer driver with `Skill` and `Mind`.                                                                                                                                                               |
 
 A tick: controls for every car, `laps::drafts`, `contact::step`, `Progress::step`. `tests/base.rs` shows it; the
 same start and the same controls end the same.
