@@ -169,7 +169,7 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
 /** sRGB: shirts and second colours of the two camps, then four unused ones. */
 const COLOURS = [0.96, 0.42, 0.05, 0.93, 0.9, 0.85, 0.08, 0.3, 0.72, 0.95, 0.76, 0.12];
 
-/** Places that a phone keeps, 80 bytes of its graphics memory each. As many as Styria has. */
+/** Places that a phone keeps at most, 80 bytes of its graphics memory each. Who would not be seen takes none. */
 const LEAN_PLACES = 58_500;
 /** Leaves out spectators, evenly, until at most `most` are left; those at work stay. */
 export function thinned(seats: Uint32Array<ArrayBuffer>, most: number): Uint32Array<ArrayBuffer> {
@@ -187,7 +187,9 @@ export function thinned(seats: Uint32Array<ArrayBuffer>, most: number): Uint32Ar
 
 export function createPeople({ engine, sim, view, circuit }: Stage, { seats }: People): Part {
   const lean = isLean(engine.context.quality.tier);
-  const kept = lean ? thinned(seats, LEAN_PLACES) : seats;
+  const kept = lean
+    ? thinned(seats, Math.min(LEAN_PLACES, Math.ceil((0.65 * seats.length) / 4)))
+    : seats;
   const fans: Fans = engine.addFans({ seats: kept, bodies: sewBodies(), poses: packPoses() });
   const { state } = fans;
   state.set(circuit.look?.crowd ?? COLOURS, FanState.colours);

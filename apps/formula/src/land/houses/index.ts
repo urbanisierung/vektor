@@ -76,6 +76,8 @@ export function createHouses(
   free: (x: number, z: number) => boolean,
   surfaces: Readonly<Record<string, number>>,
   colours: WallColours = {},
+  /** Degrees of the roofs. */
+  steep?: number,
 ): void {
   const lean = isLean(engine.context.quality.tier);
   const stuffs = materials(surfaces);
@@ -102,8 +104,8 @@ export function createHouses(
     let tile = tiles.get(key);
     if (!tile) tiles.set(key, (tile = { near: new Map(), far: new Map() }));
     const ground = groundUnder(house, heightAt);
-    if (!lean) buildHouse(house, i, ground, true, tile.near);
-    buildHouse(house, i, ground, false, tile.far);
+    if (!lean) buildHouse(house, i, ground, true, tile.near, steep);
+    buildHouse(house, i, ground, false, tile.far, steep);
   });
   for (const [key, { near, far }] of tiles) {
     const origin = middleOf(key, heightAt);

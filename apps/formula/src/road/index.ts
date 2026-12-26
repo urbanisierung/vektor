@@ -13,6 +13,7 @@ import { isLean, TRACK_STATES } from "@vektor/engine";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { createBarriers } from "./barriers";
+import { planBridge } from "./bridge";
 import { COLUMNS, EDGES, KERB, layCover, layFacts, layPoints, LINE } from "./lay";
 import { createHumps } from "./humps";
 import { GROUND } from "./surfaces";
@@ -24,9 +25,10 @@ export function createRoad(stage: Stage): Part {
   const lean = isLean(engine.context.quality.tier);
   const layers = ["asphalt", "gravel", "turf", "concrete"];
   const four = (of: (name: string) => number) => layers.map(of) as [number, number, number, number];
+  const bridge = circuit.crossing && planBridge(road, circuit.crossing);
   const track = engine.setTrack({
     length: road.length,
-    points: layPoints(road, lean ? 4 : 2),
+    points: layPoints(road, lean ? 4 : 2, bridge?.tight),
     columns: COLUMNS,
     edges: EDGES,
     facts: layFacts(road),

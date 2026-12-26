@@ -81,7 +81,8 @@ export function createShow(stage: Stage): Broadcast {
   let director: Director | null = null;
   let podium: Podium | null = null;
   let deck: Deck | null = null;
-  const airOf = (): Air => (air ??= createAir(road, stage.ground!, venue, stage.growth));
+  const airOf = (): Air =>
+    (air ??= createAir(road, stage.ground!, venue, stage.growth, stage.circuit.crossing));
   const search = (ms: number): void => {
     if (director) return;
     steps ??= lineUpSteps(road, stage.ground!, stage.circuit, airOf());

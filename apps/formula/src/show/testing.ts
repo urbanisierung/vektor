@@ -17,7 +17,7 @@ async function open(folder: string, name: string): Promise<ArrayBuffer> {
 }
 
 export async function circuit(track = 0) {
-  const { folder, venue, barriers } = CIRCUITS[track]!;
+  const { folder, venue, barriers, crossing } = CIRCUITS[track]!;
   const sim = await loadSim(
     await readFile(at("../../../../packages/formula-wasm/dist/sim.wasm")),
     LAYOUT,
@@ -36,6 +36,6 @@ export async function circuit(track = 0) {
       [0, reach],
       [0, -reach],
     ].every(([a, b]) => taken[cell(z + b!) * ground.side + cell(x + a!)] === Taken.free);
-  const air = createAir(road, ground, venue, { trees, free });
+  const air = createAir(road, ground, venue, { trees, free }, crossing);
   return { sim, road, ground, venue, barriers, air };
 }
