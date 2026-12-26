@@ -1,13 +1,17 @@
 import type { Engine } from "@vektor/engine";
 import { ANSWER, openRoad, type Road } from "@vektor/formula-wasm";
 import type { Pose, Sim } from "@vektor/shell";
+import { poseStill } from "./show";
 
 /** Set by `mark`: metres along the road, right of its centre, over the ground, and how far ahead it looks. */
 let spot: number[] | null = null;
 let road: Road | null = null;
 
-/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead; a fifth number is what it looks at right of the centre. */
+/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead; a fifth number is what it looks at right of the centre.
+ * `own@tv:80`, `own@flight:4`, `own@flag:2`, `own@podium:6`: television, see show/index.ts. */
 export const mark = (sim: Sim, says: string): void => {
+  poseStill(says);
+  if (/^[a-z]/.test(says)) return;
   road ??= openRoad(sim, 0);
   spot = says.split(":").map(Number);
 };

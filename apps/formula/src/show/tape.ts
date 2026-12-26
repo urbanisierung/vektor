@@ -131,6 +131,17 @@ const reel = (frames: number, rate: number): Reel => ({
   every: 1 / rate,
 });
 
+const slot = (r: Reel, i: number): number => (r.first + i) % r.times.length;
+const thin = (r: Reel): void => {
+  let n = 0;
+  for (let i = 0; i < r.count; i += 2, n++) {
+    r.data.copyWithin(n * FRAME, i * FRAME, (i + 1) * FRAME);
+    r.times[n] = r.times[i]!;
+  }
+  r.count = n;
+  r.every *= 2;
+};
+
 export interface Tape {
   /** Once per frame that the sim went on, after its view, with the seconds passed. */
   record(dt: number, floats: Float32Array, words: Uint32Array): void;
@@ -147,7 +158,6 @@ export function createTape(): Tape {
   const whole = reel(WHOLE.frames, WHOLE.rate);
   let now = 0;
 
-  const slot = (r: Reel, i: number): number => (r.first + i) % r.times.length;
   const due = (r: Reel): boolean =>
     r.count === 0 || now >= r.times[slot(r, r.count - 1)]! + r.every - 1e-4;
   const keep = (r: Reel, floats: Float32Array, words: Uint32Array): void => {
@@ -156,15 +166,6 @@ export function createTape(): Tape {
     const at = slot(r, r.count - 1);
     r.times[at] = now;
     write(r.data, at * FRAME, floats, words);
-  };
-  const thin = (r: Reel): void => {
-    let n = 0;
-    for (let i = 0; i < r.count; i += 2, n++) {
-      r.data.copyWithin(n * FRAME, i * FRAME, (i + 1) * FRAME);
-      r.times[n] = r.times[i]!;
-    }
-    r.count = n;
-    r.every *= 2;
   };
 
   /** The rotations before and after. */
