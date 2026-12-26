@@ -1,12 +1,12 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { createDevices } from "@vektor/engine";
-import { Car, CAR_STRIDE, Own, OWN_AT, Phase, pitOf, Word } from "@vektor/formula-wasm";
+import { Car, CAR_STRIDE, Own, OWN_AT, Phase, Pit, pitOf, Word } from "@vektor/formula-wasm";
 import { createTape } from "@vektor/formula-wasm/tape";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
 import { createHud } from "./hud";
-import { createInput } from "./input";
+import { createInput, createStuck } from "./input";
 import { createGhost, createStore } from "./store";
 import type { Finisher, Settings } from "./types";
 
@@ -25,6 +25,8 @@ export function createPlay(stage: Stage): Part {
   let devices: ReturnType<typeof createDevices> | null = null;
   let boxHeld = false;
   let canBox = false;
+  const standing = createStuck();
+  let stuck = false;
 
   // A still has no menu, and takes what its address says.
   if (!still) {
@@ -98,6 +100,15 @@ export function createPlay(stage: Stage): Part {
         if (held && !boxHeld) flow.box();
         boxHeld = held;
         hud.show(!flow.open);
+        const phase = words[Word.phase]!;
+        const me = words[Word.own]!;
+        const racing =
+          !session.paused &&
+          (phase === Phase.race || phase === Phase.trial || phase === Phase.qualify) &&
+          pitOf(words[Word.status + me]!) < Pit.in &&
+          floats[OWN_AT + Own.time]! > 5;
+        const stands = standing(dt, racing, floats[me * CAR_STRIDE + Car.speed]!);
+        if (stands !== stuck) root.classList.toggle("stuck", (stuck = stands));
         if (flow.canBox !== canBox) root.classList.toggle("boxes", (canBox = flow.canBox));
       }
       hud.update(dt, settings);

@@ -1,3 +1,5 @@
+// What runs in the page can use nothing from this module, so its helpers stand inside it.
+/* oxlint-disable unicorn/consistent-function-scoping */
 import { Car, CAR_STRIDE, Own, OWN_AT, Word } from "../../../packages/formula-wasm/src/index.ts";
 
 // Somebody who drives with keys only, for drive.mjs and play.mjs.
@@ -18,6 +20,11 @@ const PEOPLE = {
  * `window.halted`, see `frames`; `dry` never draws; and the sim's exports as `window.sim`.
  */
 export function prepare(dry = false) {
+  // The pilot's thumbs are not the browser's own, see `pilot`.
+  const capture = Element.prototype.setPointerCapture;
+  Element.prototype.setPointerCapture = function (id) {
+    if (id < 1000) capture.call(this, id);
+  };
   window.drawing = false;
   window.halted = false;
   let loading = !dry;
@@ -127,7 +134,19 @@ export const ordersFor = (name, more) => ({
 });
 
 /** Drives until `laps` are done, or the flag, or `seconds`; then presses `key` in the same frame, if there is one. Everything it knows a person sees: the road ahead, the speed, how the car stands. */
-export function pilot({ who, laps, seconds, key: press, stride, car: C, own: O, word: W, ownAt }) {
+/** With `thumbs` on the screen's controls instead of on keys; `key` is then the button to tap, a selector. */
+export function pilot({
+  thumbs,
+  who,
+  laps,
+  seconds,
+  key: press,
+  stride,
+  car: C,
+  own: O,
+  word: W,
+  ownAt,
+}) {
   const x = globalThis.sim;
   const { buffer } = x.memory;
   const f = new Float32Array(buffer, x.floats(), ownAt + 31);
@@ -151,6 +170,35 @@ export function pilot({ who, laps, seconds, key: press, stride, car: C, own: O, 
     if (on) down.set(code, now);
     else down.delete(code);
     dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code }));
+  };
+  /** Fingers from 1000 on: left thumb on the wheel, right one on the brake, a tap. */
+  const boxes = new Map();
+  const finger = (type, pointerId, target, clientX = 0) => {
+    // Asked once: every time would lay out the page anew.
+    if (!boxes.has(target)) boxes.set(target, target.getBoundingClientRect());
+    const { left, width, top, height } = boxes.get(target);
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId,
+        pointerType: "touch",
+        bubbles: true,
+        clientX: clientX || left + width / 2,
+        clientY: top + height * 0.6,
+      }),
+    );
+  };
+  const wheelZone = thumbs && document.querySelector(".touchpad .steer");
+  const brakePad = thumbs && document.querySelector(".touchpad .pedal.brake");
+  const middle = wheelZone && wheelZone.getBoundingClientRect().left + 110;
+  let braking = false;
+  // A thumb goes there in one move, and further for more.
+  const gain = thumbs ? 3 : 7;
+  if (thumbs) finger("pointerdown", 1000, wheelZone, middle);
+  const steerBy = (turn, foot) => {
+    finger("pointermove", 1000, wheelZone, middle + Math.sign(turn) * Math.abs(turn) ** 0.667 * 56);
+    if (foot < 0 === braking) return;
+    braking = foot < 0;
+    finger(braking ? "pointerdown" : "pointerup", 1001, brakePad);
   };
   const plans = [];
   const report = { laps: [], wrongs: [], top: 0, shares: { left: 0, right: 0, full: 0, brake: 0 } };
@@ -227,14 +275,17 @@ export function pilot({ who, laps, seconds, key: press, stride, car: C, own: O, 
       if (room - 6 < closing * 1.2) pedal = room - 6 < closing * 0.6 ? -1 : Math.min(pedal, 0);
       if (who.lift && Math.abs(slide) > 0.16) pedal = Math.min(pedal, 0);
       // How far they want the wheel round; the way to there is by tapping.
-      const want = Math.abs(aside) < who.loose ? 0 : Math.max(-1, Math.min(1, aside * 7));
+      const want = Math.abs(aside) < who.loose ? 0 : Math.max(-1, Math.min(1, aside * gain));
       plans.push([want, pedal]);
       const [turn, foot] = plans.length > who.late / dt ? plans.shift() : plans[0];
       const wheel = f[ownAt + O.steer];
-      key("ArrowRight", turn > 0.05 && turn > wheel - 0.08);
-      key("ArrowLeft", turn < -0.05 && turn < wheel + 0.08);
-      key("ArrowUp", foot > 0);
-      key("ArrowDown", foot < 0);
+      if (thumbs) steerBy(turn, foot);
+      else {
+        key("ArrowRight", turn > 0.05 && turn > wheel - 0.08);
+        key("ArrowLeft", turn < -0.05 && turn < wheel + 0.08);
+        key("ArrowUp", foot > 0);
+        key("ArrowDown", foot < 0);
+      }
       if (down.has("ArrowLeft")) report.shares.left++;
       if (down.has("ArrowRight")) report.shares.right++;
       if (down.has("ArrowUp")) report.shares.full++;
@@ -263,7 +314,11 @@ export function pilot({ who, laps, seconds, key: press, stride, car: C, own: O, 
       if (still > 3) {
         still = 0;
         wrong("stuck");
-        dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR" }));
+        // Its place is asked anew: the button was not there before.
+        const reset = thumbs && document.querySelector("#hud .reset");
+        if (thumbs) boxes.delete(reset);
+        if (thumbs) for (const type of ["pointerdown", "pointerup"]) finger(type, 1003, reset);
+        else dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR" }));
       }
       const status = w[W.status + w[W.own]];
       note(seen.pits, (status >> 10) & 7);
@@ -289,8 +344,14 @@ export function pilot({ who, laps, seconds, key: press, stride, car: C, own: O, 
         report.place = (w[W.cars + w[W.own]] & 31) + 1;
         report.flagged = w[W.phase] === 2;
         for (const code of down.keys()) dispatchEvent(new KeyboardEvent("keyup", { code }));
-        if (press) dispatchEvent(new KeyboardEvent("keydown", { code: press }));
-        if (press) dispatchEvent(new KeyboardEvent("keyup", { code: press }));
+        if (thumbs) {
+          finger("pointerup", 1000, wheelZone);
+          if (braking) finger("pointerup", 1001, brakePad);
+          const button = press && document.querySelector(press);
+          if (button) for (const type of ["pointerdown", "pointerup"]) finger(type, 1002, button);
+        } else if (press)
+          for (const type of ["keydown", "keyup"])
+            dispatchEvent(new KeyboardEvent(type, { code: press }));
         done(report);
         globalThis.halted = true;
       } else requestAnimationFrame(step);

@@ -69,6 +69,7 @@ const CREDITS = [
   "Road centre line and widths: racetrack-database, TU Munich, LGPL-3.0, made from OpenStreetMap. © OpenStreetMap contributors, ODbL.",
   "Where the circuit lies on the map: circuit data by bacinger, MIT licence.",
   "Heights: Terrain Tiles on AWS Open Data; in Austria from data.gv.at (CC BY).",
+  "Woods, fields, houses, roads and water around it: © OpenStreetMap contributors, Overture Maps Foundation, ODbL.",
   "All teams, drivers, sponsors and trophies are invented. Kerbs, run-off and barriers are our own, not measured.",
 ];
 

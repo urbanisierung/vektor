@@ -392,7 +392,18 @@ impl World {
         for i in 1..usize::from(self.count) {
             let skill = self.skill(i, level);
             let luck = 0.004 * dice(self.seed, 400 + i as u32);
-            let best = track.line.lap_time() * (1.055 + 0.22 * (1.12 - skill.pace) + luck)
+            // What such a driver's best lap in a race is (`examples/races.rs`).
+            let share = racing::maths::table(
+                &[
+                    (0.62, 1.455),
+                    (0.74, 1.247),
+                    (0.88, 1.137),
+                    (1.0, 1.086),
+                    (1.1, 1.068),
+                ],
+                skill.pace,
+            );
+            let best = track.line.lap_time() * (share + luck)
                 / racing::maths::sqrt(racing::maths::sqrt(friction));
             self.racers[i] = Racer {
                 gone: true,

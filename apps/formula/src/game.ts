@@ -42,6 +42,8 @@ export async function create(
   still: boolean,
 ): Promise<GameParts> {
   const params = new URLSearchParams(location.search);
+  const test = params.has("bench") ? await import("./bench") : undefined;
+  test?.prepare(params);
   const track = Number(params.get("track") ?? 0);
   if (!still) stage(sim, params);
   const all: Stage = {
@@ -70,10 +72,12 @@ export async function create(
   };
   await loadSurfaces(engine, Number(params.get("texels")));
   const feel = createFeel(all);
+  const bench = test?.createBench(engine, all);
   // Play says which car, feel puts the camera there; others ask where it stands.
   const parts: Part[] = [
     createPlay(all),
     feel,
+    ...(bench ? [bench.part] : []),
     createSky(all),
     createRoad(all),
     await createLand(all),
@@ -82,9 +86,16 @@ export async function create(
     // Last: it hears from where the camera stands.
     createSound(all),
   ];
+  if (bench) {
+    // The test begins when everything that its first picture shows is there.
+    bench.part.update(0, 0, 0);
+    await Promise.all(parts.map((part) => part.settle?.()));
+    bench.begin();
+  }
   if (!still) session.paused = false;
   return {
     controls: feel.controls,
+    bench: bench?.overlay,
     async settle() {
       await Promise.all(parts.map((part) => part.settle?.()));
     },

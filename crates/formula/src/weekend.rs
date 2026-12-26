@@ -234,6 +234,25 @@ fn twenty_cars_share_the_road() {
 }
 
 #[test]
+fn on_paper_a_driver_is_as_fast_as_on_the_road() {
+    let rivals = 19;
+    let fastest = |w: &World| {
+        let laps = w.racers[1..].iter().map(|r| r.clock.best);
+        laps.filter(|t| *t > 0.0).fold(999.0, f32::min)
+    };
+    for level in [0.0, 0.5] {
+        let (tracks, mut w) = start(3, Plan::Dry, 3, rivals, level);
+        while w.time < 200.0 {
+            step(&mut w, &tracks);
+        }
+        let road = fastest(&w);
+        w.command(&tracks, Command::Qualify { rivals, level });
+        let paper = fastest(&w);
+        assert!((road - paper).abs() < 1.2, "{level}: {road} {paper}");
+    }
+}
+
+#[test]
 fn a_shower_waits_for_the_race() {
     let (tracks, mut w) = start(3, Plan::Shower, 5, 5, 0.7);
     let rivals = 5;

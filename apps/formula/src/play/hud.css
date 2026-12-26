@@ -578,6 +578,28 @@
 #hud.touching.boxes .box {
   display: block;
 }
+#hud .reset {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  display: none;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  font-weight: 700;
+  color: #14121c;
+  background: #ffd21f;
+  border: 0;
+  border-radius: 0.5rem;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+#hud.stuck .reset {
+  display: block;
+}
+#hud.stuck:not(.touching) .reset::after {
+  content: " (R)";
+}
+#hud.menus .reset,
 #hud.menus .pause,
 #hud.menus .box,
 #hud.menus .touchpad {

@@ -76,6 +76,21 @@ export interface InputOptions {
 const on = (gamepad: Gamepad | null | undefined, i: number): boolean =>
   gamepad?.buttons[i]?.pressed ?? false;
 
+/** iOS sends no `click` for a second finger, and a thumb is on the wheel: a tap is a finger that came down here and lifts. */
+function tap(button: HTMLElement, run: () => void, signal: AbortSignal): void {
+  let finger: number | null = null;
+  button.addEventListener("pointerdown", (e) => (finger = e.pointerId), { signal });
+  button.addEventListener("pointercancel", () => (finger = null), { signal });
+  button.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerId === finger) run();
+      finger = null;
+    },
+    { signal },
+  );
+}
+
 export function createInput(opts: InputOptions): { poll(): void; destroy(): void } {
   const root = document.getElementById("hud")!;
   const devices = createDevices();
@@ -109,13 +124,17 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
   pause.className = "pause";
   pause.textContent = "II";
   pause.ariaLabel = "Pause";
-  pause.addEventListener("click", () => opts.onPause(), { signal: abort.signal });
+  tap(pause, () => opts.onPause(), abort.signal);
   const box = document.createElement("button");
   box.className = "box";
   box.textContent = "Box";
   box.ariaLabel = "Pit stop at the end of this lap, or not";
-  box.addEventListener("click", () => opts.onBox(), { signal: abort.signal });
-  root.append(pause, box);
+  tap(box, () => opts.onBox(), abort.signal);
+  const reset = document.createElement("button");
+  reset.className = "reset";
+  reset.textContent = "Back onto the road";
+  tap(reset, () => opts.onRecover(), abort.signal);
+  root.append(pause, box, reset);
 
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
@@ -148,8 +167,18 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       devices.destroy();
       pause.remove();
       box.remove();
+      reset.remove();
       root.classList.remove("menus");
     },
+  };
+}
+
+/** Whether a car stands where nobody wants to: for two seconds, with the race on. Then the way back is shown. */
+export function createStuck(): (dt: number, racing: boolean, speed: number) => boolean {
+  let stood = 0;
+  return (dt, racing, speed) => {
+    stood = racing && Math.abs(speed) < 3 ? stood + dt : 0;
+    return stood > 2;
   };
 }
 

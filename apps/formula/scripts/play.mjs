@@ -1,6 +1,7 @@
 // Plays the built game by keys only, as a person would: every menu, whole weekends, a season, the ghost.
 //   pnpm --filter @vektor/formula-wasm build && pnpm --filter @vektor/formula build
 //   pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage ...]     all parts without a name
+//   THUMBS=1 pnpm ...          the same by fingers only on an emulated iPhone; pictures without the race behind
 // Nothing is drawn but the pictures (`PICTURES=0`: none), and the clock runs as fast as the computer can; between
 // two orders it stands. Exits 1 on a failed check or a console error. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
@@ -8,6 +9,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preview } from "vite-plus";
+import { phonePage } from "../../../packages/shell/phone.mjs";
 import { ordersFor, pilot, prepare } from "./pilot.mjs";
 
 const out = resolve(process.env.INIT_CWD ?? ".", process.argv[2] ?? "play");
@@ -27,6 +29,7 @@ const browser = await chromium.launch({
   ],
 });
 const errors = [];
+const thumbs = process.env.THUMBS === "1";
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) errors.push(what);
@@ -38,12 +41,48 @@ async function sit(context, query = "") {
   page.setDefaultTimeout(300_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await page.addInitScript(prepare, process.env.PICTURES === "0");
+  await page.addInitScript(prepare, thumbs || process.env.PICTURES === "0");
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
   await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
   const frames = (n) => page.evaluate((k) => window.frames(k), n);
   await frames(5);
+  /** A finger on the middle of what `find` gives, once it is in sight and nothing lies over it. */
+  const tap = async (selector, label = "", arrow = -1) => {
+    const at = await page.evaluate(
+      ([s, words, k]) => {
+        const all = [...document.querySelectorAll(s)];
+        const row = words
+          ? all.find((e) => (e.querySelector(".ps-label")?.firstChild ?? e).textContent === words)
+          : all[0];
+        const target = k < 0 ? row : row?.querySelectorAll(".ps-arrow")[k];
+        if (!target) return null;
+        target.scrollIntoView({ block: "nearest" });
+        const { left, top, width, height } = target.getBoundingClientRect();
+        const [x, y] = [left + width / 2, top + height / 2];
+        const hit = document.elementFromPoint(x, y);
+        return { x, y, width, height, free: target.contains(hit), by: hit?.className };
+      },
+      [selector, label, arrow],
+    );
+    const what = `${selector} ${label}`;
+    if (!at) throw new Error(`Nothing to tap: ${what} on "${await screen()}"`);
+    if (!at.free) check(false, `${what} lies under ${at.by}`);
+    if (at.width < 40 || at.height < 40)
+      check(false, `${what} is too small: ${Math.round(at.width)}x${Math.round(at.height)}`);
+    await page.touchscreen.tap(at.x, at.y);
+    await frames(3);
+  };
+  const byThumb = {
+    Escape: async () => {
+      if (!(await screen())) return tap("#hud .pause");
+      return tap(".ps-row", (await screen()) === "pause" ? "Resume" : "Back");
+    },
+    Enter: () => tap(".ps-lesson button"),
+    KeyC: () => tap(".touchpad .camera"),
+    KeyF: () => tap("#hud .box"),
+  };
   const press = async (code) => {
+    if (thumbs) return byThumb[code]();
     await page.keyboard.press(code);
     await frames(3);
   };
@@ -70,8 +109,17 @@ async function sit(context, query = "") {
       }
     throw new Error(`No row "${label}" on ${await screen()}`);
   };
-  return {
+  const g = {
     page,
+    /** Of a choice on the menu, by its name. */
+    value: (label) =>
+      page.evaluate(
+        (words) =>
+          [...document.querySelectorAll(".ps-pick")]
+            .find((e) => e.querySelector(".ps-label").firstChild.textContent === words)
+            ?.querySelector(".ps-value").textContent,
+        label,
+      ),
     frames,
     press,
     text,
@@ -82,11 +130,21 @@ async function sit(context, query = "") {
       check(now === id, `${what}${now === id ? "" : `: the screen is "${now}"`}`);
     },
     async ok(label) {
+      if (thumbs) return tap(".ps-row", label);
       await to(label);
       await press("Enter");
     },
     /** Steps a choice until it says `value`. */
     async set(label, value) {
+      if (thumbs) {
+        for (const arrow of [1, 0])
+          for (let i = 0; i < 12; i++) {
+            if ((await g.value(label)) === String(value)) return;
+            await tap(".ps-pick", label, arrow);
+          }
+        check(false, `${label} can be ${value}`);
+        return;
+      }
       await to(label);
       for (const way of ["ArrowRight", "ArrowLeft"])
         for (let i = 0; i < 12; i++) {
@@ -97,10 +155,19 @@ async function sit(context, query = "") {
     },
     /** Drives by keys; the clock stands afterwards. */
     async drive(who, more = {}) {
+      // Painting the display takes longer than the race.
+      const unseen = await page.addStyleTag({ content: "#view, #hud { visibility: hidden }" });
       const report = await page.evaluate(
         pilot,
-        ordersFor(who, { seconds: 900, laps: 99, ...more }),
+        ordersFor(who, {
+          seconds: 900,
+          laps: 99,
+          ...more,
+          thumbs,
+          key: more.key && thumbs ? "#hud .pause" : more.key,
+        }),
       );
+      await unseen.evaluate((style) => style.remove());
       await frames(5);
       const laps = report.laps.map((lap) => lap.time.toFixed(1)).join(" ");
       const wrong = report.wrongs.slice(0, 6).join("; ");
@@ -120,12 +187,19 @@ async function sit(context, query = "") {
     },
     async picture(name) {
       if (process.env.PICTURES === "0") return;
+      if (thumbs) {
+        // A plain blue stands for the sky, so that the controls' contrast shows.
+        await page.addStyleTag({ content: "#view{opacity:0} body{background:#4a78a8!important}" });
+        await page.screenshot({ path: join(out, `phone-${name}.png`) });
+        return;
+      }
       await page.evaluate(() => (window.drawing = true));
       await frames(4);
       await page.screenshot({ path: join(out, `${name}.png`), timeout: 300_000 });
       await page.evaluate(() => (window.drawing = false));
     },
   };
+  return g;
 }
 
 const PARTS = {
@@ -222,8 +296,10 @@ const PARTS = {
     check(row.cells[3] !== "No time", `qualifying: P${mine}, ${row.cells[3]}`);
     await g.picture("weekend-grid");
     await g.ok("Start race");
-    check((await g.text("[data-place]")) === `P${mine}`, "race: starts from the place earned");
-    await g.drive("casual", { laps: 2, key: "Escape" });
+    await g.frames(8);
+    const from = await g.text("[data-place]");
+    check(from === `P${mine}`, `race: starts from the place earned, ${from}`);
+    const early = await g.drive("casual", { laps: 2, key: "Escape" });
     await g.on("pause", "race: pause");
     await g.set("Stop tyres", "Inter");
     await g.picture("weekend-pause");
@@ -236,7 +312,7 @@ const PARTS = {
       "race: called, lane, box, out",
     );
     check(race.seen.compounds.includes(3), "race: on inter tyres after the stop");
-    check(race.seen.wet > 0.1, "race: the road was wet");
+    check(Math.max(early.seen.wet, race.seen.wet) > 0.1, "race: the road was wet");
     await g.on("result", "race: result");
     await g.picture("weekend-result");
     await g.ok("Continue");
@@ -321,10 +397,8 @@ const PARTS = {
     await g.press("Escape");
     await g.ok("Quit");
     await g.ok("Garage");
-    for (let i = 0; i < 3; i++) {
-      await g.press("ArrowRight");
-    }
-    const team = (await g.focused()).value;
+    const team = "Verdigris";
+    await g.set("Team", team);
     await g.set("Car number", 12);
     await g.set("Helmet", "4 of 8");
     await g.picture("garage");
@@ -340,7 +414,8 @@ const PARTS = {
     await g.press("Escape");
     await g.ok("Quit");
     await g.ok("Garage");
-    check((await g.focused()).value === team, `garage: ${team} is kept`);
+    check((await g.value("Team")) === team, `garage: ${team} is kept`);
+    if (thumbs) return;
     // Every row takes a step to the right and back again.
     const count = await g.page.locator(".ps-pick").count();
     let stuck = "";
@@ -365,7 +440,9 @@ const PARTS = {
 const wanted = process.argv.slice(3);
 try {
   for (const name of wanted.length > 0 ? wanted : Object.keys(PARTS)) {
-    const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    const context = thumbs
+      ? (await phonePage(browser, { dpr: 2, dry: true })).context()
+      : await browser.newContext({ viewport: { width: 960, height: 540 } });
     const from = Date.now();
     console.log(`-- ${name}`);
     await PARTS[name](context).catch((e) => check(false, `${name}: ${e}`));
