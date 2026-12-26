@@ -63,7 +63,8 @@ export interface Material {
   /**
    * Light that comes through from behind, 0..1: leaves, linen. Default 0. Above 0 the mesh's normals are
    * not turned on back faces (crowns have normals that point out of them), and `floor(uv.x)`, 0..7, is how
-   * much crown shade a card has.
+   * much crown shade a card has. On a layer of a terrain: how much of it is plants, 0..1. Those have no sheen
+   * against the light, it comes through them.
    */
   translucency?: number;
   /**
@@ -199,6 +200,11 @@ export interface Terrain {
   streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
   /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
   fields?: readonly LandField[];
+  /**
+   * The baked look of the ground (slope, colour, borders of the cover) has every second sample only, a quarter of the
+   * memory: 21 MB less at a side of 1025. The shape stays as it is. Not with `streets`, and `addWater` soaks no shore.
+   */
+  halved?: boolean;
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }
@@ -799,6 +805,62 @@ export interface Turf {
   mend(): void;
 }
 
+/** The ground of a race track from wall to wall, painted along the road: outdoor/track.ts. At most one. */
+export interface TrackDesc {
+  /** Metres of one lap; the end of the road is its start. */
+  length: number;
+  /**
+   * Rows across the road, evenly along it, from the start to the end (the same places as the start), a multiple of 24 and one more. Per
+   * point: x, y, z, normal, metres right of the road's middle, metres along it. Columns run from left to right.
+   */
+  points: Float32Array<ArrayBuffer>;
+  columns: number;
+  /** The columns that run along the left and the right edge of the road. */
+  edges: readonly [number, number];
+  /**
+   * Evenly along the road, two rows of four numbers: half width left and right, height of the kerb left and right; then of the ideal
+   * line: metres right of the middle, m/s, how hard cars brake there 0..1, 1/m to the right.
+   */
+  facts: Float32Array<ArrayBuffer>;
+  /**
+   * What lies beyond the edges, rgba8: shares of asphalt, gravel, painted asphalt, concrete; the rest is grass. `width` texels along the
+   * road; the upper half of the rows is the left side from the edge outwards to `reach` metres, the lower half the right one. Soften it over some
+   * texels: the edge is drawn sharp where a share is a half.
+   */
+  cover: {
+    width: number;
+    height: number;
+    reach: number;
+    data: Uint8Array<ArrayBuffer>;
+  };
+  /** Across a kerb, and of the painted lines along the road, metres. */
+  kerb: number;
+  line: number;
+  /** Layers in `setMaterialTextures`, and metres that one repeat covers: asphalt, gravel, grass, concrete. Only their relief is used. */
+  layers: readonly [number, number, number, number];
+  repeats: readonly [number, number, number, number];
+  /** Linear colours in the mean. Kerbs and painted ground have two each. */
+  grass: Rgb;
+  gravel: Rgb;
+  kerbs: readonly [Rgb, Rgb];
+  paint: readonly [Rgb, Rgb];
+  /** Places on the grid: metres from the finish line back to the first, to the next one, from the middle, side of the first (-1 left). */
+  grid?: { first: number; step: number; d: number; side: number; places: number };
+  seed: number;
+}
+export interface Track {
+  /**
+   * Evenly along the road, four bytes each: water beside the ideal line and on it (255: standing), rubber that this race has laid down, crumbs of
+   * it beside the line. Set `changed` after writing.
+   */
+  readonly state: Uint8Array<ArrayBuffer>;
+  changed: boolean;
+  /** The ideal line as arrows on the road, 0..1, for a car at `s` metres with `speed` m/s: green, yellow, and red where it is too fast. */
+  readonly guide: { on: number; s: number; speed: number };
+}
+/** Places of `Track.state`. */
+export const TRACK_STATES = 256;
+
 /** A mesh that bends with bones. */
 /** The look of up to `count` people, see outdoor/figures.wgsl. */
 export interface FiguresDesc {
@@ -975,6 +1037,8 @@ export interface Sun {
   direction: [number, number, number];
   /** Linear colour times intensity, same unit as `Light.color` at one metre. Black: no sun, no cost. */
   color: [number, number, number];
+  /** Something here moves at racing speed: the outer shadow maps keep up with it, at some cost. Default false. */
+  racing?: boolean;
 }
 
 export interface Environment {
@@ -1403,6 +1467,7 @@ export interface Engine {
   addFans(desc: FansDesc): Fans;
   addNet(net: NetDesc): Net;
   setTurf(turf: TurfDesc): Turf;
+  setTrack(track: TrackDesc): Track;
   /** For at most `capacity` shapes. Once per use, they are never taken away. */
   addOverlay(capacity: number): OverlayLayer;
   readonly overlayField: OverlayField;

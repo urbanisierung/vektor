@@ -13,6 +13,7 @@ struct Land {
   layers: array<vec4u, 4>, // material per layer
   tide: f32, // seconds that running water has run
   detail: f32, // 1: a second, larger pattern in the normals up close
+  map_step: u32, // samples between two texels of `ground_map`: 1, or 2 (`Terrain.halved`)
   // `Terrain.fields`, two each: tint and layer; direction of the rows, metres between them, kind of work + strength.
   fields: array<vec4f, 480>,
 }
@@ -29,6 +30,6 @@ fn ground_at(xz: vec2f) -> vec2f {
   return (xz - land.origin) / land.spacing;
 }
 fn ground_uv(xz: vec2f) -> vec2f {
-  let side = f32(land.side);
-  return clamp((ground_at(xz) + 0.5) / side, vec2f(0.5 / side), vec2f(1.0 - 0.5 / side));
+  let side = f32((land.side - 1u) / land.map_step + 1u);
+  return clamp((ground_at(xz) / f32(land.map_step) + 0.5) / side, vec2f(0.5 / side), vec2f(1.0 - 0.5 / side));
 }

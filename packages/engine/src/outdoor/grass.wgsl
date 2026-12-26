@@ -331,7 +331,7 @@ fn shaped(w: Which, v: Vertex) -> Varying {
   color *= weathered(p.root.xz);
   let far = smoothstep(42.0, field.rings[2].fade_out.y - 8.0, d);
   if far > 0.0 {
-    let texel = vec2u(clamp(ground_at(p.root.xz) + 0.5, vec2f(0.0), vec2f(f32(land.side - 1u))));
+    let texel = vec2u(clamp(ground_at(p.root.xz) + 0.5, vec2f(0.0), vec2f(f32(land.side - 1u)))) / land.map_step;
     let ground = textureLoad(ground_map, texel, 1, 0).rgb * weathered(p.root.xz);
     color = mix(color, ground, far);
     open = mix(open, 1.0, far);

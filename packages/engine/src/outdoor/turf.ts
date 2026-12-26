@@ -51,6 +51,21 @@ const SHEET = 12 * 8 * 6;
 /** Strips in which pressed blades rise again, one after the other. */
 const STRIPS = 64;
 
+/** The scene's shading with `shine` for things that hide themselves: of a lamp in one leaf the others hide the most. */
+export function litWithShine(): string {
+  const energy = "return 1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0);";
+  if (!brdfShader.includes(energy)) throw new Error("brdf.wgsl: compensation has changed");
+  return (
+    brdfShader.replace(
+      energy,
+      "return shine * (1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0));",
+    ) +
+    probeLookup +
+    mirrorLookup +
+    opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "")
+  );
+}
+
 export function createTurf(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;
   const { tier } = ctx.quality;
@@ -214,20 +229,7 @@ export function createTurf(ctx: EngineContext, scene: Scene, camera: Camera, sta
       before(surfaceShader, "surface") +
       turfShader;
     const fragment = groundPasses.slice(groundPasses.indexOf("struct Prepass"));
-    // Of a lamp in one leaf the others hide the most: `shine` is what is left of every mirror image.
-    const energy = "return 1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0);";
-    if (!brdfShader.includes(energy)) throw new Error("brdf.wgsl: compensation has changed");
-    const lit =
-      brdfShader.replace(
-        energy,
-        energy
-          .replace("return", "return shine *")
-          .replace("* 1.0 +", "* (1.0 +")
-          .replace(";", ");"),
-      ) +
-      probeLookup +
-      mirrorLookup +
-      opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "");
+    const lit = litWithShine();
     const modulesOf = (label: string, own: string) => ({
       prepass: device.createShaderModule({
         label: `${label} prepass`,

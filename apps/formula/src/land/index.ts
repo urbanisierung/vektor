@@ -1,5 +1,6 @@
 /** The country around the circuit, out of open map and height data: crates/formula/tool/country.py. */
 import type { Part, Stage } from "../part";
+import { layPoints, sinkUnder } from "../road/lay";
 import { SURFACES } from "../surfaces";
 import { heightAt, prepare, Taken } from "../venue/ground";
 import { createGround } from "./ground";
@@ -19,6 +20,7 @@ export async function createLand(stage: Stage): Promise<Part> {
   const { side, spacing } = ground;
   const all = readCountry(country!, side);
   const taken = prepare(road, track, ground);
+  sinkUnder(layPoints(road), ground);
   stage.ground = ground;
 
   const half = ((side - 1) * spacing) / 2;
