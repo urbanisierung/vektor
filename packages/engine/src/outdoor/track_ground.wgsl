@@ -358,7 +358,7 @@ fn kerb(p: Spot, high: f32) -> Stuff {
   let smear = noise(vec2f(p.beyond * 9.0, p.s * 0.22)) * 0.6 + noise(vec2f(p.beyond * 23.0, p.s * 0.7)) * 0.4;
   let wiped = load * smoothstep(0.3, 0.8, smear + 0.25 - 0.55 * share);
   let chips = noise(p.xz * 7.0) * 0.6 + noise(p.xz * 27.0) * 0.4;
-  let bare = smoothstep(0.62, 0.72, chips + 0.12 * load * (1.0 - share)) * seen(0.12, p.foot);
+  let bare = smoothstep(0.68, 0.76, chips + 0.12 * load * (1.0 - share)) * seen(0.12, p.foot);
   color = mix(color, vec3f(0.27, 0.26, 0.24) * t.albedo.rgb, bare);
   color = mix(color, vec3f(0.03, 0.03, 0.032), 0.72 * wiped * (1.0 - 0.3 * ribs));
   color *= 1.0 - 0.75 * joint;
@@ -507,7 +507,7 @@ fn surface(in: Varying) -> Surface {
     let soft = 0.012 + 0.1 * p.foot;
     puddle = (1.0 - smoothstep(filled - soft, filled + soft, level)) * sealed * (1.0 - kerbed) * smoothstep(0.2, 0.3, water);
     base *= mix(1.0, mix(0.72, 0.5, sealed), damp);
-    rough = mix(rough, mix(rough * 0.8, 0.27 - 0.1 * smoothstep(0.4, 1.0, water), sealed), damp);
+    rough = mix(rough, mix(rough * 0.8, 0.4 - 0.16 * smoothstep(0.4, 1.0, water), sealed), damp);
     // The film fills the gaps between the stones.
     tilt *= 1.0 - 0.72 * damp * sealed * smoothstep(0.1, 0.7, water);
     base *= mix(1.0, 0.72, puddle);
