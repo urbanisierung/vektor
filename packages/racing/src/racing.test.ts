@@ -104,3 +104,14 @@ test("the plan fits its box", () => {
   plan.place(100, -50, out);
   expect(out).toEqual([90, 30]);
 });
+
+test("feet that know only all or nothing are relieved in a corner, whatever steers", () => {
+  const [analogue, pads] = [createHands(), createHands()];
+  for (let i = 0; i < 120; i++) {
+    analogue.update(1, -1, false, 60, 1 / 60);
+    pads.update(1, -1, false, 60, 1 / 60, true);
+  }
+  expect(analogue.pedal).toBe(-1);
+  expect(pads.steer).toBe(analogue.steer);
+  expect(pads.pedal).toBeCloseTo(-0.25);
+});
