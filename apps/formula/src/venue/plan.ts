@@ -16,6 +16,8 @@ export interface Pits {
   /** Middle of the first garage, and metres from one to the next, along the road. */
   first: number;
   bay: number;
+  /** Another roof over the garages: a silver blade, `models/wing.ts`. */
+  roof?: "wing";
 }
 
 export type TribuneKind = "main" | "roofed" | "open";
@@ -41,6 +43,8 @@ export interface Bank {
   deep: number;
   /** People per square metre at the best places. */
   crowd: number;
+  /** Metres of an earth wall heaped up for them, where the land is flat. */
+  high?: number;
 }
 /** Anything that stands alone. */
 export interface Thing {

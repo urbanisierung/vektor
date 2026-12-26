@@ -13,6 +13,8 @@ const ROADS = [
   "service",
   "track",
   "cycleway",
+  // Old runways.
+  "concrete",
 ];
 const STEP = 4;
 /** Over the ground, or its triangles come through. */
@@ -123,7 +125,7 @@ export function createRoads(
   heightAt: HeightAt,
   free: (x: number, z: number, reach: number) => boolean,
 ): void {
-  const [paved, loose, lines] = [new Bands(), new Bands(), new Bands()];
+  const [paved, loose, lines, slabs] = [new Bands(), new Bands(), new Bands(), new Bands()];
   for (const [kind, width, ...line] of roads) {
     const half = width! / 20;
     const name = ROADS[kind!]!;
@@ -139,7 +141,7 @@ export function createRoads(
     }
     for (const piece of pieces) {
       if (piece.length < 3) continue;
-      const bands = name === "track" ? loose : paved;
+      const bands = name === "track" ? loose : name === "concrete" ? slabs : paved;
       bands.add(piece, -half, half, half > 4 ? 5 : 3, heightAt, LIFT);
       if (half > 3 && half < 6) {
         const inset = half - 0.35;
@@ -158,6 +160,7 @@ export function createRoads(
       porosity: 0.6,
     });
   paved.build(engine, tiled("asphalt", 1.7));
+  slabs.build(engine, tiled("concrete", 0.85));
   loose.build(engine, tiled("gravel", 0.62), 700);
   lines.build(engine, engine.addMaterial({ baseColor: [0.6, 0.6, 0.58], roughness: 0.6 }), 500);
 }

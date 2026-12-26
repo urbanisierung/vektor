@@ -4,10 +4,12 @@ import { CIRCUIT } from "./circuit";
 import { PADDOCK } from "./paddock";
 import { PITS } from "./pits";
 import { TRIBUNES } from "./tribunes";
+import { WING } from "./wing";
 
 export const MODELS: Readonly<Record<string, Model>> = {
   ...PITS,
   ...TRIBUNES,
   ...CIRCUIT,
   ...PADDOCK,
+  ...WING,
 };

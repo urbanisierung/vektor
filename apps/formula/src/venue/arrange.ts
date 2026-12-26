@@ -39,6 +39,9 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   // Garages: their origin is the middle of the doors.
   for (let i = 0; i < 10; i++)
     put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+  if (pits.roof === "wing")
+    for (let i = 0; i < 10; i++)
+      put("pits-wing", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   const last = pits.first + 9.5 * pits.bay;
   put("control-tower", spotAt(road, last, out * pits.doors));
   put("pits-end", spotAt(road, pits.first - 0.5 * pits.bay, out * pits.doors));

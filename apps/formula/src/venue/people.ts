@@ -169,11 +169,30 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
 /** sRGB: shirts and second colours of the two camps, then four unused ones. */
 const COLOURS = [0.96, 0.42, 0.05, 0.93, 0.9, 0.85, 0.08, 0.3, 0.72, 0.95, 0.76, 0.12];
 
+/** Places that a phone keeps, 80 bytes of its graphics memory each. As many as Styria has. */
+const LEAN_PLACES = 58_500;
+/** Leaves out spectators, evenly, until at most `most` are left; those at work stay. */
+export function thinned(seats: Uint32Array<ArrayBuffer>, most: number): Uint32Array<ArrayBuffer> {
+  const works = (i: number): boolean => ((seats[i * 4 + 3]! >>> 16) & FanSeat.staff) !== 0;
+  const all = Array.from({ length: seats.length / 4 }, (_, i) => i);
+  if (all.length <= most) return seats;
+  const staff = all.filter(works).length;
+  const share = (most - staff) / (all.length - staff);
+  const roll = dice(11);
+  const kept = all.filter((i) => works(i) || roll() < share);
+  const out = new Uint32Array(kept.length * 4);
+  kept.forEach((i, n) => out.set(seats.subarray(i * 4, i * 4 + 4), n * 4));
+  return out;
+}
+
 export function createPeople({ engine, sim, view }: Stage, { seats }: People): Part {
-  const fans: Fans = engine.addFans({ seats, bodies: sewBodies(), poses: packPoses() });
+  const lean = isLean(engine.context.quality.tier);
+  const kept = lean ? thinned(seats, LEAN_PLACES) : seats;
+  const fans: Fans = engine.addFans({ seats: kept, bodies: sewBodies(), poses: packPoses() });
   const { state } = fans;
   state.set(COLOURS, FanState.colours);
-  state[FanState.taken] = isLean(engine.context.quality.tier) ? 0.62 : 0.95;
+  // On a phone as many are seen as without `thinned`.
+  state[FanState.taken] = lean ? Math.min(1, (0.62 * seats.length) / kept.length) : 0.95;
   state[FanState.cold] = 0.08;
   let crest = 0;
   /** Seconds since the leader took the flag, or -1. */
