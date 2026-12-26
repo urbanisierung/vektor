@@ -1,7 +1,7 @@
 /** What was healthy when a problem began, and is not any more when it is solved. */
 import type { Cluster, Manifest, Ref } from "@vektor/cluster";
-import type { Problem } from "@vektor/incidents";
-import { refOf } from "../cluster/view";
+import type { Problem } from "./format";
+import { refOf } from "./refs";
 
 /** Runs, or is there. A workload that somebody wants to have no pods is not healthy. */
 const health: Readonly<Record<string, (m: Manifest) => boolean>> = {

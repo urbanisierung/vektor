@@ -2,6 +2,7 @@
 import { expect, test } from "vite-plus/test";
 import type { Pack, Problem } from "../format";
 import { play } from "../testing";
+import { playTwice } from "./repeating";
 
 /** `ONLY=friday-deploy` plays one incident. */
 const only = process.env["ONLY"];
@@ -15,6 +16,11 @@ export function playPack({ author, incidents }: Pack): void {
     test(`${incident.number} ${incident.id} can be played to the end`, async () => {
       expect((await play({ ...incident, problems })).findings).toEqual([]);
     }, 600_000);
+    test(
+      `${incident.id} played twice is twice the same`,
+      () => playTwice({ ...incident, problems }),
+      600_000,
+    );
     for (const p of incident.problems.filter(waits)) test.todo(`${p.id} waits for: ${p.waitsFor}`);
   }
 }

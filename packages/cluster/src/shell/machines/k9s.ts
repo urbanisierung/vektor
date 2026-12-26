@@ -2,7 +2,7 @@
 import type { Manifest } from "../../api";
 import { podStatus } from "../../tables/workloads";
 import { age } from "../../util/time";
-import { pause } from "../programs/sleep";
+import { pause } from "../pause";
 import type { Builtin, Context } from "../types";
 
 const RED = "\x1b[31m";
@@ -112,6 +112,6 @@ export const k9s: Builtin = async (args, context) => {
   for (;;) {
     context.write(1, `${signal ? "\x1b[2J\x1b[H" : ""}${screen(context, namespace)}`);
     if (!signal) return 0;
-    if (!(await pause(2, signal))) return 130;
+    if (!(await pause(2, context))) return 130;
   }
 };

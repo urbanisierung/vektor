@@ -88,6 +88,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
         stdin: null,
         signal: io?.signal,
         edit: io?.edit,
+        timers: io?.timers,
       };
       const session = shell.sessions.at(-1);
       if (session) {

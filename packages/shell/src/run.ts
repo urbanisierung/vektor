@@ -22,6 +22,7 @@ import {
   TICK_HZ,
 } from "./sim";
 import type { Overlay } from "./stats";
+import { createTrouble } from "./trouble";
 
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
@@ -231,6 +232,11 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
+  const trouble = createTrouble();
+  addEventListener("error", (e) => {
+    // Browsers report this one for layouts that are fine.
+    if (!e.message.startsWith("ResizeObserver")) trouble.add(e.message);
+  });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
@@ -238,6 +244,7 @@ async function start(setup: GameSetup): Promise<void> {
       canvas,
       quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
+      onError: trouble.add,
       ...(setup.picturePages && { picturePages: setup.picturePages }),
     }),
     simOf(setup),

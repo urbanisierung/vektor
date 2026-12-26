@@ -6,7 +6,7 @@ import { record, repeat } from "./recorded";
 import type { Check, Grant, Incident, Problem, Step, TalkOption, TerminalId } from "./format";
 import type { Finding } from "./validate";
 
-export { applyChanges, evaluate } from "./evaluate";
+export { applyChanges, evaluate, runLine } from "./evaluate";
 export { validatePacks, type Finding } from "./validate";
 
 /** A fresh cluster on a good day, and its terminals. */
@@ -118,7 +118,7 @@ export async function step(stage: Stage, problem: Problem, what: Step): Promise<
       return next === text ? null : next;
     });
   const at = typeof what !== "string" && "at" in what ? what.at : "laptop";
-  const { code, err } = await runLine(cluster, terminal(stage, at), line, edit);
+  const { code, err } = await runLine(cluster, terminal(stage, at), line, { edit });
   if (code !== 0 && !onlyLooks(line))
     found.push(`\`${line}\` exited ${code}: ${err.trim().slice(0, 200)}. Make the step work.`);
   if (replace && !edited) found.push(`\`${line}\` opened no editor; use a command that does.`);

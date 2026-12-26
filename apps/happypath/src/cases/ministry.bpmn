@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:happy="https://vektor-deck9.pages.dev/happypath" id="case" targetNamespace="https://vektor-deck9.pages.dev/happypath">
+  <bpmn:process id="ministry" name="The Ministry of Loose Ends" isExecutable="false"
+    happy:since="always"
+    happy:ink="0"
+    happy:par="0">
+    <bpmn:documentation>A process without an end event. Somebody drew it that way.</bpmn:documentation>
+    <bpmn:startEvent id="night" name="Night shift">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="letter" name="The love letter">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="dog" name="The lost dog">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="pension" name="Grandma's pension">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="tape" name="The tape">
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:subProcess id="house" name="The house with two names">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:exclusiveGateway id="nobody" name="And then?">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="f1" sourceRef="night" targetRef="letter"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="letter" targetRef="dog"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="dog" targetRef="pension"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="pension" targetRef="tape"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="tape" targetRef="house"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="house" targetRef="nobody"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="ministry">
+      <bpmndi:BPMNShape id="letter_di" bpmnElement="letter" isExpanded="false"><dc:Bounds x="205" y="18" width="150" height="84"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dog_di" bpmnElement="dog" isExpanded="false"><dc:Bounds x="345" y="158" width="150" height="84"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pension_di" bpmnElement="pension" isExpanded="false"><dc:Bounds x="85" y="258" width="150" height="84"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tape_di" bpmnElement="tape" isExpanded="false"><dc:Bounds x="325" y="368" width="150" height="84"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="house_di" bpmnElement="house" isExpanded="false"><dc:Bounds x="85" y="478" width="150" height="84"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="night_di" bpmnElement="night"><dc:Bounds x="72" y="42" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="50" y="92" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="nobody_di" bpmnElement="nobody" isMarkerVisible="true"><dc:Bounds x="375" y="595" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="425" y="580" width="70" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="108" y="60"/><di:waypoint x="205" y="60"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="355" y="60"/><di:waypoint x="420" y="60"/><di:waypoint x="420" y="158"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="345" y="200"/><di:waypoint x="160" y="200"/><di:waypoint x="160" y="258"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="235" y="300"/><di:waypoint x="400" y="300"/><di:waypoint x="400" y="368"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="325" y="410"/><di:waypoint x="160" y="410"/><di:waypoint x="160" y="478"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="235" y="520"/><di:waypoint x="400" y="520"/><di:waypoint x="400" y="595"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

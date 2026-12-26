@@ -50,8 +50,12 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
   Incidents 1 and 2 by fingers only on the emulated phone: `PICTURES=0 pnpm --filter @vektor/crashloop phone out/ first-day portrait` or `friday-deploy`
   (over ten minutes each; `FROM=5` begins at problem 5).
+  Outside the game a command goes by the cluster's clock (`packages/incidents/src/simulated.ts`): computing takes no time, so every run ends the same,
+  and each incident is played twice to prove it. Whatever a program waits for that only the computer needs (loading, unpacking) goes through `computing`
+  in `packages/cluster/src/shell/pause.ts`, or a slow computer lets seconds pass.
 - Games on phones (tier `phone`, touch kit, emulated phone): `docs/plan/phones/README.md`. A still as a phone: `node ../../packages/shell/phone.mjs out.png "shot=..."` from the app.
   `DRY=1 DPR=2 TOP=20` before it measures GPU memory by label without drawing, in seconds. Rules for games on phones: end of `docs/plan/phones/engine.md`.
+  Chromium proves nothing about iPhones: `.github/workflows/safari.yml` runs all games in WebKit on a Mac (`packages/shell/safari.mjs`) and fails on a refused shader or a black picture.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
@@ -65,6 +69,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
   `scripts/assets/works.txt`, only with a CC0 record.
+- Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.
