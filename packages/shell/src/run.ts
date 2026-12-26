@@ -44,6 +44,8 @@ export interface Session {
   paused: boolean;
   /** Offline, the world stands still, but the controls are asked: replays and scenes. Default false. */
   hold?: boolean;
+  /** How fast the picture's own things go, smoke for example: below 1 in slow motion. Default 1. */
+  pace?: number;
   /** Stay connected to the server. Set it when the player picks online play. */
   online: boolean;
   /** The local player's name. */
@@ -317,7 +319,7 @@ async function start(setup: GameSetup): Promise<void> {
     advance(dt, ticks, owed / TICK);
     online?.pump();
     tour?.fly();
-    engine.render(dt);
+    engine.render(dt * (session.pace ?? 1));
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);

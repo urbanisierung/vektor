@@ -3,6 +3,7 @@ import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/
 import type { Session } from "@vektor/shell";
 import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
 import type { Theme } from "../sound";
+import type { Show } from "../part";
 import { clock } from "./clock";
 import { LESSON } from "./learn";
 import { prefs, savePrefs } from "../feel/prefs";
@@ -23,6 +24,8 @@ export interface FlowDeps {
   changed(settings: Settings): void;
   /** `pitOf` the player's car now. */
   pit?(): number;
+  /** Television: a race behind the main menu, the flight along the grid, replays. */
+  show?: Pick<Show, "watch" | "flight" | "replay" | "taped"> | null;
   /** What plays under the screen that is on, "off" on the road. */
   music?(theme: Theme): void;
 }
@@ -33,6 +36,8 @@ export interface Flow {
   readonly settings: Settings;
   nav(n: Nav): void;
   pause(): void;
+  /** The main menu, from the race that nobody drives. */
+  home(): void;
   finished(order: Finisher[], own: number, lapBest: number): void;
   /** A clean lap of the player. */
   lap(time: number): void;
@@ -100,7 +105,7 @@ export function createFinish(settle: () => void, read: () => void): (phase: numb
 }
 
 export function createFlow(deps: FlowDeps): Flow {
-  const { desk, session, store, changed } = deps;
+  const { desk, session, store, changed, show } = deps;
   const settings = store.settings;
   const view = deps.view ?? createMenu(deps.root!, () => settings.text);
 
@@ -150,6 +155,7 @@ export function createFlow(deps: FlowDeps): Flow {
     screen = next;
     focus = 0;
     view.lesson(null);
+    if (next === main) show?.watch(true);
     draw();
   };
   const step = (): void => {
@@ -168,6 +174,7 @@ export function createFlow(deps: FlowDeps): Flow {
     step();
   };
   const start = (next: typeof run): void => {
+    show?.watch(false);
     run = next;
     flagged = false;
     desk.sky(run.weather);
@@ -233,9 +240,31 @@ export function createFlow(deps: FlowDeps): Flow {
         lesson = 0;
         alone();
       }),
+      ...(show
+        ? [
+            button("Watch a race", () => {
+              show.watch(true);
+              screen = null;
+              view.hide();
+              deps.music?.("off");
+            }),
+          ]
+        : []),
       button("Credits", () => open(credits)),
     ],
   });
+
+  /** From the pause menu and the result, which come back afterwards. */
+  const again = (label: string, kind: "replay" | "photo"): Item[] =>
+    show?.taped
+      ? [
+          button(label, () => {
+            view.hide();
+            deps.music?.("off");
+            show.replay(kind, draw);
+          }),
+        ]
+      : [];
 
   const skill = (at: number, to: (v: number) => void): Item =>
     pick("Opponents", SKILLS[at]!, (n) => to(clamp(at + n, 0, SKILLS.length - 1)));
@@ -555,6 +584,8 @@ export function createFlow(deps: FlowDeps): Flow {
     items: [
       button("Resume", drive, true),
       ...stops(),
+      ...again("Replay", "replay"),
+      ...again("Photo mode", "photo"),
       button(run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place", () =>
         start(run),
       ),
@@ -589,6 +620,7 @@ export function createFlow(deps: FlowDeps): Flow {
             const { place } = run;
             start({ ...run, qualify: false, place: QUALIFIED });
             run.place = place;
+            show?.flight();
           },
           true,
         ),
@@ -628,7 +660,7 @@ export function createFlow(deps: FlowDeps): Flow {
         }),
       },
       back: leave,
-      items: [button("Continue", leave, true)],
+      items: [button("Continue", leave, true), ...again("Replay", "replay")],
     };
   };
 
@@ -675,6 +707,7 @@ export function createFlow(deps: FlowDeps): Flow {
       session.paused = true;
       open(paused);
     },
+    home: () => open(main),
     finished(order, own, lapBest) {
       if (flagged || run.mode === "trial") return;
       flagged = true;

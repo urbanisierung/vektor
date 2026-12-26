@@ -1,6 +1,6 @@
 /** Who is there: in the stands, on the hills, at the posts and in the pits. Bodies and poses are the football game's. */
 import { type Fans, FanSeat, FanState, isLean } from "@vektor/engine";
-import { Car, CAR_STRIDE, type Road, Word } from "@vektor/formula-wasm";
+import { Car, CAR_STRIDE, Course, type Road, Word } from "@vektor/formula-wasm";
 import { packPoses, poseIndex, sewBodies } from "@vektor/people/fans";
 import type { Ground, Part, Stage } from "../part";
 import { groupsIn, heightAt } from "./ground";
@@ -176,6 +176,8 @@ export function createPeople({ engine, sim, view }: Stage, { seats }: People): P
   state[FanState.taken] = isLean(engine.context.quality.tier) ? 0.62 : 0.95;
   state[FanState.cold] = 0.08;
   let crest = 0;
+  /** Seconds since the leader took the flag, or -1. */
+  let flagged = -1;
   return {
     update(dt) {
       const { floats, words } = sim;
@@ -188,11 +190,18 @@ export function createPeople({ engine, sim, view }: Stage, { seats }: People): P
       state[FanState.wave] = crest;
       state[FanState.wave + 1] = floats[first + Car.speed]! > 20 ? 0.6 : 0;
       state[FanState.wet] = engine.environment.rain > 0.05 ? 1 : 0;
+      // The flag is out: they stand and wave at everybody who comes by, for as long as the lap back takes.
+      flagged = words[Word.course]! & Course.chequered ? Math.max(0, flagged) + dt : -1;
+      state[FanState.stir] = flagged >= 0 ? 1 : 0;
+      state[FanState.stir + 1] = 2;
+      state[FanState.stir + 2] = Math.max(0, flagged) % 30;
+      state[FanState.stir + 3] = 0.9;
+      if (flagged <= 0) state.copyWithin(FanState.stir + 4, FanState.ball, FanState.ball + 2);
       const tense = words[Word.phase] === 0 ? 0.8 : 0.35;
       for (let c = 0; c < 2; c++) {
         const at = FanState.tension + c;
         state[at] = state[at]! + (tense - state[at]!) * Math.min(1, dt);
-        state[FanState.joy + c] = 0.4;
+        state[FanState.joy + c] = flagged >= 0 ? 0.9 : 0.4;
       }
     },
   };

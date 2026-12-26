@@ -43,6 +43,7 @@ export function createFeel(stage: Stage): Feel {
     shake: 1,
   };
   const nextCamera = (): void => {
+    if (view.air !== "own") return;
     view.camera = CAMERAS[(CAMERAS.indexOf(view.camera as Ours) + 1) % CAMERAS.length]!;
   };
   const inputs = createControls(stage, nextCamera);
@@ -68,9 +69,11 @@ export function createFeel(stage: Stage): Feel {
         car.vel[k] = floats[o + Car.vel + k]!;
       }
       for (let k = 0; k < 4; k++) car.rot[k] = floats[o + Car.rot + k]!;
-      car.steer = floats[OWN_AT + Own.steer]!;
-      car.rough = Math.max(0.6 * felt.kerb, 0.5 * felt.floor, felt.rough);
-      car.hit = felt.hit;
+      // Of the others, and on the tape, only the wheels are known.
+      const live = view.air === "own";
+      car.steer = live ? floats[OWN_AT + Own.steer]! : floats[o + Car.steer]!;
+      car.rough = live ? Math.max(0.6 * felt.kerb, 0.5 * felt.floor, felt.rough) : 0;
+      car.hit = live ? felt.hit : 0;
       car.shake = prefs.shake;
       const s = floats[o + Car.s]!;
       const speed = floats[o + Car.speed]!;

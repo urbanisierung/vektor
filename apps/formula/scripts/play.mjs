@@ -109,8 +109,25 @@ async function sit(context, query = "") {
       }
     throw new Error(`No row "${label}" on ${await screen()}`);
   };
+  /** Past the flight along the grid, or the finish and the podium: show.mjs watches them. */
+  const skip = async () => {
+    for (let i = 0; i < 40; i++) {
+      const hint = await page.evaluate(() => {
+        const says = document.querySelector("#hud > .show-hint");
+        return !!says && !says.hidden && document.querySelector(".ps-menu").hidden;
+      });
+      if (hint) {
+        if (thumbs) await page.touchscreen.tap(300, 150);
+        else await page.keyboard.press("Enter");
+        return frames(5);
+      }
+      if (i > 0 && !(await page.evaluate(() => window.flagged))) return;
+      await frames(6);
+    }
+  };
   const g = {
     page,
+    skip,
     /** Of a choice on the menu, by its name. */
     value: (label) =>
       page.evaluate(
@@ -169,6 +186,9 @@ async function sit(context, query = "") {
       );
       await unseen.evaluate((style) => style.remove());
       await frames(5);
+      await page.evaluate((over) => (window.flagged = over), report.flagged);
+      await skip();
+      await page.evaluate(() => (window.flagged = false));
       const laps = report.laps.map((lap) => lap.time.toFixed(1)).join(" ");
       const wrong = report.wrongs.slice(0, 6).join("; ");
       console.log(
@@ -199,6 +219,7 @@ async function sit(context, query = "") {
       await page.evaluate(() => (window.drawing = false));
     },
   };
+  await skip();
   return g;
 }
 
@@ -296,6 +317,7 @@ const PARTS = {
     check(row.cells[3] !== "No time", `qualifying: P${mine}, ${row.cells[3]}`);
     await g.picture("weekend-grid");
     await g.ok("Start race");
+    await g.skip();
     await g.frames(8);
     const from = await g.text("[data-place]");
     check(from === `P${mine}`, `race: starts from the place earned, ${from}`);
@@ -332,6 +354,7 @@ const PARTS = {
     await g.drive("quick");
     await g.on("grid", "championship: the grid");
     await g.ok("Start race");
+    await g.skip();
     const race = await g.drive("quick");
     check(race.flagged, "championship: race to the flag");
     await g.on("result", "championship: result");

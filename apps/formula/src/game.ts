@@ -7,6 +7,8 @@ import { createLand } from "./land";
 import type { Part, Stage } from "./part";
 import { createPlay } from "./play";
 import { createRoad } from "./road";
+import { createShow } from "./show";
+import { createCrew } from "./show/crew";
 import { createSky } from "./sky";
 import { createSound } from "./sound";
 import { loadSurfaces } from "./surfaces";
@@ -64,18 +66,24 @@ export async function create(
       back: false,
       delta: 0,
       ghost: null,
+      air: "own",
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
       line: params.has("line"),
     },
     ground: null,
+    growth: null,
+    show: null,
     mood: { name: "evening", lamps: 0 },
   };
   await loadSurfaces(engine, Number(params.get("texels")));
+  const show = (all.show = createShow(all));
   const feel = createFeel(all);
+  const play = createPlay(all);
+  const sound = createSound(all);
   const bench = test?.createBench(engine, all);
-  // Play says which car, feel puts the camera there; others ask where it stands.
+  // Play says which car, or show/ does; feel puts the camera there; others ask where it stands.
   const parts: Part[] = [
-    createPlay(all),
+    show,
     feel,
     ...(bench ? [bench.part] : []),
     createSky(all),
@@ -83,16 +91,20 @@ export async function create(
     await createLand(all),
     await createVenue(all),
     createCars(all),
-    // Last: it hears from where the camera stands.
-    createSound(all),
+    createCrew(all, engine.context.quality.tier === "phone"),
   ];
+  show.prepare();
   if (bench) {
     // The test begins when everything that its first picture shows is there.
     bench.part.update(0, 0, 0);
     await Promise.all(parts.map((part) => part.settle?.()));
     bench.begin();
   }
-  if (!still) session.paused = false;
+  if (!still) {
+    session.paused = false;
+    if (params.has("watch")) show.watch(true);
+    else if (!params.has("bench") && !params.has("auto") && !params.has("trial")) show.flight();
+  }
   return {
     controls: feel.controls,
     bench: bench?.overlay,
@@ -100,7 +112,13 @@ export async function create(
       await Promise.all(parts.map((part) => part.settle?.()));
     },
     update({ dt, time, cues }) {
-      for (const part of parts) part.update(dt, time, cues);
+      // A replay may be slow, or stand still; hands, menus and sound go on.
+      const step = show.direct(dt, cues);
+      session.pace = dt > 0 ? step / dt : 1;
+      play.update(dt, time, cues);
+      for (const part of parts) part.update(step, show.clock, cues);
+      // Last: it hears from where the camera stands.
+      sound.update(dt, time, cues);
     },
   };
 }

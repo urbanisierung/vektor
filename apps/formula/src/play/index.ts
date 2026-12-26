@@ -1,6 +1,16 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { createDevices } from "@vektor/engine";
-import { Car, CAR_STRIDE, Own, OWN_AT, Phase, Pit, pitOf, Word } from "@vektor/formula-wasm";
+import {
+  Car,
+  CAR_STRIDE,
+  Own,
+  OWN_AT,
+  Phase,
+  Pit,
+  pitOf,
+  Session,
+  Word,
+} from "@vektor/formula-wasm";
 import { createTape } from "@vektor/formula-wasm/tape";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
@@ -14,7 +24,7 @@ import type { Finisher, Settings } from "./types";
 const BOX_BUTTON = 12;
 
 export function createPlay(stage: Stage): Part {
-  const { sim, desk, view, session, still } = stage;
+  const { sim, desk, view, session, still, show } = stage;
   const root = document.getElementById("hud")!;
   const hud = createHud(stage, root);
   const store = createStore();
@@ -24,6 +34,8 @@ export function createPlay(stage: Stage): Part {
   let ghost: ReturnType<typeof createGhost> | null = null;
   let devices: ReturnType<typeof createDevices> | null = null;
   let boxHeld = false;
+  /** No menu was open in the last frame. */
+  let bare = false;
   let canBox = false;
   const standing = createStuck();
   let stuck = false;
@@ -37,6 +49,7 @@ export function createPlay(stage: Stage): Part {
       root,
       music,
       pit: () => pitOf(sim.words[Word.status + sim.words[Word.own]!]!),
+      show,
       changed(next) {
         setVolumes({ master: next.volume });
         settings = next;
@@ -48,15 +61,19 @@ export function createPlay(stage: Stage): Part {
       },
     });
     const menus = flow;
+    /** The race that nobody drives has the main menu for a pause. */
+    const home = (): boolean => !menus.open && show!.watching && (menus.home(), true);
     input = createInput({
-      onNav: (n) => menus.nav(n),
-      onPause: () => menus.pause(),
-      onRecover: () => desk.recover(),
-      onBox: () => menus.box(),
-      menuOpen: () => menus.open,
+      onNav: (n) => show!.busy || home() || menus.nav(n),
+      onPause: () => show!.busy || home() || menus.pause(),
+      onRecover: () => show!.busy || desk.recover(),
+      onBox: () => show!.busy || home() || menus.box(),
+      menuOpen: () => menus.open && !show!.busy,
     });
+    // Not the click that has just closed the menu.
+    addEventListener("click", () => bare && home());
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) menus.pause();
+      if (document.hidden && !show!.watching && !show!.busy) menus.pause();
     });
     devices = createDevices();
     ghost = createGhost(createTape(sim, stage.road.length), store, stage.track);
@@ -76,7 +93,15 @@ export function createPlay(stage: Stage): Part {
         penalty: floats[o + Car.penalty]!,
       });
     }
-    flow!.finished(order, words[Word.own]!, floats[OWN_AT + Own.best]!);
+    const own = words[Word.own]!;
+    const lap = floats[OWN_AT + Own.best]!;
+    const result = (): void => flow!.finished(order, own, lap);
+    if (words[Word.session] === Session.race)
+      show!.finale(
+        order.map((f) => f.car),
+        result,
+      );
+    else result();
   };
 
   const finish = createFinish(() => desk.settle(), flag);
@@ -88,21 +113,25 @@ export function createPlay(stage: Stage): Part {
       view.car = words[Word.own]!;
       if (flow) {
         flow.update(dt);
+        const driven = !show!.busy && !show!.watching;
         // Only a clean lap moves the best one.
         const lap = floats[OWN_AT + Own.best]!;
-        if (lap !== best) {
+        if (driven && lap !== best) {
           best = lap;
           if (lap > 0) flow.lap(lap);
         }
-        finish(words[Word.phase]!);
-        ghost?.(view, words[Word.phase] === Phase.trial, floats[OWN_AT + Own.lap]!);
+        if (driven) finish(words[Word.phase]!);
+        if (driven) ghost?.(view, words[Word.phase] === Phase.trial, floats[OWN_AT + Own.lap]!);
         const held = devices?.gamepad()?.buttons[BOX_BUTTON]?.pressed ?? false;
-        if (held && !boxHeld) flow.box();
+        if (held && !boxHeld && driven) flow.box();
         boxHeld = held;
-        hud.show(!flow.open);
+        // Scenes and replays have the picture for themselves.
+        bare = !flow.open;
+        hud.show(bare && (view.air === "own" || view.air === "watch"));
         const phase = words[Word.phase]!;
         const me = words[Word.own]!;
         const racing =
+          driven &&
           !session.paused &&
           (phase === Phase.race || phase === Phase.trial || phase === Phase.qualify) &&
           pitOf(words[Word.status + me]!) < Pit.in &&
