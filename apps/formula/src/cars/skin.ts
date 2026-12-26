@@ -3,7 +3,8 @@
  * function of the height, so a place seen from the side (z, y) is one place on the skin and in the livery's picture.
  * Axes of the car: x right, y up, z back, metres from the centre of mass; `h` is a height over the ground.
  */
-import type { P2, V3 } from "@vektor/shell";
+import type { V3 } from "@vektor/shell";
+import type { P2 } from "@vektor/shell/shape";
 import { ISLAND } from "./atlas";
 
 /** The ground below the centre of mass at rest. */
@@ -102,8 +103,7 @@ const opening = curves([
 export const openingAt = (z: number): number =>
   z <= OPENING[0] || z >= OPENING[1] ? 0 : opening(z)[0]!;
 
-const bulge = (t: number, e: number): number =>
-  t >= 1 ? 0 : (1 - Math.max(0, t) ** e) ** (1 / e);
+const bulge = (t: number, e: number): number => (t >= 1 ? 0 : (1 - Math.max(0, t) ** e) ** (1 / e));
 const melt = (a: number, b: number, k: number): number => {
   const h = Math.min(1, Math.max(0, 0.5 + (0.5 * (a - b)) / k));
   return b + (a - b) * h + k * h * (1 - h);
@@ -143,7 +143,14 @@ export interface Section {
 
 /** One half of the skin at `z`. `after`: with the sidepods or the airbox that begin right there. */
 export function section(z: number, after = true): Section {
-  const [w, top, mid, low, eTop, eLow] = core(z) as [number, number, number, number, number, number];
+  const [w, top, mid, low, eTop, eLow] = core(z) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   const hoop = z > HOOP || (z === HOOP && after);
   const side = z > POD || (z === POD && after);
   const s = hoop ? (spine(z) as [number, number, number, number]) : null;
@@ -151,13 +158,22 @@ export function section(z: number, after = true): Section {
   const widthAt = (h: number): number => {
     let x = 0;
     if (h <= top && h >= low)
-      x = w * (h > mid ? bulge((h - mid) / (top - mid), eTop) : bulge((mid - h) / (mid - low), eLow));
+      x =
+        w * (h > mid ? bulge((h - mid) / (top - mid), eTop) : bulge((mid - h) / (mid - low), eLow));
     if (s && h <= s[1]) {
       const thin = h > s[2] ? s[0] * bulge((h - s[2]) / (s[1] - s[2]), s[3]) : s[0];
       x = melt(x, thin, h > s[2] ? 0.05 * Math.min(1, (s[1] - h) / 0.05) + 1e-6 : 0.05);
     }
     if (p) {
-      const [cx, a, high, wide, foot, e, r] = p as [number, number, number, number, number, number, number];
+      const [cx, a, high, wide, foot, e, r] = p as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
       if (h <= high) {
         const t = h > wide ? (h - wide) / (high - wide) : (wide - h) / (wide - foot);
         x = Math.max(x, cx + a * bulge(t, e));
@@ -173,7 +189,8 @@ export function section(z: number, after = true): Section {
   const lowest = side ? Math.max(low, 0.085) : low;
   const heights: number[] = [];
   const fine = (from: number, to: number, n: number): void => {
-    for (let i = 0; i <= n; i++) heights.push(from - (from - to) * (1 - Math.cos((i / n) * Math.PI)) * 0.5);
+    for (let i = 0; i <= n; i++)
+      heights.push(from - (from - to) * (1 - Math.cos((i / n) * Math.PI)) * 0.5);
   };
   fine(highest, lowest, 90);
   fine(top, Math.max(lowest, top - 0.08), 30);
@@ -208,7 +225,11 @@ const near = (z: number): Section => {
 const lookUp = (from: number[], to: number[], v: number, down: boolean): number => {
   for (let i = 1; i < from.length; i++) {
     const [a, b] = [from[i - 1]!, from[i]!];
-    if (down ? b <= v : b >= v) return to[i - 1]! + (to[i]! - to[i - 1]!) * (a === b ? 1 : Math.min(1, Math.max(0, (v - a) / (b - a))));
+    if (down ? b <= v : b >= v)
+      return (
+        to[i - 1]! +
+        (to[i]! - to[i - 1]!) * (a === b ? 1 : Math.min(1, Math.max(0, (v - a) / (b - a))))
+      );
   }
   return to.at(-1)!;
 };
@@ -226,8 +247,14 @@ export const placeAt = (z: number, arc: number, side: number, lift = 0): V3 => {
   const x = lookUp(it.arc, it.x, arc, false);
   const y = lookUp(it.arc, it.y, arc, false);
   if (!lift) return [side * x, y, z];
-  const [ax, ay] = [lookUp(it.arc, it.x, arc - 0.01, false), lookUp(it.arc, it.y, arc - 0.01, false)];
-  const [bx, by] = [lookUp(it.arc, it.x, arc + 0.01, false), lookUp(it.arc, it.y, arc + 0.01, false)];
+  const [ax, ay] = [
+    lookUp(it.arc, it.x, arc - 0.01, false),
+    lookUp(it.arc, it.y, arc - 0.01, false),
+  ];
+  const [bx, by] = [
+    lookUp(it.arc, it.x, arc + 0.01, false),
+    lookUp(it.arc, it.y, arc + 0.01, false),
+  ];
   const long = Math.hypot(bx - ax, by - ay) || 1;
   // Out of the skin: a quarter turn from the way down it.
   return [side * (x + ((ay - by) / long) * lift), y + ((bx - ax) / long) * lift, z];
@@ -242,7 +269,11 @@ export const skinUv = (z: number, arc: number, side: number): P2 => {
 export const ARC = 1.36;
 
 /** `n` + 1 points of a half section from `from` metres on: closer together where it bends. */
-export function points(s: Section, from: number, n: number): { x: number; y: number; arc: number }[] {
+export function points(
+  s: Section,
+  from: number,
+  n: number,
+): { x: number; y: number; arc: number }[] {
   const end = s.arc.at(-1)!;
   const weight = [0];
   let turn = 0;
@@ -256,7 +287,12 @@ export function points(s: Section, from: number, n: number): { x: number; y: num
   }
   const total = weight.at(-1)!;
   return Array.from({ length: n + 1 }, (_, k) => {
-    const arc = k === 0 ? from : k === n ? end : Math.max(from, lookUp(weight, s.arc, (k / n) * total, false));
+    const arc =
+      k === 0
+        ? from
+        : k === n
+          ? end
+          : Math.max(from, lookUp(weight, s.arc, (k / n) * total, false));
     return { x: lookUp(s.arc, s.x, arc, false), y: lookUp(s.arc, s.y, arc, false), arc };
   });
 }

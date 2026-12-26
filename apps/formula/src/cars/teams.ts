@@ -43,7 +43,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.16,
     numbers: [8, 41],
     sponsors: ["LUMENA", "OKTAL", "BRISK"],
-    helmets: [helmet(0, "#ff7a14", "#ffffff", "#35148c"), helmet(3, "#f5f1ff", "#35148c", "#18b7c9")],
+    helmets: [
+      helmet(0, "#ff7a14", "#ffffff", "#35148c"),
+      helmet(3, "#f5f1ff", "#35148c", "#18b7c9"),
+    ],
   },
   {
     name: "Halden",
@@ -52,7 +55,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.18,
     numbers: [12, 67],
     sponsors: ["NORDRYE", "ZEPHA", "TANGEN"],
-    helmets: [helmet(1, "#14264f", "#f2b01e", "#ffffff"), helmet(2, "#e9462f", "#ffffff", "#14264f")],
+    helmets: [
+      helmet(1, "#14264f", "#f2b01e", "#ffffff"),
+      helmet(2, "#e9462f", "#ffffff", "#14264f"),
+    ],
   },
   {
     name: "Tessera",
@@ -61,7 +67,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.2,
     numbers: [5, 28],
     sponsors: ["MARENA", "CIRCA", "FORNO"],
-    helmets: [helmet(4, "#f1e4c8", "#a8381f", "#1d1a18"), helmet(0, "#1e7f78", "#f1e4c8", "#a8381f")],
+    helmets: [
+      helmet(4, "#f1e4c8", "#a8381f", "#1d1a18"),
+      helmet(0, "#1e7f78", "#f1e4c8", "#a8381f"),
+    ],
   },
   {
     name: "Juniper",
@@ -70,7 +79,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.18,
     numbers: [19, 90],
     sponsors: ["FERNWAY", "HOLLIN", "MOSS"],
-    helmets: [helmet(2, "#0b342d", "#8adcbb", "#ffffff"), helmet(1, "#ffffff", "#f06a8a", "#0b342d")],
+    helmets: [
+      helmet(2, "#0b342d", "#8adcbb", "#ffffff"),
+      helmet(1, "#ffffff", "#f06a8a", "#0b342d"),
+    ],
   },
   {
     name: "Kestrel",
@@ -79,7 +91,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.17,
     numbers: [3, 52],
     sponsors: ["TANTIVY", "VOLTRA", "GRIP"],
-    helmets: [helmet(3, "#121212", "#f4c20a", "#ffffff"), helmet(4, "#2f6fe0", "#f4c20a", "#121212")],
+    helmets: [
+      helmet(3, "#121212", "#f4c20a", "#ffffff"),
+      helmet(4, "#2f6fe0", "#f4c20a", "#121212"),
+    ],
   },
   {
     name: "Aurora",
@@ -88,7 +103,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.16,
     numbers: [24, 77],
     sponsors: ["PARALLAX", "SOLENE", "KITE"],
-    helmets: [helmet(1, "#86c60a", "#ffffff", "#3a3f44"), helmet(0, "#3a3f44", "#86c60a", "#ffffff")],
+    helmets: [
+      helmet(1, "#86c60a", "#ffffff", "#3a3f44"),
+      helmet(0, "#3a3f44", "#86c60a", "#ffffff"),
+    ],
   },
   {
     name: "Nocturne",
@@ -97,7 +115,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.42,
     numbers: [13, 66],
     sponsors: ["OPALINE", "RIVET", "NACHT"],
-    helmets: [helmet(2, "#e3127a", "#111216", "#ffffff"), helmet(4, "#c9ccd2", "#111216", "#e3127a")],
+    helmets: [
+      helmet(2, "#e3127a", "#111216", "#ffffff"),
+      helmet(4, "#c9ccd2", "#111216", "#e3127a"),
+    ],
   },
   {
     name: "Cirrus",
@@ -106,7 +127,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.18,
     numbers: [31, 9],
     sponsors: ["MILLWARD", "ALTO", "PIKO"],
-    helmets: [helmet(0, "#fff3dd", "#55aeea", "#46261a"), helmet(3, "#46261a", "#ffb23e", "#55aeea")],
+    helmets: [
+      helmet(0, "#fff3dd", "#55aeea", "#46261a"),
+      helmet(3, "#46261a", "#ffb23e", "#55aeea"),
+    ],
   },
   {
     name: "Rosalind",
@@ -115,7 +139,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.2,
     numbers: [16, 84],
     sponsors: ["BELLAMY", "CORAL", "TWILL"],
-    helmets: [helmet(4, "#560d28", "#f2a5b4", "#ffffff"), helmet(2, "#ffe9c9", "#560d28", "#3f7fd0")],
+    helmets: [
+      helmet(4, "#560d28", "#f2a5b4", "#ffffff"),
+      helmet(2, "#ffe9c9", "#560d28", "#3f7fd0"),
+    ],
   },
   {
     name: "Ironside",
@@ -124,7 +151,10 @@ export const TEAMS: readonly Team[] = [
     rough: 0.36,
     numbers: [58, 21],
     sponsors: ["GRANITE", "HAMMOND", "ANVIL"],
-    helmets: [helmet(3, "#f23c14", "#ffffff", "#15171a"), helmet(1, "#15171a", "#7d858c", "#f23c14")],
+    helmets: [
+      helmet(3, "#f23c14", "#ffffff", "#15171a"),
+      helmet(1, "#15171a", "#7d858c", "#f23c14"),
+    ],
   },
 ];
 /** Two cars each: the first ten cars are the teams' first ones. */

@@ -1,21 +1,76 @@
 /** Twenty cars: bodies in ten liveries, wheels that turn, steer and spring, wings that open and break, drivers, lamps, dirt. */
-import { type Batch, isLean, type Material, type MaterialId, type MeshData, type Rgb } from "@vektor/engine";
-import { Car, CAR_STRIDE, CARS, Own, OWN_AT, surfaceOf, Surface, Word } from "@vektor/formula-wasm";
-import { Shape } from "@vektor/shell";
+import {
+  isLean,
+  type Material,
+  type MaterialId,
+  type MeshData,
+  type Rgb,
+  type Transforms,
+} from "@vektor/engine";
+import {
+  Car,
+  CAR_STRIDE,
+  CARS,
+  compoundOf,
+  has,
+  Own,
+  OWN_AT,
+  Status,
+  surfaceOf,
+  Surface,
+  Word,
+} from "@vektor/formula-wasm";
+import { Shape } from "@vektor/shell/shape";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
-import { body, cameraPod, type Level, mirrorGlass, numbers, type Stuffs } from "./body";
+import { body as shapeOf, cameraPod, type Level, mirrorGlass, numbers, type Stuffs } from "./body";
 import { type Cockpit, createCockpit } from "./cockpit";
-import { ELBOW, forearm, hand, helmet, HUB, LEAN, NECK, steeringWheel, torso, WRIST } from "./driver";
+import {
+  ELBOW,
+  forearm,
+  hand,
+  helmet,
+  HUB,
+  LEAN,
+  NECK,
+  steeringWheel,
+  torso,
+  WRIST,
+} from "./driver";
 import { FLAP, frontFlaps, frontHalf, OPEN, rearFlap, shards } from "./front";
 import { paintDirt, paintTeam } from "./livery";
-import { frame, type Frame, fromCar, hide, move, put, reach, stretch, turnX, turnY, turnZ } from "./matrix";
+import {
+  frame,
+  type Frame,
+  fromCar,
+  move,
+  put,
+  reach,
+  stretch,
+  turnX,
+  turnY,
+  turnZ,
+} from "./matrix";
 import { split } from "./mesh";
 import { LAMP } from "./places";
 import { GROUND } from "./skin";
 import { COMPOUNDS, SEATS, teamOf, TEAMS } from "./teams";
-import { arms, cover, disc, duct, HINGE, lettering, mark, mirrored, REACH, rim, tyre, WHEELS, WIDER } from "./wheel";
-import { compoundOf } from "./state";
+import {
+  arms,
+  cover,
+  disc,
+  duct,
+  HINGE,
+  lettering,
+  mark,
+  mirrored,
+  REACH,
+  rim,
+  slits,
+  tyre,
+  WHEELS,
+  WIDER,
+} from "./wheel";
 
 const linear = (hex: string): Rgb =>
   [1, 3, 5].map((i) => {
@@ -23,8 +78,8 @@ const linear = (hex: string): Rgb =>
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   }) as unknown as Rgb;
 
-/** Metres from the camera to which each level of detail is drawn. */
-const FAR = { full: [13, 55, 1600], lean: [6.8, 26, 700] } as const;
+/** Metres from the camera to which the first two levels of detail are drawn. */
+const FAR = { full: [13, 55], lean: [6.8, 18] } as const;
 /** rad/s from which marks and blades of a wheel run into one another. */
 const FAST = 32;
 /** How bright a brake disc glows, in four steps. */
@@ -38,6 +93,8 @@ const GLOW: readonly Rgb[] = [
 const BREAKS = [0.8, 0.4] as const;
 const SHARDS = 18;
 
+/** Of the pull that a driver feels, g: a car that is put elsewhere would give thousands. */
+const limit = (v: number): number => Math.max(-6, Math.min(6, v));
 const every = (n: number, from = 0): Uint32Array<ArrayBuffer> =>
   Uint32Array.from({ length: n }, (_, i) => from + i);
 
@@ -45,20 +102,14 @@ export function createCars(stage: Stage): Part {
   const { engine, sim, view, params, still } = stage;
   const { tier } = engine.context.quality;
   const lean = isLean(tier);
-  const phone = tier === "phone";
   const far = lean ? FAR.lean : FAR.full;
   const levels = [0, 1, 2] as const;
   const all = every(CARS);
   const four = every(CARS * 4);
 
-  const transforms = <T extends string>(sizes: Record<T, number>) =>
-    Object.fromEntries(
-      Object.entries<number>(sizes).map(([name, n]) => [
-        name,
-        { gpu: engine.createTransforms(n), data: new Float32Array(n * 16) },
-      ]),
-    ) as Record<T, { gpu: ReturnType<typeof engine.createTransforms>; data: Float32Array<ArrayBuffer> }>;
-  const at = transforms({
+  // Every level of detail has matrices of its own, and a car writes only those of its level: the engine's `near` and `far` leave out
+  // pictures, and this way a whole car changes at once.
+  const sizes = {
     body: CARS,
     /** Left halves, then right ones. */
     front: CARS * 2,
@@ -67,9 +118,17 @@ export function createCars(stage: Stage): Part {
     wheels: CARS * 4,
     /** Slow ones, then fast ones. */
     covers: CARS * 8,
-    /** By compound, slow and fast. */
-    marks: COMPOUNDS.length * CARS * 8,
-    glow: GLOW.length * CARS * 4,
+    /** One group to a compound, slow and fast. */
+    marks0: CARS * 8,
+    marks1: CARS * 8,
+    marks2: CARS * 8,
+    marks3: CARS * 8,
+    marks4: CARS * 8,
+    /** One to a brightness. */
+    glow0: CARS * 4,
+    glow1: CARS * 4,
+    glow2: CARS * 4,
+    glow3: CARS * 4,
     ducts: CARS * 4,
     arms: CARS * 4,
     heads: CARS,
@@ -77,52 +136,96 @@ export function createCars(stage: Stage): Part {
     forearms: CARS * 2,
     lamps: CARS,
     shards: SHARDS,
-  });
-  type Group = keyof typeof at;
+  };
+  type Group = keyof typeof sizes;
+  interface Places {
+    readonly gpu: Transforms;
+    readonly data: Float32Array<ArrayBuffer>;
+    /** Something is in it, and was in the frame before. */
+    used: boolean;
+    before: boolean;
+  }
+  const at = levels.map(
+    () =>
+      Object.fromEntries(
+        Object.entries(sizes).map(([name, n]): [string, Places] => [
+          name,
+          {
+            gpu: engine.createTransforms(n),
+            data: new Float32Array(n * 16),
+            used: false,
+            before: true,
+          },
+        ]),
+      ) as Record<Group, Places>,
+  );
+  const lists = at.flatMap((level) => Object.values(level));
+  const MARKS = ["marks0", "marks1", "marks2", "marks3", "marks4"] as const;
+  const GLOWS = ["glow0", "glow1", "glow2", "glow3"] as const;
 
   const material = (m: Material): MaterialId => engine.addMaterial(m);
-  const batch = (mesh: MeshData, of: MaterialId, group: Group, instances: Uint32Array<ArrayBuffer>, level: Level | null, castsShadow = true): Batch[] =>
-    split(mesh).map((data) =>
-      engine.addBatch({
-        mesh: engine.addMesh(data),
-        material: of,
-        transforms: at[group].gpu,
-        instances,
-        castsShadow,
-        ...(level === null ? { far: far[0] } : { near: level ? far[level - 1]! : 0, far: far[level]! }),
-      }),
-    );
   /** One mesh for many batches. */
-  const shared = (mesh: MeshData, group: Group, level: Level | null, uses: readonly (readonly [MaterialId, Uint32Array<ArrayBuffer>])[], castsShadow = true): void => {
+  const shared = (
+    mesh: MeshData,
+    group: Group,
+    level: Level,
+    uses: readonly (readonly [MaterialId, Uint32Array<ArrayBuffer>])[],
+    castsShadow = true,
+  ): void => {
     for (const data of split(mesh)) {
       const id = engine.addMesh(data);
       for (const [of, instances] of uses)
         engine.addBatch({
           mesh: id,
           material: of,
-          transforms: at[group].gpu,
+          transforms: at[level]![group].gpu,
           instances,
           castsShadow,
-          ...(level === null ? { far: far[0] } : { near: level ? far[level - 1]! : 0, far: far[level]! }),
         });
     }
   };
+  const batch = (
+    mesh: MeshData,
+    of: MaterialId,
+    group: Group,
+    instances: Uint32Array<ArrayBuffer>,
+    level: Level,
+    castsShadow = true,
+  ): void => shared(mesh, group, level, [[of, instances]], castsShadow);
 
-  const carbon = material({ baseColor: [1, 1, 1], roughness: 1, clearcoat: 0.7, layer: SURFACES["car-carbon"]!, tiling: 1 / 0.128 });
+  const carbon = material({
+    baseColor: [1, 1, 1],
+    roughness: 1,
+    clearcoat: 0.7,
+    layer: SURFACES["car-carbon"]!,
+    tiling: 1 / 0.128,
+  });
   const matte = material({ baseColor: [0.008, 0.008, 0.009], roughness: 0.8 });
   const metal = material({ baseColor: [0.32, 0.31, 0.3], roughness: 0.3, metallic: 1 });
   const wall = material({ baseColor: [0.014, 0.014, 0.015], roughness: 0.62 });
-  const tread = material({ baseColor: [1, 1, 1], roughness: 1, layer: SURFACES["car-tread"]!, tiling: 0 });
+  const tread = material({
+    baseColor: [1, 1, 1],
+    roughness: 1,
+    layer: SURFACES["car-tread"]!,
+    tiling: 0,
+  });
   const glossy = material({ baseColor: [0.004, 0.004, 0.006], roughness: 0.08, clearcoat: 1 });
   const mirror = material({ baseColor: [0.75, 0.78, 0.8], roughness: 0.04, metallic: 1 });
   const cloth = SURFACES["car-cloth"]!;
 
   // The pictures: twice as sharp for the player's own team.
   const own = teamOf(sim.words[Word.own]!);
-  const wide = (team: number): number => (team === own ? 2048 : 1024) / (phone ? 2 : 1);
+  // With their edges they fill the engine's pages of 2048 without a gap: 1.6 pages, 0.4 on phones and `low`.
+  const size = (team: number): [number, number] =>
+    lean ? (team === own ? [1016, 504] : [504, 248]) : team === own ? [2032, 1016] : [1016, 504];
   const clean = TEAMS.map((team, i) => {
-    const canvas = new OffscreenCanvas(wide(i), wide(i) / 2);
-    paintTeam(canvas.getContext("2d", { willReadFrequently: false })!, canvas.width, canvas.height, team);
+    const canvas = new OffscreenCanvas(...size(i));
+    paintTeam(
+      canvas.getContext("2d", { willReadFrequently: false })!,
+      canvas.width,
+      canvas.height,
+      team,
+    );
     return canvas;
   });
   const pictures = clean.map((canvas) => {
@@ -131,24 +234,46 @@ export function createCars(stage: Stage): Part {
     return picture;
   });
   const paints = TEAMS.map(({ colors, rough }, i) =>
-    material({ baseColor: linear(colors[0]), roughness: 0.2 + rough, clearcoat: rough > 0.3 ? 0.25 : 1, picture: pictures[i]! }),
+    material({
+      baseColor: linear(colors[0]),
+      roughness: 0.2 + rough,
+      clearcoat: rough > 0.3 ? 0.25 : 1,
+      picture: pictures[i]!,
+    }),
   );
   const pair = (team: number, seat = -1): Uint32Array<ArrayBuffer> =>
-    all.filter((car) => teamOf(car) === team && (seat < 0 || Math.floor(car / TEAMS.length) === seat));
+    all.filter(
+      (car) => teamOf(car) === team && (seat < 0 || Math.floor(car / TEAMS.length) === seat),
+    );
   const teams = (offsets: readonly number[] = [0]) =>
-    paints.map((m, team) => [m, Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o)))] as const);
+    paints.map(
+      (m, team) =>
+        [
+          m,
+          Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o))),
+        ] as const,
+    );
   const seats = (seat: number) => paints.map((m, team) => [m, pair(team, seat)] as const);
 
   const halves = (make: (side: number) => MeshData, group: Group, level: Level): void => {
     shared(make(-1), group, level, teams([0]));
     shared(make(1), group, level, teams([CARS]));
   };
-  const plain = (s: Stuffs, group: Group, instances: Uint32Array<ArrayBuffer>, level: Level): void => {
-    for (const [shape, of] of [[s.carbon, carbon], [s.matte, matte], [s.metal, metal]] as const)
+  const plain = (
+    s: Stuffs,
+    group: Group,
+    instances: Uint32Array<ArrayBuffer>,
+    level: Level,
+  ): void => {
+    for (const [shape, of] of [
+      [s.carbon, carbon],
+      [s.matte, matte],
+      [s.metal, metal],
+    ] as const)
       if (shape.triangles) batch(shape.build(), of, group, instances, level);
   };
   for (const level of levels) {
-    const s = body(level);
+    const s = shapeOf(level);
     shared(s.paint.build(), "body", level, teams());
     plain(s, "body", all, level);
     for (const side of [-1, 1]) {
@@ -183,12 +308,29 @@ export function createCars(stage: Stage): Part {
     }
     for (const fast of [false, true]) {
       const wheels = (team: number): Uint32Array<ArrayBuffer> =>
-        Uint32Array.from([...pair(team)].flatMap((car) => [0, 1, 2, 3].map((w) => car * 4 + w + (fast ? CARS * 4 : 0))));
-      shared(cover(level, fast).build(), "covers", level, paints.map((m, team) => [m, wheels(team)] as const), false);
+        Uint32Array.from(
+          [...pair(team)].flatMap((car) =>
+            [0, 1, 2, 3].map((w) => car * 4 + w + (fast ? CARS * 4 : 0)),
+          ),
+        );
+      shared(
+        cover(level, fast).build(),
+        "covers",
+        level,
+        paints.map((m, team) => [m, wheels(team)] as const),
+        false,
+      );
     }
     if (level < 2)
       GLOW.forEach((emissive, k) =>
-        batch(disc(level).build(), material({ baseColor: [0.03, 0.03, 0.03], roughness: 0.6, emissive }), "glow", every(CARS * 4, k * CARS * 4), level, false),
+        batch(
+          disc(level).build(),
+          material({ baseColor: [0.03, 0.03, 0.03], roughness: 0.6, emissive }),
+          GLOWS[k]!,
+          four,
+          level,
+          false,
+        ),
       );
     // Two drivers a team, each with a helmet of his or her own.
     for (const [seat, which] of (["helmetA", "helmetB"] as const).entries()) {
@@ -196,15 +338,39 @@ export function createCars(stage: Stage): Part {
       shared(h.paint.build(), "heads", level, seats(seat));
       const mine = all.filter((car) => Math.floor(car / TEAMS.length) === seat);
       batch(h.visor.build(), glossy, "heads", mine, level, false);
-      batch(cameraPod(level).build(), material({ baseColor: linear(SEATS[seat]!), roughness: 0.4, clearcoat: 1 }), "body", mine, level, false);
-      if (level < 2) shared(numbers(seat ? "numberB" : "numberA", level).build(), "body", level, seats(seat), false);
+      batch(
+        cameraPod(level).build(),
+        material({ baseColor: linear(SEATS[seat]!), roughness: 0.4, clearcoat: 1 }),
+        "body",
+        mine,
+        level,
+        false,
+      );
+      if (level < 2)
+        shared(
+          numbers(seat ? "numberB" : "numberA", level).build(),
+          "body",
+          level,
+          seats(seat),
+          false,
+        );
     }
     if (level === 2) continue;
     const { suit, belts } = torso(level);
-    const overall = TEAMS.map(({ colors }) => material({ baseColor: linear(colors[1]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }));
-    const glove = TEAMS.map(({ colors }) => material({ baseColor: linear(colors[2]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }));
+    const overall = TEAMS.map(({ colors }) =>
+      material({ baseColor: linear(colors[1]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }),
+    );
+    const glove = TEAMS.map(({ colors }) =>
+      material({ baseColor: linear(colors[2]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }),
+    );
     const wear = (of: readonly MaterialId[], offsets: readonly number[] = [0]) =>
-      of.map((m, team) => [m, Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o)))] as const);
+      of.map(
+        (m, team) =>
+          [
+            m,
+            Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o))),
+          ] as const,
+      );
     shared(suit.build(), "body", level, wear(overall), false);
     if (level === 0) batch(belts.build(), matte, "body", all, level, false);
     shared(forearm(level).build(), "forearms", level, wear(overall, [0, CARS]), false);
@@ -216,28 +382,76 @@ export function createCars(stage: Stage): Part {
     batch(steering.grip.build(), matte, "hands", all, level, false);
     batch(steering.screen.build(), glossy, "hands", all, level, false);
     if (level === 0)
-      ([[0.65, 0.02, 0.02], [0.02, 0.4, 0.1], [0.03, 0.12, 0.7], [0.8, 0.55, 0.02]] as const).forEach((baseColor, k) =>
-        batch(steering.knobs[k]!.build(), material({ baseColor, roughness: 0.35 }), "hands", all, 0, false),
+      (
+        [
+          [0.65, 0.02, 0.02],
+          [0.02, 0.4, 0.1],
+          [0.03, 0.12, 0.7],
+          [0.8, 0.55, 0.02],
+        ] as const
+      ).forEach((baseColor, k) =>
+        batch(
+          steering.knobs[k]!.build(),
+          material({ baseColor, roughness: 0.35 }),
+          "hands",
+          all,
+          0,
+          false,
+        ),
       );
     for (const side of [-1, 1]) batch(mirrorGlass(side).build(), mirror, "body", all, level, false);
   }
+  batch(slits().build(), matte, "covers", four, 0, false);
   // Marks of the compounds; far away only the ring is left.
   COMPOUNDS.forEach((compound, k) => {
     const bright = linear(compound.color);
     const paint = material({ baseColor: bright, roughness: 0.6 });
-    const blurred = material({ baseColor: bright.map((c) => c * compound.cover + 0.014 * (1 - compound.cover)) as unknown as Rgb, roughness: 0.6 });
-    const shape = { strokes: compound.strokes, cover: compound.cover, band: [0.296, 0.318] as const };
+    const blurred = material({
+      baseColor: bright.map(
+        (c) => c * compound.cover + 0.014 * (1 - compound.cover),
+      ) as unknown as Rgb,
+      roughness: 0.6,
+    });
+    const shape = {
+      strokes: compound.strokes,
+      cover: compound.cover,
+      band: [0.296, 0.318] as const,
+    };
     for (const level of levels)
       for (const fast of [0, 1])
-        batch(mark(shape, fast > 0, level).build(), fast ? blurred : paint, "marks", every(CARS * 4, (k * 2 + fast) * CARS * 4), level, false);
+        batch(
+          mark(shape, fast > 0, level).build(),
+          fast ? blurred : paint,
+          MARKS[k]!,
+          every(CARS * 4, fast * CARS * 4),
+          level,
+          false,
+        );
   });
-  batch(lettering("KOLVA").build(), material({ baseColor: [0.42, 0.42, 0.4], roughness: 0.6 }), "covers", four, null, false);
+  batch(
+    lettering("KOLVA").build(),
+    material({ baseColor: [0.42, 0.42, 0.4], roughness: 0.6 }),
+    "covers",
+    four,
+    0,
+    false,
+  );
 
   // Lamps at the back: one in the middle, two in the plates of the wing.
-  const lamp = lampShape();
-  engine.addBatch({ mesh: engine.addMesh(lamp.build()), material: material({ baseColor: [0.2, 0.004, 0.004], roughness: 0.3, emissive: [16, 0.35, 0.2] }), transforms: at.lamps.gpu, instances: all, castsShadow: false, far: far[2] });
+  const red = material({
+    baseColor: [0.2, 0.004, 0.004],
+    roughness: 0.3,
+    emissive: [16, 0.35, 0.2],
+  });
+  for (const level of levels) batch(lampShape().build(), red, "lamps", all, level, false);
   shards().forEach((s, k) =>
-    engine.addBatch({ mesh: engine.addMesh(s.build()), material: carbon, transforms: at.shards.gpu, instances: every(SHARDS).filter((i) => i % 3 === k), far: far[1] }),
+    batch(
+      s.build(),
+      carbon,
+      "shards",
+      every(SHARDS).filter((i) => i % 3 === k),
+      0,
+    ),
   );
 
   // Dirt: the clean picture with a share of it on top, one team at a time.
@@ -262,16 +476,22 @@ export function createCars(stage: Stage): Part {
 
   const cockpit: Cockpit = createCockpit(stage);
   const turned = new Float64Array(CARS * 4);
-  const heat = new Float64Array(CARS * 4);
   const before = new Float64Array(CARS * 3);
   /** Pull in g: across, positive to the right, and ahead. */
   const pull = new Float64Array(CARS * 2);
-  const wreck = createWreck(at.front.data, at.flaps.data, at.shards.data);
+  const wreck = createWreck((group, i, f) => set(group, i, f));
   const [car_, m, n, elbow, wrist] = [frame(), frame(), frame(), frame(), frame()];
   const ownBody = frame();
   const ownWheel = frame();
   const look = still ? stillCamera(params) : null;
-  const set = (group: Group, i: number, f: Frame): void => put(at[group].data, i, f);
+  /** Of the car that is being placed. */
+  let now: Level = 0;
+  const seen = new Uint8Array(CARS).fill(2);
+  const set = (group: Group, i: number, f: Frame): void => {
+    const places = at[now]![group];
+    places.used = true;
+    put(places.data, i, f);
+  };
 
   return {
     async settle() {
@@ -283,13 +503,27 @@ export function createCars(stage: Stage): Part {
       const mine = view.car;
       const inside = view.camera === "cockpit" && !look?.on;
       const wet = floats[OWN_AT + Own.wet]!;
-      for (const group of Object.values(at)) group.data.fill(0);
+      for (const list of lists) {
+        if (list.used) list.data.fill(0);
+        list.before = list.used;
+        list.used = false;
+      }
+      const eye = engine.camera.position;
       for (let car = 0; car < count; car++) {
         const o = car * CAR_STRIDE;
         const right = CARS + car;
         const word = words[Word.cars + car]!;
+        const status = words[Word.status + car]!;
+        if (has(status, Status.gone)) continue;
         const steer = floats[o + Car.steer]!;
         fromCar(car_, floats, o + Car.pos, o + Car.rot);
+        // A little farther to go down a level than to come up.
+        const away = Math.hypot(car_[9]! - eye[0]!, car_[10]! - eye[1]!, car_[11]! - eye[2]!);
+        const was = seen[car]!;
+        now = (
+          away < far[0] * (was > 0 ? 0.92 : 1) ? 0 : away < far[1] * (was > 1 ? 0.92 : 1) ? 1 : 2
+        ) as Level;
+        seen[car] = now;
         set("body", car, car_);
 
         // What the driver feels.
@@ -302,13 +536,14 @@ export function createCars(stage: Stage): Part {
           ahead -= gain * car_[6 + k]!;
         }
         const ease = 1 - Math.exp(-8 * dt);
-        const calm = (v: number): number => Math.max(-6, Math.min(6, v));
-        const g = (pull[car * 2] = pull[car * 2]! + (calm(across) - pull[car * 2]!) * ease);
-        const f = (pull[car * 2 + 1] = pull[car * 2 + 1]! + (calm(ahead) - pull[car * 2 + 1]!) * ease);
+        const g = (pull[car * 2] = pull[car * 2]! + (limit(across) - pull[car * 2]!) * ease);
+        const f = (pull[car * 2 + 1] =
+          pull[car * 2 + 1]! + (limit(ahead) - pull[car * 2 + 1]!) * ease);
 
         const open = floats[o + Car.wings]!;
         for (const side of [-1, 1]) {
           const i = side < 0 ? car : right;
+          if (!wreck.whole(car, floats[o + Car.aero]!, side)) continue;
           set("front", i, car_);
           m.set(car_);
           move(m, 0, FLAP.front[0], FLAP.front[1]);
@@ -321,7 +556,7 @@ export function createCars(stage: Stage): Part {
         turnX(m, -OPEN.rear * open);
         set("rear", car, m);
 
-        const braking = f < -0.8 ? -f : 0;
+        const compound = Math.min(COMPOUNDS.length - 1, compoundOf(status));
         const speed = Math.abs(floats[o + Car.speed]!);
         let off = 0;
         for (let w = 0; w < 4; w++) {
@@ -346,12 +581,9 @@ export function createCars(stage: Stage): Part {
           set("wheels", i, m);
           const fast = Math.abs(spin) > FAST ? 1 : 0;
           set("covers", i + fast * CARS * 4, m);
-          set("marks", (compoundOf(sim, car) * 2 + fast) * CARS * 4 + i, m);
-          // Braking heats, air cools.
-          const share = front ? 1 : 0.55;
-          heat[i] = Math.max(0, heat[i]! + (braking * speed * 0.0021 * share - heat[i]! * (0.35 + speed * 0.012)) * dt * 1.6);
-          const glow = Math.floor(heat[i]! * GLOW.length * 1.6);
-          if (glow > 0) set("glow", (Math.min(GLOW.length, glow) - 1) * CARS * 4 + i, m);
+          set(MARKS[compound]!, i + fast * CARS * 4, m);
+          const glow = Math.floor((floats[o + Car.discs + (front ? 0 : 1)]! - 480) / 120);
+          if (glow >= 0) set(GLOWS[Math.min(GLOW.length - 1, glow)]!, i, m);
           const hinge = front ? HINGE.front : HINGE.rear;
           m.set(car_);
           move(m, side * hinge[0], hinge[1], hinge[2]);
@@ -362,7 +594,10 @@ export function createCars(stage: Stage): Part {
         }
         // A race of ten laps makes a car as dirty as it gets, a trip through the gravel much faster.
         const team = teamOf(car);
-        dirty[team] = Math.min(1, dirty[team]! + speed * dt * (1 / 90_000 + off / 4000 + wet / 40_000));
+        dirty[team] = Math.min(
+          1,
+          dirty[team]! + speed * dt * (1 / 90_000 + off / 4000 + wet / 40_000),
+        );
 
         // The head looks into the bend and leans, the wheel turns, the arms follow.
         if (!(inside && car === mine)) {
@@ -391,16 +626,19 @@ export function createCars(stage: Stage): Part {
           set("forearms", side < 0 ? car : right, n);
         }
         // It blinks while the car takes power back, and burns in the wet.
-        const taking = floats[o + Car.flow]! < -0.3;
-        if ((taking && (time * 4 + car * 0.37) % 1 < 0.5) || (wet > 0.25 && !taking)) set("lamps", car, car_);
+        if (has(status, Status.lamp) ? (time * 4 + car * 0.37) % 1 < 0.5 : wet > 0.25)
+          set("lamps", car, car_);
       }
-      for (const group of Object.values(at)) group.gpu.write(group.data);
+      for (const list of lists) if (list.used || list.before) list.gpu.write(list.data);
       if (count > 0) cockpit.update(mine, ownBody, ownWheel, inside, dt);
       look?.update(engine.camera, ownBody);
 
       washed += dt;
       if (washed < 1.5) return;
-      const worst = dirty.reduce((best, d, i) => (d - shown[i]! > dirty[best]! - shown[best]! ? i : best), 0);
+      const worst = dirty.reduce(
+        (best, d, i) => (d - shown[i]! > dirty[best]! - shown[best]! ? i : best),
+        0,
+      );
       if (dirty[worst]! - shown[worst]! < 0.12) return;
       washed = 0;
       soil(worst);
@@ -417,7 +655,7 @@ function lampShape(): Shape {
 }
 
 /** Halves of a front wing that come off: they fly, tumble, slide and lie there for a while, with a few shards. */
-function createWreck(front: Float32Array, flaps: Float32Array, pieces: Float32Array) {
+function createWreck(set: (group: "front" | "flaps" | "shards", i: number, f: Frame) => void) {
   const gone = new Uint8Array(CARS * 2);
   const life = new Float64Array(CARS * 2 + SHARDS);
   const places = Array.from({ length: CARS * 2 + SHARDS }, () => frame());
@@ -453,9 +691,18 @@ function createWreck(front: Float32Array, flaps: Float32Array, pieces: Float32Ar
     }
   };
   return {
-    update(car: number, left: number, body: Frame, floats: Float32Array, v: number, dt: number): void {
+    /** Which side goes first differs from car to car. */
+    whole: (car: number, left: number, side: number): boolean =>
+      left >= BREAKS[(side > 0 ? 1 : 0) === car % 2 ? 0 : 1]!,
+    update(
+      car: number,
+      left: number,
+      body: Frame,
+      floats: Float32Array,
+      v: number,
+      dt: number,
+    ): void {
       if (car === 0) clock++;
-      // Which side goes first differs from car to car.
       const first = car % 2;
       for (let k = 0; k < 2; k++) {
         const side = (first + k) % 2;
@@ -468,29 +715,39 @@ function createWreck(front: Float32Array, flaps: Float32Array, pieces: Float32Ar
           gone[i] = 1;
           const [vx, vy, vz] = [floats[v]!, floats[v + 1]!, floats[v + 2]!];
           if (clock > 0) {
-            fly(i, body, vx * 0.7 + (side ? 2 : -2) * body[0]!, vy + 2.4, vz * 0.7 + (side ? 2 : -2) * body[2]!);
+            fly(
+              i,
+              body,
+              vx * 0.7 + (side ? 2 : -2) * body[0]!,
+              vy + 2.4,
+              vz * 0.7 + (side ? 2 : -2) * body[2]!,
+            );
             for (let q = 0; q < 6; q++) {
               const at = CARS * 2 + (next++ % SHARDS);
-              fly(at, body, vx * (0.5 + 0.08 * q) + ((q * 37) % 7) - 3, 1.5 + ((q * 13) % 5) * 0.7, vz * (0.5 + 0.08 * q) + ((q * 53) % 7) - 3);
+              fly(
+                at,
+                body,
+                vx * (0.5 + 0.08 * q) + ((q * 37) % 7) - 3,
+                1.5 + ((q * 13) % 5) * 0.7,
+                vz * (0.5 + 0.08 * q) + ((q * 53) % 7) - 3,
+              );
               move(places[at]!, (side ? 1 : -1) * (0.3 + 0.1 * q), -0.1, -2.5);
             }
           }
         }
-        hide(front, i);
-        hide(flaps, i);
         if (life[i]! <= 0) continue;
         go(i, dt);
-        put(front, i, places[i]!);
+        set("front", i, places[i]!);
         flap.set(places[i]!);
         move(flap, 0, FLAP.front[0], FLAP.front[1]);
-        put(flaps, i, flap);
+        set("flaps", i, flap);
       }
       if (car > 0) return;
       for (let q = 0; q < SHARDS; q++) {
         const i = CARS * 2 + q;
         if (life[i]! <= 0) continue;
         go(i, dt);
-        put(pieces, q, places[i]!);
+        set("shards", q, places[i]!);
       }
     },
   };
@@ -500,6 +757,7 @@ function createWreck(front: Float32Array, flaps: Float32Array, pieces: Float32Ar
 function stillCamera(params: URLSearchParams) {
   const list = (params.get("cams") ?? "").split(";").map((c) => c.split(",").map(Number));
   let i = -1;
+  // `settle` comes before every view, the first one included.
   const p: Frame = frame();
   return {
     get on() {

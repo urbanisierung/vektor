@@ -5,13 +5,16 @@ import {
   Car,
   CAR_STRIDE,
   gearOf,
+  has,
   Own,
   OWN_AT,
   placeOf,
   lapOf,
+  Status,
   Word,
 } from "@vektor/formula-wasm";
-import { Shape, type V3 } from "@vektor/shell";
+import type { V3 } from "@vektor/shell";
+import { Shape } from "@vektor/shell/shape";
 import type { Stage } from "../part";
 import { mirrorGlass } from "./body";
 import { DISPLAY, ledAt, LEDS } from "./driver";
@@ -42,12 +45,27 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
   const [w, h] = DISPLAY.half;
   const [x, y, z] = DISPLAY.at;
   screen.face(
-    [[x - w, y - h, z + 0.0006], [x + w, y - h, z + 0.0006], [x + w, y + h, z + 0.0006], [x - w, y + h, z + 0.0006]],
-    [[0, 1], [1, 1], [1, 0], [0, 0]],
+    [
+      [x - w, y - h, z + 0.0006],
+      [x + w, y - h, z + 0.0006],
+      [x + w, y + h, z + 0.0006],
+      [x - w, y + h, z + 0.0006],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
   );
   engine.addBatch({
     mesh: engine.addMesh(screen.build()),
-    material: engine.addMaterial({ baseColor: [0.004, 0.004, 0.005], roughness: 0.25, emissive: [1.5, 1.5, 1.5], picture: show }),
+    material: engine.addMaterial({
+      baseColor: [0.004, 0.004, 0.005],
+      roughness: 0.25,
+      emissive: [1.5, 1.5, 1.5],
+      picture: show,
+    }),
     transforms: wheelAt,
     instances: one,
     castsShadow: false,
@@ -55,11 +73,27 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
 
   // Fifteen lamps: from the outside in, or as here from left to right.
   const lamp = new Shape([1, 1]);
-  lamp.lathe([0, 0, 0], [[-0.0032, 0.0001], [-0.0022, 0.0024], [0, 0.0032], [0.0022, 0.0024], [0.0032, 0.0001]], 10);
+  lamp.lathe(
+    [0, 0, 0],
+    [
+      [-0.0032, 0.0001],
+      [-0.0022, 0.0024],
+      [0, 0.0032],
+      [0.0022, 0.0024],
+      [0.0032, 0.0001],
+    ],
+    10,
+  );
   const lampMesh = engine.addMesh(lamp.build());
   const lamps = engine.createTransforms(LEDS);
   const lit = new Float32Array(LEDS * 16);
-  ([[0.5, 9, 1.2], [10, 0.7, 0.3], [2.2, 2.4, 14]] as const).forEach((emissive, k) =>
+  (
+    [
+      [0.5, 9, 1.2],
+      [10, 0.7, 0.3],
+      [2.2, 2.4, 14],
+    ] as const
+  ).forEach((emissive, k) =>
     engine.addBatch({
       mesh: lampMesh,
       material: engine.addMaterial({ baseColor: [0.02, 0.02, 0.02], emissive }),
@@ -72,21 +106,31 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
   const mirrorCanvas = new OffscreenCanvas(MW * 2, MH);
   const glass = mirrorCanvas.getContext("2d")!;
   const seen = engine.createPicture(MW * 2, MH);
-  const mirror = engine.addMaterial({ baseColor: [0.01, 0.01, 0.012], roughness: 0.12, emissive: [1, 1, 1], picture: seen });
+  const mirror = engine.addMaterial({
+    baseColor: [0.01, 0.01, 0.012],
+    roughness: 0.12,
+    emissive: [1, 1, 1],
+    picture: seen,
+  });
   for (const side of [-1, 1]) {
     const data = mirrorGlass(side).build();
     for (let i = 0; i < data.vertices.length; i += 8) {
       data.vertices[i + 2]! += 0.0015;
       data.vertices[i + 6] = (data.vertices[i + 6]! + (side > 0 ? 1 : 0)) / 2;
     }
-    engine.addBatch({ mesh: engine.addMesh(data), material: mirror, transforms: bodyAt, instances: one, castsShadow: false });
+    engine.addBatch({
+      mesh: engine.addMesh(data),
+      material: mirror,
+      transforms: bodyAt,
+      instances: one,
+      castsShadow: false,
+    });
   }
 
   const visor = createVisor(engine);
   const matrix = new Float32Array(16);
   const spot = frame();
   const places = new Float64Array(BACK * 4);
-  const edges = new Float64Array(BACK * 4);
   let beat = 0;
   let turn = 0;
   let drawn = false;
@@ -95,7 +139,14 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
     const { floats, words } = sim;
     const o = car * CAR_STRIDE;
     const word = words[Word.cars + car]!;
-    const text = (s: string, px: number, tx: number, ty: number, color = "#ffffff", align: CanvasTextAlign = "center"): void => {
+    const text = (
+      s: string,
+      px: number,
+      tx: number,
+      ty: number,
+      color = "#ffffff",
+      align: CanvasTextAlign = "center",
+    ): void => {
       ink.font = `700 ${px}px "DIN Alternate", "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
       ink.textAlign = align;
       ink.fillStyle = color;
@@ -113,13 +164,27 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
     ink.fillRect(10, 8, (W - 20) * store, 20);
     const gear = gearOf(word);
     text(gear < 0 ? "R" : gear === 0 ? "N" : String(gear), 128, W / 2, 158, "#ffffff");
-    text(String(Math.max(0, Math.round(floats[o + Car.speed]! * 3.6))), 44, 12, 80, "#ffffff", "left");
+    text(
+      String(Math.max(0, Math.round(floats[o + Car.speed]! * 3.6))),
+      44,
+      12,
+      80,
+      "#ffffff",
+      "left",
+    );
     text("km/h", 17, 12, 100, "#8b98a8", "left");
     const best = floats[OWN_AT + Own.best]!;
     const lap = floats[OWN_AT + Own.lap]!;
     const last = floats[OWN_AT + Own.last]!;
     const delta = best && last ? last - best : 0;
-    text(best ? `${delta >= 0 ? "+" : "-"}${Math.abs(delta).toFixed(2)}` : "-.--", 40, W - 12, 78, delta < 0 ? "#c084fc" : delta > 0 ? "#facc15" : "#ffffff", "right");
+    text(
+      best ? `${delta >= 0 ? "+" : "-"}${Math.abs(delta).toFixed(2)}` : "-.--",
+      40,
+      W - 12,
+      78,
+      delta < 0 ? "#c084fc" : delta > 0 ? "#facc15" : "#ffffff",
+      "right",
+    );
     text("DELTA", 17, W - 12, 100, "#8b98a8", "right");
     text(`P${placeOf(word) + 1}`, 34, 12, 148, "#ffffff", "left");
     text(`L${lapOf(word)}`, 34, W - 12, 148, "#ffffff", "right");
@@ -143,15 +208,16 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
     const long = road.length;
     for (let i = 0; i < BACK; i++) {
       const back = 2 + REACH * (i / (BACK - 1)) ** 2;
-      const node = road.nodes[Math.floor(((((s - back) % long) + long) % long) / (long / road.nodes.length)) % road.nodes.length]!;
+      const node =
+        road.nodes[
+          Math.floor(((((s - back) % long) + long) % long) / (long / road.nodes.length)) %
+            road.nodes.length
+        ]!;
       places[i * 4] = places[i * 4 + 2] = (((s - back) % long) + long) % long;
       places[i * 4 + 1] = -node.left.width;
       places[i * 4 + 3] = node.right.width;
     }
     const found = road.at(places);
-    for (let i = 0; i < BACK * 2; i++) {
-      edges[i * 2] = 0;
-    }
     const sun = engine.environment.sun;
     const day = Math.min(1, Math.max(0.12, sun.direction[1] * 2.5 + 0.35));
     const wet = floats[OWN_AT + Own.wet]!;
@@ -171,7 +237,9 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
       const aim = side * 0.2;
       const focus = MW * 1.15;
       const eye: V3 = [side * 0.56, 0.77 + GROUND, -0.5];
-      const [ex, ey, ez] = [0, 1, 2].map((k) => body[9 + k]! + body[k]! * eye[0] + body[3 + k]! * eye[1] + body[6 + k]! * eye[2]) as [number, number, number];
+      const [ex, ey, ez] = [0, 1, 2].map(
+        (k) => body[9 + k]! + body[k]! * eye[0] + body[3 + k]! * eye[1] + body[6 + k]! * eye[2],
+      ) as [number, number, number];
       let [px, py, depth] = [0, 0, 0];
       const look = (wx: number, wy: number, wz: number): boolean => {
         const [dx, dy, dz] = [wx - ex, wy - ey, wz - ez];
@@ -203,7 +271,11 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
             const [a, b] = [i * ANSWER, j * ANSWER];
             const wide = Math.hypot(found[a]! - found[b]!, found[a + 2]! - found[b + 2]!) || 1;
             const t = from + grow / wide;
-            look(found[a]! + (found[a]! - found[b]!) * t, found[a + 1]!, found[a + 2]! + (found[a + 2]! - found[b + 2]!) * t);
+            look(
+              found[a]! + (found[a]! - found[b]!) * t,
+              found[a + 1]!,
+              found[a + 2]! + (found[a + 2]! - found[b + 2]!) * t,
+            );
             glass.lineTo(px, py);
           }
         glass.fill();
@@ -214,7 +286,7 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
       const count = words[Word.count]!;
       for (let far = REACH; far > 0; far -= 10)
         for (let other = 0; other < count; other++) {
-          if (other === car) continue;
+          if (other === car || has(words[Word.status + other]!, Status.gone)) continue;
           const q = other * CAR_STRIDE;
           const [cx, cy, cz] = [floats[q]!, floats[q + 1]!, floats[q + 2]!];
           if (!look(cx, cy + GROUND, cz) || depth > far || depth <= far - 10) continue;
@@ -278,7 +350,14 @@ const tone = (r: number, g: number, b: number, day: number): string =>
   `rgb(${Math.round(r * day)},${Math.round(g * day)},${Math.round(b * day)})`;
 
 /** A car from the front, its wheels on (x, y), `k` pixels to a metre. */
-function rival(ink: OffscreenCanvasRenderingContext2D, x: number, y: number, k: number, car: number, day: number): void {
+function rival(
+  ink: OffscreenCanvasRenderingContext2D,
+  x: number,
+  y: number,
+  k: number,
+  car: number,
+  day: number,
+): void {
   const { colors } = TEAMS[teamOf(car)]!;
   const box = (color: string, cx: number, low: number, wide: number, high: number): void => {
     ink.fillStyle = color;
@@ -299,14 +378,17 @@ function rival(ink: OffscreenCanvasRenderingContext2D, x: number, y: number, k: 
 }
 
 /** Drops on the visor: a curved pane before the eyes, only in the wet. */
-function createVisor(engine: Engine): (inside: boolean, wet: number, speed: number, dt: number) => void {
+function createVisor(
+  engine: Engine,
+): (inside: boolean, wet: number, speed: number, dt: number) => void {
   const shape = new Shape([1, 1]);
   const [n, far] = [12, 0.16];
   const rows = Array.from({ length: n + 1 }, (_, r) =>
     Array.from({ length: n + 1 }, (_, i): V3 => {
       const a = (i / n - 0.5) * 2.6;
       return [Math.sin(a) * far, (0.5 - r / n) * 0.3, -Math.cos(a) * far];
-    }).toReversed());
+    }).toReversed(),
+  );
   shape.grid(rows, (r, i) => [(0.5 - i / n) * 2.6 * far, (r / n) * 0.3]);
   const pane = engine.addPane({ kind: "glass", mesh: shape.build() });
   pane.look.set([0.02, 0.022, 0.025], PaneLook.color);

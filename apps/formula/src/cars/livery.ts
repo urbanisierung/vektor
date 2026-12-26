@@ -16,7 +16,14 @@ export const light = (hex: string): number => {
 };
 const on = (ground: string, team: Team): string => {
   const all = [...team.colors, "#ffffff", DARK];
-  return all.reduce((best, c) => (Math.abs(Math.sqrt(light(c)) - Math.sqrt(light(ground))) > Math.abs(Math.sqrt(light(best)) - Math.sqrt(light(ground))) + 0.12 ? c : best), all[2]!);
+  return all.reduce(
+    (best, c) =>
+      Math.abs(Math.sqrt(light(c)) - Math.sqrt(light(ground))) >
+      Math.abs(Math.sqrt(light(best)) - Math.sqrt(light(ground))) + 0.12
+        ? c
+        : best,
+    all[2]!,
+  );
 };
 
 /** The skin of both sides as a surface to draw on: z along the car, metres along the skin from its top. */
@@ -50,13 +57,21 @@ class Skin {
       const { ink } = this;
       ink.fillStyle = color;
       ink.beginPath();
-      for (let z = z0; z < z1 + step; z += step) ink.lineTo(this.x(Math.min(z, z1)), this.y(upper(Math.min(z, z1)), side));
-      for (let z = z1; z > z0 - step; z -= step) ink.lineTo(this.x(Math.max(z, z0)), this.y(lower(Math.max(z, z0)), side));
+      for (let z = z0; z < z1 + step; z += step)
+        ink.lineTo(this.x(Math.min(z, z1)), this.y(upper(Math.min(z, z1)), side));
+      for (let z = z1; z > z0 - step; z -= step)
+        ink.lineTo(this.x(Math.max(z, z0)), this.y(lower(Math.max(z, z0)), side));
       ink.fill();
     });
   }
   all(color: string, z0 = NOSE, z1 = TAIL): void {
-    this.band(color, z0, z1, () => 0, () => ARC);
+    this.band(
+      color,
+      z0,
+      z1,
+      () => 0,
+      () => ARC,
+    );
   }
   /** Down the skin from z `top` to `foot`, `wide` metres of it. */
   slash(color: string, top: number, foot: number, wide: number, footWide = wide, bend = 1): void {
@@ -66,12 +81,20 @@ class Skin {
       ink.beginPath();
       const at = (a: number): number => top + (foot - top) * (a / ARC) ** bend;
       for (let a = 0; a <= ARC; a += step) ink.lineTo(this.x(at(a)), this.y(a, side));
-      for (let a = ARC; a > -step; a -= step) ink.lineTo(this.x(at(Math.max(0, a)) + wide + ((footWide - wide) * a) / ARC), this.y(Math.max(0, a), side));
+      for (let a = ARC; a > -step; a -= step)
+        ink.lineTo(
+          this.x(at(Math.max(0, a)) + wide + ((footWide - wide) * a) / ARC),
+          this.y(Math.max(0, a), side),
+        );
       ink.fill();
     });
   }
   /** Thin line along points of the skin. */
-  seam(points: readonly (readonly [number, number])[], wide = 0.005, color = "rgba(4,5,7,0.8)"): void {
+  seam(
+    points: readonly (readonly [number, number])[],
+    wide = 0.005,
+    color = "rgba(4,5,7,0.8)",
+  ): void {
     this.each((side) => {
       const { ink } = this;
       ink.strokeStyle = color;
@@ -81,20 +104,36 @@ class Skin {
       ink.stroke();
     });
   }
-  /** Letters with their middle at z and height h, `size` metres high, to be read from the side. */
-  word(text: string, color: string, z: number, h: number, size: number, lean = 0.18): void {
-    const arc = arcAtHeight(z, h);
-    // What a metre up is along the skin there.
-    const steep = (arcAtHeight(z, h - 0.04) - arcAtHeight(z, h + 0.04)) / 0.08;
+  /** Letters with their middle at z and height h, `size` metres high, to be read from the side. `climb`: metres up for each metre back. */
+  word(
+    text: string,
+    color: string,
+    z: number,
+    h: number,
+    size: number,
+    lean = 0.18,
+    climb = 0,
+  ): void {
+    const half = textWidth(text, size) / 2;
     this.each((side) => {
       const { ink } = this;
-      ink.save();
-      ink.translate(this.x(z), this.y(arc, side));
-      const across = this.w / (TAIL - NOSE);
-      const down = ((side > 0 ? ISLAND.right : ISLAND.left)[3] * this.h) / ARC;
-      ink.scale(across * -side, down * Math.max(0.6, steep));
-      letters(ink, text, color, size, lean);
-      ink.restore();
+      ink.fillStyle = color;
+      ink.beginPath();
+      for (const piece of glyphs(text, size)) {
+        piece.forEach(([x, y], i) => {
+          // Every corner is laid onto the skin by itself: letters keep their shape where it curves away.
+          const up = y - size / 2;
+          const place = z - side * (x - half + up * lean);
+          const [px, py] = [
+            this.x(place),
+            this.y(arcAtHeight(place, h + (place - z) * climb + up), side),
+          ];
+          if (i) ink.lineTo(px, py);
+          else ink.moveTo(px, py);
+        });
+        ink.closePath();
+      }
+      ink.fill();
     });
   }
 }
@@ -113,7 +152,15 @@ function letters(ink: Ink, text: string, color: string, size: number, lean = 0):
 }
 
 /** `draw` in metres on a rectangle of the picture that is `wide` x `high` of them, clipped to it. */
-function on2(ink: Ink, w: number, h: number, [u, v, a, b]: Rect, wide: number, high: number, draw: () => void): void {
+function on2(
+  ink: Ink,
+  w: number,
+  h: number,
+  [u, v, a, b]: Rect,
+  wide: number,
+  high: number,
+  draw: () => void,
+): void {
   ink.save();
   ink.beginPath();
   ink.rect(u * w, v * h, a * w, b * h);
@@ -130,7 +177,10 @@ const fill = (ink: Ink, color: string, ...points: (readonly [number, number])[])
   ink.fill();
 };
 
-const at = (h: number): Line => (z) => arcAtHeight(z, h);
+const at =
+  (h: number): Line =>
+  (z) =>
+    arcAtHeight(z, h);
 
 /** The pattern on the skin. */
 function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): void {
@@ -138,52 +188,134 @@ function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): vo
   switch (pattern) {
     case "blade":
       // A flame-coloured blade from the nose that opens over the sidepods.
-      s.band(second, NOSE, -0.35, (z) => arcAtHeight(z, 0.33 + (z + 2.7) * 0.02), () => ARC);
+      s.band(
+        second,
+        NOSE,
+        -0.35,
+        (z) => arcAtHeight(z, 0.33 + (z + 2.7) * 0.02),
+        () => ARC,
+      );
       s.slash(second, 0.25, -0.75, 0.5, 0.32, 0.8);
       s.slash(third, 0.8, -0.38, 0.045, 0.045, 0.8);
-      s.band(second, 1.35, TAIL, (z) => 0.32 - (z - 1.35) * 0.3, () => ARC);
+      s.band(
+        second,
+        1.35,
+        TAIL,
+        (z) => 0.32 - (z - 1.35) * 0.3,
+        () => ARC,
+      );
       break;
     case "split":
       s.slash(second, 0.1, -0.55, 3, 3.6, 0.9);
       s.slash(third, 0.02, -0.63, 0.08, 0.08, 0.9);
-      s.band(second, NOSE, -1.9, () => 0, (z) => 0.045 + 0 * z);
+      s.band(
+        second,
+        NOSE,
+        -1.9,
+        () => 0,
+        () => 0.045,
+      );
       break;
     case "waterline":
-      s.band(second, NOSE, TAIL, (z) => arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1), () => ARC);
-      s.band(third, NOSE, TAIL, (z) => arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1) - 0.014, (z) => arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1) + 0.006);
+      s.band(
+        second,
+        NOSE,
+        TAIL,
+        (z) => arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1),
+        () => ARC,
+      );
+      s.band(
+        third,
+        NOSE,
+        TAIL,
+        (z) =>
+          arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1) -
+          0.014,
+        (z) =>
+          arcAtHeight(z, 0.4 - 0.05 * Math.cos((z + 0.4) * 1.4) - Math.max(0, z - 0.6) * 0.1) +
+          0.006,
+      );
       s.all(second, NOSE, -2.42);
       break;
     case "leaf":
-      for (let i = 0; i < 6; i++) s.slash(second, 0.35 + i * 0.36, -0.35 + i * 0.3, 0.12 + i * 0.035, 0.03, 1.5);
-      s.band(second, NOSE, -0.5, () => 0, (z) => 0.03 + (z + 2.7) * 0.055);
+      for (let i = 0; i < 6; i++)
+        s.slash(second, 0.35 + i * 0.36, -0.35 + i * 0.3, 0.12 + i * 0.035, 0.03, 1.5);
+      s.band(
+        second,
+        NOSE,
+        -0.5,
+        () => 0,
+        (z) => 0.03 + (z + 2.7) * 0.055,
+      );
       break;
     case "zebra":
-      for (let i = 0; i < 9; i++) s.slash(second, -0.25 + i * 0.3, -0.75 + i * 0.32, 0.05 + i * 0.022, 0.05 + i * 0.022);
+      for (let i = 0; i < 9; i++)
+        s.slash(second, -0.25 + i * 0.3, -0.75 + i * 0.32, 0.05 + i * 0.022, 0.05 + i * 0.022);
       s.all(second, NOSE, -2.3);
       break;
     case "hoops":
-      for (const [z, wide] of [[-2.62, 0.2], [-2.2, 0.09], [-1.95, 0.045], [-0.28, 0.42], [0.42, 0.16], [0.75, 0.08], [1.45, 0.67]] as const) s.slash(second, z, z, wide);
+      for (const [z, wide] of [
+        [-2.62, 0.2],
+        [-2.2, 0.09],
+        [-1.95, 0.045],
+        [-0.28, 0.42],
+        [0.42, 0.16],
+        [0.75, 0.08],
+        [1.45, 0.67],
+      ] as const)
+        s.slash(second, z, z, wide);
       s.slash(third, 0.16, 0.16, 0.03);
       break;
     case "bands":
-      s.band(second, NOSE, TAIL, (z) => 0.07 + 0.02 * Math.sin(z * 2), (z) => 0.11 + 0.02 * Math.sin(z * 2) + Math.max(0, z + 0.4) * 0.05);
+      s.band(
+        second,
+        NOSE,
+        TAIL,
+        (z) => 0.07 + 0.02 * Math.sin(z * 2),
+        (z) => 0.11 + 0.02 * Math.sin(z * 2) + Math.max(0, z + 0.4) * 0.05,
+      );
       s.band(second, POD0, 1.5, at(0.44), at(0.3));
       s.band(third, POD0, 1.5, at(0.28), at(0.265));
       s.all(second, NOSE, -2.5);
       break;
     case "spine":
-      s.band(second, NOSE, TAIL, () => 0, (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06));
-      s.band(third, NOSE, TAIL, (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06), (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06) + 0.022);
+      s.band(
+        second,
+        NOSE,
+        TAIL,
+        () => 0,
+        (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06),
+      );
+      s.band(
+        third,
+        NOSE,
+        TAIL,
+        (z) => (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06),
+        (z) =>
+          (z < -0.7 ? 0.05 + (z + 2.7) * 0.04 : z < 0.36 ? 0.13 : 0.36 - (z - 0.36) * 0.06) + 0.022,
+      );
       break;
     case "skirt":
-      s.band(second, NOSE, TAIL, (z) => arcAtHeight(z, z < -0.4 ? 0.36 + (z + 2.7) * 0.03 : 0.43 + 0.05 * Math.sin((z + 0.4) * 9)), () => ARC);
+      s.band(
+        second,
+        NOSE,
+        TAIL,
+        (z) =>
+          arcAtHeight(
+            z,
+            z < -0.4 ? 0.36 + (z + 2.7) * 0.03 : 0.43 + 0.05 * Math.sin((z + 0.4) * 9),
+          ),
+        () => ARC,
+      );
       s.slash(second, 0.98, 1.3, 2);
       s.slash(third, 0.94, 1.26, 0.035);
       break;
     case "chevron":
       s.all(second, NOSE, -1.95);
-      for (let i = 0; i < 3; i++) s.slash(second, -1.8 + i * 0.22, -1.5 + i * 0.22, 0.11 - i * 0.025);
-      for (let i = 0; i < 3; i++) s.slash(second, 0.2 + i * 0.34, 0.75 + i * 0.34, 0.2 - i * 0.04, 0.2 - i * 0.04);
+      for (let i = 0; i < 3; i++)
+        s.slash(second, -1.8 + i * 0.22, -1.5 + i * 0.22, 0.11 - i * 0.025);
+      for (let i = 0; i < 3; i++)
+        s.slash(second, 0.2 + i * 0.34, 0.75 + i * 0.34, 0.2 - i * 0.04, 0.2 - i * 0.04);
       s.slash(third, 1.35, 1.9, 1.5);
       break;
   }
@@ -191,51 +323,102 @@ function pattern(s: Skin, { pattern, colors: [first, second, third] }: Team): vo
 const POD0 = -0.4;
 
 function words(s: Skin, team: Team, ink: Ink): void {
-  const { sponsors, colors } = team;
+  const { sponsors } = team;
   /** The colour that is there now decides that of the letters. */
   const read = (z: number, h: number): string => {
-    const [x, y] = [Math.round(s.x(z)), Math.round((ISLAND.left[1] + (arcAtHeight(z, h) / ARC) * ISLAND.left[3]) * s.h)];
+    const [x, y] = [
+      Math.round(s.x(z)),
+      Math.round((ISLAND.left[1] + (arcAtHeight(z, h) / ARC) * ISLAND.left[3]) * s.h),
+    ];
     const [r, g, b] = ink.getImageData(x, y, 1, 1).data;
     return `#${[r!, g!, b!].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
   };
-  const write = (text: string, z: number, h: number, size: number, lean?: number): void => s.word(text, on(read(z, h), team), z, h, size, lean);
-  write(sponsors[0], 0.28, 0.4, Math.min(0.17, 0.95 / textWidth(sponsors[0], 1)));
-  write(sponsors[1], 1.02, 0.66, 0.075);
+  const write = (
+    text: string,
+    z: number,
+    h: number,
+    size: number,
+    lean?: number,
+    climb?: number,
+  ): void => s.word(text, on(read(z, h), team), z, h, size, lean, climb);
+  // On the flank of the sidepod, which falls to the rear.
+  write(sponsors[0], 0.33, 0.365, Math.min(0.15, 0.98 / textWidth(sponsors[0], 1)), 0.18, -0.13);
+  write(sponsors[1], 1.12, 0.6, 0.075, 0.18, -0.25);
   write(sponsors[2], -1.05, 0.46, 0.085);
   write(team.name.toUpperCase(), -1.95, 0.36, 0.05);
   write(sponsors[2], -0.02, 0.6, 0.032, 0);
-  write("KOLVA", 1.18, 0.34, 0.045);
-  void colors;
+  write("KOLVA", 1.22, 0.24, 0.045, 0.18, -0.1);
 }
 
 function seams(s: Skin): void {
   const down = (z: number, from = 0, to = ARC, lean = 0): (readonly [number, number])[] =>
-    Array.from({ length: 12 }, (_, i) => [z + (lean * i) / 11, from + ((to - from) * i) / 11] as const);
+    Array.from(
+      { length: 12 },
+      (_, i) => [z + (lean * i) / 11, from + ((to - from) * i) / 11] as const,
+    );
   const along = (z0: number, z1: number, line: Line): (readonly [number, number])[] =>
-    Array.from({ length: 24 }, (_, i) => [z0 + ((z1 - z0) * i) / 23, line(z0 + ((z1 - z0) * i) / 23)] as const);
+    Array.from(
+      { length: 24 },
+      (_, i) => [z0 + ((z1 - z0) * i) / 23, line(z0 + ((z1 - z0) * i) / 23)] as const,
+    );
   s.seam(down(-2.31), 0.006);
   s.seam(down(-0.72, 0, 0.62), 0.004);
   s.seam(down(-0.345, 0.12, ARC), 0.007);
   s.seam(along(-0.34, 0.62, at(0.665)), 0.005);
   s.seam(down(0.62, arcAtHeight(0.62, 0.665), arcAtHeight(0.62, 0.12), 0.1), 0.005);
-  s.seam(along(0.62, 1.95, (z) => arcAtHeight(z, 0.4 - (z - 0.62) * 0.09)), 0.005);
+  s.seam(
+    along(0.62, 1.95, (z) => arcAtHeight(z, 0.4 - (z - 0.62) * 0.09)),
+    0.005,
+  );
   s.seam(down(1.62, 0, 0.8, 0.05), 0.005);
   s.seam(along(-2.3, -0.75, at(0.33)), 0.003, "rgba(4,5,7,0.45)");
   // Louvres on the sidepods, where the hot air leaves.
   for (let i = 0; i < 7; i++) {
     const z = 0.36 + i * 0.075;
     const a = arcAtSide(z, 0.3 - i * 0.012);
-    s.seam([[z + 0.03, a], [z, a + 0.05], [z - 0.012, a + 0.15]], 0.02, "rgba(3,3,4,0.93)");
-    s.seam([[z + 0.045, a], [z + 0.015, a + 0.05], [z + 0.003, a + 0.15]], 0.005, "rgba(255,255,255,0.25)");
+    s.seam(
+      [
+        [z + 0.03, a],
+        [z, a + 0.05],
+        [z - 0.012, a + 0.15],
+      ],
+      0.02,
+      "rgba(3,3,4,0.93)",
+    );
+    s.seam(
+      [
+        [z + 0.045, a],
+        [z + 0.015, a + 0.05],
+        [z + 0.003, a + 0.15],
+      ],
+      0.005,
+      "rgba(255,255,255,0.25)",
+    );
   }
   // Fasteners.
   for (const z of [-2.27, -0.76, 0.58, 1.58])
-    for (let a = 0.08; a < 0.8; a += 0.11) s.seam([[z, a], [z + 0.007, a]], 0.007, "rgba(30,31,34,0.75)");
+    for (let a = 0.08; a < 0.8; a += 0.11)
+      s.seam(
+        [
+          [z, a],
+          [z + 0.007, a],
+        ],
+        0.007,
+        "rgba(30,31,34,0.75)",
+      );
   // Bare carbon low down, where stones hit.
   s.band("rgba(12,13,15,0.96)", -0.35, TAIL, at(0.15), () => ARC);
+  s.slash("rgba(12,13,15,0.98)", 1.99, 1.62, 2);
 }
 
-function helmetArt(ink: Ink, w: number, h: number, rect: Rect, { colors: [a, b, c], style }: Helmet, number: number): void {
+function helmetArt(
+  ink: Ink,
+  w: number,
+  h: number,
+  rect: Rect,
+  { colors: [a, b, c], style }: Helmet,
+  number: number,
+): void {
   // Once around, 0..1: 0.5 is ahead; from the crown down.
   on2(ink, w, h, rect, 1, 1, () => {
     fill(ink, a, [0, 0], [1, 0], [1, 1], [0, 1]);
@@ -252,7 +435,15 @@ function helmetArt(ink: Ink, w: number, h: number, rect: Rect, { colors: [a, b, 
       wave(c, (x) => 0.45 + 0.1 * Math.cos(x * turn), 0.05);
       wave(b, () => 0, 0.12);
     } else if (style === 1) {
-      for (let i = 0; i < 8; i++) fill(ink, i % 2 ? b : c, [i / 8, 0], [i / 8 + 0.07, 0], [i / 8 + 0.03, 0.55], [i / 8, 0.55]);
+      for (let i = 0; i < 8; i++)
+        fill(
+          ink,
+          i % 2 ? b : c,
+          [i / 8, 0],
+          [i / 8 + 0.07, 0],
+          [i / 8 + 0.03, 0.55],
+          [i / 8, 0.55],
+        );
       wave(b, () => 0.86, 0.14);
     } else if (style === 2) {
       fill(ink, b, [0.36, 0], [0.64, 0], [0.6, 1], [0.4, 1]);
@@ -260,7 +451,15 @@ function helmetArt(ink: Ink, w: number, h: number, rect: Rect, { colors: [a, b, 
       fill(ink, b, [0.88, 0], [1, 0], [1, 1], [0.91, 1]);
       wave(c, () => 0.74, 0.06);
     } else if (style === 3) {
-      for (let i = -1; i < 7; i++) fill(ink, i % 2 ? b : c, [i / 6, 1], [i / 6 + 0.07, 1], [i / 6 + 0.24, 0.1], [i / 6 + 0.17, 0.1]);
+      for (let i = -1; i < 7; i++)
+        fill(
+          ink,
+          i % 2 ? b : c,
+          [i / 6, 1],
+          [i / 6 + 0.07, 1],
+          [i / 6 + 0.24, 0.1],
+          [i / 6 + 0.17, 0.1],
+        );
       wave(b, () => 0, 0.16);
     } else {
       wave(b, (x) => 0.2 + 0.06 * Math.sin(x * turn * 5), 0.1);
@@ -326,7 +525,13 @@ export function paintTeam(ink: Ink, w: number, h: number, team: Team): void {
     fill(ink, third, [0, 0.345], [0.48, 0.185], [0.48, 0.21], [0, 0.37]);
     ink.save();
     ink.translate(0.25, 0.13);
-    letters(ink, sponsors[1], on(first, team), Math.min(0.06, 0.36 / textWidth(sponsors[1], 1)), 0.1);
+    letters(
+      ink,
+      sponsors[1],
+      on(first, team),
+      Math.min(0.06, 0.36 / textWidth(sponsors[1], 1)),
+      0.1,
+    );
     ink.restore();
   });
   on2(ink, w, h, ISLAND.fin, 1, 0.5, () => {
@@ -345,7 +550,13 @@ export function paintTeam(ink: Ink, w: number, h: number, team: Team): void {
   });
   helmetArt(ink, w, h, ISLAND.helmetA, helmets[0], numbers[0]);
   helmetArt(ink, w, h, ISLAND.helmetB, helmets[1], numbers[1]);
-  for (const [name, color] of [["first", first], ["second", second], ["third", third], ["carA", SEATS[0]], ["carB", SEATS[1]]] as const) {
+  for (const [name, color] of [
+    ["first", first],
+    ["second", second],
+    ["third", third],
+    ["carA", SEATS[0]],
+    ["carB", SEATS[1]],
+  ] as const) {
     const [u, v, a, b] = ISLAND[name];
     ink.fillStyle = color;
     ink.fillRect(u * w, v * h, a * w, b * h);
@@ -361,13 +572,23 @@ export function paintDirt(ink: Ink, w: number, h: number): void {
     return seed / 2147483647;
   };
   const skin = new Skin(ink, w, h);
-  for (let i = 0; i < 8; i++) skin.band("rgba(58,50,40,0.09)", -0.35, TAIL, (z) => arcAtHeight(z, 0.24 + i * 0.035 + z * 0.05 + 0.02 * Math.sin(z * 17 + i * 5)), () => ARC);
+  for (let i = 0; i < 8; i++)
+    skin.band(
+      "rgba(58,50,40,0.09)",
+      -0.35,
+      TAIL,
+      (z) => arcAtHeight(z, 0.24 + i * 0.035 + z * 0.05 + 0.02 * Math.sin(z * 17 + i * 5)),
+      () => ARC,
+    );
   for (let i = 0; i < 5; i++) skin.slash("rgba(40,36,32,0.09)", 1.1 + i * 0.16, 0.9 + i * 0.18, 2);
   // Rubber and stones: more of it in front of the wheels, on wings and plates, each drawn out by the wind.
   for (let i = 0; i < w * 2.2; i++) {
     const [x, y] = [dice() * w, dice() ** 0.7 * h];
     const size = (0.4 + 1.6 * dice() ** 4) * (w / 1024);
-    ink.fillStyle = dice() < 0.6 ? `rgba(22,20,19,${0.25 + 0.55 * dice()})` : `rgba(120,104,82,${0.2 + 0.4 * dice()})`;
+    ink.fillStyle =
+      dice() < 0.6
+        ? `rgba(22,20,19,${0.25 + 0.55 * dice()})`
+        : `rgba(120,104,82,${0.2 + 0.4 * dice()})`;
     if (x > 0.65 * w && y > 0.765 * h) continue;
     ink.fillRect(x, y, size * (1 + 4 * dice()), size);
   }
