@@ -346,3 +346,13 @@ Bends below: metres `s`, L or R.
 - Emulated iPhone 222.8 MB, at the most 235.2 while loading (before: 213.8 and 228.6). Own camera on the grid: 302 draws, 690,000 triangles at `medium`.
 - Road, walls and the sim are untouched, so races are as balanced as before.
 - Open: the crowd's orange and blue are the same everywhere (`COLOURS` in `people.ts`); at the slow left (932) the rail inside comes close to the kerb, as the road's data has it. Never run on a real graphics card or phone; `tier=high` not looked at.
+## Notes: ardennes
+
+- Everything of the place is in `apps/formula/src/circuits/spa.ts`; the old pits and the cows, both cheap, in `venue/models/ardennes.ts`. `look.trees` tints leaves and needles for any circuit.
+- Woods: four knobs in `tracks/spa.json` for `country.py`: `alone` (metres from the road up to which trees stand one by one), `bushes`, `larches`, `leafy`. They took 13 MB off a phone: one tree costs it 128 bytes and up to
+  five entries of 20, each kind with a picture 1.4 MB, and the list of entries doubles, so look for the step. `streams` gives brooks that the map has as lines a width of water.
+- Heights: the lowest bend is about 0 m, the start 50, the top of the long climb 102. Mist lies by these heights: in the valleys, not on the hill.
+- Light: `evening` is after a shower, `mist` and `rain` are the best pictures: `shot=valley@mist`, `wet=0.9&mood=rain`.
+- **Trap:** pads of `things` level the ground up to 14 m around them: too near to a stand they bury it (`ground.test.ts` says so). Stands on the climb have `level: 1`, a step for each bay; `prepare` digs free what the next bay's bank covers.
+- `ground.test.ts` now looks whether camp sites and car parks keep off the road: at first caravans stood on it.
+- Emulated phone: 218 MB bare, 226 with everything. Open: never seen on a real graphics card or phone; behind some walls the edge of a gravel bed ends in steps when seen from above.

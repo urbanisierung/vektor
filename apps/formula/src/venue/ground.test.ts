@@ -64,6 +64,17 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", async (fol
       }
   });
 
+  test("camp sites and car parks keep away from road and stands", () => {
+    for (const { kind, at, size, yaw } of venue.fields)
+      for (const right of [-0.5, -0.25, 0, 0.25, 0.5])
+        for (const back of [-0.5, -0.25, 0, 0.25, 0.5]) {
+          const spot = { x: at[0], y: 0, z: at[1], yaw };
+          const [x, z] = outOf(spot, right * size[0], back * size[1]);
+          expect(clearOf(road, x, z), `${kind} at ${at}`).toBeGreaterThan(4);
+          expect(Math.max(Math.abs(x), Math.abs(z)), `${kind} at ${at}`).toBeLessThan(2040);
+        }
+  });
+
   test("within the walls the land stays under the road", () => {
     const { side, spacing, heights } = file;
     const half = ((side - 1) * spacing) / 2;
