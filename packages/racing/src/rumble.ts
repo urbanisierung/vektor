@@ -9,6 +9,8 @@ export interface Feeling {
   rough: number;
   hit: number;
   shift: number;
+  /** The floor on the road. */
+  floor?: number;
   /** m/s, for how fast a kerb drums. */
   speed?: number;
 }
@@ -68,7 +70,9 @@ export function createRumble(): Rumble {
       // With motors in the triggers the grip is felt there, under the finger that can help it.
       const grip = Math.max(feel.slip * 0.45, feel.lock * 0.6);
       const kerb = feel.kerb * (beat < 0.5 ? 0.7 : 0.15);
-      const strong = k * Math.min(1, Math.max(kerb, feel.rough * 0.5, hit, shift * 0.2));
+      const strong =
+        k *
+        Math.min(1, Math.max(kerb, (feel.floor ?? 0) * 0.6, feel.rough * 0.5, hit, shift * 0.2));
       const weak =
         k * Math.min(1, Math.max(triggers ? 0 : grip, feel.rough * 0.4, hit * 0.6, shift * 0.45));
       const left = triggers ? k * feel.lock * 0.7 : 0;

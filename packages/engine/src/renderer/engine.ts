@@ -187,7 +187,7 @@ export async function createEngine({
     sight,
     () => floodLight.desc,
   );
-  const particles = createParticles(context, stadium);
+  const particles = createParticles(context, stadium, camera);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
   const panes = createPanes(context, stats);

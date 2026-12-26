@@ -172,7 +172,8 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - A lap by arrow keys only, in seconds: `node scripts/drive.mjs beginner|casual|quick 4 "trial"` in `apps/formula` (after a change to the car, the help or the hands). The built page itself, about a minute: `PAGE=1 SECONDS=15` before it.
 - Where to tune: keys `packages/racing/src/hands.ts`; shake `shake.ts`, cameras `camera.ts` beside it; how much smoke, dust, spray and sparks `LOOKS` in `apps/formula/src/feel/thrown.ts`, how they are lit `packages/engine/src/particles/plumes_draw.wgsl`; blur and heat `Lens.rush`, `Lens.heats`.
 - For `play`: `prefs` and `savePrefs` from `src/feel` (steerBy, autoThrottle, sensitivity, rumble, shake, blur, wheel). Assigning a wheel: `feel.inputs.wheel.teach(role)`, result in `prefs.wheel`. The display must clear the pads under `#hud.touching`: speed and map cover them now. Phones have no pause button yet.
-- For `race`: a car crosses about 60 m of gravel at 280 km/h and loses only about 40 km/h. Once floor strikes and places of hits are in the car's floats, `thrown.ts` should use them for sparks and debris.
+- Sparks come from `Car.floor`, smoke, marks and rumble weigh with `Car.load`, blows from the `hit` and `break` cues at their place. A blow in a still: `ticks` a few after it and `settle=8`, as sparks fly only in drawn frames.
+- Rain streaks towards a fast camera in every game that uses the engine's plain rain (`rain_vs` in `particles/draw.wgsl`), Deck 9 too.
 - Traps: smoke is stepped on the GPU, so a still must run `settle` frames before it shows; heat over the own car bends its wing, so its source lies in front of it.
 - Never tried: a real graphics card, a real gamepad's rumble, a real steering wheel, tilt on an iPhone.
 

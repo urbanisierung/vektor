@@ -1,6 +1,15 @@
 /** Keys, controller, wheel and fingers, merged into what the sim takes; and what comes back to the hands. */
 import { createDevices } from "@vektor/engine";
-import { Button, Car, CAR_STRIDE, gearOf, Surface, surfaceOf, Word } from "@vektor/formula-wasm";
+import {
+  Button,
+  Car,
+  CAR_STRIDE,
+  CueKind,
+  gearOf,
+  Surface,
+  surfaceOf,
+  Word,
+} from "@vektor/formula-wasm";
 import {
   createHands,
   createRumble,
@@ -12,7 +21,7 @@ import {
   type Wheel,
   type WheelMap,
 } from "@vektor/racing";
-import type { Controls } from "@vektor/shell";
+import { type Controls, Cue, CUE_STRIDE } from "@vektor/shell";
 import type { Stage } from "../part";
 import { loadPrefs, prefs } from "./prefs";
 import { createTouch } from "./touch";
@@ -28,18 +37,19 @@ export interface Inputs {
   readonly wheel: Wheel;
   /** What the followed car runs over and into in this frame, 0..1 each. Written by `rumble`. */
   readonly felt: Readonly<Required<Feeling>>;
-  /** Once per frame, paused or not, after the sim's view. */
-  rumble(dt: number): void;
+  /** Once per frame, paused or not, after the sim's view. `cues`: how many there are in this frame. */
+  rumble(dt: number, cues: number): void;
 }
 
 /** Metres. */
 const WHEEL_RADIUS = 0.355;
+/** N on a wheel of a car that stands. */
+const STANDING = 1900;
 
 /** What `feelOf` saw last. */
 export interface Memory {
   car: number;
   gear: number;
-  vel: Float32Array;
 }
 
 const share = (v: number): number => Math.max(0, Math.min(1, v));
@@ -52,7 +62,6 @@ export function feelOf(
   car: number,
   was: Memory,
   out: Required<Feeling>,
-  dt: number,
 ): void {
   const speed = floats[o + Car.speed]!;
   let slip = 0;
@@ -62,34 +71,39 @@ export function feelOf(
   for (let i = 0; i < 4; i++) {
     const surface = surfaceOf(word, i);
     if (surface < 0) continue;
+    // What hardly touches the road hardly shakes the car.
+    const press = share(floats[o + Car.load + i]! / STANDING);
     const spin = floats[o + Car.spin + i]! * WHEEL_RADIUS;
     const over = share((Math.abs(floats[o + Car.slip + i]!) - 1) / 0.6);
     // A wheel much slower than the road is locked; one that slides otherwise, or spins faster, has lost grip.
     const locked = speed > 5 ? share(((speed - spin) / speed - 0.15) / 0.4) : 0;
-    lock = Math.max(lock, locked);
-    if (locked === 0) slip = Math.max(slip, over, share((spin - speed * 1.1 - 1) / 8));
-    if (surface === Surface.kerb) kerbs++;
+    lock = Math.max(lock, press * locked);
+    if (locked === 0)
+      slip = Math.max(slip, press * Math.max(over, share((spin - speed * 1.1 - 1) / 8)));
+    if (surface === Surface.kerb) kerbs += press;
     else if (surface === Surface.gravel) rough = 1;
     else if (surface === Surface.grass) rough = Math.max(rough, 0.7);
   }
   const gear = gearOf(word);
-  const jolt = Math.hypot(
-    floats[o + Car.vel]! - was.vel[0]!,
-    floats[o + Car.vel + 1]! - was.vel[1]!,
-    floats[o + Car.vel + 2]! - was.vel[2]!,
-  );
-  const same = car === was.car;
   out.speed = speed;
   out.slip = slip;
   out.lock = lock;
   out.kerb = kerbs ? (0.6 + kerbs * 0.1) * share(speed / 10) : 0;
   out.rough = rough * share(speed / 20);
-  out.shift = same && gear !== was.gear ? 1 : 0;
-  // A long frame has braking enough in it to pass for a hit: ask for more then.
-  out.hit = same && jolt > Math.max(2.5, 60 * dt) ? Math.max(0.3, share(jolt / 10)) : 0;
+  // Most strikes are light ones.
+  out.floor = Math.sqrt(floats[o + Car.floor]!);
+  out.shift = car === was.car && gear !== was.gear ? 1 : 0;
   was.car = car;
   was.gear = gear;
-  for (let k = 0; k < 3; k++) was.vel[k] = floats[o + Car.vel + k]!;
+}
+
+/** The hardest blow that the car took in this frame, 0..1. */
+export function hitOf(all: Float32Array, cues: number, car: number): number {
+  let hard = 0;
+  for (let c = 0; c < cues * CUE_STRIDE; c += CUE_STRIDE)
+    if (all[c + Cue.kind] === CueKind.hit && all[c + Cue.seat] === car)
+      hard = Math.max(hard, 0.2 + 0.8 * share(all[c + Cue.strength]! / 10));
+  return hard;
 }
 
 /** Whether a device moved since it last had the car. A stick that rests off centre does not. */
@@ -119,6 +133,7 @@ const still = (): Required<Feeling> => ({
   rough: 0,
   hit: 0,
   shift: 0,
+  floor: 0,
   speed: 0,
 });
 
@@ -175,7 +190,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
   let camera = false;
   let last = 0;
   const feel = still();
-  const memory: Memory = { car: -1, gear: 0, vel: new Float32Array(3) };
+  const memory: Memory = { car: -1, gear: 0 };
 
   return {
     wheel,
@@ -251,18 +266,19 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       if (view8 && !camera) nextCamera();
       camera = view8;
     },
-    rumble(dt) {
+    rumble(dt, cues) {
       poll();
       touch?.sync(session.paused, gamepad ?? wheelPad);
       const at = device === "gamepad" ? gamepad : device === "wheel" ? wheelPad : null;
       if (session.paused && !stage.still) {
         memory.car = -1;
-        feel.kerb = feel.slip = feel.lock = feel.rough = feel.hit = feel.shift = 0;
+        feel.kerb = feel.slip = feel.lock = feel.rough = feel.hit = feel.shift = feel.floor = 0;
         rumble.update(dt, gamepad ?? wheelPad, feel, 0);
         return;
       }
       const o = view.car * CAR_STRIDE;
-      feelOf(sim.floats, o, sim.words[Word.cars + view.car]!, view.car, memory, feel, dt);
+      feelOf(sim.floats, o, sim.words[Word.cars + view.car]!, view.car, memory, feel);
+      feel.hit = hitOf(sim.cues, cues, view.car);
       rumble.update(dt, at, feel, prefs.rumble);
       // A phone has one motor and no shades: only hits.
       if (device === "touch" && feel.hit > 0 && prefs.rumble > 0)
