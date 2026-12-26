@@ -3,17 +3,7 @@
  * the roof terrace under one thin roof. The bays touch at x = ±9 and make one house.
  */
 import { Print, TEAMS } from "../brands";
-import {
-  CAST,
-  DARK,
-  type Kit,
-  lit,
-  type Model,
-  paint,
-  STEEL,
-  type Stuff,
-  WARM_LIGHT,
-} from "../kit";
+import { CAST, DARK, type Kit, lit, type Model, paint, type Stuff, WARM_LIGHT } from "../kit";
 import { block, CLEAR, drum, front, INSIDE, rear, rgb, sign, TIMBER, top } from "./pits-parts";
 
 /** Heights: the fascia above the openings, the lounge's floor, the terrace, the underside and top of the roof. */

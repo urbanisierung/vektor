@@ -216,3 +216,13 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Skyline against the height data: 0.06 degrees off on average, 0.24 at most.
 - Emulated iPhone: 209 MB for the whole game, about 65 of it land and trees. Longshadow and Parkour Tag draw the same picture as before, to the pixel, at `medium`.
 - Open: never run on a real graphics card, so nobody knows what trees and shadows cost; how levels of trees change while driving was not watched; no cows, no god rays.
+
+## Notes: venue
+
+- `apps/formula/src/venue`. A track's data file is `spielberg.ts` (types in `plan.ts`, listed in `tracks.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
+  and know no track. `prepare` in `ground.ts` shapes the land's heights before it is drawn; it pushes stands back until they are clear of every wall.
+- People: `people.ts` over the engine's fans; bodies and poses are shared with football, `packages/people/src/fans`. Marshal posts and their flags: `signals.ts`, stills with `?flag=1..4` (all panels) or `?yellow=<bit>` (one post).
+- Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
+- Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
+  the line of the garage doors.
+- Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.

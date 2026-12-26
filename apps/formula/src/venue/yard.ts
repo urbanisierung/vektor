@@ -13,13 +13,15 @@ const LANE = { ...cast([0.075, 0.075, 0.08]), porosity: 0.8 };
 const LINE = paint([0.7, 0.7, 0.68], 0.6);
 const STOP = paint([0.75, 0.42, 0.02], 0.6);
 
+const side = (data: MeshData, stuff: Stuff) => ({ ...data, stuff });
+const at = (p: Float32Array, up: number): [number, number, number] => [p[0]!, p[1]! + up, p[2]!];
+
 /** The wall between road and pit lane: concrete with a steel rail, boards towards the road. */
 function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
   const { wall, wallD } = road.facts.pit;
   const { length } = road;
   const from = wall[0] > length / 2 ? wall[0] - length : wall[0];
   const to = wall[1];
-  const side = (data: MeshData, stuff: Stuff) => ({ ...data, stuff });
   const half = 0.13;
   const steps = Math.round((to - from) / 4);
   const made = [
@@ -58,11 +60,6 @@ function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
       road.at([s, wallD - half - 0.02, s + 2.3, wallD - half - 0.02]),
     );
     const [a, b] = [found.subarray(0, 3), found.subarray(8, 11)] as [Float32Array, Float32Array];
-    const at = (p: Float32Array, up: number): [number, number, number] => [
-      p[0]!,
-      p[1]! + up,
-      p[2]!,
-    ];
     // Seen from the road the way goes to the right.
     boards.face(
       [at(a, 0.44), at(b, 0.44), at(b, 1.0), at(a, 1.0)],

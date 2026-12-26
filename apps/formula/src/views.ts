@@ -9,7 +9,9 @@ let road: Road | null = null;
 /** `shot=own@dusk,valley@dusk,own@mist`: the hour of a still. Go somewhere else between two hours, or the lens keeps the old light. */
 export const hour: { name: MoodName | null } = { name: null };
 
-/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead; a fifth number is what it looks at right of the centre. */
+/**
+ * `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead; two
+ * more numbers are the target's place across the road and its height. */
 export const mark = (sim: Sim, says: string): void => {
   if (Number.isNaN(Number.parseFloat(says))) {
     hour.name = says as MoodName;
@@ -20,10 +22,10 @@ export const mark = (sim: Sim, says: string): void => {
 };
 export const arrived = ({ camera }: Engine): void => {
   if (!spot || !road) return;
-  const [s = 0, d = 0, up = 1.6, ahead = 60, aside = 0] = spot;
+  const [s = 0, d = 0, up = 1.6, ahead = 60, aside = 0, over = 1] = spot;
   const found = road.at([s, d, s + ahead, aside]);
   camera.position.set([found[0]!, found[1]! + up, found[2]!]);
-  camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + (aside ? 0.2 : 1), found[ANSWER + 2]!]);
+  camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + over, found[ANSWER + 2]!]);
   camera.roll = 0;
   spot = null;
 };

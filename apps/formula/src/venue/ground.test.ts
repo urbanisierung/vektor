@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { openRoad } from "@vektor/formula-wasm";
 import { expect, test } from "vite-plus/test";
 import { readLand } from "../land/read";
+import { lampsOf } from "./floodlights";
 import { clearOf, groupsIn, heightAt, prepare, Taken } from "./ground";
 import { TRIBUNE_DEPTH } from "./places";
 import { BAY, outOf, sign, spotAt, wallAt } from "./plan";
@@ -76,4 +77,16 @@ test("within the walls the land stays under the road", () => {
 
 test("people have hills to sit on", () => {
   expect(taken.filter((t) => t === Taken.people).length * 16).toBeGreaterThan(30000);
+});
+
+test("lamps under the roofs point down at the road, few enough for the engine", () => {
+  const lamps = lampsOf(file, 2);
+  expect(lamps.length).toBeGreaterThan(15);
+  expect(lamps.length).toBeLessThan(60);
+  const met = lamps.filter(({ position: [x, y, z], direction: [a, b, c], far }) => {
+    expect(b * far + y).toBeLessThan(heightAt(file, x, z) + 6);
+    return clearOf(road, x + a * far, z + c * far) < 0;
+  });
+  // Where a stand's end turns away from a bend a beam may miss.
+  expect(met.length).toBeGreaterThan(lamps.length * 0.9);
 });
