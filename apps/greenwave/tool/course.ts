@@ -1,8 +1,8 @@
-/** Makes data/new-york.json out of the map: `pnpm --filter @vektor/greenwave course` */
-import { readFile, writeFile } from "node:fs/promises";
+/** Makes data/new-york.json, and the same for crates/greenwave, out of the map: `pnpm --filter @vektor/greenwave course` */
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { readLand, readTile } from "@vektor/newyork/tile";
-import { packCourse } from "../src/course/course.ts";
+import { packCourse, simFile } from "../src/course/course.ts";
 import { courseFrom, type Waypoint } from "../src/course/make.ts";
 
 const WAYPOINTS: readonly Waypoint[] = [
@@ -33,8 +33,11 @@ const course = courseFrom(tiles, readLand(await open("land.bin")), WAYPOINTS, [
 ]);
 await writeFile(
   new URL("../data/new-york.json", import.meta.url),
-  `${JSON.stringify(packCourse(course))}\n`,
+  `${JSON.stringify(packCourse(course)).replaceAll("],", "],\n")}\n`,
 );
+const crate = new URL("../../../crates/greenwave/courses/", import.meta.url);
+await mkdir(crate, { recursive: true });
+await writeFile(new URL("new-york.bin", crate), simFile(course));
 const room = course.points.map(({ half }) => half);
 console.log(
   `${course.length} m, ${course.signals.length} signals, room ${Math.min(...room).toFixed(1)} to ${Math.max(...room).toFixed(1)} m a side`,

@@ -16,7 +16,8 @@ it("has no steps, and no bend that a car cannot take", () => {
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1]!, points[i]!];
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeGreaterThan(SPACING * 0.9);
-    expect(Math.abs(b.y - a.y)).toBeLessThan(0.6);
+    // The hump on the far ramp of the bridge is where one takes off.
+    expect(Math.abs(b.y - a.y)).toBeLessThan(a.deck ? 0.65 : 0.4);
   }
   const [p, q] = [
     [0, 0, 0, 0],

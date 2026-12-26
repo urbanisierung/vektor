@@ -27,8 +27,11 @@ interface Node {
 
 /** Corners are rounded with a bell this wide, metres: 90 degrees become a bend of about 12 m. */
 const ROUND = 14;
-/** Heights are smoothed over this much of the way: the land has a point every 40 m only. */
-const LEVEL = 14;
+/** Heights are smoothed over this much of the way: little, or the street would leave the land that is drawn. */
+const LEVEL = 5;
+/** On ramps and bridges more: the picture has a road of its own there, this far above the map's at least. */
+const RAMP_LEVEL = 16;
+const LIFT = 0.12;
 /** What of the pavement may be driven on. */
 const KERB = 3.5;
 /** From the edge of what may be driven on to a front. */
@@ -192,6 +195,22 @@ function clearance(cells: ReadonlyMap<string, number[]>, x: number, z: number): 
   return best;
 }
 
+/** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
+function heights(raw: readonly { y: number; deck: number }[]): number[] {
+  const y = raw.map((p) => p.y);
+  const [near, soft] = [smooth(y, 1, LEVEL), smooth(y, 1, RAMP_LEVEL)];
+  // 1 on ramps, going over within some 20 m.
+  const share = smooth(
+    raw.map(({ deck }) => (deck ? 1 : 0)),
+    1,
+    8,
+  );
+  const mixed = near.map((v, i) => v + (soft[i]! - v) * share[i]!);
+  const under = raw.map(({ deck }, i) => (deck ? Math.max(0, y[i]! + LIFT - mixed[i]!) : 0));
+  const wide = under.map((_, i) => Math.max(...under.slice(Math.max(0, i - 20), i + 21)));
+  return smooth(wide, 1, 12).map((lift, i) => mixed[i]! + lift);
+}
+
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
@@ -231,7 +250,7 @@ export function courseFrom(
 
   // Every metre of the way.
   const raw: { x: number; z: number; y: number; half: number; deck: number }[] = [];
-  const junctions: { at: number; turn: number }[] = [];
+  const junctions: { at: number; turn: number; through: boolean }[] = [];
   let left = 0;
   for (let i = 1; i < way.length; i++) {
     const [a, b] = [nodes[way[i - 1]!]!, nodes[way[i]!]!];
@@ -242,7 +261,10 @@ export function courseFrom(
       const aside = a.edges.filter(({ to }) => to !== way[i] && to !== way[i - 2]);
       if (aside.length > 0 && !edge.bridge && !start) {
         const { to } = aside.reduce((m, e) => (e.width > m.width ? e : m));
-        junctions.push({ at: raw.length, turn: Math.atan2(nodes[to]!.x - a.x, nodes[to]!.z - a.z) });
+        const bearing = (n: number): number => Math.atan2(nodes[n]!.x - a.x, nodes[n]!.z - a.z);
+        const turn = bearing(to);
+        const through = aside.some((e) => Math.cos(bearing(e.to) - turn) < -0.94);
+        junctions.push({ at: raw.length, turn, through });
       }
     }
     for (; left < edge.length; left++) {
@@ -259,7 +281,7 @@ export function courseFrom(
 
   const xs = smooth(raw.map(({ x }) => x), 1, ROUND);
   const zs = smooth(raw.map(({ z }) => z), 1, ROUND);
-  const ys = smooth(raw.map(({ y }) => y), 1, LEVEL);
+  const ys = heights(raw);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
   for (let i = 1; i < xs.length; i++)
@@ -273,18 +295,29 @@ export function courseFrom(
       const [x, z] = [mix(xs), mix(zs)];
       const { half, deck } = raw[i]!;
       const room = deck || Math.min(half + KERB, clearance(walls, x, z) - FRONT);
-      points.push({ x, y: mix(ys), z, half: room });
+      points.push({ x, y: mix(ys), z, half: room, road: half, left: 0, right: 0, deck: deck > 0 });
     }
   // It narrows gently: a wall never sticks out into the road.
   const tight = points.map((_, i) =>
     Math.min(...points.slice(Math.max(0, i - 3), i + 4).map(({ half }) => half)),
   );
   smooth(tight, 1, 1).forEach((half, i) => (points[i]!.half = half));
+  points.forEach((p, i) => {
+    p.road = Math.min(p.road, p.half - (p.deck ? 0 : 0.3));
+    if (p.deck) return;
+    const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
+    const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    // To the right of the way: x east, z south.
+    const [rx, rz] = [-(b.z - a.z) / long, (b.x - a.x) / long];
+    const side = (d: number): number =>
+      (heightOf(land, p.x + rx * d, p.z + rz * d) - heightOf(land, p.x, p.z)) / Math.abs(d);
+    [p.left, p.right] = [side(-p.half), side(p.half)];
+  });
   const signals: Course["signals"] = [];
-  for (const { at, turn } of junctions) {
+  for (const { at, turn, through } of junctions) {
     const s = along[at]!;
     if (s - (signals.at(-1)?.s ?? 0) < APART || along.at(-1)! - s < APART) continue;
-    signals.push({ s, x: xs[at]!, z: zs[at]!, turn });
+    signals.push({ s, x: xs[at]!, z: zs[at]!, turn, through });
   }
   return { length: (points.length - 1) * SPACING, points, signals };
 }
