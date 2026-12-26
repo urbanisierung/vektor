@@ -67,12 +67,16 @@ pub struct Sheet {
     pub store: f32,
     pub push: f32,
     pub harvest: f32,
+    /// W that the engine puts in on the throttle while the store is not spent.
+    pub charge: f32,
     /// m/s from where the push fades, and where it is gone.
     pub push_fade: [f32; 2],
 
     /// rad at the front wheels, the limit; rad/s.
     pub max_steer: f32,
     pub steer_rate: f32,
+    /// With help the driven wheels slip no more than this share of the peak: less is slower and safer.
+    pub traction: f32,
     /// 1/s: damping of turning beyond what the tyres can hold. With help only.
     pub yaw_damping: f32,
     /// With help the front wheels turn into a slide by this share of its angle, past a free angle in rad. A car that
@@ -122,7 +126,7 @@ pub const FORMULA: Sheet = Sheet {
     down_rpm: 9_300.0,
     gears: [17.0, 13.2, 10.7, 8.9, 7.5, 6.4, 5.45, 4.65],
     reverse: 17.0,
-    efficiency: 0.95,
+    efficiency: 1.0,
     shift_ticks: 2,
     engine_brake: 60.0,
     rear_drive: 1.0,
@@ -130,22 +134,24 @@ pub const FORMULA: Sheet = Sheet {
     brake: [3_900.0, 2_700.0],
     tyre: Tyre {
         peak: [0.09, 0.115],
-        mu: [2.02, 2.08],
+        mu: [2.12, 2.20],
         falloff: 0.055,
         floor: 0.72,
         slide: 0.80,
     },
     rolling: 0.013,
-    drag: [1.42, 0.98],
-    lift: [4.1, 2.5],
+    drag: [1.24, 0.84],
+    lift: [4.8, 2.9],
     balance: 0.45,
     draft: [0.32, 0.14],
     store: 4.0e6,
     push: 350_000.0,
     harvest: 350_000.0,
+    charge: 160_000.0,
     push_fade: [80.5, 96.0],
     max_steer: 0.40,
     steer_rate: 3.2,
+    traction: 0.62,
     yaw_damping: 3.0,
     counter: [0.9, 0.05],
 };
@@ -200,9 +206,11 @@ pub const ROAD: Sheet = Sheet {
     store: 0.0,
     push: 0.0,
     harvest: 0.0,
+    charge: 0.0,
     push_fade: [80.0, 90.0],
     max_steer: 0.62,
     steer_rate: 2.5,
+    traction: 1.0,
     yaw_damping: 4.0,
     counter: [0.9, 0.05],
 };

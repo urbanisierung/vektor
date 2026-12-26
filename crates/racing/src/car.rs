@@ -270,7 +270,15 @@ impl Car {
             let axle = self.speed_at(self.forward() * sheet.axle[0]);
             let way = atan2(axle.dot(self.right()), axle.dot(self.forward()));
             let most = 1.05 * sheet.tyre.peak[1];
-            target = target.clamp(way - most, way + most);
+            // The further the rear has left, the less the front may pull into the bend; at last it steers against.
+            let slide = self.slide();
+            let less = most * (1.0 - ((slide.abs() - 0.07) / 0.08).clamp(0.0, 1.6));
+            let (left, right) = if slide > 0.0 {
+                (less, most)
+            } else {
+                (most, less)
+            };
+            target = target.clamp(way - left, way + right);
         }
         let target = target.clamp(-sheet.max_steer, sheet.max_steer);
         let most = sheet.steer_rate * DT;
@@ -399,6 +407,9 @@ impl Car {
             self.store = (self.store + watts * H).min(sheet.store);
             self.flow -= watts / SUBSTEPS as f32;
         }
+        if electric == 0.0 && c.throttle > 0.5 && ahead > 12.0 && self.store < sheet.store {
+            self.store = (self.store + sheet.charge * H).min(sheet.store);
+        }
         let torque = (engine + electric) * way;
 
         // Tyres.
@@ -460,7 +471,9 @@ impl Car {
                     let room = (1.0 - (angle / sheet.tyre.peak[1]).abs()).clamp(0.15, 1.0);
                     // Lets go in a slide that the driver holds on purpose.
                     let free = 4.0 * (slide - 0.18).clamp(0.0, 0.25);
-                    let most = (long * way + (sheet.tyre.peak[0] * room + free) * by) / radius;
+                    let most = (long * way
+                        + (sheet.tyre.peak[0] * sheet.traction * room + free) * by)
+                        / radius;
                     if next * way > most.max(0.0) {
                         next = most.max(0.0) * way;
                     }

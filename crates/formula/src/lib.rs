@@ -297,7 +297,7 @@ impl World {
         let luck = dice(self.seed, i as u32) - 0.5;
         let own = self.drivers[i];
         Skill {
-            pace: 0.89 + 0.085 * level + own.pace + 0.006 * luck,
+            pace: 0.95 + 0.15 * level + own.pace + 0.006 * luck,
             nerve: (own.nerve + 0.4 * level - 0.1 + 0.2 * luck).clamp(0.0, 1.0),
         }
     }
