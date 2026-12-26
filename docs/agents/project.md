@@ -47,12 +47,15 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - CrashLoopBackOff (`apps/crashloop`): plan and briefs `docs/plan/crashloop/README.md`. The original kubectl as Wasm (`packages/kubectl`, needs Go) against
   a simulated cluster (`packages/cluster`), content in `packages/incidents`. One incident: `ONLY=<id> pnpm --filter @vektor/incidents test`. In the
   real page: `pnpm --filter @vektor/crashloop play out/`, with `PICTURES=0` in about two minutes instead of over ten.
-  In CI the tests of `cluster` and the played incidents run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
+  In CI the tests of `cluster`, the played incidents and the arena's 85 drills run in `.github/workflows/crashloop.yml`, not in `ci.yml`: with `CI` set they are skipped unless `INCIDENTS` is set, too.
   Incidents 1 and 2 by fingers only on the emulated phone: `PICTURES=0 pnpm --filter @vektor/crashloop phone out/ first-day portrait` or `friday-deploy`
   (over ten minutes each; `FROM=5` begins at problem 5).
   Outside the game a command goes by the cluster's clock (`packages/incidents/src/simulated.ts`): computing takes no time, so every run ends the same,
   and each incident is played twice to prove it. Whatever a program waits for that only the computer needs (loading, unpacking) goes through `computing`
   in `packages/cluster/src/shell/pause.ts`, or a slow computer lets seconds pass.
+- The on-call arena (`packages/arena`): the 85 problems as a benchmark for agents, four tools over MCP, a judge. Rules and commands: `packages/arena/README.md`. A new or
+  changed problem must be solvable there on its own: `ONLY=<incident id> INCIDENTS=1 npx vp test run src/all.test.ts` in `packages/arena`. The judge looks at a moment that
+  the player chooses, so a goal that holds only for a while needs a lasting one in `src/goals.ts`. Next: a paid pilot with a few models, not started, needs the owner's go.
 - Games on phones (tier `phone`, touch kit, emulated phone): `docs/plan/phones/README.md`. A still as a phone: `node ../../packages/shell/phone.mjs out.png "shot=..."` from the app.
   `DRY=1 DPR=2 TOP=20` before it measures GPU memory by label without drawing, in seconds. Rules for games on phones: end of `docs/plan/phones/engine.md`.
   Chromium proves nothing about iPhones: `.github/workflows/safari.yml` runs all games in WebKit on a Mac (`packages/shell/safari.mjs`) and fails on a refused shader or a black picture.
