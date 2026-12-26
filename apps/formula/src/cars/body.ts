@@ -272,7 +272,11 @@ function skin({ paint, matte }: Stuffs, level: Level): void {
     if (part === "nose") zs.push(OPENING[0]);
     const rows = zs.map((z, i) => {
       const s = section(z, i < zs.length - 1);
-      return points(s, openingAt(z) ? arcAtSideOf(s, openingAt(z)) : 0, ACROSS[part][level]);
+      return points(
+        s,
+        openingAt(z) ? arcAtSideOf(s, openingAt(z)) : s.arc[0]!,
+        ACROSS[part][level],
+      );
     });
     for (const side of SIDES)
       sheet(
@@ -283,7 +287,7 @@ function skin({ paint, matte }: Stuffs, level: Level): void {
       );
   }
   // The tip.
-  const tip = points(section(NOSE), 0, ACROSS.nose[level]);
+  const tip = points(section(NOSE), section(NOSE).arc[0]!, ACROSS.nose[level]);
   const ring = [...tip, ...tip.slice(1, -1).toReversed()].map(({ x, y }, i): V3 => [
     i < tip.length ? x : -x,
     y,
@@ -321,7 +325,7 @@ const arcAtSideOf = (s: ReturnType<typeof section>, x: number): number => {
       const [a, b] = [s.x[i - 1]!, s.x[i]!];
       return s.arc[i - 1]! + (s.arc[i]! - s.arc[i - 1]!) * (b === a ? 1 : (x - a) / (b - a));
     }
-  return 0;
+  return s.arc[0]!;
 };
 
 function inlets({ paint, matte }: Stuffs, level: Level): void {
@@ -419,6 +423,8 @@ const floorAt = curves([
   [1.75, 0.53, 0.165],
   [2.08, 0.535, 0.29],
 ]);
+const curl = (a: number, z: number): number =>
+  Math.abs(a) > 0.95 && z > -0.4 && z < 1.05 ? (Math.abs(a) > 0.99 ? 0.034 : 0.01) : 0;
 function floor({ carbon, matte }: Stuffs, level: Level): void {
   const zs =
     level === 2
@@ -431,8 +437,6 @@ function floor({ carbon, matte }: Stuffs, level: Level): void {
           ];
   // Across: flat, then the edge that curls up.
   const across = level === 2 ? [-1, 1] : [-1, -0.965, -0.93, -0.5, 0, 0.5, 0.93, 0.965, 1];
-  const curl = (a: number, z: number): number =>
-    Math.abs(a) > 0.95 && z > -0.4 && z < 1.05 ? (Math.abs(a) > 0.99 ? 0.034 : 0.01) : 0;
   const rows = (drop: number): V3[][] =>
     zs.map((z) => {
       const [w, h] = floorAt(z) as [number, number];
@@ -462,8 +466,22 @@ function floor({ carbon, matte }: Stuffs, level: Level): void {
       ].map(([x, h]): V3 => [x!, h! + GROUND, 1.93]),
       [0, 0, 1],
     );
-    for (const x of [-0.525, -0.32, -0.13, 0.13, 0.32, 0.525])
-      carbon.box([x, 0.165 + GROUND, 1.92], [0.008, 0.22, 0.32]);
+    // They end well over the road and rise with the floor.
+    for (const x of [-0.5, -0.34, -0.17, 0.17, 0.34, 0.5])
+      plate(
+        carbon,
+        [
+          [1.45, 0.09],
+          [1.52, 0.07],
+          [1.82, 0.095],
+          [2.07, 0.2],
+          [2.075, 0.285],
+          [1.75, 0.16],
+        ],
+        () => x,
+        0.008,
+        () => [0, 0],
+      );
     // Boards before the sidepods, that push the wake of the front wheels away.
     for (const side of SIDES) {
       const boards = level ? [0.66] : [0.42, 0.54, 0.66];
@@ -495,9 +513,11 @@ function floor({ carbon, matte }: Stuffs, level: Level): void {
   }
 }
 
+/** From metres over the ground. */
+const above = (h: number): number => h + GROUND;
+
 /** The bow over the driver. */
 function halo({ carbon, paint }: Stuffs, level: Level): void {
-  const y = (h: number): number => h + GROUND;
   const round = [12, 7, 4][level]!;
   // Foot, middle, sides: an ellipse that is higher than wide, thicker where it carries.
   const bow: V3[] = [];
@@ -506,7 +526,7 @@ function halo({ carbon, paint }: Stuffs, level: Level): void {
     const a = (i / n) * 0.62 * Math.PI;
     bow.push([
       0.268 * Math.sin(Math.min(a, Math.PI / 2)),
-      y(0.905 - 0.012 * (1 - Math.cos(a)) - (i / n) ** 3 * 0.075),
+      above(0.905 - 0.012 * (1 - Math.cos(a)) - (i / n) ** 3 * 0.075),
       -0.4 + 0.345 * (1 - Math.cos(a)) + Math.max(0, a - Math.PI / 2) * 0.25,
     ]);
   }
@@ -518,14 +538,14 @@ function halo({ carbon, paint }: Stuffs, level: Level): void {
       (t) => 0.024 + 0.008 * t,
       round,
     );
-  strut(carbon, [0, y(0.63), -0.66], [0, y(0.893), -0.43], 0.085, 0.026, round);
+  strut(carbon, [0, above(0.63), -0.66], [0, above(0.893), -0.43], 0.085, 0.026, round);
   if (level < 2)
     for (const side of SIDES) {
       const end = bow.at(-1)!;
       strut(
         carbon,
         [side * end[0], end[1] + 0.01, end[2]],
-        [side * 0.25, y(0.69), end[2] + 0.06],
+        [side * 0.25, above(0.69), end[2] + 0.06],
         0.075,
         0.045,
         round,
@@ -583,7 +603,6 @@ export function tube(
 export const REAR = { half: 0.49, z: 2.02, main: 0.775, flap: { y: 0.845, z: 2.245 } } as const;
 function rearWing(s: Stuffs, level: Level): void {
   const { paint, carbon } = s;
-  const y = (h: number): number => h + GROUND;
   const round = [9, 5, 3][level]!;
   const steps = level === 2 ? 1 : level === 1 ? 4 : 12;
   wing(
@@ -593,7 +612,7 @@ function rearWing(s: Stuffs, level: Level): void {
       // Its middle hangs lower.
       at: (a) => ({
         x: a * REAR.half,
-        y: y(REAR.main + 0.03 * Math.min(1, Math.abs(a) * 1.4) ** 2),
+        y: above(REAR.main + 0.03 * Math.min(1, Math.abs(a) * 1.4) ** 2),
         z: REAR.z,
         chord: 0.235,
         tilt: 0.16,
@@ -630,15 +649,22 @@ function rearWing(s: Stuffs, level: Level): void {
       },
     );
     if (level < 2)
-      strut(carbon, [side * 0.06, y(0.36), 1.98], [side * 0.05, y(0.82), 2.1], 0.12, 0.016, 8);
+      strut(
+        carbon,
+        [side * 0.06, above(0.36), 1.98],
+        [side * 0.05, above(0.82), 2.1],
+        0.12,
+        0.016,
+        8,
+      );
   }
   // The crash structure with the lamp.
   tube(
     carbon,
     [
-      [0, y(0.3), 2.05],
-      [0, y(0.3), 2.25],
-      [0, y(0.305), 2.42],
+      [0, above(0.3), 2.05],
+      [0, above(0.3), 2.25],
+      [0, above(0.305), 2.42],
     ],
     (t) => 0.06 - 0.02 * t,
     (t) => 0.07 - 0.025 * t,
@@ -650,7 +676,7 @@ function rearWing(s: Stuffs, level: Level): void {
       [0.045, 0.262],
       [0.045, 0.35],
       [-0.045, 0.35],
-    ].map(([x, h]): V3 => [x!, y(h!), 2.421]),
+    ].map(([x, h]): V3 => [x!, above(h!), 2.421]),
     [0, 0, 1],
   );
   // Exhaust.
@@ -658,18 +684,37 @@ function rearWing(s: Stuffs, level: Level): void {
     tube(
       s.metal,
       [
-        [0, y(0.46), 1.9],
-        [0, y(0.455), 2.2],
+        [0, above(0.46), 1.9],
+        [0, above(0.455), 2.2],
       ],
-      () => 0.055,
-      () => 0.055,
-      level ? 7 : 18,
+      () => 0.06,
+      () => 0.06,
+      level ? 9 : 24,
     );
+    // Its rolled lip, and the wall one sees inside.
+    if (level === 0)
+      sheet(
+        s.metal,
+        [
+          [0.06, 2.19],
+          [0.066, 2.2],
+          [0.064, 2.21],
+          [0.056, 2.208],
+          [0.053, 2.1],
+        ].map(([r, z]) =>
+          Array.from({ length: 25 }, (_, i): V3 => {
+            const a = (i / 12) * Math.PI;
+            return [Math.sin(a) * r!, above(0.455) + Math.cos(a) * r!, z!];
+          }),
+        ),
+        undefined,
+        true,
+      );
     s.matte.facing(
       Array.from({ length: 12 }, (_, i): V3 => [
         Math.sin((i / 6) * Math.PI) * 0.05,
-        y(0.455) + Math.cos((i / 6) * Math.PI) * 0.05,
-        2.197,
+        above(0.455) + Math.cos((i / 6) * Math.PI) * 0.05,
+        level ? 2.201 : 2.12,
       ]),
       [0, 0, 1],
     );

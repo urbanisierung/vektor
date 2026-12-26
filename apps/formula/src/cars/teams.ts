@@ -74,7 +74,7 @@ export const TEAMS: readonly Team[] = [
   },
   {
     name: "Juniper",
-    colors: ["#8adcbb", "#0b342d", "#ffffff"],
+    colors: ["#2a9d74", "#07231d", "#ffffff"],
     pattern: "leaf",
     rough: 0.18,
     numbers: [19, 90],
@@ -122,7 +122,7 @@ export const TEAMS: readonly Team[] = [
   },
   {
     name: "Cirrus",
-    colors: ["#55aeea", "#46261a", "#fff3dd"],
+    colors: ["#3f97de", "#fff0d2", "#46261a"],
     pattern: "spine",
     rough: 0.18,
     numbers: [31, 9],
@@ -134,7 +134,7 @@ export const TEAMS: readonly Team[] = [
   },
   {
     name: "Rosalind",
-    colors: ["#f2a5b4", "#560d28", "#ffe9c9"],
+    colors: ["#560d28", "#f2a5b4", "#ffe9c9"],
     pattern: "skirt",
     rough: 0.2,
     numbers: [16, 84],
