@@ -1,3 +1,4 @@
+import { TEAMS } from "../brands";
 import { expect, test } from "vite-plus/test";
 import { Kit, type Model, type Piece } from "../kit";
 import { START_LIGHT } from "../plan";
@@ -79,10 +80,13 @@ test("teams are told apart by their colour, in linear light", () => {
   const colours = made("garage-0")
     .pieces()
     .map((p) => p.stuff.baseColor);
-  // #5a0a78
-  expect(
-    colours.some(([r, , b]) => Math.abs(r - 0.102) < 0.002 && Math.abs(b - 0.188) < 0.002),
-  ).toBe(true);
+  const [red, , blue] = [1, 3, 5].map((at) => {
+    const v = Number.parseInt(TEAMS[0]!.back.slice(at, at + 2), 16) / 255;
+    return ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  expect(colours.some(([r, , b]) => Math.abs(r - red) < 0.002 && Math.abs(b - blue) < 0.002)).toBe(
+    true,
+  );
 });
 
 test("the gantry leaves the road free and holds the lights where the plan says", () => {

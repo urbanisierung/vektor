@@ -32,6 +32,9 @@ const YELLOW = paint([0.75, 0.48, 0.02], 0.6);
 const SKIN = paint([0.42, 0.5, 0.55], 0.2);
 const TUBE = line([0.46, 0.48, 0.5]);
 
+/** Not white: single white seats between people in the shade look like paper. */
+const PALE = [0.24, 0.245, 0.26] as const;
+
 interface Look {
   /** The two seat colours, and which seat of a bay (0..19 from its -x end) takes the second. */
   colours: readonly [Stuff["baseColor"], Stuff["baseColor"]];
@@ -42,9 +45,9 @@ interface Look {
 const LOOKS: Readonly<Record<TribuneKind, Look>> = {
   // Diagonal sweeps, one to a bay, so that they run on along the row.
   main: {
-    colours: [[0.3, 0.012, 0.016], WHITE.baseColor],
+    colours: [[0.24, 0.012, 0.016], PALE],
     second: (column, row) => (column + row) % 20 < 4,
-    mean: paint([0.33, 0.09, 0.09], 0.6),
+    mean: paint([0.24, 0.06, 0.06], 0.6),
   },
   roofed: {
     colours: [
@@ -55,9 +58,9 @@ const LOOKS: Readonly<Record<TribuneKind, Look>> = {
     mean: paint([0.025, 0.065, 0.2], 0.6),
   },
   open: {
-    colours: [WHITE.baseColor, ORANGE.baseColor],
+    colours: [PALE, ORANGE.baseColor],
     second: (column, row) => Math.floor(column / 5) % 2 === (row >> 2) % 2,
-    mean: paint([0.6, 0.38, 0.28], 0.6),
+    mean: paint([0.38, 0.22, 0.15], 0.6),
   },
 };
 

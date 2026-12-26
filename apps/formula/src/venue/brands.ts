@@ -1,4 +1,5 @@
 /** Everything printed at the circuit, in one picture: sponsors, teams, numbers, signs. All names are invented. */
+import { TEAMS as CAR_TEAMS } from "../cars/teams";
 
 export interface Brand {
   name: string;
@@ -8,6 +9,11 @@ export interface Brand {
   ink: string;
   /** Third colour: a stripe, a mark. */
   mark: string;
+}
+/** 0 to 1, of "#rrggbb". */
+function brightness(color: string): number {
+  const v = Number.parseInt(color.slice(1), 16);
+  return (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255;
 }
 /** Until `src/names` has its own. */
 export const SPONSORS: readonly Brand[] = [
@@ -20,19 +26,13 @@ export const SPONSORS: readonly Brand[] = [
   { name: "TANDREL", line: "time", back: "#0b2a22", ink: "#e9e2cc", mark: "#c9a45a" },
   { name: "OSZILLA", line: "audio", back: "#1c1c20", ink: "#ff6a28", mark: "#ff6a28" },
 ];
-/** Garages from the entry on. */
-export const TEAMS: readonly Brand[] = [
-  { name: "TEAM 1", line: "", back: "#5a0a78", ink: "#ffffff", mark: "#ffcc33" },
-  { name: "TEAM 2", line: "", back: "#0a2a72", ink: "#ffffff", mark: "#ff4d4d" },
-  { name: "TEAM 3", line: "", back: "#c22a10", ink: "#ffffff", mark: "#ffffff" },
-  { name: "TEAM 4", line: "", back: "#0b7f78", ink: "#ffffff", mark: "#d8f3ef" },
-  { name: "TEAM 5", line: "", back: "#e08a10", ink: "#15110a", mark: "#15110a" },
-  { name: "TEAM 6", line: "", back: "#ecebe6", ink: "#15161a", mark: "#d21e2b" },
-  { name: "TEAM 7", line: "", back: "#0c4a22", ink: "#ffffff", mark: "#d8c060" },
-  { name: "TEAM 8", line: "", back: "#2a92d6", ink: "#ffffff", mark: "#0a2030" },
-  { name: "TEAM 9", line: "", back: "#e2bd12", ink: "#15110a", mark: "#1a1a1a" },
-  { name: "TEAM 10", line: "", back: "#2a2b30", ink: "#ffffff", mark: "#8dff5a" },
-];
+/** Garages from the entry on, in the order of the cars' teams. */
+export const TEAMS: readonly Brand[] = CAR_TEAMS.map(({ name, colors: [back, second, third] }) => {
+  // Of the team's other two colours the one that stands out more is written with.
+  const far = (color: string) => Math.abs(brightness(color) - brightness(back));
+  const [ink, mark] = far(second) > far(third) ? [second, third] : [third, second];
+  return { name: name.toUpperCase(), line: "", back, ink, mark };
+});
 
 /** Pixels: x, y, width, height. The drawing is 1024 a side. */
 type Cell = readonly [number, number, number, number];

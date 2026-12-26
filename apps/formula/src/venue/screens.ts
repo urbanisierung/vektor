@@ -64,7 +64,8 @@ export function createScreens({ engine, sim, still }: Stage, placed: Placed | un
 
   const draw = (): void => {
     const { words, floats } = sim;
-    const shows = !lean && canvas !== null && canvas.width > 0;
+    // A canvas that nothing was drawn on yet would spoil the whole sheet.
+    const shows = !lean && canvas !== null && engine.stats.drawCalls > 0;
     c.fillStyle = "#0b0f18";
     c.fillRect(0, 0, WIDTH, HEIGHT);
     if (shows) {
