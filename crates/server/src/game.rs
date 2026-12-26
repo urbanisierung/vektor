@@ -13,6 +13,9 @@ use crate::netroom::NetRoom;
 use crate::room::Room;
 use crate::session::mode_from;
 
+/// In the order of the page's list (apps/client/src/game/modes.ts).
+const MODES: [Mode; 3] = [Mode::Infected, Mode::King, Mode::Escape];
+
 /// What a connection wants to play. Only equal kinds share a room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -48,25 +51,75 @@ impl Kind {
         }
     }
 
-    pub fn open(self) -> SharedRoom {
+    pub fn same_game(self, other: Self) -> bool {
+        std::mem::discriminant(&self) == std::mem::discriminant(&other)
+    }
+
+    /// How many modes a host can choose from.
+    pub fn modes(self) -> u8 {
         match self {
-            Self::Deck9(mode) => Arc::new(Mutex::new(Room::new(mode))),
-            Self::Tag => Arc::new(Mutex::new(NetRoom::<tag::Tag>::new())),
-            Self::Heist => Arc::new(Mutex::new(NetRoom::<heist::Heist>::new())),
+            Self::Deck9(_) => MODES.len() as u8,
+            Self::Tag => 2,
+            Self::Heist => 1,
         }
     }
 
-    /// The version in a Hello; None for any other packet.
-    pub fn hello(self, bytes: &[u8]) -> Option<u16> {
+    /// The number of the mode wished for, for `open`.
+    pub fn mode(self) -> u8 {
+        match self {
+            Self::Deck9(mode) => MODES.iter().position(|m| *m == mode).unwrap_or(0) as u8,
+            Self::Tag | Self::Heist => 0,
+        }
+    }
+
+    /// Players a match needs. Where bots fill the room, one is enough.
+    pub fn least(self) -> usize {
+        match self {
+            Self::Deck9(_) => 2,
+            Self::Tag | Self::Heist => 1,
+        }
+    }
+
+    /// A match that starts with mode number `mode`.
+    pub fn open(self, mode: u8) -> SharedRoom {
+        match self {
+            Self::Deck9(_) => {
+                let mode = MODES.get(usize::from(mode)).copied().unwrap_or_default();
+                Arc::new(Mutex::new(Room::new(mode)))
+            }
+            Self::Tag => Arc::new(Mutex::new(NetRoom::<tag::Tag>::new(mode.into()))),
+            Self::Heist => Arc::new(Mutex::new(NetRoom::<heist::Heist>::new(mode.into()))),
+        }
+    }
+
+    /// The version and the name in a Hello; None for any other packet.
+    pub fn hello(self, bytes: &[u8]) -> Option<(u16, [u8; 16])> {
         match self {
             Self::Deck9(_) => match protocol::decode(bytes)? {
-                Packet::Hello { version, .. } => Some(version),
+                Packet::Hello { version, name } => Some((version, name)),
                 _ => None,
             },
             Self::Tag | Self::Heist => match netplay::wire::decode(bytes)? {
-                netplay::wire::Packet::Hello { version, .. } => Some(version),
+                netplay::wire::Packet::Hello { version, name } => Some((version, name)),
                 _ => None,
             },
+        }
+    }
+
+    /// Whether these bytes are a packet that a client may send.
+    pub fn may_send(self, bytes: &[u8]) -> bool {
+        match self {
+            Self::Deck9(_) => matches!(
+                protocol::decode(bytes),
+                Some(Packet::Hello { .. } | Packet::Inputs { .. } | Packet::Ping { .. })
+            ),
+            Self::Tag | Self::Heist => {
+                use netplay::wire::Packet;
+                matches!(
+                    netplay::wire::decode(bytes),
+                    Some(Packet::Hello { .. } | Packet::Inputs { .. } | Packet::Ping { .. })
+                )
+            }
         }
     }
 }
@@ -81,6 +134,10 @@ pub trait AnyRoom: Send {
     /// seat back.
     fn join(&mut self, out: mpsc::Sender<Bytes>) -> Option<usize>;
     fn leave(&mut self, slot: usize);
+    /// Gives this seat to a member of a private room. Taken already: only the connection is new.
+    fn sit(&mut self, slot: usize, out: mpsc::Sender<Bytes>);
+    /// A held seat stays taken though nobody is connected.
+    fn hold(&mut self, slot: usize, held: bool);
     /// Lets every player go: dropping the senders ends their sessions.
     fn dismiss(&mut self);
     /// Frees the seats whose receiver is gone.
@@ -105,6 +162,12 @@ impl AnyRoom for Room {
     }
     fn leave(&mut self, slot: usize) {
         self.leave(slot);
+    }
+    fn sit(&mut self, slot: usize, out: mpsc::Sender<Bytes>) {
+        self.sit(slot, out);
+    }
+    fn hold(&mut self, slot: usize, held: bool) {
+        self.hold(slot, held);
     }
     fn dismiss(&mut self) {
         self.dismiss();

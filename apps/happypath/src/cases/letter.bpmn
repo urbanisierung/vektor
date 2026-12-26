@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:happy="https://vektor-deck9.pages.dev/happypath" id="case" targetNamespace="https://vektor-deck9.pages.dev/happypath">
+  <bpmn:process id="letter" name="The love letter" isExecutable="false"
+    happy:since="1962"
+    happy:ink="1"
+    happy:par="10"
+    happy:hint1="The stamp counter works. It is only that no arrow leads there."
+    happy:hint2="“Return to sender” ends in a loose thread, and loose threads can lead elsewhere."
+    happy:hint3="Press Redraw and drag the red end from “Read the envelope” to the stamp counter. Then walk on.">
+    <bpmn:documentation>Dear Ida, it begins. It has been on its way to her since 1962, going round in the same circle, because somebody drew it that way.</bpmn:documentation>
+    <bpmn:startEvent id="found" name="Behind a radiator">
+      <bpmn:documentation>Third floor, 1962. Somebody pushed it behind a radiator to think about it for a minute.</bpmn:documentation>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="read" name="Read the envelope" happy:gives="letter">
+      <bpmn:documentation>Blue ink. Ida Maro, third floor. It never had a stamp.</bpmn:documentation>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="stamped" name="Stamped?" default="f3">
+      <bpmn:documentation>A door asks what you carry. It does not ask why.</bpmn:documentation>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="back" name="Return to sender">
+      <bpmn:documentation>No stamp, no delivery. Back to where it came from, for the 22,631st time.</bpmn:documentation>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:serviceTask id="counter" name="Stamp counter" happy:gives="stamp" happy:needs="letter">
+      <bpmn:documentation>Nobody has come by since 1962. The clerk is overjoyed. No arrow has ever led here.</bpmn:documentation>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:manualTask id="carry" name="Climb three floors">
+      <bpmn:documentation>The lift is another case. You take the stairs.</bpmn:documentation>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:exclusiveGateway id="which" name="Which door?">
+      <bpmn:documentation>Two brass plates. One says Maro. One says Archive. Both are open.</bpmn:documentation>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="knock" name="Knock at Maro">
+      <bpmn:documentation>Slippers. A chain. A very long moment.</bpmn:documentation>
+      <bpmn:incoming>f8</bpmn:incoming>
+      <bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="file" name="Hand it to the archive" happy:takes="letter">
+      <bpmn:documentation>They have a drawer for exactly this. They have drawers for everything.</bpmn:documentation>
+      <bpmn:incoming>f9</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ida" name="Ida reads it" happy:needs="letter stamp" happy:good="She is 84. She reads it standing up. Then she looks for her coat, because he still lives two streets away." happy:bad="There is postage due on it. She does not take letters with postage due. Nobody told her whom it was from.">
+      <bpmn:incoming>f10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="shelf" name="Filed" happy:bad="Drawer 9,114. Correct, complete and never read.">
+      <bpmn:incoming>f11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="found" targetRef="read"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="read" targetRef="stamped"/>
+    <bpmn:sequenceFlow id="f3" name="no" sourceRef="stamped" targetRef="back"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="back" targetRef="read" happy:loose="true"/>
+    <bpmn:sequenceFlow id="f5" name="yes" sourceRef="stamped" targetRef="carry"><bpmn:conditionExpression>= stamp</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f6" sourceRef="counter" targetRef="read"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="carry" targetRef="which"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="which" targetRef="knock"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="which" targetRef="file"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="knock" targetRef="ida"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="file" targetRef="shelf"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="letter">
+      <bpmndi:BPMNShape id="found_di" bpmnElement="found"><dc:Bounds x="42" y="62" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="10" y="112" width="100" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="read_di" bpmnElement="read"><dc:Bounds x="140" y="44" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stamped_di" bpmnElement="stamped" isMarkerVisible="true"><dc:Bounds x="365" y="55" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="345" y="28" width="90" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="back_di" bpmnElement="back"><dc:Bounds x="330" y="179" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="counter_di" bpmnElement="counter"><dc:Bounds x="30" y="294" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="carry_di" bpmnElement="carry"><dc:Bounds x="370" y="314" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="which_di" bpmnElement="which" isMarkerVisible="true"><dc:Bounds x="405" y="445" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="456" y="487" width="64" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="knock_di" bpmnElement="knock"><dc:Bounds x="190" y="434" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="file_di" bpmnElement="file"><dc:Bounds x="370" y="564" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ida_di" bpmnElement="ida"><dc:Bounds x="72" y="452" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="40" y="502" width="100" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shelf_di" bpmnElement="shelf"><dc:Bounds x="232" y="582" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="210" y="632" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="78" y="80"/><di:waypoint x="140" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="260" y="80"/><di:waypoint x="365" y="80"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="390" y="105"/><di:waypoint x="390" y="179"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="330" y="215"/><di:waypoint x="200" y="215"/><di:waypoint x="200" y="116"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="415" y="80"/><di:waypoint x="500" y="80"/><di:waypoint x="500" y="350"/><di:waypoint x="490" y="350"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="90" y="294"/><di:waypoint x="90" y="165"/><di:waypoint x="165" y="165"/><di:waypoint x="165" y="116"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="430" y="386"/><di:waypoint x="430" y="445"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="405" y="470"/><di:waypoint x="310" y="470"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="430" y="495"/><di:waypoint x="430" y="564"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="190" y="470"/><di:waypoint x="108" y="470"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="370" y="600"/><di:waypoint x="268" y="600"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

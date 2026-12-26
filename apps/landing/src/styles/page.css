@@ -143,6 +143,46 @@
     --cascivo-color-accent-active: #fad9ab;
   }
 
+  [data-mood="football"] {
+    --deck-blue: #1f6b42;
+    --deck-yellow: #ffd35c;
+    --deck-dark: #07100c;
+    --deck-pillar: linear-gradient(90deg, #0f2018, #1a3325 35%, #0b1811);
+    --deck-pillar-edge: #2c523c;
+    --deck-number: #fff;
+    --deck-scrim: rgb(5 14 9 / 82%);
+    --cascivo-color-background: #07100c;
+    --cascivo-color-surface: #0e1a13;
+    --cascivo-color-surface-2: #16261c;
+    --cascivo-color-foreground: #f4f1e8;
+    --cascivo-color-foreground-muted: #c3cbc5;
+    --cascivo-color-accent: #ffd35c;
+    --cascivo-color-accent-foreground: #1c1000;
+    --cascivo-color-text-on-accent: #1c1000;
+    --cascivo-color-accent-hover: #ffdc7a;
+    --cascivo-color-accent-active: #ffe59e;
+  }
+
+  [data-mood="wayleave"] {
+    --deck-blue: #24584f;
+    --deck-yellow: #7fc8a9;
+    --deck-dark: #0b1315;
+    --deck-pillar: linear-gradient(90deg, #15262a, #20383d 35%, #101d20);
+    --deck-pillar-edge: #35565c;
+    --deck-number: #fff;
+    --deck-scrim: rgb(8 17 19 / 82%);
+    --cascivo-color-background: #0b1315;
+    --cascivo-color-surface: #121f22;
+    --cascivo-color-surface-2: #1b2d31;
+    --cascivo-color-foreground: #eef4f2;
+    --cascivo-color-foreground-muted: #b7c6c4;
+    --cascivo-color-accent: #7fc8a9;
+    --cascivo-color-accent-foreground: #04150e;
+    --cascivo-color-text-on-accent: #04150e;
+    --cascivo-color-accent-hover: #98d6bb;
+    --cascivo-color-accent-active: #b3e2ce;
+  }
+
   /* A museum with the lights down: walnut, limestone and gold leaf. */
   [data-mood="gallery"] {
     --deck-blue: #5a1f1c;
@@ -162,6 +202,28 @@
     --cascivo-color-text-on-accent: #1b1303;
     --cascivo-color-accent-hover: #e6c688;
     --cascivo-color-accent-active: #efd6a6;
+  }
+
+  /* The Ministry at night: marble like bottle glass, brass, and one red thread. */
+  [data-mood="happypath"] {
+    --deck-blue: #7a2716;
+    --deck-yellow: #ffd98f;
+    --deck-dark: #0a1615;
+    --deck-pillar: linear-gradient(90deg, #13211f, #1f3531 35%, #0e1b19);
+    --deck-pillar-edge: #4b5a4a;
+    --deck-number: #fff;
+    --deck-scrim: rgb(6 16 15 / 84%);
+    --cascivo-color-background: #06100f;
+    --cascivo-color-surface: #0d1c1b;
+    --cascivo-color-surface-2: #172927;
+    --cascivo-color-foreground: #f3e9d2;
+    --cascivo-color-foreground-muted: #bab59e;
+    --cascivo-color-border: #2c4440;
+    --cascivo-color-accent: #ffd98f;
+    --cascivo-color-accent-foreground: #1a1206;
+    --cascivo-color-text-on-accent: #1a1206;
+    --cascivo-color-accent-hover: #ffe5b0;
+    --cascivo-color-accent-active: #fff0cf;
   }
 
   html:has(dialog[open]) {
@@ -330,6 +392,17 @@
 
   [data-mood="crashloop"] :is(.deck-body h3, .controls kbd, .incidents li::marker) {
     color: #5ee08a;
+  }
+
+  /* Two short words, one below the other so that they fit a phone; the drawing behind steps back. */
+  [data-mood="happypath"] h1 b {
+    display: block;
+  }
+
+  [data-mood="happypath"] .hero picture::after {
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background) 12%, transparent 62%),
+      linear-gradient(75deg, var(--deck-scrim) 25%, transparent 62%);
   }
 
   /* The ten incidents */

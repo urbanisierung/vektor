@@ -11,6 +11,7 @@ catalog:
   "@cascivo/themes": 1.1.1
   "@fontsource/barlow": 5.3.1
   "@fontsource/barlow-condensed": 5.3.1
+  "@fontsource/courier-prime": 5.3.0
   "@cloudflare/workers-types": 5.20261214.1
   "@modelcontextprotocol/server": 2.6.0
   "@preact/preset-vite": 2.10.6
@@ -26,6 +27,7 @@ catalog:
   "@webgpu/types": 0.1.74
   "@xterm/xterm": 6.0.0
   astro: 7.5.1
+  bpmn-moddle: 10.4.0
   docspack: 1.5.0
   earcut: 3.2.5
   happy-dom: 21.0.4

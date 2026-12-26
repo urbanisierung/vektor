@@ -34,6 +34,7 @@ test("a game on the home screen starts full screen, sideways, without a server",
   expect(made.background_color).toMatch(/^#/);
   expect(made.icons.map((icon) => icon.sizes)).toEqual(["180x180", "512x512"]);
   expect(manifest("crashloop", "CrashLoopBackOff").orientation).toBe("any");
+  expect(manifest("happypath", "Happy Path").orientation).toBe("any");
 });
 
 test("the copied page gets the manifest and Apple's tags, once", () => {

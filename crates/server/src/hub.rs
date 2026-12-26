@@ -9,6 +9,7 @@ use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 
 use crate::game::{AnyRoom, Kind};
+use crate::party::{PACE, Party, Pass, Refused, SharedParty, Ticket};
 
 /// A clock further behind than this starts again instead of catching up.
 const REBASE_AFTER: Duration = Duration::from_millis(250);
@@ -22,9 +23,12 @@ pub struct Seat {
     pub room: SharedRoom,
 }
 
-/// Lock order: `rooms` before any room.
+/// Lock order: `parties`, a party, `rooms`, a room.
 pub struct Hub {
-    rooms: Mutex<Vec<(u64, Kind, SharedRoom)>>,
+    /// Private rooms, waiting or playing. Each counts as one room.
+    parties: Mutex<Vec<SharedParty>>,
+    /// The kind of a private room's match is `None`: quick play passes it by.
+    rooms: Mutex<Vec<(u64, Option<Kind>, SharedRoom)>>,
     next_id: Mutex<u64>,
     max_rooms: usize,
 }
@@ -37,6 +41,7 @@ pub fn lock<T: ?Sized>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Hub {
     pub fn new(max_rooms: usize) -> Arc<Self> {
         Arc::new(Self {
+            parties: Mutex::default(),
             rooms: Mutex::default(),
             next_id: Mutex::default(),
             max_rooms,
@@ -46,10 +51,12 @@ impl Hub {
     /// Seats a player in the fullest room of `kind` with space, else in a new room. `None`: server full.
     /// Must run inside a tokio runtime.
     pub fn join(self: &Arc<Self>, kind: Kind, out: mpsc::Sender<Bytes>) -> Option<Seat> {
+        let parties = lock(&self.parties).len();
         let mut rooms = lock(&self.rooms);
+        let public = rooms.iter().filter(|(_, of, _)| of.is_some()).count();
         let open = rooms
             .iter()
-            .filter(|(_, of, _)| *of == kind)
+            .filter(|(_, of, _)| *of == Some(kind))
             .map(|(id, _, room)| {
                 let mut seats = lock(room);
                 seats.purge();
@@ -60,16 +67,14 @@ impl Hub {
             .map(|(_, id, room)| (id, Arc::clone(room)));
         let (room_id, room, is_new) = match open {
             Some((id, room)) => (id, room, false),
-            None if rooms.len() < self.max_rooms => {
-                let mut next = lock(&self.next_id);
-                *next += 1;
-                (*next, kind.open(), true)
+            None if public + parties < self.max_rooms => {
+                (self.new_id(), kind.open(kind.mode()), true)
             }
             None => return None,
         };
         let slot = lock(&room).join(out)?;
         if is_new {
-            rooms.push((room_id, kind, Arc::clone(&room)));
+            rooms.push((room_id, Some(kind), Arc::clone(&room)));
             tokio::spawn(clock(Arc::clone(self), room_id, Arc::clone(&room)));
         }
         Some(Seat {
@@ -77,6 +82,58 @@ impl Hub {
             slot,
             room,
         })
+    }
+
+    fn new_id(&self) -> u64 {
+        let mut next = lock(&self.next_id);
+        *next += 1;
+        *next
+    }
+
+    /// Lets somebody into the private room with this code, and opens it for the first.
+    /// Must run inside a tokio runtime.
+    pub fn enter(
+        self: &Arc<Self>,
+        kind: Kind,
+        ticket: &Ticket,
+        out: mpsc::Sender<Bytes>,
+    ) -> Result<Pass, Refused> {
+        let mut parties = lock(&self.parties);
+        if let Some(party) = parties.iter().find(|p| lock(p).is(ticket.code, kind)) {
+            let place = lock(party).enter(ticket, out)?;
+            return Ok(Pass::new(Arc::clone(party), place));
+        }
+        let rooms = lock(&self.rooms);
+        let public = rooms.iter().filter(|(_, of, _)| of.is_some()).count();
+        drop(rooms);
+        if public + parties.len() >= self.max_rooms {
+            return Err(Refused::Full);
+        }
+        let mut party = Party::new(ticket.code, kind);
+        let place = party.enter(ticket, out)?;
+        let party = Arc::new(Mutex::new(party));
+        parties.push(Arc::clone(&party));
+        tokio::spawn(keep(Arc::clone(self), Arc::clone(&party)));
+        Ok(Pass::new(party, place))
+    }
+
+    /// The match of a private room, with the players that `seat` puts into it.
+    pub fn open_private(
+        self: &Arc<Self>,
+        kind: Kind,
+        mode: u8,
+        seat: impl FnOnce(&mut dyn AnyRoom),
+    ) -> (u64, SharedRoom) {
+        let room = kind.open(mode);
+        seat(&mut *lock(&room));
+        let id = self.new_id();
+        lock(&self.rooms).push((id, None, Arc::clone(&room)));
+        tokio::spawn(clock(Arc::clone(self), id, Arc::clone(&room)));
+        (id, room)
+    }
+
+    pub fn has(&self, room_id: u64) -> bool {
+        lock(&self.rooms).iter().any(|(id, ..)| *id == room_id)
     }
 
     #[cfg(test)]
@@ -94,6 +151,21 @@ impl Hub {
         let before = rooms.len();
         rooms.retain(|(id, _, room)| *id != room_id || !lock(room).is_empty());
         rooms.len() < before
+    }
+}
+
+/// Looks after a private room until everybody has left.
+async fn keep(hub: Arc<Hub>, party: SharedParty) {
+    loop {
+        tokio::time::sleep(PACE).await;
+        if !lock(&party).beat(&hub) {
+            let mut parties = lock(&hub.parties);
+            // Somebody may have come in between; nobody can while the list is locked.
+            if lock(&party).is_empty() {
+                parties.retain(|p| !Arc::ptr_eq(p, &party));
+                return;
+            }
+        }
     }
 }
 

@@ -3,7 +3,7 @@ import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
 import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
-import { Area, cornerOf, type Rings, TILE, type Tile, UNIT } from "./tile";
+import { Area, cornerOf, Extra, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
@@ -13,6 +13,12 @@ const ROOFS = 128;
 const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
+const EUROPE = 8;
+const RAISED = 16;
+const KERB_STARTS = 256;
+const KERB_ENDS = 512;
+/** Beyond the crossing road's kerb: the round corner, 4 m, and a little more. */
+const CORNER = 4.5 * UNIT;
 const TENNIS = 1;
 const BASKETBALL = 2;
 const FOOTBALL = 3;
@@ -25,8 +31,8 @@ const SERVICE = 7;
 const isPath = (kind: number) => kind >= 8 && kind <= 10;
 const isDrivable = (kind: number) => kind >= 1 && kind <= SERVICE;
 
-const SIDE = TILE * UNIT;
-const CELL = SIDE / CELLS;
+/** Steps a side of the tile that is being built. */
+let SIDE = TILE * UNIT;
 /** Longest piece, in steps. */
 const LONG = 64 * UNIT;
 
@@ -65,7 +71,9 @@ export function onManhattan(x: number, z: number): boolean {
 
 const hash = (i: number) => Math.imul(i + 1, 0x9e3779b1) >>> 16;
 const pack = (x: number, z: number) => ((x & 0xffff) | (z << 16)) >>> 0;
-const clampCell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor(v / CELL)));
+const clampCell = (v: number) => Math.min(CELLS - 1, Math.max(0, Math.floor((v * CELLS) / SIDE)));
+/** Roads of towns come whole: each piece belongs to the tile that holds its middle. */
+const holds = (x: number, z: number) => x >= 0 && z >= 0 && x < SIDE && z < SIDE;
 const cellAt = (ax: number, az: number, bx: number, bz: number) =>
   clampCell((az + bz) / 2) * CELLS + clampCell((ax + bx) / 2);
 
@@ -301,22 +309,82 @@ function onGround(tile: Tile, roads: Road[]): Road[] {
   return out;
 }
 
-function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
-  const { points, width, way } = tile.roads;
-  const [ox, oz] = cornerOf(column, row);
-  const manhattan = (x: number, z: number) => onManhattan(ox + x / UNIT, oz + z / UNIT);
+function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads: Road[]) {
+  const { points, width, way, seed, sizes, extra } = tile.roads;
+  const manhattan = (x: number, z: number) => !made && onManhattan(ox + x / UNIT, oz + z / UNIT);
+  const firsts = new Int32Array(sizes.length + 1);
+  for (let r = 0; r < sizes.length; r++) firsts[r + 1] = firsts[r]! + sizes[r]!;
+  const kindIn = (road: Road) => (extra ? extra[road.index]! & Extra.kind : 0);
+  /**
+   * What waits where a stretch leaves a road at `point`, as seen along the stretch: code, left, right and metres to
+   * keep clear (halves). `leads`: the stretch starts there, else it ends there. Nothing where the road goes on.
+   */
+  const waiting = (road: Road, point: number, leads: boolean) => {
+    const e = extra![road.index]!;
+    const atFirst = point === firsts[road.index];
+    if (!atFirst && point !== firsts[road.index + 1]! - 1) return [0, false, false, 0] as const;
+    // Turned: the road's start is the stretch's end, or its end the start.
+    const turned = atFirst !== leads;
+    const left = (e & (atFirst ? Extra.startLeft : Extra.endLeft)) !== 0;
+    const right = (e & (atFirst ? Extra.startRight : Extra.endRight)) !== 0;
+    return [
+      (e >>> (atFirst ? Extra.start : Extra.end)) & 3,
+      turned ? right : left,
+      turned ? left : right,
+      (e >>> (atFirst ? Extra.startBack : Extra.endBack)) & 127,
+    ] as const;
+  };
   /** Quarter metres. */
   const widthAt = (road: Road, town: boolean) => {
     if (town && (road.kind === 3 || road.kind === 4)) return 72;
     if (town && (road.kind === 5 || road.kind === 6)) return 40;
     return width[road.index]!;
   };
+  /** Pavements that are higher than the street, see `StreetTileDesc.kerbs`: not where corners are, which stay flat. */
+  const kerbs: number[] = [];
+  const raise = (
+    road: Road,
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    along: number,
+    total: number,
+    atStart: number,
+    atEnd: number,
+  ): void => {
+    const own = extra![road.index]!;
+    if (!(flagsOf(road, false) & PAVEMENT) || own & Extra.ring) return;
+    const whole = Math.hypot(bx - ax, bz - az);
+    const first = atStart ? atStart * 2 + CORNER : 0;
+    const last = atEnd ? total - atEnd * 2 - CORNER : total;
+    const from = Math.max(first - along, 0);
+    const to = Math.min(last - along, whole);
+    if (to - from < UNIT) return;
+    const parts = Math.ceil((to - from) / (6 * UNIT));
+    const at = (i: number) => {
+      const t = (from + ((to - from) * i) / parts) / whole;
+      return pack(Math.round(ax + (bx - ax) * t), Math.round(az + (bz - az) * t));
+    };
+    for (let i = 0; i < parts; i++)
+      kerbs.push(
+        at(i),
+        at(i + 1),
+        Math.min(65535, Math.round(along + from + ((to - from) * i) / parts)),
+        (width[road.index]! | (road.kind << 8)) >>> 0,
+        (flagsOf(road, false) | RAISED) << 16,
+        (own & Extra.kind) |
+          (i === 0 && atStart && from > 0 ? KERB_STARTS : 0) |
+          (i === parts - 1 && atEnd && to < whole ? KERB_ENDS : 0),
+      );
+  };
   const flagsOf = (road: Road, town: boolean) => {
     const { kind } = road;
     return (
       (way[road.index] ? ONE_WAY : 0) |
       (kind >= 3 && kind <= 6 ? PAVEMENT : 0) |
-      (town ? MANHATTAN : 0)
+      (town ? MANHATTAN : 0) |
+      (extra ? EUROPE : 0)
     );
   };
   const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
@@ -361,12 +429,15 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
 
   /** The run that goes on where `run` ends at point `end`, if the two are one stretch. */
   const partner = (run: Run, end: number): Run | undefined => {
+    // Tiles of a town must agree, and none knows all roads: each of them is a stretch by itself.
+    if (made) return undefined;
     const { kind, first, size } = run.road;
     if (!isDrivable(kind) || (end !== first && end !== first + size - 1)) return undefined;
     if (meeting(end, kind).length !== 2) return undefined;
     const one = Boolean(way[run.road.index]);
     return ending.get(key(end))!.find((o) => {
       if (o.road === run.road || o.road.kind !== kind) return false;
+      if (kindIn(o.road) !== kindIn(run.road)) return false;
       if (Boolean(way[o.road.index]) !== one) return false;
       // One-way roads go on from the last point of one to the first of the next.
       if (!one) return true;
@@ -437,12 +508,31 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
         );
     const a = chain[0]!;
     const z = chain[chain.length - 1]!;
-    const atStart = a.back
-      ? setback(a.run.road, a.run.to, a.run.to - 1)
-      : setback(a.run.road, a.run.from, a.run.from + 1);
-    const atEnd = z.back
-      ? setback(z.run.road, z.run.from, z.run.from + 1)
-      : setback(z.run.road, z.run.to, z.run.to - 1);
+    let atStart: number;
+    let atEnd: number;
+    /** The sixth word, without the kind. */
+    let ends = 0;
+    if (extra) {
+      const first = waiting(a.run.road, a.back ? a.run.to : a.run.from, true);
+      const last = waiting(z.run.road, z.back ? z.run.from : z.run.to, false);
+      // Half metres are two quarters.
+      atStart = Math.min(255, first[3] * 2);
+      atEnd = Math.min(255, last[3] * 2);
+      ends =
+        (first[0] << Extra.start) |
+        (last[0] << Extra.end) |
+        (first[1] ? Extra.startLeft : 0) |
+        (first[2] ? Extra.startRight : 0) |
+        (last[1] ? Extra.endLeft : 0) |
+        (last[2] ? Extra.endRight : 0);
+    } else {
+      atStart = a.back
+        ? setback(a.run.road, a.run.to, a.run.to - 1)
+        : setback(a.run.road, a.run.from, a.run.from + 1);
+      atEnd = z.back
+        ? setback(z.run.road, z.run.from, z.run.from + 1)
+        : setback(z.run.road, z.run.to, z.run.to - 1);
+    }
     const total = Math.min(65535, Math.round(length));
 
     let along = 0;
@@ -461,16 +551,18 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
           points[j * 2 + 1]!,
           LONG,
           (ax, az, bx, bz, from) => {
+            if (made && !holds((ax + bx) / 2, (az + bz) / 2)) return;
             const town = manhattan((ax + bx) / 2, (az + bz) / 2);
             out.push(
               pack(ax, az),
               pack(bx, bz),
               (Math.min(65535, Math.round(along + from)) | (total << 16)) >>> 0,
               (widthAt(road, town) | (road.kind << 8) | (atStart << 16) | (atEnd << 24)) >>> 0,
-              (hash(road.index) | (flagsOf(road, town) << 16)) >>> 0,
-              0,
+              ((seed?.[road.index] ?? hash(road.index)) | (flagsOf(road, town) << 16)) >>> 0,
+              extra ? (ends | (extra[road.index]! & (Extra.kind | Extra.ring))) >>> 0 : 0,
             );
             cells.push(cellAt(ax, az, bx, bz));
+            if (extra && !path) raise(road, ax, az, bx, bz, along + from, total, atStart, atEnd);
           },
         );
         along += Math.hypot(
@@ -486,13 +578,12 @@ function buildRoads(tile: Tile, column: number, row: number, roads: Road[]) {
   const roadCells = new Uint32Array((CELLS * CELLS + 1) * 2);
   sort(paths, pathCells, 6, words, roadCells.subarray(0, CELLS * CELLS + 1), 0);
   sort(cars, carCells, 6, words, roadCells.subarray(CELLS * CELLS + 1), count);
-  return { roads: words, paths: count, roadCells, widthAt, flagsOf, manhattan };
+  return { roads: words, paths: count, roadCells, kerbs, widthAt, flagsOf, manhattan };
 }
 
 // --- the raster of areas, 2 m a sample ---
 
 const WET = 512;
-const STEP = SIDE / WET;
 
 /** The kind of what is on top at each sample. */
 function rasterise(tile: Tile, at: Starts): Uint8Array {
@@ -504,8 +595,8 @@ function rasterise(tile: Tile, at: Starts): Uint8Array {
   return out;
 }
 const under = (raster: Uint8Array, x: number, z: number) => {
-  const i = Math.min(WET - 1, Math.max(0, Math.floor(x / STEP)));
-  const j = Math.min(WET - 1, Math.max(0, Math.floor(z / STEP)));
+  const i = Math.min(WET - 1, Math.max(0, Math.floor((x * WET) / SIDE)));
+  const j = Math.min(WET - 1, Math.max(0, Math.floor((z * WET) / SIDE)));
   return raster[j * WET + i]!;
 };
 
@@ -718,12 +809,14 @@ function homePlate(ring: Point[]) {
 /** How far `v` is from a whole number of `unit`s. */
 const near = (v: number, unit: number) => Math.abs(v - Math.round(v / unit) * unit);
 
-function buildFields(tile: Tile, at: Starts): Uint32Array<ArrayBuffer> {
+function buildFields(tile: Tile, at: Starts, town: boolean): Uint32Array<ArrayBuffer> {
   const { areas } = tile;
   const words: number[] = [];
   for (let p = 0; p < areas.rings.length; p++) {
     const kind = areas.kind[p]!;
-    if (kind !== Area.pitch && kind !== Area.paved && kind < Area.parking) continue;
+    // The map does not say what is played where, a town does.
+    const said = kind >= Area.parking && kind <= Area.basketball;
+    if (!said && (town || (kind !== Area.pitch && kind !== Area.paved))) continue;
     const first = at.point[p]!;
     const size = areas.sizes[at.ring[p]!]!;
     const ring: Point[] = [];
@@ -876,26 +969,33 @@ export function buildGround(
   column: number,
   row: number,
   whole: boolean,
+  /** Instead of `column` and `row`, for a town: its roads may reach over the tile's edges, and whole ones must. */
+  place?: Place,
 ): StreetTileDesc {
-  const tile = inDrivingOrder(withBeach(map, column, row));
+  const size = place?.size ?? TILE;
+  const origin = place?.origin ?? cornerOf(column, row);
+  SIDE = size * UNIT;
+  const tile = inDrivingOrder(place ? map : withBeach(map, column, row));
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
-  const built = buildRoads(tile, column, row, onGround(tile, roads));
-  const raster = rasterise(tile, areas);
+  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads));
+  // Only shores ask what lies beside them.
+  const wet = tile.areas.kind.some((kind) => kind === Area.water || kind === Area.pier);
   return {
-    origin: cornerOf(column, row),
-    size: TILE,
+    origin,
+    size,
     ...paintAreas(tile, areas, whole),
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
-    fields: whole ? buildFields(tile, areas) : new Uint32Array(0),
+    fields: whole ? buildFields(tile, areas, Boolean(place)) : new Uint32Array(0),
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
-    shores: buildShores(tile, areas, raster),
+    shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
     decks: buildDecks(tile, roads, built),
+    ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
   };
 }

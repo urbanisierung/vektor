@@ -1,10 +1,10 @@
 # Hosting
 
-`README.md`: deploy, cost, limits. `.github/workflows/deploy-page.yml` deploys the page alone, solo play
-only; a person deploys the server.
+`README.md`: deploy, cost, limits. `.github/workflows/deploy-page.yml` deploys the server, then the
+page; without the secret `FLY_API_TOKEN` the page alone, solo play only.
 
 - Page: `scripts/page.mjs` builds `apps/landing` with `PUBLIC_GAME_SERVER` from the app name in `/fly.toml`,
-  into `dist/`. `_headers` holds the cache rules; a new game adds its `play/assets/`.
+  into `dist/`, and writes the address into the online games' pages (`<meta name="game-server">`). `_headers` holds the cache rules; a new game adds its `play/assets/`.
 - Server: `/fly.toml`, the ordinary image. `STATIC_DIR` is empty there, so there is no second copy of the page
   that would wake the machine.
 - `scripts/bots.mjs` speaks the wire format by hand: Hello, Inputs, Ping, and the start of Snapshot. The

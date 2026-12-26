@@ -8,6 +8,7 @@ import {
   type Tier,
 } from "@vektor/engine";
 import { loadsLess, onGpuLost, sayLess } from "./comeback";
+import { createParty, type Party, socketAddress } from "./party";
 import { isPhone, readyPhone } from "./phone";
 import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
@@ -20,6 +21,7 @@ import {
   TICK_HZ,
 } from "./sim";
 import type { Overlay } from "./stats";
+import { createTrouble } from "./trouble";
 
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
@@ -40,12 +42,16 @@ export interface GameFrame {
 export interface Session {
   /** Offline, the world stands still. The controls are neutral either way. */
   paused: boolean;
+  /** Offline, the world stands still, but the controls are asked: replays and scenes. Default false. */
+  hold?: boolean;
   /** Stay connected to the server. Set it when the player picks online play. */
   online: boolean;
   /** The local player's name. */
   name: string;
   /** Written by the shell for the HUD: what is wrong with the connection, "" for nothing. */
   notice: string;
+  /** Private rooms; missing where there is no online play. Set `online` to go into one. */
+  party?: Party;
 }
 
 export interface Pose {
@@ -127,26 +133,49 @@ export function createOnline(
   url: string,
   open: typeof connect = connect,
 ) {
+  const { party } = session;
   let net: ReturnType<typeof connect> | undefined;
+  /** Where `net` leads. */
+  let where = "";
   let name: string | undefined;
   let wasOnline = false;
   let outdated = false;
+  const close = (): void => {
+    net?.close();
+    net = undefined;
+    wasOnline = false;
+    session.notice = "";
+  };
   return {
     /** A server is waiting for us: tick even while paused, the ticks time the retries. */
     get joining(): boolean {
-      return net?.state === "open" && sim.status === 0;
+      // The places of a private room are given to people who may still go, so keep asking.
+      const over = party?.code ? Status.online | Status.outdated : ~0;
+      return net?.state === "open" && (sim.status & over) === 0;
     },
     /** Call once per frame, after its ticks. */
     pump(): void {
       if (outdated) return;
       if (!session.online) {
-        net?.close();
-        net = undefined;
-        wasOnline = false;
-        session.notice = "";
+        close();
         return;
       }
-      net ??= open(url, (p) => sim.receive(p), { onClose: () => sim.disconnect() });
+      const to = party?.address(url) ?? url;
+      if (to !== where) {
+        // Into a private room, or out of it.
+        close();
+        where = to;
+      }
+      if (!net) {
+        const made = open(to, (p) => (party ?? sim).receive(p), {
+          onOpen: () => party?.opened(made),
+          onClose() {
+            sim.disconnect();
+            party?.closed();
+          },
+        });
+        net = made;
+      }
       if (sim.status & Status.outdated) {
         outdated = true;
         session.notice = "New version available. Reload the page.";
@@ -159,12 +188,16 @@ export function createOnline(
       wasOnline ||= online;
       session.notice =
         sim.status & Status.full
-          ? "Server full. Playing offline until a place is free."
+          ? party?.code
+            ? "No place is free. Trying again."
+            : "Server full. Playing offline until a place is free."
           : online
             ? ""
             : wasOnline
               ? "Connection lost. Reconnecting."
-              : "Connecting.";
+              : party?.state
+                ? ""
+                : "Connecting.";
     },
   };
 }
@@ -186,12 +219,21 @@ export function hideMenu(): void {
   document.head.append(style);
 }
 
+/** Seconds between two frames. The first frame can carry a time from before the loop was started: never below 0. */
+export const frameTime = (now: number, last: number): number =>
+  Math.min(Math.max(now - last, 0) / 1000, MAX_FRAME);
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
+  const trouble = createTrouble();
+  addEventListener("error", (e) => {
+    // Browsers report this one for layouts that are fine.
+    if (!e.message.startsWith("ResizeObserver")) trouble.add(e.message);
+  });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
   const [engine, sim] = await Promise.all([
@@ -199,11 +241,14 @@ async function start(setup: GameSetup): Promise<void> {
       canvas,
       quality: qualityFrom(params, setup),
       onLost: onGpuLost(() => parts?.save?.()),
+      onError: trouble.add,
       ...(setup.picturePages && { picturePages: setup.picturePages }),
     }),
     simOf(setup),
   ]);
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
+  const { socket } = setup;
+  if (!still && socket !== undefined && !params.has("offline")) session.party = createParty(sim);
   const made = (parts = await setup.create(engine, sim, session, still));
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
   const fit = (): void => {
@@ -240,9 +285,9 @@ async function start(setup: GameSetup): Promise<void> {
   readyPhone();
   if (loadsLess()) sayLess();
   const online =
-    params.has("offline") || setup.socket === undefined
+    params.has("offline") || socket === undefined
       ? null
-      : createOnline(sim, session, params.get("server") || setup.socket);
+      : createOnline(sim, session, socketAddress(params, socket));
   const scaling =
     made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
@@ -259,9 +304,10 @@ async function start(setup: GameSetup): Promise<void> {
   const loop = (now: number): void => {
     if (!draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
-    const dt = Math.min((now - last) / 1000, MAX_FRAME);
+    const dt = frameTime(now, last);
     last = now;
-    if (sim.status & Status.online || !session.paused || tour || online?.joining)
+    const halted = session.paused || session.hold;
+    if (sim.status & Status.online || !halted || tour || online?.joining)
       owed += dt * sim.timeScale;
     const ticks = Math.floor(owed / TICK);
     owed -= ticks * TICK;

@@ -41,9 +41,14 @@ pub struct Room<G: Game> {
 
 impl<G: Game> Room<G> {
     pub fn new(seed: u32) -> Self {
+        Self::with_options(seed, 0)
+    }
+
+    /// `options` is the game's own, such as its mode.
+    pub fn with_options(seed: u32, options: u32) -> Self {
         Self {
             level: G::level(),
-            game: G::new(seed, 0),
+            game: G::new(seed, options),
             tick: 0,
             players: [None; MAX_SEATS],
             history: [const { None }; HISTORY as usize],
@@ -66,6 +71,14 @@ impl<G: Game> Room<G> {
         let seat = (0..G::SEATS)
             .filter(free)
             .min_by_key(|s| (self.filled[*s], *s))?;
+        self.sit(seat);
+        Some(seat)
+    }
+
+    /// Puts a player into this seat, in place of a bot if need be. Who sits there already stays in
+    /// the match as they are: only their connection starts over.
+    pub fn sit(&mut self, seat: usize) {
+        let new = self.players[seat].is_none();
         if core::mem::take(&mut self.filled[seat]) {
             self.game.leave(seat);
         }
@@ -77,9 +90,10 @@ impl<G: Game> Room<G> {
             missed: 0,
             ack: None,
         });
-        self.game.join(&self.level, seat);
-        self.fill();
-        Some(seat)
+        if new {
+            self.game.join(&self.level, seat);
+            self.fill();
+        }
     }
 
     pub fn leave(&mut self, seat: usize) {

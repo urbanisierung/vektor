@@ -1,9 +1,9 @@
 /** Everybody of the valley as a figure. Known from thirty metres by hat, build and what they wear. */
 import type { Rgb } from "@vektor/engine";
 import type { Figure } from "./figures";
-import type { Hair } from "./head";
+import type { Hair } from "@vektor/people";
 import { type Cloth, dress, type Outfit } from "./outfit";
-import type { Build } from "./skeleton";
+import type { Build } from "@vektor/people";
 
 const PALE: Rgb = [0.62, 0.42, 0.32];
 const TAN: Rgb = [0.54, 0.345, 0.245];

@@ -3,10 +3,14 @@ import {
   type Camera,
   type Crowd,
   type CrowdDesc,
+  type CrowdLane,
+  type CrowdThing,
+  CROWD_KEEP,
   CROWD_RECORD_FLOATS,
   type CrowdPatch,
   type EngineContext,
   type Frame,
+  type Rgb,
   type Stats,
 } from "../api";
 import brdfShader from "../renderer/brdf.wgsl?raw";
@@ -31,8 +35,19 @@ const ARGUMENT_WORDS = 5;
 const NONE = 0xffffffff;
 const TINTS = 8;
 const GROUP = 64;
-/** planes, eye and time, step and night. */
-const FRAME_FLOATS = 32;
+/** planes, eye and time, step, night, brakes, how many places are kept free, then those. */
+const FRAME_FLOATS = 32 + 4 * CROWD_KEEP;
+
+/** Writes the tints of one thing as words; returns how many. */
+function packTints(tints: readonly Rgb[], words: Uint32Array): number {
+  const n = Math.min(tints.length, TINTS);
+  for (let i = 0; i < n; i++) {
+    const [r, g, b] = tints[i]!;
+    words[i] =
+      (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16)) >>> 0;
+  }
+  return n;
+}
 
 /** The tables as the GPU reads them, see `Thing` and `Lane` in crowd_place.wgsl. */
 export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
@@ -55,11 +70,7 @@ export function packCrowd({ shapes, things, lanes }: CrowdDesc) {
       words[3] = lamp.shape;
       floats[7] = lamp.to;
     }
-    words[8] = Math.min(tints.length, TINTS);
-    tints.slice(0, TINTS).forEach(([r, g, b], n) => {
-      words[9 + n] =
-        (Math.round(r * 255) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16)) >>> 0;
-    });
+    words[8] = packTints(tints, words.subarray(9));
   });
   const laneData = new ArrayBuffer(lanes.length * LANE_WORDS * 4);
   lanes.forEach(({ speed, gap, density, stop, things: shares, row }, i) => {
@@ -100,7 +111,47 @@ export function reachOf(
   return { day, night: Math.max(day, night) };
 }
 
+/** Metres within which brake lamps burn, as in crowd_place.wgsl. */
+const BRAKES_TO = 260;
+/** For each shape the metres to the nearest thing that may show it, of a thing between `near` and `far` metres away. */
+export function markShapes(
+  nearest: Float32Array,
+  { levels, lamp }: CrowdThing,
+  near: number,
+  far: number,
+  night: boolean,
+  brakes: boolean,
+): void {
+  let from = 0;
+  for (const { shape, to } of levels) {
+    if (near <= to && far >= from) nearest[shape] = Math.min(nearest[shape]!, Math.max(near, from));
+    from = to;
+  }
+  if (lamp && ((night && near <= lamp.to) || (brakes && near <= BRAKES_TO)))
+    nearest[lamp.shape] = Math.min(nearest[lamp.shape]!, near);
+}
+
+/** Metres from the camera beyond which nothing casts into a shadow map around it, by the map's first row. */
+export const shadowReach = (row: Float32Array): number =>
+  2 / Math.hypot(row[0]!, row[1]!, row[2]!) + 60;
+
+/** The things of some records, each once. */
+function thingsOf(lanes: readonly CrowdLane[], records: Float32Array): number[] {
+  const bits = new Uint32Array(records.buffer, records.byteOffset, records.length);
+  const found = new Set<number>();
+  for (let i = 7; i < bits.length; i += CROWD_RECORD_FLOATS) {
+    const id = (bits[i]! >>> 16) & 0xff;
+    if (bits[i]! >>> 24 === 0) for (const { thing } of lanes[id]!.things) found.add(thing);
+    else found.add(id);
+  }
+  return [...found];
+}
+
 interface Patch extends CrowdPatch {
+  /** What its records may show; for records that are written anew, those themselves. */
+  things: readonly number[];
+  written: Float32Array | null;
+  bits: Uint32Array | null;
   reach: { day: number; night: number };
   box: readonly number[];
   records: GPUBuffer;
@@ -121,10 +172,22 @@ const FORMS = ["solid", "lamp", "leaf", "foam"] as const;
 
 export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;
-  const patches: Patch[] = [];
   const owned: GPUBuffer[] = [];
-  let made: ReturnType<typeof create> | undefined;
-  let night = 0;
+  /** One for each `add`: games may have their trees here and their traffic there. */
+  const crowds: {
+    state: ReturnType<typeof create>;
+    patches: Patch[];
+    night: number;
+    clock: number | null;
+    /** What `clock` was in the last frame. */
+    last: number;
+    brakes: boolean;
+    things: readonly CrowdThing[];
+    /** By shape: metres to the nearest one in this frame. Only what is there is drawn. */
+    nearest: Float32Array;
+    kept: Float32Array<ArrayBuffer>;
+    keeps: number;
+  }[] = [];
 
   const upload = (label: string, usage: number, data: BufferSource): GPUBuffer => {
     const buffer = device.createBuffer({
@@ -300,6 +363,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       empty,
       layout,
       shared: [lanes, things, shapes, args, instances],
+      things,
       place: compute("cs_place"),
       clamp: compute("cs_clamp"),
       clampGroup: undefined as GPUBindGroup | undefined,
@@ -307,7 +371,12 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       opaque: FORMS.map((_, form) => pipeline(form, "opaque")),
       sun,
       viewLayout,
-      views: [] as { buffer: GPUBuffer; group: GPUBindGroup; rows: Float32Array<ArrayBuffer> }[],
+      views: [] as {
+        buffer: GPUBuffer;
+        group: GPUBindGroup;
+        rows: Float32Array<ArrayBuffer>;
+        reach: number;
+      }[],
     };
   }
 
@@ -326,11 +395,15 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   const data = new Float32Array(FRAME_FLOATS);
   const desc: GPUComputePassDescriptor = { label: "crowd" };
 
-  const draw = (pass: GPURenderPassEncoder, pipelines: GPURenderPipeline[] | null): void => {
-    const state = made!;
+  const draw = (
+    { state, nearest }: (typeof crowds)[number],
+    pass: GPURenderPassEncoder,
+    pipelines: GPURenderPipeline[] | null,
+    reach = 1e9,
+  ): void => {
     for (let i = 0; i < state.meshes.length; i++) {
       const mesh = state.meshes[i]!;
-      if (!pipelines && !mesh.shadow) continue;
+      if (nearest[i]! > reach || (!pipelines && !mesh.shadow)) continue;
       if (pipelines) pass.setPipeline(pipelines[mesh.form]!);
       pass.setBindGroup(1, mesh.group);
       pass.setIndexBuffer(mesh.indices, "uint32");
@@ -349,80 +422,173 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
     return Math.sqrt(sum);
   };
 
+  /** Metres from the camera to the furthest corner of a box. */
+  const beyond = (box: readonly number[]): number => {
+    let sum = 0;
+    for (let c = 0; c < 3; c++) {
+      const d = Math.max(camera.position[c]! - box[c]!, box[c + 3]! - camera.position[c]!);
+      sum += d * d;
+    }
+    return Math.sqrt(sum);
+  };
+  /** As `seen` in crowd_place.wgsl. */
+  const seen = (x: number, y: number, z: number, radius: number): boolean => {
+    for (let i = 0; i < 24; i += 4)
+      if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < -radius)
+        return false;
+    return true;
+  };
+  /** Which shapes a patch in view may need. */
+  const mark = (
+    { things, nearest, night, brakes }: (typeof crowds)[number],
+    patch: Patch,
+  ): void => {
+    const dark = night > 0.02;
+    if (!patch.written) {
+      const [near, far] = [away(patch.box), beyond(patch.box)];
+      for (const id of patch.things) markShapes(nearest, things[id]!, near, far, dark, brakes);
+      return;
+    }
+    const at = patch.written;
+    const [ex, ey, ez] = camera.position as unknown as [number, number, number];
+    for (let i = 0; i < patch.count * CROWD_RECORD_FLOATS; i += CROWD_RECORD_FLOATS) {
+      const [x, y, z] = [at[i]!, at[i + 1]!, at[i + 2]!];
+      const thing = things[(patch.bits![i + 7]! >>> 16) & 0xff]!;
+      if (!seen(x, y, z, thing.levels[0]!.to > 8000 ? 250 : 30)) continue;
+      const far = Math.hypot(x - ex, y - ey, z - ez);
+      markShapes(nearest, thing, far, far, dark, brakes);
+    }
+  };
+
   const drawer: Drawer = {
     cull(frame: Frame, view: MainView) {
-      const state = made!;
       frustumPlanes(planes, 0, view.viewProj);
       data.set(planes);
       data.set(camera.position, 24);
-      data[27] = frame.time;
-      data[28] = frame.dt;
-      data[29] = night;
-      device.queue.writeBuffer(state.frame, 0, data);
-      device.queue.writeBuffer(state.args, 0, state.reset);
       desc.timestampWrites = frame.timestamps("crowd").timestampWrites;
-      const pass = frame.encoder.beginComputePass(desc);
-      pass.setPipeline(state.place);
-      for (const patch of patches) {
-        const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
-        if (!patch.visible || away(patch.box) > reach || !inside(planes, patch.box)) continue;
-        pass.setBindGroup(0, patch.group);
-        pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
+      for (const own of crowds) {
+        const { state, clock } = own;
+        data[27] = clock ?? frame.time;
+        data[28] = clock === null ? frame.dt : clock - own.last;
+        own.last = clock ?? 0;
+        data[29] = own.night;
+        data[30] = own.brakes ? 1 : 0;
+        data[31] = own.keeps;
+        if (own.keeps) data.set(own.kept, 32);
+        device.queue.writeBuffer(state.frame, 0, data);
+        device.queue.writeBuffer(state.args, 0, state.reset);
       }
-      if (state.clampGroup) {
-        pass.setPipeline(state.clamp);
-        pass.setBindGroup(0, state.clampGroup);
-        pass.dispatchWorkgroups(1);
+      const pass = frame.encoder.beginComputePass(desc);
+      for (const own of crowds) {
+        const { state, patches, night } = own;
+        own.nearest.fill(Infinity);
+        pass.setPipeline(state.place);
+        for (const patch of patches) {
+          const reach = night > 0.02 ? patch.reach.night : patch.reach.day;
+          if (
+            !patch.visible ||
+            !patch.count ||
+            away(patch.box) > reach ||
+            !inside(planes, patch.box)
+          )
+            continue;
+          mark(own, patch);
+          pass.setBindGroup(0, patch.group);
+          pass.dispatchWorkgroups(Math.ceil(patch.count / GROUP));
+        }
+        if (state.clampGroup) {
+          pass.setPipeline(state.clamp);
+          pass.setBindGroup(0, state.clampGroup);
+          pass.dispatchWorkgroups(1);
+        }
       }
       pass.end();
     },
     prepass(pass) {
-      pass.setBindGroup(2, made!.empty);
-      draw(pass, made!.prepass);
+      for (const own of crowds) {
+        pass.setBindGroup(2, own.state.empty);
+        draw(own, pass, own.state.prepass);
+      }
     },
     opaque(pass) {
-      draw(pass, made!.opaque);
+      for (const own of crowds) {
+        draw(own, pass, own.state.opaque);
+      }
     },
     sun: {
-      cull(_encoder, view, matrix) {
-        const state = made!;
-        let own = state.views[view];
-        if (!own) {
-          const buffer = device.createBuffer({
-            label: "crowd sun view",
-            size: 48,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-          });
-          const group = device.createBindGroup({
-            layout: state.viewLayout,
-            entries: [{ binding: 0, resource: { buffer } }],
-          });
-          state.views[view] = own = { buffer, group, rows: new Float32Array(12) };
+      cull(_encoder, view, matrix, eye) {
+        for (const { state } of crowds) {
+          let own = state.views[view];
+          if (!own) {
+            const buffer = device.createBuffer({
+              label: "crowd sun view",
+              size: 48,
+              usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+            });
+            const group = device.createBindGroup({
+              layout: state.viewLayout,
+              entries: [{ binding: 0, resource: { buffer } }],
+            });
+            state.views[view] = own = { buffer, group, rows: new Float32Array(12), reach: 0 };
+          }
+          for (let i = 0; i < 12; i++) own.rows[i] = matrix[i]!;
+          // The land's shade is painted once: nothing that moves, or that is here only while in view, belongs there.
+          own.reach = eye === camera.position ? shadowReach(own.rows) : -1;
+          device.queue.writeBuffer(own.buffer, 0, own.rows);
         }
-        for (let i = 0; i < 12; i++) own.rows[i] = matrix[i]!;
-        device.queue.writeBuffer(own.buffer, 0, own.rows);
       },
       draw(pass, view) {
-        const own = made!.views[view];
-        if (!own) return;
-        pass.setPipeline(made!.sun);
-        pass.setBindGroup(2, own.group);
-        draw(pass, null);
+        for (const own of crowds) {
+          const seenBy = own.state.views[view];
+          if (!seenBy) continue;
+          pass.setPipeline(own.state.sun);
+          pass.setBindGroup(2, seenBy.group);
+          draw(own, pass, null, seenBy.reach);
+        }
       },
     },
   };
 
   return {
     add(wanted: CrowdDesc): Crowd {
-      if (made) throw new Error("there is a crowd already");
-      made = create(wanted);
-      scene.drawers.push(drawer);
+      const made = create(wanted);
+      const own = {
+        state: made,
+        patches: [] as Patch[],
+        night: 0,
+        clock: null as number | null,
+        last: 0,
+        brakes: wanted.brakes ?? false,
+        things: wanted.things,
+        nearest: new Float32Array(wanted.shapes.length),
+        kept: new Float32Array(4 * CROWD_KEEP),
+        keeps: 0,
+      };
+      if (!crowds.length) scene.drawers.push(drawer);
+      crowds.push(own);
+      const { patches } = own;
       return {
         get night() {
-          return night;
+          return own.night;
         },
         set night(value) {
-          night = value;
+          own.night = value;
+        },
+        get clock() {
+          return own.clock;
+        },
+        set clock(value) {
+          if (own.clock === null) own.last = value ?? 0;
+          own.clock = value;
+        },
+        keep(places, count) {
+          own.keeps = Math.min(count, CROWD_KEEP);
+          for (let i = 0; i < own.keeps * 4; i++) own.kept[i] = places[i]!;
+        },
+        tint(thing, tints) {
+          const words = new Uint32Array(9);
+          words[0] = packTints(tints, words.subarray(1));
+          device.queue.writeBuffer(made.things, (thing * THING_WORDS + 8) * 4, words);
         },
         add(records, min, max) {
           const count = records.length / CROWD_RECORD_FLOATS;
@@ -431,9 +597,20 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
             visible: true,
             box: [...min, ...max],
             reach: reachOf(wanted.things, wanted.lanes, records),
+            things: thingsOf(wanted.lanes, records),
+            written: null,
+            bits: null,
             records: buffer,
             count,
-            group: bind(made!, buffer),
+            group: bind(made, buffer),
+            write(changed, now) {
+              patch.count = Math.min(now, count);
+              if (patch.written !== changed) {
+                patch.written = changed;
+                patch.bits = new Uint32Array(changed.buffer, changed.byteOffset, changed.length);
+              }
+              device.queue.writeBuffer(buffer, 0, changed, 0, patch.count * CROWD_RECORD_FLOATS);
+            },
             remove() {
               const at = patches.indexOf(patch);
               if (at < 0) return;
@@ -442,10 +619,10 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
             },
           };
           // Any patch's group serves to clamp the counts, and this one's records stay as long as the crowd.
-          if (!made!.clampGroup) {
+          if (!made.clampGroup) {
             const spare = upload("spare", GPUBufferUsage.STORAGE, new Float32Array(8));
             owned.push(spare);
-            made!.clampGroup = bind(made!, spare);
+            made.clampGroup = bind(made, spare);
           }
           patches.push(patch);
           return patch;
@@ -453,10 +630,12 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       };
     },
     destroy(): void {
-      for (const { records } of patches) records.destroy();
-      patches.length = 0;
+      for (const { state, patches } of crowds) {
+        for (const { records } of patches) records.destroy();
+        for (const { buffer } of state.views) buffer.destroy();
+      }
+      crowds.length = 0;
       for (const buffer of owned) buffer.destroy();
-      for (const { buffer } of made?.views ?? []) buffer.destroy();
     },
   };
 }

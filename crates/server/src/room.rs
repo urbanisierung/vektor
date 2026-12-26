@@ -29,6 +29,8 @@ struct Player {
     name: [u8; 16],
     /// Has said Hello.
     greeted: bool,
+    /// Keeps the seat without a connection.
+    held: bool,
 }
 
 /// What others get to see of a name from a Hello: the valid UTF-8 at its start without control,
@@ -92,17 +94,33 @@ impl Room {
     pub fn join(&mut self, out: mpsc::Sender<Bytes>) -> Option<usize> {
         self.purge();
         let slot = self.players.iter().position(Option::is_none)?;
+        self.sit(slot, out);
+        Some(slot)
+    }
+
+    /// Takes this seat, or takes it over from the player's last connection.
+    pub fn sit(&mut self, slot: usize, out: mpsc::Sender<Bytes>) {
+        let name = self.players[slot].as_ref().map(|p| p.name);
         self.players[slot] = Some(Player {
             out,
             ring: [None; RING as usize],
             last: Input::default(),
             input_tick: 0,
             missed: 0,
-            name: [0; 16],
+            name: name.unwrap_or_default(),
             greeted: false,
+            held: false,
         });
-        self.world.spawn(slot);
-        Some(slot)
+        if name.is_none() {
+            self.world.spawn(slot);
+        }
+    }
+
+    /// A held seat stays taken though nobody is connected.
+    pub fn hold(&mut self, slot: usize, held: bool) {
+        if let Some(player) = &mut self.players[slot] {
+            player.held = held;
+        }
     }
 
     pub fn leave(&mut self, slot: usize) {
@@ -123,7 +141,7 @@ impl Room {
         for slot in 0..MAX_CARS {
             if self.players[slot]
                 .as_ref()
-                .is_some_and(|p| p.out.is_closed())
+                .is_some_and(|p| !p.held && p.out.is_closed())
             {
                 self.leave(slot);
             }

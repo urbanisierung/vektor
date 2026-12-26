@@ -15,7 +15,8 @@
 
 ## State
 
-Emulated only (`phone.mjs`, software GPU): nothing here ran on a real iPhone.
+Measured with an emulated phone (`phone.mjs`, software GPU). On 2026-12-25 every game was black on a real iPhone: Safari 27 offers `clip-distances`,
+but the Metal code it makes cannot assign the array, so the shadow pipeline failed, and with it every frame. `gpu/device.ts` no longer asks WebKit for it.
 
 **Memory**, tier `phone`, iPhone 18 Pro, `DRY=1 DPR=2 TOP=30`, MB on the GPU now/peak. "Before" is 72284c1; "after" the engine's part alone, without the cuts of the game threads.
 
@@ -36,6 +37,10 @@ The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of 
 
 What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/shell/src/etc2.ts`), one texel for targets
 that nothing writes, light cells in a quarter, buffers of the right size, fewer views and pieces per frame while shadows and bounce light are made. The JS heap no longer keeps every mesh.
+
+**In WebKit itself:** `.github/workflows/safari.yml` runs all games in Playwright's WebKit on a rented Mac (`xcode-27`: real Safari and the simulator have no
+WebGPU there) and prints refused shaders, lost devices and what the picture shows (`packages/shell/safari.mjs`). The virtual GPU translates a shader at its first draw and is reset when
+a frame takes seconds, so the script brings the view's pipelines in one by one. A phone shows the first errors on the screen itself (`packages/shell/src/trouble.ts`), a computer with `?errors`.
 
 Rules for games:
 

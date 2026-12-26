@@ -44,6 +44,13 @@ describe("the flight", () => {
     };
     expect(speed(0, 0.99, 1)).toBeCloseTo(speed(1, 0, 0.01), 0);
   });
+  test("a leg with its own end goes straight there", () => {
+    const eye = new Float32Array(3);
+    const at = new Float32Array(3);
+    const cut: Point = { ...POINTS[0]!, to: { eye: [0, 50, 4], at: [2, 100, 10] } };
+    poseAt([cut, ...POINTS.slice(1)], 0, 0.5, eye, at);
+    expect([...eye, ...at]).toEqual([0, 75, 2, 1, 100, 10]);
+  });
 });
 
 const stats = (): Stats => ({

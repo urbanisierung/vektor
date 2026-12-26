@@ -3,13 +3,14 @@ import { invert, lookAt, mat4, multiply, perspective } from "../math";
 import commonShader from "./common.wgsl?raw";
 import { type Daylight, daylightLayoutEntries } from "./daylight";
 import daylightShader from "./daylight.wgsl?raw";
+import floodsShader from "./floods.wgsl?raw";
 import { jitterProjection, jitterUv } from "./jitter";
 import { CELL_BYTES, createStickyBounds } from "./lightgrid";
 import { type ShadowResources } from "./shadows";
 import { type Sight } from "./sight";
 import { FLIGHT_FOG } from "./sky";
 
-const shared = commonShader + daylightShader;
+const shared = commonShader + daylightShader + floodsShader;
 /** `packed`: whether meshes may be packed (packmesh.ts). */
 export const commonFor = (packed: boolean): string => `const PACKED_MESHES = ${packed};\n${shared}`;
 

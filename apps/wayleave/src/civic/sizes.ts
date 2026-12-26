@@ -1,0 +1,43 @@
+/** Plots wide and deep of `ITEMS`, as `CATALOG` of buildings.rs has them. */
+export const SIZES: readonly (readonly [number, number])[] = [
+  [2, 2], // wind-turbine
+  [2, 2], // water-tower
+  [4, 3], // small-park
+  [6, 5], // primary-school
+  [8, 5], // gas-plant
+  [10, 5], // coal-plant
+  [8, 5], // solar-field
+  [5, 4], // battery-hall
+  [3, 3], // pump-station
+  [8, 5], // sewage-works
+  [6, 5], // recycling-yard
+  [10, 5], // landfill
+  [7, 5], // incinerator
+  [4, 4], // clinic
+  [9, 5], // hospital
+  [4, 4], // fire-house
+  [7, 5], // fire-station
+  [3, 3], // police-post
+  [6, 5], // police-station
+  [8, 5], // high-school
+  [12, 5], // university
+  [5, 4], // library
+  [3, 3], // playground
+  [5, 5], // square
+  [10, 5], // big-park
+  [9, 5], // sports-ground
+  [6, 5], // pool
+  [14, 5], // stadium
+  [6, 5], // town-hall
+  [6, 5], // court
+  [7, 5], // museum
+  [6, 5], // theatre
+  [6, 4], // market-hall
+  [6, 5], // bus-depot
+  [7, 5], // tram-depot
+  [12, 5], // railway-station
+  [12, 5], // harbour
+  [6, 5], // heating-plant
+  [3, 3], // weather-station
+  [6, 5], // observatory
+];

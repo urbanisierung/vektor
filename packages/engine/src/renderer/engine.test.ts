@@ -13,6 +13,13 @@ vi.mock("../gpu/device", () => ({
 vi.mock("../gpu/timestamps", () => ({ createTimestamps: () => ({}) }));
 vi.mock("./globals", () => ({ commonFor: () => "", createGlobals: () => ({}) }));
 vi.mock("./daylight", () => ({ createDaylight: () => ({}) }));
+vi.mock("./floodair", () => ({
+  createFloodAir: () => ["air", "glare"].map((name) => ({ name, passes: {} })),
+}));
+vi.mock("./floods", () => ({
+  createFloodLight: () => ({ desc: null }),
+  createFloods: () => ({ feature: { name: "floods", passes: {} } }),
+}));
 vi.mock("./sun", () => ({ createSun: () => ({ feature: { name: "sun", passes: {} } }) }));
 vi.mock("./sky", () => ({ createSky: () => ({ feature: { name: "sky", passes: {} } }) }));
 vi.mock("./volume", () => ({ createVolume: () => ({ feature: { name: "volume", passes: {} } }) }));

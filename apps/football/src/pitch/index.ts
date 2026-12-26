@@ -1,0 +1,72 @@
+/** The pitch: grass, lines and what the match leaves on them (`Engine.setTurf`). Goals: stadium/goals.ts. */
+import { TurfMow } from "@vektor/engine";
+import { Match } from "@vektor/football-wasm";
+import type { Ground } from "../clubs/list";
+import type { Part, Stage } from "../part";
+import { SURFACES } from "../surfaces";
+import { createTraces } from "./traces";
+
+export const HALF_LENGTH = 52.5;
+export const HALF_WIDTH = 34;
+export const GOAL_HALF = 3.66;
+export const GOAL_HEIGHT = 2.44;
+/** Half size of the natural grass; artificial grass lies around it as far as `AROUND`. */
+export const GRASS = [56.5, 37] as const;
+export const AROUND = [60.5, 42] as const;
+/** Technical areas before the benches, on the far side from the gantry: min x, min z, max x, max z. */
+export const AREAS = [
+  [-22, -37.6, -8, -35],
+  [8, -37.6, 22, -35],
+] as const;
+
+/** How each ground is mown, metres a stripe, and how its grass has come through the winter. */
+const CARE: Readonly<Record<Ground, { mow: keyof typeof TurfMow; stripe: number; wear: number }>> =
+  {
+    bowl: { mow: "checks", stripe: 5.25, wear: 0.4 },
+    tight: { mow: "across", stripe: 5.25, wear: 0.8 },
+    canopy: { mow: "circles", stripe: 4.6, wear: 0.3 },
+    harbour: { mow: "diagonal", stripe: 5.5, wear: 0.65 },
+  };
+
+/** 0..1, the same for the same words. */
+const seedOf = (words: string): number => {
+  let h = 2166136261;
+  for (const c of words) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+};
+
+export function createPitch({ engine, fixture, seen, params }: Stage): Part {
+  const { id, stadium } = fixture.home;
+  const care = CARE[stadium.ground];
+  const mow = (params.get("mow") as keyof typeof TurfMow | null) ?? care.mow;
+  const turf = engine.setTurf({
+    half: [HALF_LENGTH, HALF_WIDTH],
+    grass: GRASS,
+    around: AROUND,
+    layer: SURFACES["turf"]!,
+    repeat: 1.2,
+    color: [0.066, 0.118, 0.03],
+    mow: TurfMow[mow] ?? TurfMow.across,
+    stripe: care.stripe,
+    wear: care.wear,
+    seed: seedOf(id),
+    areas: AREAS,
+  });
+  // Dew falls when the sun is gone.
+  const dew = Math.min(1, Math.max(0, (fixture.hour - 18.5) / 2)) * 0.35;
+  turf.wet = { clear: dew, clouds: dew * 0.6, fog: 0.4, rain: 0.9, snow: 0.15 }[fixture.sky];
+  turf.snow = fixture.sky === "snow" ? 0.6 : 0;
+
+  const traces = createTraces(turf, engine.effects, seen);
+  let begun = false;
+  return {
+    update(dt) {
+      if (!begun) {
+        begun = true;
+        // The warm-up, then the match so far: stills and replays begin in the middle.
+        traces.before(900 + seen.floats[Match.clock]!);
+      }
+      traces.update(dt, turf.wet, turf.snow);
+    },
+  };
+}

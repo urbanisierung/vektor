@@ -8,7 +8,7 @@ import type { World } from "../story/runner";
 import { TALKS } from "../story/texts";
 import { createMaterials } from "./actor";
 import { createCrowd, groundOf } from "./crowd";
-import { bone } from "./skeleton";
+import { bone } from "@vektor/people";
 import { createTam } from "./tam";
 import type { Around } from "./villager";
 

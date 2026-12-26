@@ -16,6 +16,10 @@ axum HTTP service in the root Cargo workspace; the binary is named like the crat
 - `GET /healthz` returns 200 `ok`; orchestrators and load balancers probe it. Keep it dependency-free.
 - `GET /ws`: one protocol packet per binary message. `room.rs` (pure game state), `hub.rs` (quick join, clocks),
   `session.rs` (limits, any transport), `ws.rs` (route). Lock order: hub before room.
+- `party.rs`: private rooms, `/ws?room=CODE&key=SECRET`. They wait, the host starts, the place is the seat; the key
+  finds it again after a lost connection. Packets 0x40 (command) and 0x90 (state, JSON) are the same for all games and in
+  no game's protocol; the browser's side is `packages/shell/src/party.ts`. Lock order: `parties`, party, `rooms`, room. The key is a secret: never log it
+  or send it to others.
 - `wt.rs`: the same packets as WebTransport datagrams, path `/ws`; `GET /ws/info` tells clients the port and, for
   a self-signed certificate, its SHA-256.
 - Subcommands: `<bin>` / `<bin> serve`, `<bin> migrate` (pre-deploy hook, `main.rs`).

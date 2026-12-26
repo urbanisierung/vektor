@@ -14,6 +14,8 @@ struct Player {
     name: Name,
     /// Has said Hello.
     greeted: bool,
+    /// Keeps the seat without a connection.
+    held: bool,
 }
 
 impl Player {
@@ -42,9 +44,10 @@ fn seed() -> u32 {
 }
 
 impl<G: Game> NetRoom<G> {
-    pub fn new() -> Self {
+    /// `options`: the game's, 0 for its usual match.
+    pub fn new(options: u32) -> Self {
         Self {
-            room: Box::new(Room::new(seed())),
+            room: Box::new(Room::with_options(seed(), options)),
             players: Default::default(),
             renamed: false,
             named_at: 0,
@@ -85,8 +88,26 @@ where
             out,
             name: [0; 16],
             greeted: false,
+            held: false,
         });
         Some(seat)
+    }
+
+    fn sit(&mut self, seat: usize, out: mpsc::Sender<Bytes>) {
+        self.room.sit(seat);
+        let name = self.players[seat].as_ref().map(|p| p.name);
+        self.players[seat] = Some(Player {
+            out,
+            name: name.unwrap_or_default(),
+            greeted: false,
+            held: false,
+        });
+    }
+
+    fn hold(&mut self, seat: usize, held: bool) {
+        if let Some(player) = &mut self.players[seat] {
+            player.held = held;
+        }
     }
 
     fn leave(&mut self, seat: usize) {
@@ -104,7 +125,7 @@ where
         for seat in 0..MAX_SEATS {
             if self.players[seat]
                 .as_ref()
-                .is_some_and(|p| p.out.is_closed())
+                .is_some_and(|p| !p.held && p.out.is_closed())
             {
                 self.leave(seat);
             }
@@ -195,7 +216,7 @@ mod tests {
         G::Level: Send,
         G::Bots: Send,
     {
-        let mut room = NetRoom::<G>::new();
+        let mut room = NetRoom::<G>::new(0);
         let mut seats: Vec<(usize, mpsc::Receiver<Bytes>, Client<G>)> = (0..2)
             .map(|i| {
                 let (tx, rx) = mpsc::channel(64);

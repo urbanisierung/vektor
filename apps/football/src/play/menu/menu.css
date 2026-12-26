@@ -1,0 +1,354 @@
+@font-face {
+  font-family: "Big Shoulders Floodlight";
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+  font-family: "Big Shoulders Floodlight";
+  font-weight: 800;
+  font-display: swap;
+  src: url("./fonts/big-shoulders-display-latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+0100-024F, U+1E00-1EFF;
+}
+:root {
+  --display-font: "Big Shoulders Floodlight", "Arial Narrow", sans-serif;
+}
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  color: var(--ink);
+  background: linear-gradient(100deg, #07100cf2 0 45%, #07100cb3);
+  font:
+    15px/1.35 system-ui,
+    sans-serif;
+  touch-action: manipulation;
+}
+#menu[hidden] {
+  display: none;
+}
+#menu * {
+  box-sizing: border-box;
+}
+#menu header,
+#menu main {
+  max-width: 900px;
+  margin: 0 auto;
+}
+#menu header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+#menu h1,
+#menu h2,
+#menu b,
+#menu strong,
+#menu .primary {
+  font-family: var(--display-font);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+#menu h1 {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 8px solid var(--lamp);
+  font-size: clamp(30px, 6vw, 54px);
+  line-height: 1;
+}
+#menu h2 {
+  margin: 14px 0 6px;
+  font-size: 21px;
+  color: var(--lamp);
+}
+#menu button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #f4f1e838;
+  border-radius: 3px;
+  padding: 6px 14px;
+  background: var(--plate);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+#menu button:hover {
+  border-color: var(--lamp);
+}
+#menu :focus-visible,
+#menu button:focus {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
+#menu button[aria-pressed="true"],
+#menu .primary,
+#menu .tile.hero {
+  background: var(--lamp);
+  color: var(--night);
+}
+#menu .primary {
+  width: 100%;
+  margin: 10px 0;
+  font-size: 24px;
+}
+/* The way into the match stays in reach under a long setup. */
+#menu[data-screen="setup"] [data-go="play"],
+#menu[data-screen="shootout"] [data-go="play"] {
+  position: sticky;
+  bottom: 0;
+}
+#menu input {
+  flex: 1;
+  min-height: 44px;
+  font-size: 16px;
+  accent-color: var(--lamp);
+}
+#menu .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+#menu .tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+  border-left: 5px solid var(--grass);
+}
+#menu .tile b {
+  font-size: 26px;
+}
+#menu .tile.hero {
+  grid-column: 1 / -1;
+}
+#menu .tile.hero b {
+  font-size: 40px;
+}
+#menu .list {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin: 8px auto;
+}
+#menu .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 8px 0;
+}
+#menu .label {
+  min-width: 140px;
+  color: var(--ink-soft);
+}
+#menu .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#menu .note {
+  color: var(--ink-soft);
+  margin: 6px 0;
+}
+#menu .crest {
+  display: inline-flex;
+  vertical-align: middle;
+  flex: none;
+}
+#menu .sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#menu .side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+#menu .side span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#menu .side b {
+  font-size: 20px;
+}
+#menu .kit svg {
+  display: block;
+  width: 46px;
+}
+#menu .mapbox,
+#menu .scroll,
+#menu .bracket {
+  overflow-x: auto;
+}
+#menu .map {
+  position: relative;
+  /* Low screens: not taller than what one sees at once, but the pins stay apart. */
+  width: clamp(520px, 90vh, 700px);
+  margin: 8px auto;
+  aspect-ratio: 100 / 80;
+}
+#menu .map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #2f8f5b59;
+  stroke: #c3cbc566;
+  stroke-width: 0.25;
+}
+#menu .map svg circle {
+  fill: var(--ink);
+}
+#menu .map .pin {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 2px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+#menu .pin[data-picked="home"] {
+  border: 3px solid var(--lamp);
+}
+#menu .pin[data-picked="away"] {
+  border: 3px solid var(--ink);
+}
+#menu .clubs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+#menu .clubs .tile {
+  align-items: center;
+  text-align: center;
+}
+#menu .bracket {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(170px, 1fr));
+  gap: 8px;
+}
+#menu .round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 6px;
+}
+#menu .tie {
+  background: var(--plate);
+  border-left: 3px solid var(--grass);
+  padding: 4px 6px;
+}
+#menu .team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+#menu .team b {
+  margin-left: auto;
+  font-size: 17px;
+}
+#menu .mine {
+  color: var(--lamp);
+}
+#menu .champion {
+  text-align: center;
+}
+#menu table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--plate);
+  font-variant-numeric: tabular-nums;
+}
+#menu th,
+#menu td {
+  padding: 4px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+#menu .scroll th:nth-child(2),
+#menu td.name {
+  text-align: left;
+}
+#menu td .crest {
+  margin-right: 6px;
+}
+#menu .stats th {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+#menu .scoreline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
+}
+#menu .scoreline strong {
+  font-size: 52px;
+}
+#menu .scorers {
+  list-style: none;
+  padding: 0;
+  text-align: center;
+}
+#menu .scorers .home::before {
+  content: "◀ ";
+}
+#menu .scorers .away::after {
+  content: " ▶";
+}
+#menu .squad {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+#menu .player {
+  display: grid;
+  grid-template-columns: 28px 1fr 30px 50px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: left;
+  user-select: none;
+  touch-action: none;
+}
+#menu .player meter {
+  width: 50px;
+}
+@media (max-height: 500px) {
+  #menu h1 {
+    font-size: 28px;
+  }
+  #menu .tile b {
+    font-size: 21px;
+  }
+  #menu .tile.hero b {
+    font-size: 28px;
+  }
+  #menu .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+#menu:not(.calm) main {
+  animation: menu-in 0.2s ease-out;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    translate: -16px 0;
+  }
+}

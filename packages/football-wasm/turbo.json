@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,football,football-wasm}/**"]
+    },
+    "lint": {
+      "dependsOn": ["build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,football,football-wasm}/**"]
+    },
+    "format:check": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/football-wasm/**"] },
+    "test": {
+      "env": ["CI", "FOOTBALL"],
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/{solid,netplay,football,football-wasm}/**"]
+    }
+  }
+}

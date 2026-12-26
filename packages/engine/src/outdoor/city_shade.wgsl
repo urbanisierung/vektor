@@ -123,6 +123,9 @@ fn vary(in: CityVertex) -> Varying {
   let sunk = select(0.0, 4.0, (in.look & GROUNDED) != 0u);
   let height = in.height - sunk;
   out.object = vec3f(in.facade.x, in.facade.y - select(0.0, sunk, part == WALL), height + in.over);
+  if (in.look & 0x7fu) >= TOWN {
+    return town_vary(in, out, part, height);
+  }
   if part != WALL || (in.look & 0x7fu) > GARAGE {
     return out;
   }
@@ -605,7 +608,10 @@ fn surface(in: Varying) -> Surface {
   let seed = in.look >> 16u;
   material = materials[0];
   let part = (in.key >> 12u) & 7u;
-  if part == GABLE {
+  if (in.look & 0x7fu) >= TOWN {
+    return town_surface(in, seed, part, w);
+  }
+  if part == GABLE && (in.look & 0x7fu) <= 17u {
     // More of the wall under it.
     var base = in.wall.rgb;
     if kind == HOUSE {

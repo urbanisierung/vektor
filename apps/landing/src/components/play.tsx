@@ -15,6 +15,7 @@ import {
   GAMES,
   gameUrl,
   type Mode,
+  needsGpu,
   serverAnswers,
   soloOnly,
 } from "../lib/game";
@@ -58,6 +59,9 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
     online: "",
   },
   hudson: { loading: "Over the harbour" },
+  football: { loading: "Switching on the floodlights" },
+  wayleave: { loading: "Surveying the land" },
+  happypath: { loading: "Unrolling the diagram" },
   gallery: { loading: "Unlocking the doors" },
 };
 
@@ -95,7 +99,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
 
   // Runs once: it reads no signal.
   useSignalEffect(() => {
-    void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
+    if (needsGpu(game)) void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
     setHandheld(isHandheld(matchMedia));
     setHint(homeHint(navigator, matchMedia));
     if (soloOnly(game)) return;
@@ -111,12 +115,12 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
       const link = (event.target as Element).closest<HTMLElement>("a[data-play]");
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      if (blocked) {
+      const mode = link.dataset["play"] as Mode;
+      const wanted = (link.dataset["game"] as Game | undefined) ?? game;
+      if (blocked && needsGpu(wanted)) {
         document.getElementById("play")?.focus();
         return;
       }
-      const mode = link.dataset["play"] as Mode;
-      const wanted = (link.dataset["game"] as Game | undefined) ?? game;
       // A phone gets the game's own page: an iframe has no full screen on iPhone, and two pages
       // need too much memory.
       if (isHandheld(matchMedia))
@@ -134,11 +138,15 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
       const doc = frame.current?.contentDocument;
       // Hudson has no menu at the start: one is in the air once its loading picture has gone.
       const up =
-        ".menu .play, .menu .enter:enabled, .ls-menu button, body:not(:has(#loading)) .hd-credit";
+        ".menu .play, .menu .enter:enabled, .ls-menu button, #menu[data-screen] button, #hud .sheet button, body:not(:has(#loading)) .hd-credit";
       if (!doc?.querySelector(`${up}, #fatal:not([hidden])`)) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
-      doc.querySelector<HTMLElement>(".menu .play, .menu .enter, .ls-menu button")?.focus();
+      doc
+        .querySelector<HTMLElement>(
+          ".menu .play, .menu .enter, .ls-menu button, #menu[data-screen] .hero, #hud .sheet button:enabled",
+        )
+        ?.focus();
     }, 100);
     const slow = setTimeout(() => setStuck(true), SLOW);
     return () => {
@@ -155,7 +163,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
           variant="warning"
           title={
             blocker.value === "browser"
-              ? `${problem.title} ${hub ? "these games" : GAMES[game].name}`
+              ? `${problem.title} ${hub ? "most of these games" : GAMES[game].name}`
               : problem.title
           }
         >
@@ -185,7 +193,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
             <div className="play-status">
               <Status status="neutral">
                 Single player.
-                {handheld.value ? "" : " Bring a keyboard."}
+                {handheld.value || !needsGpu(game) ? "" : " Bring a keyboard."}
               </Status>
             </div>
           ) : (

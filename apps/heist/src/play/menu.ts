@@ -1,6 +1,7 @@
 /** Title, pause, how to play and settings. Works with the mouse, the keyboard or a gamepad alone. */
 import type { Tier } from "@vektor/engine";
 import {
+  createPartyPanel,
   isPhone,
   type PadPrefs,
   padPrefs,
@@ -49,7 +50,7 @@ export interface MenuCallbacks {
   volume?(volume: number): void;
 }
 
-export type Screen = "title" | "pause" | "how" | "settings";
+export type Screen = "title" | "room" | "pause" | "how" | "settings";
 
 const firstKey = (bindings: Settings["bindings"], a: Action): string =>
   keyName(bindings[a][0] ?? "") || "unset";
@@ -77,17 +78,27 @@ const template = (phone: boolean): string => `
       ["1", "Normal"],
       ["2", "Hard"],
     ])}
-    <button type="button" class="online">Play online</button>
+    <div class="pair net">
+      <button type="button" class="online">Play online</button>
+      <button type="button" class="friends" data-go="room">Play with friends</button>
+    </div>
     <div class="pair">
       <button type="button" data-go="how">How to play</button>
       <button type="button" data-go="settings">Settings</button>
     </div>
     <p class="notice" aria-live="polite"></p>
   </section>
+  <section data-screen="room">
+    <h2>Private room</h2>
+    <p class="lead">Computer players take the empty places.</p>
+    <div class="friendly"></div>
+    <button type="button" class="leave primary">Back</button>
+  </section>
   <section data-screen="pause">
     <h2>Paused</h2>
     <p class="lead live">The round goes on without you.</p>
     <button type="button" class="resume primary">Resume</button>
+    <button type="button" class="friends" data-go="room">Private room</button>
     <button type="button" data-go="how">How to play</button>
     <button type="button" data-go="settings">Settings</button>
     <button type="button" class="quit">Back to title</button>
@@ -188,6 +199,7 @@ export function createMenu(
   const abort = new AbortController();
   const { signal } = abort;
 
+  const { party } = session;
   let screen: Screen = "title";
   /** Where "Back" leads from the sub screens. */
   let home: Screen = "title";
@@ -230,8 +242,9 @@ export function createMenu(
     q(".padrows").hidden = !(ui.touch || phone);
     for (const s of all("section")) s.hidden = s.dataset["screen"] !== next;
     el.dataset["screen"] = next;
+    if (next === "room") panel?.update();
     q(".card").scrollTop = 0;
-    q(`[data-screen="${next}"] .primary`).focus({ preventScroll: true });
+    q(`[data-screen="${next}"] .primary:not([hidden] *, [hidden])`)?.focus({ preventScroll: true });
   };
   const open = (pause: boolean): void => {
     ui.menuOpen = true;
@@ -240,7 +253,10 @@ export function createMenu(
     ui.wantMenu = false;
     session.paused = true;
     openedAt = performance.now();
-    home = pause ? "pause" : "title";
+    home = pause ? "pause" : party?.code ? "room" : "title";
+    q('[data-screen="room"] > .leave').hidden = home === "room";
+    q('[data-screen="pause"] .friends').hidden = !party?.code;
+    q(".quit").textContent = party?.code ? "Leave the room" : "Back to title";
     q(".live").hidden = !(sim.status & Status.online);
     el.hidden = false;
     show(home);
@@ -324,13 +340,15 @@ export function createMenu(
     sim.solo(5, settings.skill, sideOption(settings.side));
     close();
   });
-  q(".online").hidden = offline;
+  q(".net").hidden = offline || !party;
   q(".online").addEventListener("click", () => {
     session.online = true;
     close();
   });
   q(".resume").addEventListener("click", close);
   q(".quit").addEventListener("click", () => {
+    // The panel then opens the title itself.
+    if (party?.code) return party.leave();
     session.online = false;
     open(false);
   });
@@ -379,7 +397,7 @@ export function createMenu(
         if (!e.repeat) bind(e.code);
         return;
       }
-      const typing = doc.activeElement === name;
+      const typing = doc.activeElement?.matches("input[autocomplete]") === true;
       if (e.code === "Escape" || (!typing && settings.bindings.pause.includes(e.code))) {
         e.preventDefault();
         if (!e.repeat) toggle();
@@ -394,12 +412,38 @@ export function createMenu(
     },
     { signal, capture: true },
   );
+  const panel =
+    party &&
+    createPartyPanel(doc, party, {
+      modes: [],
+      nobody: "Player",
+      name: settings.name,
+      rename(text) {
+        settings.name = session.name = name.value = text;
+        save();
+      },
+      connect(wanted) {
+        session.online = wanted;
+        // In a room, "Back" would lead out of it without leaving.
+        home = wanted ? "room" : "title";
+        q('[data-screen="room"] > .leave').hidden = wanted;
+      },
+      play: close,
+      wait() {
+        open(false);
+        // Only the room's screen says it.
+        if (party.removed) show("room");
+      },
+      notice: () => session.notice,
+    });
+  if (panel) q(".friendly").append(panel.element);
   // The pause button for fingers lives in the HUD and only sets `ui.wantMenu`.
   open(false);
 
   /** Gamepad buttons and stick directions that were down last frame. */
   let before = 0;
   let wait = 0;
+  let looked = 0;
   const poll = (pad: Gamepad, dt: number): void => {
     let now = 0;
     for (let i = 0; i < pad.buttons.length && i < 16; i++)
@@ -444,6 +488,10 @@ export function createMenu(
       if (ui.wantMenu) {
         ui.wantMenu = false;
         if (!ui.menuOpen) open(true);
+      }
+      if (ui.menuOpen && screen === "room" && (looked += dt) > 0.5) {
+        looked = 0;
+        panel?.update();
       }
       const pad = navigator.getGamepads().find((p) => p !== null);
       if (pad) poll(pad, dt);

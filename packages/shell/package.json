@@ -6,15 +6,19 @@
   "exports": {
     ".": "./src/index.ts",
     "./sim": "./src/sim.ts",
+    "./shape": "./src/shape.ts",
     "./wgsl": "./wgsl.mjs",
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
+    "./nature": "./src/nature.ts",
+    "./surfaces": "./src/surfaces.ts",
     "./bench": "./src/bench.ts",
     "./memory": "./src/memory.ts",
     "./stats": "./src/stats.ts",
     "./shell.css": "./src/shell.css",
     "./pad.css": "./src/pad.css",
+    "./party.css": "./src/party.css",
     "./phone.css": "./src/phone.css"
   },
   "scripts": {
@@ -24,7 +28,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@vektor/engine": "workspace:*"
+    "@vektor/engine": "workspace:*",
+    "earcut": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

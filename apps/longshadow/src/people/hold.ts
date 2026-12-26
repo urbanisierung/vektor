@@ -1,7 +1,7 @@
 /** Hands and feet on a wall: each keeps its hold until its turn comes, then reaches for the next one. */
 import type { Motion } from "./gait";
-import { clamp, mix, ramp } from "./mould";
-import { FOOT, Foot, Hand, HAND, P, type Pose } from "./pose";
+import { clamp, mix, ramp } from "@vektor/people";
+import { FOOT, Foot, Hand, HAND, P, type Pose } from "@vektor/people";
 
 /** Metres to the first thing from a point along a direction, at most `max`. */
 export type Ray = (

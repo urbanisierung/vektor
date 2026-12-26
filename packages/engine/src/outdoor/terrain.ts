@@ -22,7 +22,7 @@ import passShader from "./terrain_passes.wgsl?raw";
 import shadeShader from "./terrain_shade.wgsl?raw";
 import sunShader from "./terrain_sun.wgsl?raw";
 import { flood, surfaceAt } from "./waterplan";
-import { createNodes, type Nodes, patchIndices } from "./terrainplan";
+import { createNodes, measureNodes, type Nodes, patchIndices } from "./terrainplan";
 
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
@@ -416,7 +416,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     const infoWords = new Uint32Array(info.buffer);
     info.set([min[0], min[1], spacing]);
     infoWords[3] = side;
-    info[4] = tier.finest;
+    // Hills seen from above show every coarse triangle, and the sun's shade over the land (suncity.ts) knows the true height.
+    info[4] = tier.finest * (terrain.streets?.natural ? 3 : 1);
     infoWords[5] = nodes.levels;
     info[6] = tier.far;
     info[7] = tier.relief;
@@ -510,6 +511,23 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
             { binding: 5, resource: { buffer: scene.geometry.materials } },
           ],
         }),
+      /** The heights and the cover from column i0, row j0 to i1, j1. */
+      resend(i0: number, j0: number, i1: number, j1: number): void {
+        for (const [texture, data] of [
+          [heightMap, heights],
+          [coverMap, cover],
+        ] as const) {
+          const bytesPerRow = side * data.BYTES_PER_ELEMENT;
+          device.queue.writeTexture(
+            { texture, origin: [i0, j0] },
+            data,
+            { bytesPerRow, offset: j0 * bytesPerRow + i0 * data.BYTES_PER_ELEMENT },
+            [i1 - i0 + 1, j1 - j0 + 1],
+          );
+        }
+        measureNodes(nodes, terrain, i0, j0, i1, j1);
+        device.queue.writeBuffer(bounds, 0, nodes.bounds);
+      },
       sendWater: (depth: Float32Array<ArrayBuffer>): void => {
         if (!normals) fill(waterMap, depth);
       },
@@ -727,6 +745,21 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
       if (!made || time[0] === seconds) return;
       time[0] = seconds;
       device.queue.writeBuffer(made.land, TIDE * 4, time);
+    },
+    /** Heights and cover of `Terrain` were written anew within a box of metres. */
+    reshape(x0: number, z0: number, x1: number, z1: number): void {
+      if (!made) return;
+      const { min, spacing, side } = made.terrain;
+      const at = (v: number, c: 0 | 1, round: (v: number) => number) =>
+        Math.min(Math.max(round((v - min[c]) / spacing), 0), side - 1);
+      made.resend(
+        at(x0, 0, Math.floor),
+        at(z0, 1, Math.floor),
+        at(x1, 0, Math.ceil),
+        at(z1, 1, Math.ceil),
+      );
+      baked = false;
+      version++;
     },
     set(terrain: Terrain | null): void {
       if (terrain && !scene.drawers.includes(drawer)) scene.drawers.push(drawer);

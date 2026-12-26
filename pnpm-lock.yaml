@@ -201,6 +201,9 @@ catalogs:
     '@fontsource/barlow-condensed':
       specifier: 5.3.1
       version: 5.3.1
+    '@fontsource/courier-prime':
+      specifier: 5.3.0
+      version: 5.3.0
     '@modelcontextprotocol/server':
       specifier: 2.6.0
       version: 2.6.0
@@ -225,6 +228,9 @@ catalogs:
     astro:
       specifier: 7.5.1
       version: 7.5.1
+    bpmn-moddle:
+      specifier: 10.4.0
+      version: 10.4.0
     earcut:
       specifier: 3.2.5
       version: 3.2.5
@@ -326,6 +332,34 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/football:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/football-wasm':
+        specifier: workspace:*
+        version: link:../../packages/football-wasm
+      '@vektor/people':
+        specifier: workspace:*
+        version: link:../../packages/people
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/gallery:
     dependencies:
       '@vektor/engine':
@@ -341,6 +375,31 @@ importers:
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/happypath:
+    dependencies:
+      '@fontsource/barlow-condensed':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource/courier-prime':
+        specifier: 'catalog:'
+        version: 5.3.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      bpmn-moddle:
+        specifier: 'catalog:'
+        version: 10.4.0
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -446,9 +505,15 @@ importers:
       '@vektor/crashloop':
         specifier: workspace:*
         version: link:../crashloop
+      '@vektor/football':
+        specifier: workspace:*
+        version: link:../football
       '@vektor/gallery':
         specifier: workspace:*
         version: link:../gallery
+      '@vektor/happypath':
+        specifier: workspace:*
+        version: link:../happypath
       '@vektor/heist':
         specifier: workspace:*
         version: link:../heist
@@ -461,6 +526,9 @@ importers:
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag
+      '@vektor/wayleave':
+        specifier: workspace:*
+        version: link:../wayleave
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -479,6 +547,9 @@ importers:
       '@vektor/longshadow-wasm':
         specifier: workspace:*
         version: link:../../packages/longshadow-wasm
+      '@vektor/people':
+        specifier: workspace:*
+        version: link:../../packages/people
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell
@@ -514,6 +585,66 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/wayleave:
+    dependencies:
+      '@cascivo/react':
+        specifier: 'catalog:'
+        version: 1.14.0(@preact/signals-react@3.13.0(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@cascivo/themes':
+        specifier: 'catalog:'
+        version: 1.1.1
+      '@preact/signals-react':
+        specifier: 'catalog:'
+        version: 3.13.0(react@19.3.1)
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@vektor/newyork':
+        specifier: workspace:*
+        version: link:../../packages/newyork
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+      '@vektor/wayleave-wasm':
+        specifier: workspace:*
+        version: link:../../packages/wayleave-wasm
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  crates/football:
+    dependencies:
+      '@vektor/netplay':
+        specifier: workspace:*
+        version: link:../netplay
+
+  crates/football-wasm: {}
 
   crates/heist:
     dependencies:
@@ -574,6 +705,10 @@ importers:
 
   crates/tag-wasm: {}
 
+  crates/wayleave: {}
+
+  crates/wayleave-wasm: {}
+
   packages/arena:
     dependencies:
       '@modelcontextprotocol/server':
@@ -620,6 +755,31 @@ importers:
 
   packages/engine:
     devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/football-wasm:
+    dependencies:
+      '@vektor/football-crate':
+        specifier: workspace:*
+        version: link:../../crates/football
+      '@vektor/football-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/football-wasm
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
@@ -767,11 +927,30 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
 
+  packages/people:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
   packages/shell:
     dependencies:
       '@vektor/engine':
         specifier: workspace:*
         version: link:../engine
+      earcut:
+        specifier: 'catalog:'
+        version: 3.2.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -816,6 +995,31 @@ importers:
       '@vektor/tag-wasm-crate':
         specifier: workspace:*
         version: link:../../crates/tag-wasm
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/wayleave-wasm:
+    dependencies:
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@vektor/wayleave-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave
+      '@vektor/wayleave-wasm-crate':
+        specifier: workspace:*
+        version: link:../../crates/wayleave-wasm
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1325,6 +1529,9 @@ packages:
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@fontsource/courier-prime@5.3.0':
+    resolution: {integrity: sha512-KIi1k4VG1Wv+/CGpb1AUpLkUuOAQA6zmvthqxOZGN0AV8BEgQgbK7qAtquv14zsBJAY1bb5BHIEbWVFLgENh0w==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2644,6 +2851,9 @@ packages:
   boolbase@1.0.0:
     resolution: {integrity: sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==}
 
+  bpmn-moddle@10.4.0:
+    resolution: {integrity: sha512-tzNDPw+jYhu2MzE0/vjgYim2OhXiA8S9Mg5zLnaxhphqFFefygwzpftPk8QQ5DgXz1uAIGepDrKb/EB9lAM0gg==}
+
   buffer-image-size@0.6.4:
     resolution: {integrity: sha512-nEh+kZOPY1w+gcCMobZ6ETUp9WfibndnosbpwB1iJk/8Gt5ZF2bhS6+B6bPYz424KtwsR6Rflc3tCz1/ghX2dQ==}
     engines: {node: '>=4.0'}
@@ -3124,6 +3334,9 @@ packages:
     resolution: {integrity: sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==}
     engines: {node: '>= 0.6'}
 
+  min-dash@5.1.0:
+    resolution: {integrity: sha512-HAvN6XzmCQj+js43G9sJRRw8kj/7DvoxN7qhoIN9Xo5ZN1NMljtpyKs/NunXmw0QSWwlgZzNv6tLeEa4xaZ0tg==}
+
   miniflare@5.20261208.1:
     resolution: {integrity: sha512-sw2IubEPKq5wjnFbSUUsb3kFv2VBaAKf52rzM9FZbAR1Le0euWVSAIfb1BIcpsE42kShKYl6zmsrpI5uDkELOQ==}
     engines: {node: '>=22.19.0'}
@@ -3132,6 +3345,15 @@ packages:
     peerDependenciesMeta:
       kerberos:
         optional: true
+
+  moddle-xml@13.0.0:
+    resolution: {integrity: sha512-gUXOyPiPYvq1XdYzuA/CgHVQDYHTCMjJvfmTBBRN36tEd0yp2GMVMDn1KxyqHGqYmB4EQeHZoSG6r+Pe6gOcvw==}
+    engines: {node: '>= 18'}
+    peerDependencies:
+      moddle: '>= 6.2.0'
+
+  moddle@8.2.1:
+    resolution: {integrity: sha512-20qzO/ZpMGO9j9gdQgXk9bfGxb9wA3JKnGth/21YZKODLrZE4RW/uVMIL5pTskYm34Z61DucBEPkq93qByNsBQ==}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -3330,6 +3552,10 @@ packages:
   sax@1.6.1:
     resolution: {integrity: sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q==}
     engines: {node: '>=11.0.0'}
+
+  saxen@11.2.0:
+    resolution: {integrity: sha512-2bG564AAJcm/3vyZC0Uhs/mACrH+4AHMaKHKAB2M5xMqomUZa27FQ7MYaQGFKVcJk/MVzSEQ34A8QZWW+eiWEw==}
+    engines: {node: '>= 20.12'}
 
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
@@ -4142,6 +4368,8 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
+
+  '@fontsource/courier-prime@5.3.0': {}
 
   '@img/colour@1.1.0': {}
 
@@ -5106,6 +5334,12 @@ snapshots:
 
   boolbase@1.0.0: {}
 
+  bpmn-moddle@10.4.0:
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      moddle-xml: 13.0.0(moddle@8.2.1)
+
   buffer-image-size@0.6.4:
     dependencies:
       '@types/node': 24.19.5
@@ -5570,6 +5804,8 @@ snapshots:
     dependencies:
       mime-db: 1.52.0
 
+  min-dash@5.1.0: {}
+
   miniflare@5.20261208.1(@types/node@24.19.5):
     dependencies:
       '@cloudflare/workers-types': 5.20261208.1
@@ -5585,6 +5821,16 @@ snapshots:
       - '@types/node'
       - bufferutil
       - utf-8-validate
+
+  moddle-xml@13.0.0(moddle@8.2.1):
+    dependencies:
+      min-dash: 5.1.0
+      moddle: 8.2.1
+      saxen: 11.2.0
+
+  moddle@8.2.1:
+    dependencies:
+      min-dash: 5.1.0
 
   mri@1.2.0: {}
 
@@ -5796,6 +6042,8 @@ snapshots:
       '@bruits/satteri-win32-x64-msvc': 0.11.7
 
   sax@1.6.1: {}
+
+  saxen@11.2.0: {}
 
   scheduler@0.28.0: {}
 

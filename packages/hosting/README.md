@@ -32,20 +32,20 @@ the old page open have to reload.
 - **Logs:** `fly logs`. **Take it down:** `fly apps destroy deck9` and
   `pnpm --filter @vektor/hosting exec wrangler pages project delete vektor-deck9`.
 
-## The page alone, from GitHub
+## From GitHub
 
-The workflow `deploy-page` builds the page without a game server, so "Play online" is off, and deploys it on
-every merge into `main` or by hand (Actions, deploy-page, Run workflow). It needs GitHub Actions switched on and
-two repository secrets (Settings, Secrets and variables, Actions):
+The workflow `deploy-page` deploys on every merge into `main` or by hand (Actions, deploy-page, Run workflow). It
+needs GitHub Actions switched on and these repository secrets (Settings, Secrets and variables, Actions):
 
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare API token for this one account with the permission
   Account, Cloudflare Pages, Edit.
 - `CLOUDFLARE_ACCOUNT_ID`: the account's id, from the address of its dashboard.
 
-Once the server runs on Fly.io, the workflow has to deploy it too; its first lines say how. Until it does,
-`deploy` from above is undone by the next merge: the page loses its online play.
+- `FLY_API_TOKEN`: from `fly tokens create deploy -a deck9`, after `fly apps create deck9`. With it every merge
+  updates the server, then the page. Without it the page has no server: "Play online" and the private rooms
+  are off, also after a `deploy` by hand.
 
-By hand: `GAME_SERVER=none pnpm --filter @vektor/hosting run deploy:page`.
+The page alone, by hand: `GAME_SERVER=none pnpm --filter @vektor/hosting run deploy:page`.
 
 ## Smooth or not
 

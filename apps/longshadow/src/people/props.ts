@@ -4,7 +4,7 @@
  */
 import type { MeshData, Rgb } from "@vektor/engine";
 import { Mesher, type V3 } from "@vektor/shell";
-import { bump, clamp, curve, mix, Mould, noise, type P3, ramp, type Skinned } from "./mould";
+import { bump, clamp, curve, mix, Mould, noise, type P3, ramp, type Skinned } from "@vektor/people";
 import { CLOTHES } from "./surfaces";
 
 export interface PropPart {

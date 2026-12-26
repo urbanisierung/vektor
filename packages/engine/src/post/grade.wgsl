@@ -2,6 +2,15 @@
 @group(1) @binding(0) var picture: texture_2d<f32>;
 @group(1) @binding(1) var bloom: texture_2d<f32>;
 @group(1) @binding(2) var<storage, read> adapted: f32;
+// Lens: what the picture desk adds; all 0 changes nothing.
+struct LensLook {
+  shade: vec3f,
+  contrast: f32,
+  lit: vec3f,
+  saturation: f32,
+  cut: f32,
+}
+@group(1) @binding(3) var<uniform> look: LensLook;
 
 const BLOOM = 0.05;
 // In the corner, of the picture height: 1.5 pixels at 1440p.
@@ -61,7 +70,12 @@ fn agx_curve(x: vec3f) -> vec3f {
 }
 
 // In a flight sun and moon trade places in the air: the film stays the same.
+// A stadium has the same film by day and by night.
 fn daylight() -> bool {
+  return outdoors() || floods.on != 0u;
+}
+
+fn outdoors() -> bool {
   return day.sun_on > 0.0 || day.air_on > 0.0;
 }
 
@@ -75,9 +89,9 @@ fn tone_map(color: vec3f) -> vec3f {
     1.19687900512017, -0.0528968517574562, -0.0529716355144438,
     -0.0980208811401368, 1.15190312639708, -0.0980434501171241,
     -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  let power = select(LOOK_POWER, DAY_LOOK_POWER, daylight());
+  let power = select(LOOK_POWER, DAY_LOOK_POWER, daylight()) * (1.0 + look.contrast);
   var v = pow(max(agx_curve(inset * color), vec3f(0.0)), vec3f(power));
-  v = luma(v) + LOOK_SATURATION * (v - luma(v));
+  v = luma(v) + LOOK_SATURATION * (1.0 + look.saturation) * (v - luma(v));
   let agx = pow(saturate(outset * v), vec3f(2.2));
 
   let peak = max(max(color.r, color.g), max(color.b, 1e-6));
@@ -107,12 +121,17 @@ fn fs(in: Fullscreen) -> @location(0) vec4f {
   let centre = load(in.uv);
   var color = vec3f(load(in.uv - fringe).r, centre.g, load(in.uv + fringe).b);
   if SHARPEN > 0.0 {
-    color = max(color + sharpening(in.uv, centre), vec3f(0.0));
+    // Television sharpens more than film.
+    color = max(color + sharpening(in.uv, centre) * select(1.0, 1.8, floods.on != 0u), vec3f(0.0));
   }
   color = mix(color, textureSampleLevel(bloom, linear_clamp, in.uv, 0.0).rgb, BLOOM);
   color *= g.exposure * adapted * EXPOSURE_BIAS * (1.0 - VIGNETTE * r * r);
-  if daylight() {
+  if outdoors() {
     color *= mix(DAY_SHADE, DAY_LIT, smoothstep(0.08, 0.8, luma(color)));
+  }
+  // Skipped at zero: `mix` of two ones need not be exactly one.
+  if any(look.shade != vec3f(0.0)) || any(look.lit != vec3f(0.0)) {
+    color *= mix(1.0 + look.shade, 1.0 + look.lit, smoothstep(0.08, 0.8, luma(color)));
   }
 
   let linear = saturate(tone_map(color));

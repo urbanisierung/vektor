@@ -1,0 +1,12 @@
+[package]
+name = "football"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+netplay = { path = "../netplay" }
+libm = "0.2.16"

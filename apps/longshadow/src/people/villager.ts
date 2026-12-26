@@ -12,9 +12,9 @@ import {
 import { flows, type Name, opens, plaited } from "./cast";
 import { Cloth } from "./cloth";
 import type { Part } from "./figures";
-import { clamp, mix, noise, ramp } from "./mould";
-import { apply, FOOT, Hand, HAND, P, standing } from "./pose";
-import { bone, createRig, rotate, type Rig, toMatrices } from "./skeleton";
+import { clamp, mix, noise, ramp } from "@vektor/people";
+import { apply, FOOT, Hand, HAND, P, standing } from "@vektor/people";
+import { bone, createRig, rotate, type Rig, toMatrices } from "@vektor/people";
 import { Limbs, STANCES, type Thing } from "./work";
 
 /** What a villager sees of the world in a frame. */

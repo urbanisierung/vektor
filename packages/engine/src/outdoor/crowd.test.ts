@@ -1,5 +1,13 @@
 import { expect, test } from "vite-plus/test";
-import { LANE_WORDS, packCrowd, reachOf, SHAPE_WORDS, THING_WORDS } from "./crowd";
+import {
+  LANE_WORDS,
+  markShapes,
+  packCrowd,
+  reachOf,
+  SHAPE_WORDS,
+  shadowReach,
+  THING_WORDS,
+} from "./crowd";
 
 const shape = (capacity: number) => ({
   vertices: new Float32Array(8 * 3),
@@ -47,4 +55,40 @@ test("a patch is as far seen as its farthest thing, and its lamps at night", () 
   const things = [{ levels: [{ shape: 0, to: 100 }], lamp: { shape: 1, to: 900 }, tints: [] }];
   expect(reachOf(things, lanes, records)).toEqual({ day: 100, night: 900 });
   expect(reachOf(things, lanes, new Float32Array(0))).toEqual({ day: 0, night: 0 });
+});
+
+test("only shapes that a patch may show at its distance are drawn", () => {
+  const thing = {
+    levels: [
+      { shape: 0, to: 100 },
+      { shape: 1, to: 500 },
+    ],
+    lamp: { shape: 2, to: 2000 },
+    tints: [],
+  };
+  const marks = (near: number, far: number, night: boolean, brakes = false) => {
+    const nearest = new Float32Array(3).fill(Infinity);
+    markShapes(nearest, thing, near, far, night, brakes);
+    return [...nearest];
+  };
+  const no = Infinity;
+  expect(marks(0, 80, false)).toEqual([0, no, no]);
+  expect(marks(20, 300, false)).toEqual([20, 100, no]);
+  expect(marks(150, 300, false)).toEqual([no, 150, no]);
+  expect(marks(600, 900, false)).toEqual([no, no, no]);
+  expect(marks(600, 900, true)).toEqual([no, no, 600]);
+  expect(marks(150, 300, false, true)).toEqual([no, 150, 150]);
+  // Of several patches the nearest counts.
+  const nearest = new Float32Array(3).fill(Infinity);
+  markShapes(nearest, thing, 40, 90, false, false);
+  markShapes(nearest, thing, 10, 90, false, false);
+  markShapes(nearest, thing, 30, 90, false, false);
+  expect(nearest[0]).toBe(10);
+});
+
+const map = (half: number) => new Float32Array([0, 0.6 / half, 0.8 / half, 3]);
+test("a shadow map near the camera leaves out what is far away", () => {
+  expect(shadowReach(map(30))).toBeGreaterThan(90);
+  expect(shadowReach(map(30))).toBeLessThan(150);
+  expect(shadowReach(map(260))).toBeGreaterThan(500);
 });
