@@ -143,6 +143,8 @@ function smooth(values: readonly number[], step: number, wide: number): number[]
   });
 }
 
+const cell = (a: number): number => Math.floor(a / 32);
+
 /** Walls of houses by squares of 32 m, for `clearance`. */
 function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
   const cells = new Map<string, number[]>();
@@ -162,7 +164,6 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
           const wall = [i, i, j, j].map(
             (q, n) => points[q * 2 + (n % 2)]! / UNIT + (n % 2 ? z0 : x0),
           );
-          const cell = (a: number): number => Math.floor(a / 32);
           for (
             let x = cell(Math.min(wall[0]!, wall[2]!));
             x <= cell(Math.max(wall[0]!, wall[2]!));

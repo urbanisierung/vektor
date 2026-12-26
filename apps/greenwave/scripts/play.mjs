@@ -190,8 +190,9 @@ async function byFingers(page) {
   check(true, "pause, and on");
 }
 
+const faster = () => (window.race.speed = 6);
+
 async function wholeRace(page) {
-  const faster = () => (window.race.speed = 6);
   await page.evaluate(faster);
   await page.keyboard.press("Enter");
   check(!!(await until(page, 30, (s) => s.phase === 1 && s.s > 300)), "the race runs");

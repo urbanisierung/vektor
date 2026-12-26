@@ -87,7 +87,10 @@ export function simFile({ points, signals }: Course): Uint8Array {
   view.setUint32(4, points.length, true);
   let at = 12;
   const put = (...values: number[]): void => {
-    for (const v of values) (view.setFloat32(at, v, true), (at += 4));
+    for (const v of values) {
+      view.setFloat32(at, v, true);
+      at += 4;
+    }
   };
   for (const { x, y, z, half, road, left, right } of points) {
     put(x, y, z);

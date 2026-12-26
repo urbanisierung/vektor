@@ -44,6 +44,8 @@ export function stage(sim: Sim, params: URLSearchParams): void {
   if (params.has("s")) desk.put(n("s", 0), n("speed", 45));
 }
 
+const nothing = (): void => {};
+
 export async function create(
   engine: Engine,
   sim: Sim,
@@ -65,7 +67,6 @@ export async function create(
     still,
     view: { inside: false },
   };
-  const nothing = (): void => {};
   await Promise.all([
     loadSurfaces(engine),
     createGround(engine, { land: nothing, landmarks: nothing }),

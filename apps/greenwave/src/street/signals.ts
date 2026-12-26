@@ -79,6 +79,12 @@ function lamps(): Mesher {
   return m;
 }
 
+const mirror = (m: Mesher): Mesher => {
+  const out = new Mesher();
+  out.append(m, undefined, true);
+  return out;
+};
+
 export function createSignals({ engine, course, late, sim }: Stage): Part {
   const count = course.signals.length;
   const heads = engine.createTransforms(count * 2);
@@ -106,11 +112,6 @@ export function createSignals({ engine, course, late, sim }: Stage): Part {
   const instances = [0, 1].map((side) =>
     Uint32Array.from({ length: count }, (_, i) => i * 2 + side),
   );
-  const mirror = (m: Mesher): Mesher => {
-    const out = new Mesher();
-    out.append(m, undefined, true);
-    return out;
-  };
   const { steel, yellow, dark } = mast();
   const materials = [
     [steel, engine.addMaterial({ baseColor: [0.16, 0.17, 0.17], roughness: 0.5, metallic: 0.6 })],

@@ -52,6 +52,18 @@ const BRAKE = 9;
 const FLAME = 10;
 const EXHAUST_Z = 2.05;
 
+const glow = (emissive: Rgb, baseColor: Rgb): Material => ({
+  baseColor,
+  roughness: 0.15,
+  emissive,
+});
+
+const mirrored = (m: Mesher): Mesher => {
+  const out = new Mesher();
+  out.append(m, undefined, true);
+  return out;
+};
+
 export function createCars({ engine, sim, view }: Stage): Part {
   const transforms = engine.createTransforms(CARS * PARTS);
   const matrices = new Float32Array(CARS * PARTS * 16);
@@ -78,11 +90,6 @@ export function createCars({ engine, sim, view }: Stage): Part {
       instances: Uint32Array.of(car * PARTS),
     });
   });
-  const glow = (emissive: Rgb, baseColor: Rgb): Material => ({
-    baseColor,
-    roughness: 0.15,
-    emissive,
-  });
   add(body.trim, 0, { baseColor: [0.012, 0.012, 0.013], roughness: 0.42 }, [0], true);
   add(
     body.glass,
@@ -106,11 +113,6 @@ export function createCars({ engine, sim, view }: Stage): Part {
   add(body.flame, 60, glow([2, 26, 9], [0.02, 0.02, 0.02]), [FLAME]);
 
   const wheel = carWheel();
-  const mirrored = (m: Mesher): Mesher => {
-    const out = new Mesher();
-    out.append(m, undefined, true);
-    return out;
-  };
   const rubber: Material = { baseColor: [0.02, 0.02, 0.021], roughness: 0.8 };
   const alloy: Material = {
     baseColor: [0.3, 0.31, 0.33],

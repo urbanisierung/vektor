@@ -262,18 +262,18 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
     }
     // Slowly around the car on the grid.
     menuTime += calm ? 0 : dt;
-    const { camera } = engine;
+    const eye = engine.camera;
     const angle = 2.2 + 0.5 * Math.sin(menuTime * 0.12);
     placeAt(course, sim.floats[Car.s]!, spot);
     const way = spot[3] + angle;
-    camera.position[0] = car.pos[0]! + Math.sin(way) * 5.6;
-    camera.position[1] = car.pos[1]! + 0.55 + 0.25 * Math.sin(menuTime * 0.17);
-    camera.position[2] = car.pos[2]! + Math.cos(way) * 5.6;
-    camera.target[0] = car.pos[0]!;
-    camera.target[1] = car.pos[1]! + 0.5;
-    camera.target[2] = car.pos[2]!;
-    camera.fov = 0.85;
-    camera.roll = 0;
+    eye.position[0] = car.pos[0]! + Math.sin(way) * 5.6;
+    eye.position[1] = car.pos[1]! + 0.55 + 0.25 * Math.sin(menuTime * 0.17);
+    eye.position[2] = car.pos[2]! + Math.cos(way) * 5.6;
+    eye.target[0] = car.pos[0]!;
+    eye.target[1] = car.pos[1]! + 0.5;
+    eye.target[2] = car.pos[2]!;
+    eye.fov = 0.85;
+    eye.roll = 0;
   };
 
   const display = (): void => {

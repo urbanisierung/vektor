@@ -122,9 +122,9 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
       textContent: "© OpenStreetMap contributors, Overture Maps Foundation",
     });
   const share = (): HTMLButtonElement => {
+    const say = (text: string): void => void (b.textContent = text);
     const b = button("Copy a link to this drive", () => {
       const link = act.link();
-      const say = (text: string): void => void (b.textContent = text);
       const nav = navigator as Partial<Navigator>;
       if (matchMedia("(pointer: coarse)").matches && nav.share)
         nav.share({ title: "Green Wave", url: link }).catch(() => {});

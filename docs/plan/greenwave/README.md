@@ -23,14 +23,14 @@ One-way rules do not count, the streets are closed. `apps/greenwave/tool/course.
 
 ## Pieces
 
-| Piece                                                               | Where                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------- |
-| Car, contacts, courses, places, computer drivers (Formula 1 thread) | `crates/racing`, `packages/racing`                |
-| Signals, boost, cross traffic, race rules, replay                   | `crates/greenwave`, `packages/greenwave-wasm`     |
-| Course tool and its data                                            | `apps/greenwave/tool`, `apps/greenwave/data`      |
-| City, landmarks, sky, traffic (Hudson's, by import, not copied)     | `apps/hudson` through its `exports`               |
-| What only a driver sees: signals, street things, light              | `apps/greenwave/src/street`                       |
-| Car, camera, display, menu, sound, ghost links                      | `apps/greenwave/src/{cars,play,sound}`               |
+| Piece                                                               | Where                                         |
+| ------------------------------------------------------------------- | --------------------------------------------- |
+| Car, contacts, courses, places, computer drivers (Formula 1 thread) | `crates/racing`, `packages/racing`            |
+| Signals, boost, cross traffic, race rules, replay                   | `crates/greenwave`, `packages/greenwave-wasm` |
+| Course tool and its data                                            | `apps/greenwave/tool`, `apps/greenwave/data`  |
+| City, landmarks, sky, traffic (Hudson's, by import, not copied)     | `apps/hudson` through its `exports`           |
+| What only a driver sees: signals, street things, light              | `apps/greenwave/src/street`                   |
+| Car, camera, display, menu, sound, ghost links                      | `apps/greenwave/src/{cars,play,sound}`        |
 
 ## See and check it
 

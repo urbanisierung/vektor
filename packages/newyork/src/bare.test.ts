@@ -2,8 +2,9 @@ import { expect, it } from "vite-plus/test";
 import { strip } from "./bare";
 import type { Tile } from "./tile";
 
+const way = (x0: number, z0: number, x1: number, z1: number) => [x0 * 8, z0 * 8, x1 * 8, z1 * 8];
+
 it("leaves out what runs along on a bridge, not what crosses or lies on the ground", () => {
-  const way = (x0: number, z0: number, x1: number, z1: number) => [x0 * 8, z0 * 8, x1 * 8, z1 * 8];
   const roads = {
     sizes: Uint16Array.of(2, 2, 2, 2),
     points: Int16Array.from([
