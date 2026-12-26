@@ -3,6 +3,9 @@ import { type Batch, isLean, type MaterialId, type Transforms } from "@vektor/en
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
+import { createField } from "./field";
+import { createHelicopter } from "./helicopter";
+import { createScreens } from "./screens";
 import { createSignals } from "./signals";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
@@ -58,7 +61,9 @@ export async function createVenue(stage: Stage): Promise<Part> {
 
   for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
   const places = arrange(road, ground, venue);
-  const people = createPeople(stage, seatPeople(road, ground, venue));
+  const seated = seatPeople(road, ground, venue);
+  const people = createPeople(stage, seated);
+  const field = createField(stage, venue, seated);
   const { models } = await moulded;
   worker.terminate();
   const placed = new Map<string, Placed>();
@@ -85,7 +90,13 @@ export async function createVenue(stage: Stage): Promise<Part> {
   }
   if (still)
     console.log(`venue: ${places.size} models, ${Math.round(triangles)} triangles up close`);
-  const parts: Part[] = [people, createSignals(stage, placed)];
+  const parts: Part[] = [
+    people,
+    field,
+    createSignals(stage, placed),
+    createScreens(stage, placed.get("screen")),
+    createHelicopter(stage, placed.get("helicopter")),
+  ];
   return {
     update(dt, time, cues) {
       for (const part of parts) part.update(dt, time, cues);

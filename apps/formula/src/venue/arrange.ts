@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
 import { groupsIn, heightAt } from "./ground";
+import { PADDOCK_LAYOUT } from "./models/paddock";
 import { BAY, behindWall, outOf, sign, type Spot, spotAt, START_LIGHT, type Venue } from "./plan";
 
 /** What the light panels at the marshal posts can show. */
@@ -73,7 +74,19 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     for (let s = from; s < to; s += 5.1)
       put(`board-${brand}`, behindWall(road, s, side, 1, sign(side) * 0.12));
   const pad = behindWall(road, venue.helipad.s, venue.helipad.side, venue.helipad.behind);
-  put("helipad", { ...pad, y: heightAt(ground, pad.x, pad.z) });
+  const waiting = { ...pad, y: heightAt(ground, pad.x, pad.z) };
+  put("helipad", waiting);
+  // The first one stays there; helicopter.ts flies the second.
+  put("helicopter", { ...waiting, y: waiting.y + 0.04, yaw: pad.yaw + 0.6 });
+  put("helicopter", waiting);
+  const middle = spotAt(road, pits.first + 4.5 * pits.bay, out * pits.doors);
+  for (const { model, right, back, turn } of PADDOCK_LAYOUT) {
+    const [x, z] = outOf(middle, right, back);
+    // The paved ground has the road's slope along it and none across: outOf's right runs with s or against it.
+    const s = pits.first + 4.5 * pits.bay + out * right;
+    const y = spotAt(road, s, out * (pits.lane - 4)).y;
+    put(model, { x, y, z, yaw: middle.yaw + turn });
+  }
   return places;
 }
 

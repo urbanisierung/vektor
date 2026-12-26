@@ -4,13 +4,9 @@ import type { Part, Stage } from "../part";
 import { FLAGS } from "./arrange";
 import type { Placed } from "./index";
 
-/** 0 none, else 1 + the index in `FLAGS`. The sim's flags by post are read here as soon as the contract has them. */
-type FlagOf = (post: number) => number;
-
 export function createSignals(
   { sim, params, still }: Stage,
   models: ReadonlyMap<string, Placed>,
-  flagOf: FlagOf = () => 0,
 ): Part {
   /** Shows only the instances that `on` wants. Writes when something changed. */
   const switches = (name: string, on: (instance: number, time: number) => boolean) => {
@@ -36,9 +32,12 @@ export function createSignals(
     switches("start-light", (i) => i < sim.words[Word.lights]!),
     ...FLAGS.map((name, f) =>
       switches(`panel-${name}`, (post, time) => {
-        const flag = asked || flagOf(post);
-        // They blink, except for red.
-        return flag === f + 1 && (name === "red" || time % 0.5 < 0.32);
+        const { words } = sim;
+        const yellow = words[Word.yellow]!;
+        const flag = (yellow >> post) & 1 ? 1 : (words[Word.green]! >> post) & 1 ? 2 : 0;
+        // They blink, for two yellow flags twice as fast.
+        const pace = (yellow >> (post + 16)) & 1 ? 0.25 : 0.5;
+        return (asked || flag) === f + 1 && (still || time % pace < pace * 0.62);
       }),
     ),
   ];
