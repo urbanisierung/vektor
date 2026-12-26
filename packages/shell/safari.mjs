@@ -20,6 +20,7 @@ const GAMES = {
   gallery: "/gallery/play/",
   football: "/football/play/",
   wayleave: "/wayleave/play/",
+  greenwave: "/greenwave/play/",
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";

@@ -48,6 +48,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  greenwave: {
+    name: "Green Wave",
+    dir: "greenwave",
+    path: "greenwave/",
+    page: "greenwave/",
+    socket: "",
+    soloOnly: true,
+  },
   happypath: {
     name: "Happy Path",
     dir: "happypath",

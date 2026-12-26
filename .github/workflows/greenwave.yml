@@ -1,0 +1,52 @@
+name: greenwave
+
+# Green Wave's tests: whole races of the computer through New York in Rust, and the same race in Wasm.
+# A workflow of its own, because they take longer than ci.yml may.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - crates/greenwave/**
+      - crates/greenwave-wasm/**
+      - crates/racing/**
+      - packages/newyork/data/**
+      - packages/greenwave-wasm/**
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/greenwave.yml
+  workflow_dispatch:
+
+concurrency:
+  group: greenwave-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  races:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: greenwave
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Test the races
+        run: cargo test --release --locked -p greenwave
+      - name: Test the races in Wasm
+        env:
+          GREENWAVE: all
+        run: |
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm turbo run test --filter=@vektor/greenwave-wasm

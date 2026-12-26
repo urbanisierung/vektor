@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./city": "./src/city/stream.ts",
+    "./ground": "./src/city/ground.ts",
+    "./landmarks": "./src/landmarks/index.ts",
+    "./life": "./src/life/index.ts",
+    "./sky": "./src/sky.ts",
+    "./surfaces": "./src/surfaces.ts",
+    "./weather": "./src/weather.ts"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",

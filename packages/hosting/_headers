@@ -29,6 +29,9 @@
 /happypath/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/greenwave/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /football/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
@@ -47,5 +50,17 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 /hudson/play/index.json
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/greenwave/play/tiles/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/greenwave/play/land.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/greenwave/play/landmarks.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/greenwave/play/index.json
   ! Cache-Control
   Cache-Control: public, max-age=86400
