@@ -1,0 +1,83 @@
+/** Where every model stands: from the circuit's data to matrices. */
+import type { Road } from "@vektor/formula-wasm";
+import type { Ground } from "../part";
+import { groupsIn, heightAt } from "./ground";
+import { BAY, behindWall, outOf, sign, type Spot, spotAt, START_LIGHT, type Venue } from "./plan";
+
+/** What the light panels at the marshal posts can show. */
+export const FLAGS = ["yellow", "green", "red", "blue"] as const;
+
+/** Spots per model. */
+export type Places = Map<string, Spot[]>;
+
+export function arrange(road: Road, ground: Ground, venue: Venue): Places {
+  const places: Places = new Map();
+  const put = (model: string, spot: Spot): void => {
+    const list = places.get(model);
+    if (list) list.push(spot);
+    else places.set(model, [spot]);
+  };
+  const { pits } = venue;
+  const out = sign(pits.side);
+
+  for (const group of groupsIn(ground)) {
+    const { kind } = group.tribune;
+    for (let b = 0; b < group.bays; b++) {
+      const [x, z] = outOf(group, (b + 0.5 - group.bays / 2) * BAY, 0);
+      put(`tribune-${kind}`, { ...group, x, z });
+    }
+    for (const [side, name] of [
+      [-1, "left"],
+      [1, "right"],
+    ] as const) {
+      const [x, z] = outOf(group, (side * group.bays * BAY) / 2, 0);
+      put(`tribune-${kind}-${name}`, { ...group, x, z });
+    }
+  }
+
+  // Garages: their origin is the middle of the doors.
+  for (let i = 0; i < 10; i++)
+    put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+  const last = pits.first + 9.5 * pits.bay;
+  put("control-tower", spotAt(road, last, out * pits.doors));
+  put("pits-end", spotAt(road, pits.first - 0.5 * pits.bay, out * pits.doors));
+  for (let i = 0; i < 10; i++)
+    put(`pit-stand-${i}`, spotAt(road, pits.first + i * pits.bay, out * (pits.lane - 4.2)));
+  // Over the road, just after the line, seen by those who stand on the grid. Its origin is the road's middle; the front looks back at them.
+  const gantry = spotAt(road, 14, 0.01);
+  put("start-gantry", { ...gantry, yaw: gantry.yaw + Math.PI / 2 });
+
+  const turned = { ...gantry, yaw: gantry.yaw + Math.PI / 2 };
+  for (let i = 0; i < 5; i++) {
+    const [x, z] = outOf(turned, START_LIGHT.x(i), 0);
+    put("start-light", { ...turned, x, z, y: turned.y + START_LIGHT.y });
+  }
+
+  for (const { model, s, side, behind, turn } of venue.things) {
+    const spot = behindWall(road, s, side, behind, turn);
+    put(model, { ...spot, y: heightAt(ground, spot.x, spot.z) });
+  }
+  venue.posts.forEach(([s, side], i) => {
+    const spot = behindWall(road, s, side, 1.2);
+    put("marshal-post", spot);
+    put(`post-number-${i + 1}`, spot);
+    // One picture of light per flag; signals.ts shows the one that holds.
+    for (const flag of FLAGS) put(`panel-${flag}`, spot);
+  });
+  for (const { s, model } of venue.bridges) {
+    const spot = spotAt(road, s, 0.01);
+    put(model, { ...spot, yaw: spot.yaw + Math.PI / 2 });
+  }
+  // Boards stand in a row, 5 m each, a little turned to the cars that come.
+  for (const { from, to, side, brand } of venue.boards)
+    for (let s = from; s < to; s += 5.1)
+      put(`board-${brand}`, behindWall(road, s, side, 1, sign(side) * 0.12));
+  const pad = behindWall(road, venue.helipad.s, venue.helipad.side, venue.helipad.behind);
+  put("helipad", { ...pad, y: heightAt(ground, pad.x, pad.z) });
+  return places;
+}
+
+export function matrixOf({ x, y, z, yaw }: Spot, out: Float32Array, at: number): void {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  out.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, y, z, 1], at);
+}

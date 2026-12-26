@@ -1,0 +1,94 @@
+/** The circuit as a place: stands and hills with people, pits and paddock, screens, posts, boards. Models come from a worker. */
+import { type Batch, isLean, type MaterialId, type Transforms } from "@vektor/engine";
+import type { Part, Stage } from "../part";
+import { SURFACES } from "../surfaces";
+import { arrange, matrixOf } from "./arrange";
+import { createSignals } from "./signals";
+import type { Piece, Stuff } from "./kit";
+import type { Moulded, Order } from "./mould";
+import { createPeople, seatPeople } from "./people";
+import { VENUES } from "./tracks";
+import { yardOf } from "./yard";
+
+/** All instances of one model. */
+export interface Placed {
+  transforms: Transforms;
+  matrices: Float32Array<ArrayBuffer>;
+  batches: Batch[];
+}
+
+export async function createVenue(stage: Stage): Promise<Part> {
+  const { engine, road, ground, track, params, still } = stage;
+  const venue = VENUES[track];
+  // `off=venue` for stills of other parts.
+  if (!venue || !ground || params.get("off")?.includes("venue")) return { update() {} };
+  const lean = isLean(engine.context.quality.tier);
+  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  const moulded = new Promise<Moulded>((resolve, reject) => {
+    worker.addEventListener("message", ({ data }: MessageEvent<Moulded>) => resolve(data));
+    worker.addEventListener("error", (e) => reject(new Error(`venue: ${e.message}`)));
+    worker.postMessage({ lean } satisfies Order, []);
+  });
+
+  const materials = new Map<string, MaterialId>();
+  const materialOf = (stuff: Stuff): MaterialId => {
+    const key = JSON.stringify(stuff);
+    let material = materials.get(key);
+    if (material === undefined) {
+      const { surface, repeat: _, ...rest } = stuff;
+      material = engine.addMaterial({ ...rest, layer: surface ? SURFACES[surface]! : -1 });
+      materials.set(key, material);
+    }
+    return material;
+  };
+  const place = (matrices: Float32Array<ArrayBuffer>) => {
+    const count = matrices.length / 16;
+    const transforms = engine.createTransforms(count);
+    transforms.write(matrices);
+    return { transforms, instances: Uint32Array.from({ length: count }, (_, i) => i) };
+  };
+  const once = place(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
+  const add = ({ stuff, vertices, indices }: Piece, at: typeof once, more = {}): Batch =>
+    engine.addBatch({
+      mesh: engine.addMesh({ vertices, indices }),
+      material: materialOf(stuff),
+      ...at,
+      ...more,
+    });
+
+  for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
+  const places = arrange(road, ground, venue);
+  const people = createPeople(stage, seatPeople(road, ground, venue));
+  const { models } = await moulded;
+  worker.terminate();
+  const placed = new Map<string, Placed>();
+  let triangles = 0;
+  for (const [name, spots] of places) {
+    const model = models[name];
+    if (!model) {
+      if (still) console.log(`venue: no model "${name}"`);
+      continue;
+    }
+    const matrices = new Float32Array(spots.length * 16);
+    spots.forEach((spot, i) => matrixOf(spot, matrices, i * 16));
+    const at = place(matrices);
+    const batches: Batch[] = [];
+    let near = 0;
+    for (const { to, pieces } of model.levels) {
+      for (const piece of pieces) {
+        batches.push(add(piece, at, { near, far: to, castsShadow: model.castsShadow }));
+        if (near === 0) triangles += (piece.indices.length / 3) * spots.length;
+      }
+      near = to;
+    }
+    placed.set(name, { transforms: at.transforms, matrices, batches });
+  }
+  if (still)
+    console.log(`venue: ${places.size} models, ${Math.round(triangles)} triangles up close`);
+  const parts: Part[] = [people, createSignals(stage, placed)];
+  return {
+    update(dt, time, cues) {
+      for (const part of parts) part.update(dt, time, cues);
+    },
+  };
+}

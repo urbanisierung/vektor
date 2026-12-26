@@ -8,6 +8,7 @@ import { createPlay } from "./play";
 import { createRoad } from "./road";
 import { createSky } from "./sky";
 import { loadSurfaces } from "./surfaces";
+import { createVenue } from "./venue";
 
 /** Folders under public/, in the order of `FACTS` in crates/formula/src/track.rs. */
 const TRACKS = ["spielberg"] as const;
@@ -60,6 +61,7 @@ export async function create(
     createSky(all),
     createRoad(all),
     await createLand(all),
+    await createVenue(all),
     createCars(all),
   ];
   if (!still) session.paused = false;

@@ -15,6 +15,7 @@
   "dependencies": {
     "@vektor/engine": "workspace:*",
     "@vektor/formula-wasm": "workspace:*",
+    "@vektor/people": "workspace:*",
     "@vektor/racing": "workspace:*",
     "@vektor/shell": "workspace:*"
   },

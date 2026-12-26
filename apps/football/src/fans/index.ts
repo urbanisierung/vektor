@@ -1,13 +1,12 @@
 /** Sixty thousand people: sews their bodies, seats them, and tells the engine every frame how the crowd feels. */
 import { type Fans, FanState } from "@vektor/engine";
 import { Match } from "@vektor/football-wasm";
+import { packPoses, sewBodies } from "@vektor/people/fans";
 import type { Pattern } from "../clubs/list";
 import { type Mood, SONGS, type StirKind } from "../mood";
 import type { Part, Stage } from "../part";
 import { arrange, paintPicture, workers } from "./arrange";
 import { createBanners } from "./banners";
-import { sewBodies } from "./body";
-import { packPoses } from "./poses";
 import type { Seats } from "./seats";
 
 const PATTERNS: readonly Pattern[] = [

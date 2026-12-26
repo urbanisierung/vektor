@@ -1,13 +1,18 @@
 /** The land around the circuit, from open height data. */
 import type { Part, Stage } from "../part";
+import { prepare } from "../venue/ground";
 import { readLand } from "./read";
 import { SURFACES } from "../surfaces";
 import { GROUND } from "../road/surfaces";
 
-export async function createLand({ engine, track }: Stage): Promise<Part> {
+export async function createLand(stage: Stage): Promise<Part> {
+  const { engine, track, road } = stage;
   const answer = await fetch(`${import.meta.env.BASE_URL}${track}/land.bin`);
   if (!answer.ok) throw new Error(`The land around ${track} did not load (${answer.status}).`);
-  const { side, spacing, heights } = readLand(await answer.arrayBuffer());
+  const ground = readLand(await answer.arrayBuffer());
+  prepare(road, track, ground);
+  stage.ground = ground;
+  const { side, spacing, heights } = ground;
   const grass = (r: number, g: number, b: number, size = 1) =>
     engine.addMaterial({
       baseColor: [r, g, b],
