@@ -85,7 +85,9 @@ const evening = async () => {
   await look(page, "flight");
   const { width, height } = page.viewportSize();
   const [sx, sy] = [width * 0.17, height * 0.66];
-  const wings = await page.locator(".sticks button", { hasText: "Wings" }).boundingBox();
+  const button = page.locator(".sticks button", { hasText: "Wings" });
+  await button.waitFor();
+  const wings = await button.boundingBox();
   check(wings && wings.width >= 44, "the Wings button fits a thumb");
   // By thumbs, as somebody would who looks where the light calls.
   await hand.down(1, sx, sy);
