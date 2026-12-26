@@ -61,6 +61,7 @@ export async function create(
       delta: 0,
       ghost: null,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      line: params.has("line"),
     },
     ground: null,
     mood: { name: "evening", lamps: 0 },

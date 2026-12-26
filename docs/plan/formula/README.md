@@ -183,7 +183,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Where to tune: tyres `tyres.rs`, wear of a lap `World::begin`, levels `World::skill`, mistakes, failures, damage and limits `rules.rs`,
   stops and strategy `pit.rs`, weather `sky.rs`; how they fight `crates/racing/src/driver.rs` (`chance` decides on a move).
 - The computer drives the player's car in the pits, from 70 m before the entry until it is back on the road; `desk.box` calls it in.
-- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, one to five hard ones, every third race loses a car.
+- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, up to one hard one, every third race loses a car; at 0.9 over 20 laps about 110 and four.
   A driver 1.7 s a lap faster than the field gets from place 20 to 14 in 10 laps.
 - Open: a race without stops is mostly won from the first two places. Never driven by a person against the others.
 

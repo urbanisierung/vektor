@@ -282,6 +282,7 @@ export async function createEngine({
     addCrowd: outdoor.addCrowd,
     addFans: outdoor.addFans,
     setTurf: outdoor.setTurf,
+    setTrack: outdoor.setTrack,
     addFigures: outdoor.addFigures,
     addOverlay: overlay.add,
     overlayField: overlay.field,
