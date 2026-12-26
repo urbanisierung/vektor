@@ -8,8 +8,9 @@ import { CAR_SURFACES } from "./cars/surfaces";
 import { HOUSES } from "./land/houses/surfaces";
 import { LAND, TREES } from "./land/surfaces";
 import { GROUND } from "./road/surfaces";
+import { VENUE } from "./venue/surfaces";
 
-const SETS: readonly SurfaceSet[] = [GROUND, LAND, TREES, HOUSES, CAR_SURFACES];
+export const SETS: readonly SurfaceSet[] = [GROUND, LAND, TREES, HOUSES, CAR_SURFACES, VENUE];
 
 /** Index of each layer, for `Material.layer`. */
 export const SURFACES = indexLayers(SETS);

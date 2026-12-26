@@ -2,6 +2,7 @@
  * All sound of the race, made by code: nothing to load. `createSound(stage)` is a `Part`; menus and
  * pit stops use the functions above it. Nothing exists before the first gesture.
  */
+import { crowdsOf } from "../venue/tracks";
 import { CueKind, Phase, Word } from "@vektor/formula-wasm";
 import { Cue, CUE_STRIDE, resumeSound } from "@vektor/shell";
 import { heard } from "@vektor/racing/sound";
@@ -39,9 +40,9 @@ export function pitGun(): void {
 
 const ignore = (): void => {};
 
-export function createSound({ engine, sim, session, view, road, still }: Stage): Part {
+export function createSound({ engine, sim, session, view, road, track, still }: Stage): Part {
   if (still) return { update: ignore };
-  const hearing = createHearing(road.length);
+  const hearing = createHearing(road.length, crowdsOf(track));
   const frame = createFrame();
   const ear: Listening = { x: 0, y: 0, z: 0, fx: 0, fz: -1, own: 0, inside: false, outside: false };
   const where = { level: 0, pan: 0, far: 0, pitch: 1 };
