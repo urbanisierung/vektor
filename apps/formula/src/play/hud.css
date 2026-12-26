@@ -559,7 +559,7 @@
 #hud .pause {
   position: absolute;
   top: calc(0.6rem + env(safe-area-inset-top));
-  right: calc(11rem + env(safe-area-inset-right));
+  right: calc(226px + env(safe-area-inset-right));
   display: none;
   width: 44px;
   height: 44px;
@@ -576,4 +576,11 @@
 #hud.menus .pause,
 #hud.menus .touchpad {
   display: none;
+}
+
+/* A phone held sideways: the lap panel reaches far down. */
+@media (max-height: 480px) {
+  .tv .lights {
+    top: 35%;
+  }
 }

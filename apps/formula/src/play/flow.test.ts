@@ -307,13 +307,13 @@ test("penalties are shown in the result", () => {
   expect(t.screen()!.table!.rows[1]!.cells.at(-1)).toBe("+5 s");
 });
 
-test("the camera has two places", () => {
+test("the camera has four places", () => {
   const t = set();
   t.flag();
   t.flow.nav("ok");
   t.choose("Garage");
   t.go("Camera");
-  for (const camera of ["cockpit", "chase"]) {
+  for (const camera of ["cockpit", "nose", "pod", "chase"]) {
     t.flow.nav("right");
     expect(t.store.settings.camera).toBe(camera);
   }

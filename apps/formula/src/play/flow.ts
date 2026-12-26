@@ -5,6 +5,7 @@ import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
 import type { Theme } from "../sound";
 import { clock } from "./clock";
 import { LESSON } from "./learn";
+import { prefs, savePrefs } from "../feel/prefs";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
 import { CAMERA_NAMES, HELMETS, medalFor, MEDALS, type Store, TEXT_SIZES } from "./store";
@@ -409,6 +410,23 @@ export function createFlow(deps: FlowDeps): Flow {
   const garage = (): Screen => {
     const s = settings;
     const team = TEAMS[s.team]!;
+    /** A share of feel/, stepped by tenths. */
+    const share = (
+      label: string,
+      key: "shake" | "blur" | "sensitivity" | "rumble",
+      min: number,
+      max: number,
+      group?: string,
+    ): Item =>
+      pick(
+        label,
+        `${Math.round(prefs[key] * 100)} %`,
+        (n) => {
+          prefs[key] = clamp(Math.round(prefs[key] * 10) + n, min * 10, max * 10) / 10;
+          savePrefs();
+        },
+        { group },
+      );
     const toggle = (label: string, key: "calm" | "colourBlind", hint: string): Item =>
       pick(label, onOff(s[key]), () => set(key, !s[key]), { hint });
     return {
@@ -442,6 +460,18 @@ export function createFlow(deps: FlowDeps): Flow {
           { group: "Picture and sound" },
         ),
         toggle("Calm picture", "calm", "Less shake and movement."),
+        share("Camera shake", "shake", 0, 1),
+        share("Speed blur", "blur", 0, 1),
+        share("Steering sensitivity", "sensitivity", 0.5, 1.5, "Hands and feel"),
+        share("Rumble", "rumble", 0, 1),
+        pick("Phone steering", prefs.steerBy === "tilt" ? "Tilt" : "Thumb", () => {
+          prefs.steerBy = prefs.steerBy === "tilt" ? "thumb" : "tilt";
+          savePrefs();
+        }),
+        pick("Phone throttle", prefs.autoThrottle ? "Automatic" : "By pedal", () => {
+          prefs.autoThrottle = !prefs.autoThrottle;
+          savePrefs();
+        }),
         pick("Display", s.reduced ? "Reduced" : "Full", () => set("reduced", !s.reduced), {
           hint: "Reduced shows only speed, gear, place and lap time.",
         }),
