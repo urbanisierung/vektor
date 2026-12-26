@@ -141,7 +141,7 @@ impl World {
 }
 
 impl Host for World {
-    const ABI: u32 = 801;
+    const ABI: u32 = 802;
     const FLOATS: usize = WATER + 2 * CELLS;
     const WORDS: usize = WORDS;
 
