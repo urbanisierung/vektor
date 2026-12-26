@@ -9,7 +9,7 @@ import { AIRS } from "../../sky";
 import { loadSurfaces, SURFACES } from "../../surfaces";
 import { plantMatrix, treeMaterials } from "./index";
 import { PLANTS } from "./surfaces";
-import { growTree, type TreeKind } from "./trees";
+import { growTree, type TreeKind } from "@vektor/nature";
 
 const params = new URLSearchParams(location.search);
 const n = (key: string, or: number): number => Number(params.get(key) ?? or);

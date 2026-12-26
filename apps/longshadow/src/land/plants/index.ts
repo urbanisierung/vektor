@@ -3,8 +3,8 @@ import type { Engine, Material, MaterialId, MeshData, Transforms } from "@vektor
 import { Cover, PLANT_STRIDE, PlantKind, type Valley } from "@vektor/longshadow-wasm";
 import { SURFACES } from "../../surfaces";
 import { GROUND } from "../ground";
-import { growBoulder, growBush, growFallenBranch, growFern, growStone } from "./growUnder";
-import { growTree, type Tree, type TreeKind } from "./trees";
+import { growBoulder, growBush, growFallenBranch, growFern, growStone } from "@vektor/nature";
+import { growTree, type Tree, type TreeKind } from "@vektor/nature";
 import { type Spot, undergrowth, Under } from "./under";
 
 const SHAPES = 3;
