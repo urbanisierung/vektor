@@ -20,7 +20,8 @@ import { mirrorGlass } from "./body";
 import { DISPLAY, ledAt, LEDS } from "./driver";
 import { frame, type Frame, hide, move, put } from "./matrix";
 import { GROUND } from "./skin";
-import { TEAMS, teamOf } from "./teams";
+import { teamOf } from "../names";
+import { TEAMS } from "./teams";
 
 const [W, H] = [384, 228];
 /** Both mirrors side by side in one picture. */
@@ -33,7 +34,7 @@ export interface Cockpit {
   update(car: number, body: Frame, wheel: Frame, inside: boolean, dt: number): void;
 }
 
-export function createCockpit({ engine, sim, road }: Stage): Cockpit {
+export function createCockpit({ engine, sim, road, view }: Stage): Cockpit {
   const lean = isLean(engine.context.quality.tier);
   const one = Uint32Array.of(0);
   const canvas = new OffscreenCanvas(W, H);
@@ -291,7 +292,7 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
           const [cx, cy, cz] = [floats[q]!, floats[q + 1]!, floats[q + 2]!];
           if (!look(cx, cy + GROUND, cz) || depth > far || depth <= far - 10) continue;
           const k = focus / depth;
-          rival(glass, px, py, k, other, day);
+          rival(glass, px, py, k, teamOf(other, words[Word.own]!, view.team), day);
           if (wet > 0.3) {
             glass.fillStyle = `rgba(205,210,216,${0.55 * wet})`;
             glass.beginPath();
@@ -305,7 +306,7 @@ export function createCockpit({ engine, sim, road }: Stage): Cockpit {
       glass.beginPath();
       glass.roundRect(inner - 30, MH * 0.56, 60, 60, 9);
       glass.fill();
-      glass.fillStyle = TEAMS[teamOf(car)]!.colors[1];
+      glass.fillStyle = TEAMS[teamOf(car, words[Word.own]!, view.team)]!.colors[1];
       glass.fillRect(inner - 11, MH * 0.3, 22, MH * 0.3);
       glass.restore();
     }
@@ -355,10 +356,10 @@ function rival(
   x: number,
   y: number,
   k: number,
-  car: number,
+  team: number,
   day: number,
 ): void {
-  const { colors } = TEAMS[teamOf(car)]!;
+  const { colors } = TEAMS[team]!;
   const box = (color: string, cx: number, low: number, wide: number, high: number): void => {
     ink.fillStyle = color;
     ink.fillRect(x + (cx - wide / 2) * k, y - (low + high) * k, wide * k, high * k);

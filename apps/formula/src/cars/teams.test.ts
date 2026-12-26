@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { CARS } from "@vektor/formula-wasm";
-import { COMPOUNDS, numberOf, TEAMS } from "./teams";
+import { COMPOUNDS, dressed, TEAMS } from "./teams";
 
 const linear = (hex: string): number[] =>
   [1, 3, 5].map((i) => {
@@ -50,10 +50,22 @@ describe("teams", () => {
     expect(close).toEqual([]);
   });
   it("have a number of their own for every car, and a pattern of their own", () => {
-    expect(new Set(Array.from({ length: CARS }, (_, car) => numberOf(car))).size).toBe(CARS);
+    expect(new Set(TEAMS.flatMap((team) => team.numbers)).size).toBe(CARS);
     expect(new Set(TEAMS.map((t) => t.pattern)).size).toBe(TEAMS.length);
   });
   it("compounds differ in shape, not only in colour", () => {
     expect(new Set(COMPOUNDS.map((c) => c.strokes)).size).toBe(COMPOUNDS.length);
+  });
+});
+
+describe("the player's car", () => {
+  it("has the number and the helmet of the garage", () => {
+    const { numbers, helmets, colors } = dressed(3, 44, 2);
+    expect(numbers).toEqual([44, 44]);
+    expect(helmets[0].colors[0]).toBe("#ffd23f");
+    expect(colors).toBe(TEAMS[3]!.colors);
+  });
+  it("is the team's own without a choice", () => {
+    expect(dressed(3, 0, -1)).toEqual(TEAMS[3]);
   });
 });

@@ -86,6 +86,16 @@ describe("turns of the maps around the camera", () => {
     expect(after.sweeps).toBeLessThanOrEqual(1);
   });
 
+  it("keeps up with what races: the near map in every frame, the far one in every second", () => {
+    const { turns } = run(1, false);
+    const drawn = [0, 0];
+    for (let f = 0; f < 12; f++) {
+      turns.next(eye, false, reach, true);
+      for (let i = 0; i < 2; i++) drawn[i]! += turns.due[i]!;
+    }
+    expect(drawn).toEqual([12, 6]);
+  });
+
   it("draws all at once when the camera jumps", () => {
     const { turns } = run(1, true);
     turns.next([500, 0, 0], false, reach);

@@ -32,7 +32,7 @@ export interface Land {
   heights: Float32Array<ArrayBuffer>;
 }
 
-/** `land.bin`: see crates/formula/tool/land.py. */
+/** `land.bin`: made by `save` in crates/formula/tool/land.py. */
 export function readLand(file: ArrayBuffer): Land {
   const view = new DataView(file);
   if (view.getUint32(0, true) !== 0x31444e4c) throw new Error("not a land file");

@@ -2,6 +2,7 @@
 import type { Rgb } from "@vektor/engine";
 import { Own, OWN_AT } from "@vektor/formula-wasm";
 import type { MoodName, Part, Stage } from "./part";
+import { hour } from "./views";
 
 interface Hour {
   /** Degrees above the horizon, and the bearing the light comes from. */
@@ -24,19 +25,19 @@ export const HOURS: Readonly<Record<MoodName, Hour>> = {
   evening: {
     up: 13,
     from: 283,
-    sun: [4, 2.55, 1.35],
-    sky: 2.7,
+    sun: [4.6, 3.1, 1.85],
+    sky: 3.7,
     clouds: 0.36,
     haze: 0.000055,
     mist: { density: 0.0002, height: -10, depth: 60 },
-    exposure: 1,
+    exposure: 1.25,
     lamps: 0,
   },
   noon: {
     up: 58,
     from: 195,
     sun: [3.5, 3.3, 3],
-    sky: 3.4,
+    sky: 3.7,
     clouds: 0.42,
     haze: 0.00003,
     mist: { density: 0, height: 0, depth: 40 },
@@ -67,14 +68,14 @@ export const HOURS: Readonly<Record<MoodName, Hour>> = {
     lamps: 0.3,
   },
   dusk: {
-    up: 2.4,
+    up: 3.2,
     from: 305,
-    sun: [1.7, 0.62, 0.2],
-    sky: 2.2,
+    sun: [2.6, 1, 0.36],
+    sky: 5,
     clouds: 0.3,
     haze: 0.00008,
     mist: { density: 0.0012, height: -14, depth: 25 },
-    exposure: 1,
+    exposure: 1.9,
     lamps: 1,
   },
   rain: {
@@ -115,31 +116,33 @@ export function createSky({ engine, sim, params, mood, still }: Stage): Part {
   let last = -1;
 
   const set = (step: number): void => {
-    const [hour, wet] = [HOURS[mood.name], HOURS.rain];
+    const [now, wet] = [HOURS[mood.name], HOURS.rain];
     const t = step / STEPS;
-    const high = ((up ?? hour.up) * Math.PI) / 180;
-    const bearing = ((from ?? hour.from) * Math.PI) / 180;
+    const high = ((up ?? now.up) * Math.PI) / 180;
+    const bearing = ((from ?? now.from) * Math.PI) / 180;
     const { sun } = environment;
     sun.direction[0] = Math.sin(bearing) * Math.cos(high);
     sun.direction[1] = Math.sin(high);
     sun.direction[2] = -Math.cos(bearing) * Math.cos(high);
     // Clouds take the sun long before they fill the sky.
     const veiled = Math.min(1, t * 1.6);
-    for (let c = 0; c < 3; c++) sun.color[c] = mix(hour.sun[c]!, wet.sun[c]!, veiled);
-    environment.sky = mix(hour.sky, Math.min(hour.sky, wet.sky), t);
-    environment.clouds = mix(hour.clouds, 1, t);
-    environment.fogDensity = mix(hour.haze, wet.haze, t);
-    environment.mist.density = mix(hour.mist.density, wet.mist.density, t);
-    environment.mist.height = mix(hour.mist.height, wet.mist.height, t);
-    environment.mist.depth = mix(hour.mist.depth, wet.mist.depth, t);
-    environment.exposure = hour.exposure;
-    environment.lamps = mood.lamps = Math.max(hour.lamps, mix(0, wet.lamps, t));
+    for (let c = 0; c < 3; c++) sun.color[c] = mix(now.sun[c]!, wet.sun[c]!, veiled);
+    environment.sky = mix(now.sky, Math.min(now.sky, wet.sky), t);
+    environment.clouds = mix(now.clouds, 1, t);
+    environment.fogDensity = mix(now.haze, wet.haze, t);
+    environment.mist.density = mix(now.mist.density, wet.mist.density, t);
+    environment.mist.height = mix(now.mist.height, wet.mist.height, t);
+    environment.mist.depth = mix(now.mist.depth, wet.mist.depth, t);
+    environment.exposure = now.exposure;
+    environment.lamps = mood.lamps = Math.max(now.lamps, mix(0, wet.lamps, t));
   };
+  environment.sun.racing = true;
   environment.fogColor = [0, 0, 0];
   environment.wind = [2.2, 0.9];
 
   return {
     update(dt) {
+      if (still && hour.name && hour.name in HOURS) mood.name = hour.name;
       const { floats } = sim;
       const wet = floats[OWN_AT + Own.wet]!;
       const rain = floats[OWN_AT + Own.rain]!;

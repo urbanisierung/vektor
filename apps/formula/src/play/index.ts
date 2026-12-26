@@ -38,6 +38,8 @@ export function createPlay(stage: Stage): Part {
         setVolumes({ master: next.volume });
         settings = next;
         view.team = next.team;
+        view.number = next.number;
+        view.helmet = next.helmet;
         view.calm = next.calm;
         if (!stage.params.has("camera")) view.camera = next.camera;
       },

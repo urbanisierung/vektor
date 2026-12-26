@@ -116,6 +116,7 @@ for (let car = 0; car < CARS; car++) {
   floats[o + Car.steer] = n("steer", 0);
   floats[o + Car.wings] = n("wings", 0);
   floats[o + Car.aero] = n("aero", 1);
+  floats[o + Car.wear] = n("wear", 0) + Math.max(0, at) * n("more", 0);
   floats[o + Car.rpm] = n("rpm", 11300);
   floats[o + Car.store] = 0.62;
   floats[o + Car.flow] = 0.8;
@@ -146,8 +147,14 @@ const part = createCars({
   view: {
     camera: inside ? "cockpit" : "chase",
     car: who[0]!,
+    team: n("team", who[0]! % 10),
+    number: n("number", 0),
+    helmet: n("helmet", -1),
     back: false,
     calm: false,
+    ghost: params.has("ghost")
+      ? Float32Array.of(n("across", 2.6) / 2, -GROUND, -n("ghost", 8), 0, 0, 0, 1, 0.1, 60)
+      : null,
     line: false,
   },
 } as unknown as Stage);
