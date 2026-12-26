@@ -123,7 +123,7 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", (_, index)
   describe.each([
     ["full", () => pieces],
     ["lean", () => lean],
-  ])("%s", (_, all) => {
+  ])("%s", (_level, all) => {
     test("the face of every barrier is where cars hit", () => {
       /** By the cell they are in: triangles that stand once, and copies of a mesh by their origin. */
       const fixed = new Map<string, Triangle[]>();

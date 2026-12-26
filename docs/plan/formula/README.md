@@ -2,7 +2,7 @@
 
 **Goal:** a single-seater race one wants to drive again, on circuits with the true shape of real ones, that looks like the best television picture of a Sunday
 evening. In the browser, with keyboard, gamepad or thumbs. Decided by Adam on 2026-12-26: real layouts, our own names, **Spielberg first, complete**; the other four
-(Silverstone, Monza, Suzuka, Spa) only after Adam has driven it. The title is a working title: `play` checks it.
+(Silverstone, Monza, Suzuka, Spa) got Adam's go the same evening: "Four more circuits" below. The title is a working title: `play` checks it.
 
 **How to use this plan.** Each workstream is one session. Read this file with your brief below and `docs/agents/project.md`, nothing else up front. Use the superpowers skills
 (`subagent-driven-development`, `test-driven-development`, `verification-before-completion`) and the caveman skill for chat. The design is approved: no
@@ -159,6 +159,62 @@ Owns `apps/formula/src/show` (new), may add to `packages/racing` (new files). Op
 Tests green, `vp lint`, `tsc`, `vp fmt` in your packages, stills looked at (own camera, cockpit, three places on the lap, in the wet), emulated phone looked at (`node ../../packages/shell/phone.mjs out.png "shot=own"`), numbers of
 draws, triangles and memory in the report, notes for those after you at the end of this file or in project memory. Never measured on a real graphics card: say so.
 
+## Four more circuits (2026-12-26)
+
+Adam's go: Midlands (Silverstone), Lombardy (Monza), Ise Bay (Suzuka), Ardennes (Spa), one pull request for all four. Roads, rules, races, land, menus and
+season are done on `claude/project-thread-cpxqa1`; what is missing is each place's face. **One session per circuit**, Opus 5.6, on its own branch from there; the thread
+"Design Formula 1 game with real tracks" merges, plays and opens the pull request. "How to use this plan" above holds for you too. Read: this chapter, your brief, "Notes: venue", "Notes: road", "Notes: land".
+
+**How a circuit is made**
+
+- `apps/formula/src/circuits/<name>.ts` (types and comments in `circuit.ts`, a finished one: `spielberg.ts`): pits, stands, banks of people, screens, towers, bridges, boards, posts, camping, rails, tyres, openings, braking boards, painted run-off,
+  humps, `colours` of the road's sheet, `look`: light by hour, fields and grass, colours of villages, repainting of pits and stands. The four new ones are sketches: all posts on the left, no banks, things, boards or fields.
+- Road: `crates/formula/tracks/<name>.json` by `tool/build.py` (its first lines say how to set it up). `s` counts from our start line; `soften` alone counts from the source's (ours + `start`). Then `tool/fetch.py`, `tool/country.py`, the `-wasm` build.
+  Road and races are balanced: change the road only for a fault that one sees, then `cargo test --release -p formula` and `TRACK=<n> cargo run --release -p formula --example races`.
+- Numbers `n`: 1 Midlands, 2 Lombardy, 3 Ise Bay, 4 Ardennes. Stills: `track=<n>&shot=own,at@<s>:<d>:<height>:<ahead>&ticks=300&texels=64&settle=2&tier=medium`, two at a time at most, `own` first. Whole valley: `shot=valley`.
+- Tests that look at all circuits: `FORMULA=1 npx vp test run src/venue src/land src/road src/show`. They find stands on the road, walls away from where cars hit, land that pokes through, cameras that see nothing.
+- Emulated phone: `DRY=1 DPR=2 TOP=10 node ../../packages/shell/phone.mjs out.png "track=<n>&shot=own&ticks=300&settle=2"`: **at most 240 MB**. Now 214, 224, 214, 231. Everything new costs phones: use models that are there.
+
+**Whose file is what.** Yours: `circuits/<name>.ts`, `tracks/<name>.*`, `public/<name>/`. Shared files (`venue/`, `road/`, `land/`, `tool/`): only what your brief names or a fault forces, by adding, and small, with Styria's picture and
+`spielberg.bin` unchanged. New models in a file of their own in `venue/models/`. Not yours: engine and `packages/shell` (the phones thread works there), rules, menus, landing page.
+
+**A real place without its owner:** the shape of the land, the woods, the light, how the stands lie around the road, the colour of the earth: yes. Logos, signs, sponsors, official names of bends, landmark buildings one to one: no. Look up photos and maps by web search
+for proportions; copy no picture.
+
+**Done:** a lap in stills every 400 m looked at, plus own view, cockpit, pits, valley, noon and rain; nothing floats, pokes through or repeats like wallpaper; people where people would sit; one knows the country at first sight; tests, lint, types green; phone
+measured; five stills in `/mnt/project-files/formula/<name>/`; ten lines of notes here at the end; the hash told to the thread above.
+
+Bends below: metres `s`, L or R.
+
+### midlands: an airfield under a big sky (`silverstone`, n = 1)
+
+- Flat, wide, windy; an old airfield with old concrete, hardly a tree near the road, hedges and fields of green and stubble around, low brick villages, cool light with high clouds that race. Default evening clear but paler than Styria's, noon and overcast at their best here.
+- Fast: run-off is asphalt, wide, with painted stripes of our own; gravel only where it is now. Long low open stands and grass banks all around, big roofed ones at the first bends (784 to 932), at the esses' end and at the last bends. A long flat wing of a pit building: repaint and, if cheap, a flat roof variant of the pits.
+- Bends: R784-872, L loop 932, L1815, R2003-2223, R2915-3103 fast, esses 3487-4131, R4843-5063, L5379, R5447-5686.
+
+### lombardy: full speed through a royal park (`monza`, n = 2)
+
+- Old high trees with broad crowns right behind the rails, light in stripes across the road, warm haze, dry pale grass, gravel, brick and yellow plaster, maize. Late September: some gold in the leaves if `packages/plants` can do it by tint, else not.
+- The old banked oval belongs to the place: a weathered concrete banking that passes over the road once as a bridge (our own model, plain, overgrown; find where the map data has it) and shows between the trees. It is the one big new model here; the sim knows nothing of it, so nothing of it within the walls.
+- Long straight stands of the old kind at the start, a crowd in red, yellow and white (our own colours, no team's), people behind fences in the park. Kerbs high at the chicanes: humps.
+- Bends: chicane R676-L772, chicane L1880-R1932, R2240-2392, R2600-2680, chicane L3676-R3748-L3872, R4848-5220.
+
+### isebay: a road that crosses itself (`suzuka`, n = 3)
+
+- **The bridge first:** road at 4688 passes about 6 m over the road at 2324; the upper one is still a sheet that floats. Build deck with underside and edges, parapets with fence, abutments and wing walls from the lower road's ground, joints, rust and rain traces; in a file of its own (`road/bridge.ts`), from the road's data, tested: nothing within the lower
+  road's walls up to 5 m, no gap between sheet and deck, land meets the abutments. `bridge` in the json says where. Shadow under it. The cameras (chase, television) must not go through it.
+- Hills with cedar and bamboo green, tea and rice fields, small houses with dark tiled roofs close together, the bay's haze to the east, soft low sun. A funfair stands beside the circuit: a big wheel of our own as the landmark, lit at dusk; perhaps a small coaster if triangles allow.
+- Stands up the hill of the esses, full; a crowd with flags and umbrellas; narrow grass verges, old kerbs, gravel close to the road.
+- Bends: R436-732, esses 852-1640, R2045, R2201-2273, hairpin L2653-2757, L3537-3869, fast L4689-4821, chicane R5125-L5185, R5241-5493.
+
+### ardennes: seven kilometres through the woods (`spa`, n = 4)
+
+- Dark spruce woods with mist between them, wet meadows, grey stone houses with slate roofs, cows if there is a cheap way; the valley of a stream; weather that changes: morning mist and rain are this circuit's best pictures. Styria is evening gold, this is cool green.
+- The climb after the first valley (L964, R1036-1152, L1200) is the picture of the circuit: it must look as steep as it is; stands and people on both sides, painted run-off. Check it from the car, from below and from the hill.
+- Stands at the hairpin (296 to 372), the climb, 2312 to 2536, the double left 3676 to 4072 and the last chicane; people on slopes and in woods between; pits old and new along the straight that falls to the hairpin.
+- Phones: the circuit nearest to the limit (231 MB: `transforms` 14, `scattered instances` 10.5 are its trees). First bring it to 220 without losing the wood's face.
+- Bends: hairpin R296-372, L964, R1036-1152, L1200, R2312, L2400, R2536, R2900-3092, L3168-3280, L3676-4072, R4348, L4512, R4804, R4996, L5708, L6028, chicane R6616-L6732.
+
 ## Notes: sound
 
 - Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
@@ -223,7 +279,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 
 ## Notes: venue
 
-- `apps/formula/src/venue`. A track's data file is `spielberg.ts` (types in `plan.ts`, listed in `tracks.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
+- `apps/formula/src/venue`. A circuit's data file is `src/circuits/<name>.ts` (types in `plan.ts`): stands, banks, posts, bridges, boards, camping by `s` and side. `arrange.ts` turns it into places, `models/` are moulded in a worker
   and know no track. `prepare` in `ground.ts` shapes the land's heights before it is drawn; it pushes stands back until they are clear of every wall.
 - People: `people.ts` over the engine's fans; bodies and poses are shared with football, `packages/people/src/fans`. Marshal posts and their flags: `signals.ts`, stills with `?flag=1..4` (all panels) or `?yellow=<bit>` (one post).
 - Stills: `at@95:3:7:-40:28:9` stands at s, d, height and looks at the place so many metres on, across and up. `off=venue` leaves all of this out. Screens show the race only from the third drawn frame on: `settle=3`, more `ticks` than that.
@@ -235,7 +291,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 
 - The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
   furrows, water. Nothing follows the mesh. `apps/formula/src/road/lay.ts` makes its points, facts (widths, kerbs, ideal line) and `cover`, a softened map of asphalt, gravel, paint and concrete: an edge is where a share is a half.
-- Another circuit needs data only: `road/<track>.ts` (painted run-off, humps) and `road/barriers/<track>.ts` (rails, concrete, tyres, openings, boards, by `s`). `none` in a barrier's `base` leaves the wall to venue/.
+- Another circuit needs data only: `src/circuits/<name>.ts`. `none` in a barrier's `base` leaves the wall to venue/.
 - `Track.state`: 256 pieces of water beside and on the ideal line, rubber and crumbs. `Track.guide` is the ideal line as arrows, on with `View.line` (`?line`).
 - The fragment stage has 16 of 16 textures. More data for the road goes into its uniform or the two maps that are there.
 - `sinkUnder` lowers the land where its 4 m grid came through the road; `lay.test.ts` looks at every 2 m.

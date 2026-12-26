@@ -1,6 +1,10 @@
 /** All that the page knows about a circuit and the sim does not. One file per circuit beside this one; places are metres `s` along its road. */
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Painted } from "../road/lay";
+import type { Hours } from "../sky";
+import type { Dress } from "../land/ground";
+import type { WallColours } from "../land/houses";
+import type { Stuff as Mould } from "../venue/kit";
 import type { Venue } from "../venue/plan";
 
 export interface Circuit {
@@ -20,6 +24,18 @@ export interface Circuit {
   readonly humps: readonly (Span & { readonly side: Side })[];
   /** Colours of the ground, linear, where they are not Styria's. */
   readonly colours?: Partial<Colours>;
+  /** What its country looks like, where that is not Styria's. */
+  readonly look?: Look;
+}
+export interface Look {
+  /** Light and haze by hour. */
+  readonly hours?: Hours;
+  /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */
+  readonly ground?: Dress;
+  /** Linear colours of the villages' walls and roofs. */
+  readonly houses?: WallColours;
+  /** Pits, stands and paddock in other colours: a stuff of venue/kit.ts or of a model, and its new linear colour. */
+  readonly venue?: readonly (readonly [Mould, Colour])[];
 }
 export interface Medals {
   readonly gold: number;

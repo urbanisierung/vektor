@@ -34,11 +34,15 @@ export async function createVenue(stage: Stage): Promise<Part> {
   });
 
   const materials = new Map<string, MaterialId>();
+  const repainted = new Map(
+    circuit.look?.venue?.map(([stuff, baseColor]) => [JSON.stringify(stuff), baseColor]),
+  );
   const materialOf = (stuff: Stuff): MaterialId => {
     const key = JSON.stringify(stuff);
     let material = materials.get(key);
     if (material === undefined) {
-      const { surface, repeat: _, ...rest } = stuff;
+      const { surface, repeat: _, ...as } = stuff;
+      const rest = { ...as, baseColor: repainted.get(key) ?? as.baseColor };
       material = engine.addMaterial({ ...rest, layer: surface ? SURFACES[surface]! : -1 });
       materials.set(key, material);
     }

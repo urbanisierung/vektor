@@ -6,7 +6,7 @@ import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
 import type { Circuit } from "../circuits";
 import { heightAt } from "../venue/ground";
-import { behindWall, outOf, sign, type Venue, wrap } from "../venue/plan";
+import { behindWall, outOf, sign, wrap } from "../venue/plan";
 import type { Air } from "./air";
 
 export interface Spotter {

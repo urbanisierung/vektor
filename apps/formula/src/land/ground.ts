@@ -96,6 +96,8 @@ const STUFF: Readonly<Record<string, Stuff>> = {
   rock: { color: [0.24, 0.23, 0.21], roughness: 0.95 },
   snow: { color: [0.75, 0.78, 0.82], roughness: 0.8 },
 };
+export type Dress = Readonly<Record<string, Partial<Stuff>>>;
+
 const NAMES = Object.keys(STUFF);
 const layerOf = (name: string): number => NAMES.indexOf(name);
 
@@ -135,15 +137,17 @@ export function createGround(
   { cover, fields }: Country,
   far: ReturnType<typeof readFar>,
   taken: Uint8Array,
+  dress: Dress = {},
 ): void {
+  const stuffOf = (name: string): Stuff => ({ ...STUFF[name]!, ...dress[name] });
   const { side, spacing, heights } = land;
   const sizes: Record<string, number> = { ...GROUND.layers, ...LAND.layers };
   const layers = NAMES.map((name) => {
-    const { layer, color, size = 1, roughness = 1 } = STUFF[name]!;
+    const { layer, color, size = 1, roughness = 1 } = stuffOf(name);
     const material: Material = {
       baseColor: color,
       roughness,
-      ...(STUFF[name]!.grass && { translucency: 1 }),
+      ...(stuffOf(name).grass && { translucency: 1 }),
     };
     if (layer) {
       material.layer = SURFACES[layer]!;
@@ -151,13 +155,14 @@ export function createGround(
     }
     return engine.addMaterial(material);
   });
+  const dense = NAMES.map((name) => stuffOf(name).dense);
   const density = new Uint8Array(side * side);
   for (let i = 0; i < density.length; i++) {
     // Where people sit they have trodden it down.
     if (taken[i] !== Taken.free) cover[i] = Cover.turf;
     const v = cover[i]!;
     const layer = v < FIRST_FIELD ? v : layerOf(FIELDS[fields[v - FIRST_FIELD]![0]]!);
-    density[i] = taken[i] === Taken.built ? 0 : (STUFF[NAMES[layer]!]!.dense ?? 0);
+    density[i] = taken[i] === Taken.built ? 0 : (dense[layer] ?? 0);
   }
   const half = ((side - 1) * spacing) / 2;
   const terrain: Terrain = {
@@ -184,5 +189,5 @@ export function createGround(
     },
   };
   engine.setTerrain(terrain);
-  engine.setGrass({ density, kinds: NAMES.map((name) => STUFF[name]!.grass ?? null) });
+  engine.setGrass({ density, kinds: NAMES.map((name) => stuffOf(name).grass ?? null) });
 }

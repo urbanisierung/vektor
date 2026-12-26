@@ -58,6 +58,18 @@
 /formula/play/spielberg/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/formula/play/silverstone/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/monza/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/suzuka/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/spa/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /greenwave/play/tiles/*
   ! Cache-Control
   Cache-Control: public, max-age=86400

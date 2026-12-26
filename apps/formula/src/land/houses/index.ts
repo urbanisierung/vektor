@@ -19,6 +19,8 @@ const TILE = 512;
 /** Where the detailed houses give way to the plain ones. */
 const SWITCH = 900;
 
+export type WallColours = Partial<Record<Stuff, Rgb>>;
+
 function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Material> {
   const layered = (name: string, baseColor: Rgb, more: Partial<Material> = {}): Material => ({
     baseColor,
@@ -73,9 +75,12 @@ export function createHouses(
   heightAt: (x: number, z: number) => number,
   free: (x: number, z: number) => boolean,
   surfaces: Readonly<Record<string, number>>,
+  colours: WallColours = {},
 ): void {
   const lean = isLean(engine.context.quality.tier);
   const stuffs = materials(surfaces);
+  for (const [stuff, baseColor] of Object.entries(colours) as [Stuff, Rgb][])
+    stuffs[stuff] = { ...stuffs[stuff], baseColor };
   const ids = new Map<Stuff, ReturnType<Engine["addMaterial"]>>();
   const idOf = (stuff: Stuff) => {
     let id = ids.get(stuff);

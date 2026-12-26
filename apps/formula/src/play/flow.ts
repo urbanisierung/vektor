@@ -93,10 +93,11 @@ const HELPS: readonly (readonly [number, string, string])[] = [
 ];
 
 const CREDITS = [
-  "Road centre line and widths: racetrack-database, TU Munich, LGPL-3.0, made from OpenStreetMap. © OpenStreetMap contributors, ODbL.",
-  "Where the circuit lies on the map: circuit data by bacinger, MIT licence.",
+  "Road centre lines and widths: racetrack-database, TU Munich, LGPL-3.0, made from OpenStreetMap. © OpenStreetMap contributors, ODbL.",
+  "Where the circuits lie on the map: circuit data by bacinger, MIT licence.",
   "Heights: Terrain Tiles on AWS Open Data; in Austria from data.gv.at (CC BY).",
-  "Woods, fields, houses, roads and water around it: © OpenStreetMap contributors, Overture Maps Foundation, ODbL.",
+  "Heights of Lombardy, Ise Bay and Ardennes: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.",
+  "Woods, fields, houses, roads and water around them: © OpenStreetMap contributors, Overture Maps Foundation, ODbL.",
   "All teams, drivers, sponsors and trophies are invented. Kerbs, run-off and barriers are our own, not measured.",
 ];
 

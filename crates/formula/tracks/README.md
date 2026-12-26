@@ -7,6 +7,9 @@ are made from it by `tool/build.py`; its first lines say how. Sources:
   made from OpenStreetMap, © OpenStreetMap contributors, ODbL.
 - Where it lies on the map: [f1-circuits](https://github.com/bacinger/f1-circuits), MIT.
 - Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS; in Austria from data.gv.at (CC BY).
+- Heights with `"heights": "radar"` (Monza, Suzuka, Spa): [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/), made even and
+  shaped by `tool/build.py`. Its licence asks for the notice for adapted data and the disclaimer, word for word as `CREDITS` in
+  `apps/formula/src/play/flow.ts` has them.
 - Woods, fields, houses, roads, water and power lines around it: [Overture Maps](https://overturemaps.org), release
   2026-12-16.0, © OpenStreetMap contributors, Overture Maps Foundation, ODbL (`tool/fetch.py`, `tool/country.py`).
 

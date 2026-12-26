@@ -17,7 +17,7 @@ import { createVenue } from "./venue";
 
 /** Which of `CIRCUITS` this page is about. */
 const trackOf = (params: URLSearchParams): number => {
-  const track = trackOf(params);
+  const track = Number(params.get("track") ?? 0);
   return CIRCUITS[track] ? track : 0;
 };
 
