@@ -284,18 +284,26 @@ async function webkit() {
   const { webkit: engine } = createRequire(import.meta.url)(
     process.env.PLAYWRIGHT ? resolve(process.env.PLAYWRIGHT) : "playwright",
   );
-  const browser = await engine.launch({ headless: process.env.HEADED !== "1" });
+  let browser;
   let page;
   return {
+    // A browser for each game: its memory is then that game's alone.
     async open(url) {
-      page = await browser.newPage({ viewport: { width: 874, height: 402 } });
+      browser = await engine.launch({ headless: process.env.HEADED !== "1" });
+      page = await browser.newPage({
+        viewport: { width: 874, height: 402 },
+        deviceScaleFactor: fingers ? 3 : 1,
+      });
       await page.goto(url);
     },
     async shut(picture) {
-      await page.screenshot({ path: picture });
-      await page.close();
+      try {
+        await page.screenshot({ path: picture });
+      } finally {
+        await browser.close();
+      }
     },
-    end: () => browser.close(),
+    end() {},
   };
 }
 
@@ -322,6 +330,34 @@ function iphone() {
   };
 }
 
+/** What the processes of WebKit take now and took at most, in MB. An iPhone ends the one for graphics at about 300. */
+function footprint() {
+  const processes = execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" }).split("\n");
+  const of = (name) => {
+    let [now, peak] = [0, 0];
+    for (const line of processes.filter((l) => l.includes(name))) {
+      let text = "";
+      try {
+        const words = ["footprint", line.trim().split(" ")[0]];
+        text = execFileSync("sudo", words, {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        });
+      } catch {
+        continue; // it has just ended
+      }
+      const read = (what) => {
+        const [, value = 0, unit] = text.match(new RegExp(`${what}: ([\\d.]+) (\\w+)`)) ?? [];
+        return Number(value) * ({ KB: 1 / 1024, GB: 1024 }[unit] ?? 1);
+      };
+      now = Math.max(now, read("phys_footprint"));
+      peak = Math.max(peak, read("phys_footprint_peak"));
+    }
+    return `${now.toFixed(0)}/${peak.toFixed(0)}`;
+  };
+  return `MEMORY graphics ${of("WebKit.GPU")} page ${of("WebKit.WebContent")}`;
+}
+
 mkdirSync(out, { recursive: true });
 const browser = await { mac, webkit, iphone }[where]();
 let bad = 0;
@@ -331,7 +367,10 @@ for (const [game, path] of Object.entries(GAMES)) {
   console.log(`\n===== ${game}`);
   try {
     await browser.open(`http://127.0.0.1:8123${path}`);
-    await sleep(SECONDS * 1000);
+    for (let waited = 0; waited < SECONDS; waited += 5) {
+      await sleep(5000);
+      if (process.platform === "darwin") console.log(`${waited + 5} s ${footprint()}`);
+    }
     await browser.shut(join(out, `${where}-${game}.png`));
   } catch (error) {
     log.push(`driver: ${error}`);
