@@ -70,8 +70,8 @@ environment.sun.direction = [
   -Math.cos(compass) * Math.cos(up),
 ];
 environment.sun.color = [3.9, 3.1, 2.2];
-environment.sky = 3;
-environment.clouds = 0.35;
+environment.sky = n("sky", 3);
+environment.clouds = n("clouds", 0.35);
 environment.fogDensity = 0.00006;
 environment.wetness = n("wet", 0);
 environment.rain = n("rain", 0);

@@ -128,6 +128,34 @@ fn water_on(uv: vec2f, pane: Pane, px: f32) -> Drop {
   return richer(d, runs(uv + 0.017, 0.055, pane.wet * 0.7, pane.crept.x * 1.3, pane.speed, 31.0, px));
 }
 
+// A visor right before the eye, its mesh around it with -z ahead. Share of the drops that stay at `at`, metres across and up from
+// the middle of the view: the wind clears where one looks, and low down, over the instruments, there are hardly any.
+fn visor_field(at: vec2f, speed: f32) -> f32 {
+  let free = exp(-dot(at / vec2f(0.075, 0.04), at / vec2f(0.075, 0.04)));
+  let low = mix(0.06, 1.0, smoothstep(-0.045, -0.005, at.y));
+  return low * (1.0 - free * mix(0.45, 0.95, saturate(speed / 30.0)));
+}
+fn visor_beads(uv: vec2f, up: f32, cell: f32, share: f32, still: f32, speed: f32, seed: f32, px: f32) -> Drop {
+  // The cell's middle decides, or drops would be cut in two.
+  let middle = (floor(uv / cell) + 0.5) * cell;
+  let at = vec2f(middle.x, up + uv.y - middle.y);
+  return beads(uv, cell, share * visor_field(at, speed), still, seed, px);
+}
+// `up`: metres over the middle of the view.
+fn water_on_visor(uv: vec2f, up: f32, pane: Pane, px: f32) -> Drop {
+  let still = 1.0 / (1.0 + pane.speed * 0.05);
+  var d = visor_beads(uv, up, 0.0045, pane.wet * 0.16, still, pane.speed, 2.0, px);
+  d = richer(d, visor_beads(uv, up, 0.0095, pane.wet * 0.09, still, pane.speed, 11.0, px));
+  // Runs keep to the sides and get thinner towards the middle.
+  let room = smoothstep(0.35, 0.9, visor_field(vec2f(uv.x, up), pane.speed));
+  if room > 0.0 {
+    var run = runs(uv, 0.034, pane.wet * 0.3, pane.crept.x, pane.speed + 60.0, 21.0, px);
+    run.cover *= room;
+    d = richer(d, run);
+  }
+  return d;
+}
+
 // ---- wear ----
 
 // Light that fine scratches throw at the eye: only those that lie across the way to the light glint, so
@@ -243,7 +271,13 @@ fn fs_glass(in: Seen, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   }
 
   if pane.wet > 0.0 {
-    let drop = water_on(in.uv, pane, px);
+    let visor = pane.crept.y > 0.5;
+    var drop: Drop;
+    if visor {
+      drop = water_on_visor(in.uv, in.local.y, pane, px);
+    } else {
+      drop = water_on(in.uv, pane, px);
+    }
     if drop.cover > 0.0 {
       // One metre along u and v, in the picture.
       let to_u = vec2f(dv.y, -du.y) / turn;
@@ -253,7 +287,12 @@ fn fs_glass(in: Seen, @builtin(front_facing) front: bool) -> @location(0) vec4f 
       let at = clamp(screen_uv(in.clip) - bent * vec2f(0.16, 0.22), vec2f(0.01), vec2f(0.99));
       var through = textureSampleLevel(last_picture, linear_clamp, at, 0.0).rgb;
       let rim = saturate(dot(drop.slope, drop.slope) * 0.6);
-      through *= 1.0 - 0.55 * rim;
+      if visor {
+        // So close to the eye its edge gathers the light of the whole sky.
+        through = mix(through, up_light * 0.75, 0.12 + 0.5 * rim);
+      } else {
+        through *= 1.0 - 0.55 * rim;
+      }
       let t1 = normalize(along_u) * sign(turn);
       let t2 = normalize(along_v) * sign(turn);
       let skin = normalize(n + (t1 * drop.slope.x + t2 * drop.slope.y) * 0.9);
