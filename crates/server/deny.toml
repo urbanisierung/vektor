@@ -9,7 +9,16 @@ yanked = "deny"
 [licenses]
 # CDLA-Permissive-2.0: webpki-roots (the Mozilla CA list data), which sqlx uses so the scratch
 # image needs no CA bundle.
-allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CDLA-Permissive-2.0"]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CDLA-Permissive-2.0",
+]
 # The allow-list is the policy, not a list of what is used today.
 unused-allowed-license = "allow"
 # Workspace crates have no license field.

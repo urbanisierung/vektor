@@ -335,6 +335,7 @@ Bends below: metres `s`, L or R.
 - See the oval: `at@3410:45:4:-50:75:3` from the wood, `at@3290:-14:9:62:0:6` the bridge, `valley` its arc between the trees.
 - Small stills show dashes of light along backlit trunks and rails: the picture's edges at one sample, on every circuit.
 - Never run on a real graphics card.
+
 ## Notes: midlands
 
 - `circuits/silverstone.ts`: 21 stands, 10 earth walls with people, the pits' second roof, brick villages, stubble, paler light. Stills: `/mnt/project-files/formula/silverstone/`.
@@ -346,6 +347,7 @@ Bends below: metres `s`, L or R.
 - Emulated iPhone 222.8 MB, at the most 235.2 while loading (before: 213.8 and 228.6). Own camera on the grid: 302 draws, 690,000 triangles at `medium`.
 - Road, walls and the sim are untouched, so races are as balanced as before.
 - Open: the crowd's orange and blue are the same everywhere (`COLOURS` in `people.ts`); at the slow left (932) the rail inside comes close to the kerb, as the road's data has it. Never run on a real graphics card or phone; `tier=high` not looked at.
+
 ## Notes: ardennes
 
 - Everything of the place is in `apps/formula/src/circuits/spa.ts`; the old pits and the cows, both cheap, in `venue/models/ardennes.ts`. `look.trees` tints leaves and needles for any circuit.
@@ -356,6 +358,7 @@ Bends below: metres `s`, L or R.
 - **Trap:** pads of `things` level the ground up to 14 m around them: too near to a stand they bury it (`ground.test.ts` says so). Stands on the climb have `level: 1`, a step for each bay; `prepare` digs free what the next bay's bank covers.
 - `ground.test.ts` now looks whether camp sites and car parks keep off the road: at first caravans stood on it.
 - Emulated phone: 218 MB bare, 226 with everything. Open: never seen on a real graphics card or phone; behind some walls the edge of a gravel bed ends in steps when seen from above.
+
 ## Notes: isebay
 
 - The bridge is `src/road/bridge.ts`, all of it worked out from the two pieces of road (`crossing` in the circuit's file): `planBridge` finds where the edges meet, `carve` takes the land away from its walls, `buildBridge`

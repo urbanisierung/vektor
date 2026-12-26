@@ -67,9 +67,9 @@ export function createAir(
   ground: Ground,
   venue: Venue,
   growth: Growth | null,
-  over?: Crossing,
+  crosses?: Crossing,
 ): Air {
-  const bridge = over && planBridge(road, over);
+  const bridge = crosses && planBridge(road, crosses);
   const bridged = bridge ? shadeOf(bridge) : null;
   let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const { pos } of road.nodes) {
