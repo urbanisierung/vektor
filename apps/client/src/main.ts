@@ -8,6 +8,7 @@ import {
   isPhone,
   loadsLess,
   onGpuLost,
+  pixelRatio,
   type Overlay,
   qualityFrom,
   readyPhone,
@@ -58,7 +59,7 @@ async function start(): Promise<void> {
   const frame: GameFrame = { engine, sim, dt: 0, time: 0, events: 0 };
 
   const fit = (): void => {
-    const scale = Math.min(devicePixelRatio, 2);
+    const scale = pixelRatio();
     engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
   };
   fit();

@@ -58,6 +58,13 @@ export function loadsLess(): boolean {
   return lean;
 }
 
+/**
+ * Pixels of the picture per CSS pixel. A phone has three, but the picture and all that is as large would take a third
+ * of what Safari gives a page's graphics.
+ */
+export const pixelRatio = (): number =>
+  Math.min(devicePixelRatio, isPhone() ? (loadsLess() ? 1 : 1.5) : 2);
+
 const PANEL =
   "position:fixed;inset:0;z-index:40;display:grid;place-content:center;gap:0.75rem;padding:1.5rem;border:0;" +
   "background:rgb(5 8 12 / 88%);color:#eef3f8;font:1.1rem/1.5 system-ui,sans-serif;text-align:center";
