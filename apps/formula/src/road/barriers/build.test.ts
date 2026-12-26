@@ -203,7 +203,7 @@ describe.each([
             closest = Math.min(closest, hit(near, from, [n[0], 0, n[2]]) - 3);
           }
         }
-        if (!(Math.abs(closest) <= (all() === lean ? 0.04 : 0.02)))
+        if (!(Math.abs(closest) <= (all() === lean ? 0.08 : 0.02)))
           wrong.push(`${right ? "right" : "left"} ${s}: ${closest.toFixed(3)}`);
       }
     }

@@ -227,3 +227,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
   the line of the garage doors.
 - Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.
+## Notes: road
+
+- The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
+  furrows, water. Nothing follows the mesh. `apps/formula/src/road/lay.ts` makes its points, facts (widths, kerbs, ideal line) and `cover`, a softened map of asphalt, gravel, paint and concrete: an edge is where a share is a half.
+- Another circuit needs data only: `road/<track>.ts` (painted run-off, humps) and `road/barriers/<track>.ts` (rails, concrete, tyres, openings, boards, by `s`). `none` in a barrier's `base` leaves the wall to venue/.
+- `Track.state`: 256 pieces of water beside and on the ideal line, rubber and crumbs. `Track.guide` is the ideal line as arrows, on with `View.line` (`?line`).
+- The fragment stage has 16 of 16 textures. More data for the road goes into its uniform or the two maps that are there.
+- `sinkUnder` lowers the land where its 4 m grid came through the road; `lay.test.ts` looks at every 2 m.
+- Stills throw the sparks of all skipped ticks in the first drawn frame: two golden lines along a car's path. Not in play.
+- Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
+- Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.
