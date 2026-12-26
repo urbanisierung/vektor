@@ -2,6 +2,7 @@
  * Spa: a valley in cool green. Stands climb with the road out of the first valley, the old pits line the way down to it, people sit on
  * the slopes and at the wood's edge, cows graze where nobody pays. Our own arrangement.
  */
+import { paint } from "../venue/kit";
 import type { Venue } from "../venue/plan";
 import { dice } from "../venue/plan";
 import type { Circuit } from "./circuit";
@@ -20,9 +21,8 @@ const oldPits: Things = Array.from({ length: 20 }, (_, i) => ({
 /** Herds: between `from` and `to` along the road, metres behind the wall. */
 const cows: Things = (
   [
-    [2070, 2280, "left", 24, 80, 16],
-    [2700, 2860, "left", 45, 110, 12],
-    [4960, 5080, "left", 40, 95, 10],
+    [2800, 2900, "left", 22, 90, 18],
+    [4960, 5080, "left", 40, 95, 14],
     [610, 720, "left", 60, 110, 9],
   ] as const
 ).flatMap(([from, to, side, near, far, count], herd) => {
@@ -159,6 +159,7 @@ const venue: Venue = {
     [6560, "right"],
   ],
   fields: [
+    { kind: "parking", at: [-350, -985], size: [64, 230], yaw: 0.5 },
     // On the hill over the far hairpin, in the meadow beside the stream, and where the visitors come in.
     { kind: "camping", at: [200, 940], size: [130, 80], yaw: 0.8 },
     { kind: "camping", at: [-520, 500], size: [120, 70], yaw: -0.4 },
@@ -304,10 +305,10 @@ export const SPA: Circuit = {
         dense: 90,
       },
       turf: {
-        color: [0.75, 0.98, 0.85],
-        grass: { height: 0.07, color: [0.075, 0.155, 0.035], dry: 0.04 },
+        color: [0.76, 0.86, 0.78],
+        grass: { height: 0.07, color: [0.078, 0.138, 0.036], dry: 0.07 },
       },
-      mown: { color: [0.95, 1.2, 0.9] },
+      mown: { color: [0.98, 1.1, 0.88] },
       // Cut for the cows, not dried: it rains too often.
       hay: {
         color: [1.35, 1.5, 1.1],
@@ -324,6 +325,8 @@ export const SPA: Circuit = {
       leaves: [0.82, 0.92, 0.85],
       bush: [0.8, 0.95, 0.9],
     },
+    // The pits' timber as slate.
+    venue: [[paint([0.23, 0.11, 0.045], 0.7), [0.05, 0.055, 0.065]]],
     // Grey stone and whitewash under slate.
     houses: {
       wall0: [0.6, 0.6, 0.57],
