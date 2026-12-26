@@ -27,6 +27,8 @@ const GAMES = {
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";
+/** The simpler graphics that a phone gets after it took them away. */
+const less = process.env.LESS === "1";
 const SECONDS = Number(process.env.SECONDS_EACH ?? 60);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 Object.assign(TYPES, {
@@ -386,7 +388,9 @@ for (const [game, path] of Object.entries(GAMES)) {
   log = [];
   console.log(`\n===== ${game}`);
   try {
-    await browser.open(`http://127.0.0.1:8123${path}`);
+    await browser.open(
+      `http://127.0.0.1:8123${path}${less ? (path.includes("?") ? "&less" : "?less") : ""}`,
+    );
     for (let waited = 0; waited < SECONDS; waited += 5) {
       await sleep(5000);
       if (process.platform === "darwin") console.log(`${waited + 5} s ${footprint()}`);

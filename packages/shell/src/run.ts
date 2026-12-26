@@ -127,7 +127,10 @@ export function qualityFrom(
       quality[name] = false;
   }
   // Shadow maps are the largest that the engine makes by itself.
-  if (loadsLess()) quality.shadowSize = Math.min(quality.shadowSize ?? 512, 512);
+  if (loadsLess()) {
+    quality.shadowSize = Math.min(quality.shadowSize ?? 512, 512);
+    quality.lean = true;
+  }
   return quality;
 }
 

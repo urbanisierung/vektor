@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       phone:
-        description: Only as a phone
+        description: Only as a phone, with the simpler graphics after a loss, too
         type: boolean
         default: false
 
@@ -64,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        on: ${{ fromJSON(inputs.phone && '["phone"]' || '["phone","computer"]') }}
+        on: ${{ fromJSON(inputs.phone && '["phone","phone with less"]' || '["phone","computer"]') }}
     name: look (${{ matrix.on }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +80,8 @@ jobs:
           ../tools/node_modules/.bin/playwright install webkit
       - name: Look
         env:
-          PHONE: ${{ matrix.on == 'phone' && '1' || '0' }}
+          PHONE: ${{ matrix.on == 'computer' && '0' || '1' }}
+          LESS: ${{ matrix.on == 'phone with less' && '1' || '0' }}
           PLAYWRIGHT: ../tools/node_modules/playwright/index.js
           SECONDS_EACH: "45"
         run: node packages/shell/safari.mjs webkit site out

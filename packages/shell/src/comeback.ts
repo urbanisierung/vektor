@@ -45,7 +45,8 @@ export function loadsLess(): boolean {
   if (lean !== undefined) return lean;
   const store = isPhone() ? stores() : undefined;
   if (!store) return (lean = false);
-  lean = startsLean(store, Date.now());
+  // `?less` asks for it: to measure, and for a phone that is known to be too small.
+  lean = startsLean(store, Date.now()) || new URLSearchParams(location.search).has("less");
   const beat = (): void => {
     if (document.visibilityState === "visible") keep(store, ALIVE, String(Date.now()));
   };

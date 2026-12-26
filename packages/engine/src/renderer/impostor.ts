@@ -241,7 +241,7 @@ export function createImpostors(
       size: [1, 1],
       usage: GPUTextureUsage.TEXTURE_BINDING,
     });
-    const cell = CELLS[ctx.quality.tier];
+    const cell = CELLS[ctx.quality.tier] >> (ctx.quality.lean ? 1 : 0);
     return {
       cell,
       none,
