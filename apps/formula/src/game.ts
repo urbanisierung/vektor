@@ -15,7 +15,7 @@ import { loadSurfaces } from "./surfaces";
 const TRACKS = ["spielberg"] as const;
 
 /**
- * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone, `qualify`.
+ * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives; with `hands`, `x`, `y` and `buttons` do. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone, `qualify`.
  * `sky=1..3` a weather plan, `compound=0..4`, and to look at: `wear=0.8`, `wing=0.6` (broken), `yellow=5` (a post), `blue`, `out=3` (a car).
  */
 export function stage(sim: Sim, params: URLSearchParams): void {
@@ -31,7 +31,7 @@ export function stage(sim: Sim, params: URLSearchParams): void {
   else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.6));
   for (const [name, kind] of Object.entries(Prop))
     if (params.has(name)) desk.prop(kind, n(name, 1));
-  desk.autopilot(params.has("shot") || params.has("auto"));
+  desk.autopilot((params.has("shot") && !params.has("hands")) || params.has("auto"));
 }
 
 export async function create(
@@ -55,11 +55,15 @@ export async function create(
     view: {
       camera: CAMERAS.find((it) => it === params.get("camera")) ?? "chase",
       car: 0,
+      team: 0,
       back: false,
+      delta: 0,
+      ghost: null,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
       line: params.has("line"),
     },
     ground: null,
+    mood: { name: "evening", lamps: 0 },
   };
   await loadSurfaces(engine, Number(params.get("texels")));
   const feel = createFeel(all);

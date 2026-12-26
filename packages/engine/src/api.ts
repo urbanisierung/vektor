@@ -197,8 +197,37 @@ export interface Terrain {
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
   streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
+  /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
+  fields?: readonly LandField[];
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/** What was done to a field, and what one sees of it. */
+export const FieldWork = {
+  /** Mown in swaths that lie to and fro. */
+  swaths: 0,
+  /** The ruts of a tractor through corn. */
+  ruts: 1,
+  /** Hay raked together. */
+  hay: 2,
+  /** Furrows, or plants in rows. */
+  furrows: 3,
+} as const;
+export interface LandField {
+  /** Index into `Terrain.layers`. What grows there is that of the layer (`GrassDesc.kinds`). */
+  layer: number;
+  /** Times the layer's colour. Default 1. */
+  tint?: Rgb;
+  rows?: {
+    work: keyof typeof FieldWork;
+    /** Radians from x towards z. */
+    direction: number;
+    /** Metres between them. */
+    apart: number;
+    /** 0..1 */
+    strength: number;
+  };
 }
 
 /**
@@ -224,6 +253,23 @@ export interface Beyond {
   layers: { low: number; steep: number; high: number; wood: number };
   /** Height of the snow line. */
   snow: number;
+  /** A real country instead: `peaks` then only say how high it gets. */
+  map?: BeyondMap;
+}
+
+/**
+ * Heights and cover around the terrain, `rows` rows of `columns` places: columns by bearing, clockwise from north, rows outwards. Where each
+ * place lies: `map_point` in outdoor/beyond.wgsl.
+ */
+export interface BeyondMap {
+  /** 2048. */
+  columns: number;
+  /** 512. */
+  rows: number;
+  /** Metres, in the terrain's own zero. */
+  heights: Float32Array<ArrayBuffer>;
+  /** Four a place, 0..255: wood, fields, town, bare rock. The rest is meadow. */
+  cover: Uint8Array<ArrayBuffer>;
 }
 
 /** One surface of water. It is clipped by whatever stands in it. */
@@ -1101,6 +1147,7 @@ export interface Floods {
   cold: number;
 }
 
+export const MAX_HEAT = 8;
 /** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */
 export interface Lens {
   /** Metres from the camera to what is sharp. */
@@ -1111,6 +1158,11 @@ export interface Lens {
   shutter: number;
   /** Speed of the picture, 1 or slower: in slow motion things smear less far. */
   speed: number;
+  /** 0..1: things that rush by smear towards the edges of the picture, what goes along stays sharp. Cheap, for playing. */
+  rush: number;
+  /** Air that shimmers over something hot: x, y, z, metres of radius each, and how many. At most `MAX_HEAT`. */
+  readonly heat: Float32Array<ArrayBuffer>;
+  heats: number;
   /** Set it in a frame that shows another place or time: exposure and history begin anew. The engine takes it back. */
   cut: boolean;
   /** Colour of the shade and of what is lit, added to 1: [0.02, 0, -0.03] is a little warmer. */
@@ -1141,6 +1193,40 @@ export interface Quality {
 
 export const ParticleKind = { smoke: 0, spark: 1, splash: 2 } as const;
 
+export const PlumeForm = { cloud: 0, chip: 1, trail: 2 } as const;
+/**
+ * A thing that wheels, floors and wings throw into the air outdoors: dust, spray, stones, threads of mist. A cloud rolls and
+ * thins out, a chip falls and bounces, a trail hangs where its source went and joins piece to piece.
+ */
+export interface Plume {
+  form: (typeof PlumeForm)[keyof typeof PlumeForm];
+  /** Linear, of what it is made of. */
+  color: Rgb;
+  /** Opacity 0..1 when it is born. */
+  thick: number;
+  /** Radius in metres, and what a cloud gains in its life. */
+  size: number;
+  grows: number;
+  /** Seconds, at most. */
+  life: number;
+  /** m/s^2 upwards, for clouds. */
+  rise: number;
+  /** 1/s. */
+  drag: number;
+  /** Share of its source's speed that it takes along. */
+  carry: number;
+  /** m/s to all sides. */
+  spread: number;
+}
+export const MAX_PLUMES = 16;
+
+/** Of a tyre: metres of width, metres between two points (the more, the longer marks stay), seconds until it fades. */
+export interface SkidMark {
+  width: number;
+  step: number;
+  hold: number;
+}
+
 /** Never allocates; drops emissions beyond the per-frame budget. */
 export interface Effects {
   /** `amount` is the number of particles, fractions accumulate as probability. */
@@ -1154,8 +1240,30 @@ export interface Effects {
     vz: number,
     amount: number,
   ): void;
-  /** Extends the skid mark of `wheel` (car * 4 + wheel) to this ground point. 0 lifts the wheel. */
+  /** Extends the skid mark of `wheel` (car * 4 + wheel, below 128) to this ground point. 0 lifts the wheel. */
   skid(wheel: number, x: number, y: number, z: number, strength: number): void;
+}
+
+/** What races outdoors need more. */
+export interface OutdoorEffects extends Effects {
+  skid(wheel: number, x: number, y: number, z: number, strength: number, mark?: SkidMark): void;
+  /** What `plume` can throw, once, before the first frame. Costs memory only for who calls it. */
+  plumes(looks: readonly Plume[]): void;
+  /** For stills, before each frame's plumes: another `dt` may have passed without `Engine.render`. */
+  undrawn(dt: number): void;
+  /** `look`: index into `plumes`. The speed is the source's. `floor`: height of the ground; `thick` scales the opacity. */
+  plume(
+    look: number,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    amount: number,
+    floor: number,
+    thick?: number,
+  ): void;
 }
 
 /**
@@ -1276,7 +1384,7 @@ export interface Engine {
   readonly camera: Camera;
   readonly lights: Lights;
   readonly environment: Environment;
-  readonly effects: Effects;
+  readonly effects: OutdoorEffects;
   readonly beams: Beams;
   readonly lens: Lens;
   readonly stats: Stats;

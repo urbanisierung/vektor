@@ -3,14 +3,14 @@ import type { Layout, Sim } from "@vektor/shell";
 
 /** `CARS`, `CAR` and `own::COUNT` in crates/formula/src/draw.rs. */
 export const CARS = 20;
-export const CAR_STRIDE = 51;
+export const CAR_STRIDE = 56;
 export const OWN_AT = CARS * CAR_STRIDE;
 /** Pieces of the lap, evenly from the start line: water on it beside the ideal line, then on it, 0 dry .. 1 standing. */
 export const CELLS = 64;
 export const WATER_AT = OWN_AT + 31;
 export const LINE_WATER_AT = WATER_AT + CELLS;
 /** `Host` in draw.rs. */
-export const LAYOUT: Layout = { abi: 802, floats: WATER_AT + 2 * CELLS, words: 74 };
+export const LAYOUT: Layout = { abi: 803, floats: WATER_AT + 2 * CELLS, words: 74 };
 
 /** Of one car, at `car * CAR_STRIDE`: `at` in draw.rs. Metres, seconds, radians; shares are 0..1. Wheels: front left, front right, rear left, rear right. */
 export const Car = {
@@ -67,6 +67,10 @@ export const Car = {
   boost: 49,
   /** Of the engine: 1 whole. */
   power: 50,
+  /** Of four wheels, N; about 1900 standing. */
+  load: 51,
+  /** How hard the floor strikes the ground, 0..1: sparks. */
+  floor: 55,
 } as const;
 
 /** The player's, from `OWN_AT` on: `own` in draw.rs. Times in seconds, 0 where there is none yet. */

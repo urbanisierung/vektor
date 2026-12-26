@@ -1,4 +1,4 @@
-import type { SurfaceSet } from "../../surfaces";
+import type { SurfaceSet } from "@vektor/shell/surfaces";
 import { cardData } from "./cards";
 import wgsl from "./plants.wgsl?raw";
 

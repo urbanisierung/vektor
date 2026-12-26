@@ -1,0 +1,259 @@
+/* Dark glass and thin light lines, readable over a bright sky or a white kerb. */
+.touchpad {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  --left: max(12px, env(safe-area-inset-left));
+  --right: max(12px, env(safe-area-inset-right));
+  --top: max(10px, env(safe-area-inset-top));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+  /* The size setting. */
+  --k: 1;
+  --glass: rgb(8 10 14 / 52%);
+  --line: rgb(255 255 255 / 62%);
+  --lit: rgb(255 255 255 / 34%);
+}
+.touchpad[data-size="small"] {
+  --k: 0.88;
+}
+.touchpad[data-size="large"] {
+  --k: 1.14;
+}
+.touchpad[hidden],
+.touchpad [hidden] {
+  display: none;
+}
+.touchpad button,
+.touchpad span {
+  font-family: inherit;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px #000c;
+}
+.touchpad button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
+  color: inherit;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touchpad button.down,
+.touchpad button:active {
+  border-color: #fff;
+  background: var(--lit);
+}
+
+/* Steering: the whole zone listens, the ring goes where the thumb came down. */
+.touchpad .steer {
+  position: absolute;
+  top: 25%;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touchpad .steer i {
+  position: absolute;
+  top: calc(100% - var(--bottom) - 62px * var(--k));
+  left: calc(var(--left) + 82px * var(--k));
+  width: 144px;
+  height: 58px;
+  margin: -29px -72px;
+  border: 1px solid var(--line);
+  border-radius: 29px;
+  background: var(--glass);
+  scale: var(--k);
+}
+.touchpad .steer b {
+  position: absolute;
+  top: 5px;
+  left: 47px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 75%);
+}
+.touchpad .steer:not(.down) i {
+  opacity: 0.7;
+}
+.touchpad .steer span {
+  position: absolute;
+  bottom: calc(var(--bottom) + 98px * var(--k));
+  left: calc(var(--left) + 82px * var(--k));
+  translate: -50%;
+  opacity: 0.85;
+}
+.touchpad .steer.down span {
+  visibility: hidden;
+}
+
+/* The right thumb: two pedals with two keys over them. */
+.touchpad .drive {
+  position: absolute;
+  right: var(--right);
+  bottom: var(--bottom);
+  display: grid;
+  grid-template-columns: calc(84px * var(--k)) calc(96px * var(--k));
+  grid-template-areas:
+    "battery wings"
+    "brake throttle";
+  align-items: end;
+  gap: 10px;
+}
+.touchpad .battery {
+  grid-area: battery;
+}
+.touchpad .wings {
+  grid-area: wings;
+}
+.touchpad .key {
+  height: calc(52px * var(--k));
+}
+.touchpad .pedal {
+  height: calc(112px * var(--k));
+  border-radius: 18px;
+}
+.touchpad .pedal.brake {
+  grid-area: brake;
+}
+.touchpad .pedal.throttle {
+  grid-area: throttle;
+  height: calc(136px * var(--k));
+}
+.touchpad[data-auto] .pedal.throttle {
+  display: none;
+}
+.touchpad[data-auto] .pedal.brake {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: calc(128px * var(--k));
+}
+
+.touchpad .top {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  display: flex;
+  gap: 8px;
+}
+.touchpad .top button {
+  padding: 0 12px;
+}
+.touchpad .ask {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  translate: -50%;
+  min-height: 52px;
+  padding: 0 22px;
+  white-space: nowrap;
+}
+
+/* Tilt: half the screen each is a pedal, and what shows is only its name. */
+.touchpad .side {
+  display: none;
+}
+.touchpad[data-steer="tilt"] :is(.steer, .pedal) {
+  display: none;
+}
+.touchpad[data-steer="tilt"] .side {
+  position: absolute;
+  top: 25%;
+  bottom: 0;
+  display: block;
+  width: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touchpad[data-steer="tilt"] .side.brake {
+  left: 0;
+}
+.touchpad[data-steer="tilt"] .side.throttle {
+  right: 0;
+}
+.touchpad[data-steer="tilt"][data-auto] .side.brake {
+  width: 100%;
+}
+.touchpad[data-steer="tilt"][data-auto] .side.throttle {
+  display: none;
+}
+.touchpad .side span {
+  position: absolute;
+  bottom: var(--bottom);
+  display: grid;
+  place-items: center;
+  width: calc(132px * var(--k));
+  height: calc(72px * var(--k));
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--glass);
+}
+.touchpad .side.brake span {
+  left: var(--left);
+}
+.touchpad .side.throttle span {
+  right: var(--right);
+}
+.touchpad .side.down span {
+  border-color: #fff;
+  background: var(--lit);
+}
+/* Above the side's name, and over the half of the screen that drives. */
+.touchpad[data-steer="tilt"] .drive {
+  bottom: calc(var(--bottom) + 72px * var(--k) + 14px);
+}
+
+/* Left-handed: everything mirrored. */
+.touchpad[data-hand="left"] .steer {
+  right: 0;
+  left: auto;
+}
+.touchpad[data-hand="left"] .steer i {
+  left: calc(100% - var(--right) - 82px * var(--k));
+}
+.touchpad[data-hand="left"] .steer span {
+  left: calc(100% - var(--right) - 82px * var(--k));
+}
+.touchpad[data-hand="left"] .drive {
+  right: auto;
+  left: var(--left);
+  grid-template-columns: calc(96px * var(--k)) calc(84px * var(--k));
+  grid-template-areas:
+    "wings battery"
+    "throttle brake";
+}
+.touchpad[data-hand="left"][data-steer="tilt"] .side.brake {
+  right: 0;
+  left: auto;
+}
+.touchpad[data-hand="left"][data-steer="tilt"] .side.throttle {
+  right: auto;
+  left: 0;
+}
+.touchpad[data-hand="left"][data-steer="tilt"] .side.brake span {
+  right: var(--right);
+  left: auto;
+}
+.touchpad[data-hand="left"][data-steer="tilt"] .side.throttle span {
+  right: auto;
+  left: var(--left);
+}

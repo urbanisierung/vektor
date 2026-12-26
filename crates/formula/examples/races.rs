@@ -1,9 +1,8 @@
 //! Whole races between computers: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`.
-//! `place`: where car 0 starts (the computer drives it, too); `TRACE=1` names every hard touch of the first race.
+//! `place`: where car 0 starts (the computer drives it, too); `OWN` is its pace, 0.76..1.12; `TRACE=1` names every hard touch of the first race.
 
 use formula::command::Command;
 use formula::sky::Plan;
-use formula::tyres::Compound;
 use formula::{CARS, Phase, World};
 use netplay::{Game, Input, MAX_SEATS, Turn};
 
@@ -57,7 +56,7 @@ fn main() {
                     if seed >= races {
                         return;
                     }
-                    let t = race(seed + 1, laps, level, plan, place, trace && seed == 0);
+                    let t = race(seed + 1, laps, level, plan, place, trace);
                     let mut a = all.lock().expect("no panic");
                     a.races += 1.0;
                     a.touches += t.touches;
@@ -125,23 +124,27 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
     let tracks = World::level();
     let mut w = World::new(seed, 0);
     w.command(&tracks, Command::Sky(plan));
+    let start = Command::Race {
+        laps,
+        place,
+        rivals: std::env::var("RIVALS").map_or(19, |v| v.parse().expect("a number")),
+        level,
+    };
+    w.command(&tracks, start);
+    // Car 0 starts on what the computer would take.
+    let compound = w.first_set(&tracks[0], 0);
     w.command(
         &tracks,
         Command::Setup {
-            compound: Compound::Medium,
+            compound,
             wing: 0.0,
         },
     );
-    w.command(
-        &tracks,
-        Command::Race {
-            laps,
-            place,
-            rivals: 19,
-            level,
-        },
-    );
+    w.command(&tracks, start);
     w.command(&tracks, Command::Autopilot(true));
+    if let Ok(own) = std::env::var("OWN") {
+        w.racers[0].skill.pace = own.parse().expect("a number");
+    }
     let grid = w.order;
     let mut t = Tally::default();
     let mut quiet = [0_u32; CARS];
@@ -149,12 +152,16 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
     let mut sets = [[false; 5]; CARS];
     let inputs = [Input::default(); MAX_SEATS];
     let limit = 60 * (95 * u32::from(laps) + 90);
-    while w.tick < limit && !w.racers.iter().all(|r| r.done || r.out) {
+    while w.tick < limit
+        && !w.racers[..usize::from(w.count)]
+            .iter()
+            .all(|r| r.done || r.out)
+    {
         w.step(&tracks, &Turn::new(w.tick + 1, &inputs));
         if w.phase == Phase::Lights {
             continue;
         }
-        for i in 0..CARS {
+        for i in 0..usize::from(w.count) {
             let r = &w.racers[i];
             sets[i][r.compound as usize] = true;
             if r.out || r.gone {
@@ -197,6 +204,42 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
             t.off += u32::from(r.wide);
             t.slow += u32::from(w.time > 8.0 && car.speed() < 8.0 && !r.done);
         }
+        if trace && w.tick.is_multiple_of(60 * 15) {
+            let r = &w.racers[1];
+            println!(
+                "{:6.1} s  rain {:.2} water {:.2} line {:.2} car 1 {:.0} km/h {:?} lap {} wear {:.2} heat {:.0?} discs {:.0?} best {:.2} {:?} stops {} wing {:.2} harm {:.1}",
+                w.time,
+                w.sky.rain(w.time),
+                w.sky.mean(),
+                w.sky.line.iter().sum::<f32>() / 64.0,
+                r.car.speed() * 3.6,
+                r.compound,
+                r.progress.lap,
+                r.wear,
+                r.heat,
+                r.discs,
+                r.clock.best,
+                r.pit,
+                r.stops,
+                r.car.aero,
+                r.harm
+            );
+        }
+        if trace && w.tick.is_multiple_of(60 * 10) {
+            let r = &w.racers[0];
+            let next = &w.racers[usize::from(w.order[usize::from(r.place.max(1)) - 1])];
+            println!(
+                "own {:6.1} s place {} at {:4.0} m, {:5.1} m behind car {}, side {}, best {:.2} against {:.2}",
+                w.time,
+                r.place + 1,
+                r.car.s,
+                tracks[0].road.gap(r.car.s, next.car.s),
+                w.order[usize::from(r.place.max(1)) - 1],
+                r.mind.side,
+                r.clock.last,
+                next.clock.last
+            );
+        }
         if w.time > 30.0 && w.tick.is_multiple_of(20) {
             let place = |order: &[u8; CARS], i: u8| order.iter().position(|o| *o == i);
             let won = |i: &&u8| place(&w.order, **i) < place(&before, **i);
@@ -205,7 +248,7 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
             before = w.order;
         }
     }
-    for (slot, i) in grid.iter().enumerate() {
+    for (slot, i) in grid.iter().enumerate().take(usize::from(w.count)) {
         let r = &w.racers[usize::from(*i)];
         t.moved += (slot as i32 - i32::from(r.place)).abs();
         t.wins[slot] += u32::from(r.place == 0);
@@ -221,6 +264,15 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
             .for_each(|(a, b)| *a += u32::from(b));
     }
     t.own = u32::from(w.racers[0].place);
+    if trace {
+        for i in &w.order[..usize::from(w.count)] {
+            let r = &w.racers[usize::from(*i)];
+            println!(
+                "car {i:2} pace {:.3} best {:.2} at {:.1}",
+                r.skill.pace, r.clock.best, r.clock.finish
+            );
+        }
+    }
     let first = w.racers[usize::from(w.order[0])].clock.finish;
     let last = w.racers.iter().map(|r| r.clock.finish).fold(0.0, f32::max);
     let best = |b: f32, r: &formula::Racer| {

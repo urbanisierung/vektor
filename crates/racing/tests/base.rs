@@ -154,12 +154,7 @@ fn play(sheet: &'static Sheet) -> Vec<Car> {
             )
         })
         .collect();
-    let mut minds = [Mind {
-        beside: 0.0,
-        trust: 1.0,
-        steer: 0.0,
-        stuck: 0,
-    }; 4];
+    let mut minds = [Mind::default(); 4];
     for _ in 0..60 * 20 {
         let mut controls = [Control::default(); 4];
         for i in 0..4 {

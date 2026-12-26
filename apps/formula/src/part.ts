@@ -22,8 +22,19 @@ export interface Stage {
   /** Of the circuit: its folder under public/. */
   readonly track: string;
   readonly view: View;
+  readonly mood: Mood;
   /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */
   ground: Ground | null;
+}
+
+export type MoodName = "evening" | "noon" | "mist" | "overcast" | "dusk" | "rain";
+
+/** The light of a session. The race's rain draws its clouds over any of them. */
+export interface Mood {
+  /** Written by play/. */
+  name: MoodName;
+  /** 0..1: how much of the lamps, windows and lights burns. Written by sky.ts. */
+  lamps: number;
 }
 
 /** A square grid of heights around the origin, rows along x, then z, metres. */
@@ -39,7 +50,13 @@ export interface View {
   camera: "chase" | "cockpit" | "nose" | "pod" | "tv";
   /** The car it follows: the player's, or after the finish another one. */
   car: number;
+  /** The player's team: see `teamOf` in names/. */
+  team: number;
   back: boolean;
+  /** Seconds that this lap is behind the ghost here, negative ahead; 0 without one. */
+  delta: number;
+  /** The taped car now: x, y, z, rotation (4), steering, speed; null when there is none. Written by play/. */
+  ghost: Float32Array | null;
   /** Less movement of the picture. */
   calm: boolean;
   /** The ideal line as arrows on the road. Written by play/. */

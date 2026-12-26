@@ -3,9 +3,9 @@
  * layers here and asks for them by name: `layer: SURFACES["meadow"]!`.
  */
 import { isLean, type Engine, type Tier } from "@vektor/engine";
+import { PLANTS } from "@vektor/plants";
 import { createSurfaceTextures, paintSurfaces } from "@vektor/shell";
 import { GROUND } from "./land/ground";
-import { PLANTS } from "./land/plants/surfaces";
 import { CLOTHES } from "./people/surfaces";
 import { HOUSE } from "./places/kit/surfaces";
 import { MACHINES } from "./wardens/surfaces";

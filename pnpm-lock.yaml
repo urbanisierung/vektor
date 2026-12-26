@@ -368,6 +368,9 @@ importers:
       '@vektor/formula-wasm':
         specifier: workspace:*
         version: link:../../packages/formula-wasm
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
       '@vektor/racing':
         specifier: workspace:*
         version: link:../../packages/racing
@@ -578,6 +581,9 @@ importers:
       '@vektor/people':
         specifier: workspace:*
         version: link:../../packages/people
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell
@@ -1000,6 +1006,28 @@ importers:
         specifier: workspace:*
         version: link:../engine
     devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/plants:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
