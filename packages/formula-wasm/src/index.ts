@@ -255,7 +255,7 @@ export interface Node {
   left: Edge;
   right: Edge;
 }
-export const KERB = 1.2;
+export const KERB = 1.3;
 /** Most places in one call of `Road.at`. */
 export const ASKED = 4096;
 export const ANSWER = 8;
