@@ -1,123 +1,522 @@
-/** Twenty cars: bodies in ten colours, wheels that turn, steer and spring, the wing that opens. */
-import { compose, type MeshId, type Rgb } from "@vektor/engine";
-import { Car, CAR_STRIDE, CARS, Word } from "@vektor/formula-wasm";
-import { rotate } from "@vektor/racing";
+/** Twenty cars: bodies in ten liveries, wheels that turn, steer and spring, wings that open and break, drivers, lamps, dirt. */
+import { type Batch, isLean, type Material, type MaterialId, type MeshData, type Rgb } from "@vektor/engine";
+import { Car, CAR_STRIDE, CARS, Own, OWN_AT, surfaceOf, Surface, Word } from "@vektor/formula-wasm";
+import { Shape } from "@vektor/shell";
 import type { Part, Stage } from "../part";
-import { bodyShape, flapShape, WHEELS, wheelShape } from "./shape";
+import { SURFACES } from "../surfaces";
+import { body, cameraPod, type Level, mirrorGlass, numbers, type Stuffs } from "./body";
+import { type Cockpit, createCockpit } from "./cockpit";
+import { ELBOW, forearm, hand, helmet, HUB, LEAN, NECK, steeringWheel, torso, WRIST } from "./driver";
+import { FLAP, frontFlaps, frontHalf, OPEN, rearFlap, shards } from "./front";
+import { paintDirt, paintTeam } from "./livery";
+import { frame, type Frame, fromCar, hide, move, put, reach, stretch, turnX, turnY, turnZ } from "./matrix";
+import { split } from "./mesh";
+import { LAMP } from "./places";
+import { GROUND } from "./skin";
+import { COMPOUNDS, SEATS, teamOf, TEAMS } from "./teams";
+import { arms, cover, disc, duct, HINGE, lettering, mark, mirrored, REACH, rim, tyre, WHEELS, WIDER } from "./wheel";
+import { compoundOf } from "./state";
 
-/** Linear. The teams' final colours come with their names. */
-const PAINT: readonly Rgb[] = [
-  [0.35, 0.02, 0.5],
-  [0.02, 0.09, 0.42],
-  [0.62, 0.05, 0.02],
-  [0.02, 0.3, 0.28],
-  [0.75, 0.3, 0.01],
-  [0.7, 0.7, 0.68],
-  [0.02, 0.16, 0.05],
-  [0.05, 0.4, 0.75],
-  [0.72, 0.55, 0.02],
-  [0.08, 0.08, 0.09],
+const linear = (hex: string): Rgb =>
+  [1, 3, 5].map((i) => {
+    const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as unknown as Rgb;
+
+/** Metres from the camera to which each level of detail is drawn. */
+const FAR = { full: [13, 55, 1600], lean: [6.8, 26, 700] } as const;
+/** rad/s from which marks and blades of a wheel run into one another. */
+const FAST = 32;
+/** How bright a brake disc glows, in four steps. */
+const GLOW: readonly Rgb[] = [
+  [0.35, 0.03, 0.004],
+  [1.6, 0.22, 0.02],
+  [5, 0.95, 0.09],
+  [11, 3.1, 0.4],
 ];
-const ONE = [1, 1, 1] as const;
+/** Share of the front wing that is left, below which its first and its second half are gone. */
+const BREAKS = [0.8, 0.4] as const;
+const SHARDS = 18;
 
-/** Quaternions: `a` at `i`, then turned about its own y by `yaw` and x by `pitch`. */
-const turn = (a: Float32Array, i: number, yaw: number, pitch: number, out: Float64Array): void => {
-  const [sy, cy] = [Math.sin(yaw / 2), Math.cos(yaw / 2)];
-  const [sx, cx] = [Math.sin(pitch / 2), Math.cos(pitch / 2)];
-  const [x, y, z, w] = [cy * sx, sy * cx, -sy * sx, cy * cx];
-  const [ax, ay, az, aw] = [a[i]!, a[i + 1]!, a[i + 2]!, a[i + 3]!];
-  out[0] = aw * x + ax * w + ay * z - az * y;
-  out[1] = aw * y - ax * z + ay * w + az * x;
-  out[2] = aw * z + ax * y - ay * x + az * w;
-  out[3] = aw * w - ax * x - ay * y - az * z;
-};
+const every = (n: number, from = 0): Uint32Array<ArrayBuffer> =>
+  Uint32Array.from({ length: n }, (_, i) => from + i);
 
-export function createCars({ engine, sim }: Stage): Part {
-  const all = Uint32Array.from({ length: CARS }, (_, i) => i);
-  const bodies = engine.createTransforms(CARS);
-  const flaps = engine.createTransforms(CARS);
-  const wheels = engine.createTransforms(CARS * 4);
-  const carbon = engine.addMaterial({ baseColor: [0.02, 0.02, 0.022], roughness: 0.35 });
-  const rubber = engine.addMaterial({ baseColor: [0.018, 0.018, 0.019], roughness: 0.75 });
-  const metal = engine.addMaterial({
-    baseColor: [0.12, 0.12, 0.13],
-    roughness: 0.35,
-    metallic: 0.9,
-  });
-  const { paint, dark } = bodyShape();
-  const { tyre, rim } = wheelShape();
-  const painted: MeshId = engine.addMesh(paint.build(35));
-  PAINT.forEach((baseColor, team) => {
-    const material = engine.addMaterial({ baseColor, roughness: 0.35, clearcoat: 1 });
-    const instances = all.filter((car) => car % PAINT.length === team);
-    engine.addBatch({ mesh: painted, material, transforms: bodies, instances });
-  });
-  engine.addBatch({
-    mesh: engine.addMesh(dark.build(35)),
-    material: carbon,
-    transforms: bodies,
-    instances: all,
-  });
-  engine.addBatch({
-    mesh: engine.addMesh(flapShape().build(35)),
-    material: carbon,
-    transforms: flaps,
-    instances: all,
-  });
-  const each = Uint32Array.from({ length: CARS * 4 }, (_, i) => i);
-  engine.addBatch({
-    mesh: engine.addMesh(tyre.build(40)),
-    material: rubber,
-    transforms: wheels,
-    instances: each,
-  });
-  engine.addBatch({
-    mesh: engine.addMesh(rim.build(40)),
-    material: metal,
-    transforms: wheels,
-    instances: each,
-  });
+export function createCars(stage: Stage): Part {
+  const { engine, sim, view, params, still } = stage;
+  const { tier } = engine.context.quality;
+  const lean = isLean(tier);
+  const phone = tier === "phone";
+  const far = lean ? FAR.lean : FAR.full;
+  const levels = [0, 1, 2] as const;
+  const all = every(CARS);
+  const four = every(CARS * 4);
 
-  const body = new Float32Array(CARS * 16);
-  const flap = new Float32Array(CARS * 16);
-  const wheel = new Float32Array(CARS * 64);
+  const transforms = <T extends string>(sizes: Record<T, number>) =>
+    Object.fromEntries(
+      Object.entries<number>(sizes).map(([name, n]) => [
+        name,
+        { gpu: engine.createTransforms(n), data: new Float32Array(n * 16) },
+      ]),
+    ) as Record<T, { gpu: ReturnType<typeof engine.createTransforms>; data: Float32Array<ArrayBuffer> }>;
+  const at = transforms({
+    body: CARS,
+    /** Left halves, then right ones. */
+    front: CARS * 2,
+    flaps: CARS * 2,
+    rear: CARS,
+    wheels: CARS * 4,
+    /** Slow ones, then fast ones. */
+    covers: CARS * 8,
+    /** By compound, slow and fast. */
+    marks: COMPOUNDS.length * CARS * 8,
+    glow: GLOW.length * CARS * 4,
+    ducts: CARS * 4,
+    arms: CARS * 4,
+    heads: CARS,
+    hands: CARS,
+    forearms: CARS * 2,
+    lamps: CARS,
+    shards: SHARDS,
+  });
+  type Group = keyof typeof at;
+
+  const material = (m: Material): MaterialId => engine.addMaterial(m);
+  const batch = (mesh: MeshData, of: MaterialId, group: Group, instances: Uint32Array<ArrayBuffer>, level: Level | null, castsShadow = true): Batch[] =>
+    split(mesh).map((data) =>
+      engine.addBatch({
+        mesh: engine.addMesh(data),
+        material: of,
+        transforms: at[group].gpu,
+        instances,
+        castsShadow,
+        ...(level === null ? { far: far[0] } : { near: level ? far[level - 1]! : 0, far: far[level]! }),
+      }),
+    );
+  /** One mesh for many batches. */
+  const shared = (mesh: MeshData, group: Group, level: Level | null, uses: readonly (readonly [MaterialId, Uint32Array<ArrayBuffer>])[], castsShadow = true): void => {
+    for (const data of split(mesh)) {
+      const id = engine.addMesh(data);
+      for (const [of, instances] of uses)
+        engine.addBatch({
+          mesh: id,
+          material: of,
+          transforms: at[group].gpu,
+          instances,
+          castsShadow,
+          ...(level === null ? { far: far[0] } : { near: level ? far[level - 1]! : 0, far: far[level]! }),
+        });
+    }
+  };
+
+  const carbon = material({ baseColor: [1, 1, 1], roughness: 1, clearcoat: 0.7, layer: SURFACES["car-carbon"]!, tiling: 1 / 0.128 });
+  const matte = material({ baseColor: [0.008, 0.008, 0.009], roughness: 0.8 });
+  const metal = material({ baseColor: [0.32, 0.31, 0.3], roughness: 0.3, metallic: 1 });
+  const wall = material({ baseColor: [0.014, 0.014, 0.015], roughness: 0.62 });
+  const tread = material({ baseColor: [1, 1, 1], roughness: 1, layer: SURFACES["car-tread"]!, tiling: 0 });
+  const glossy = material({ baseColor: [0.004, 0.004, 0.006], roughness: 0.08, clearcoat: 1 });
+  const mirror = material({ baseColor: [0.75, 0.78, 0.8], roughness: 0.04, metallic: 1 });
+  const cloth = SURFACES["car-cloth"]!;
+
+  // The pictures: twice as sharp for the player's own team.
+  const own = teamOf(sim.words[Word.own]!);
+  const wide = (team: number): number => (team === own ? 2048 : 1024) / (phone ? 2 : 1);
+  const clean = TEAMS.map((team, i) => {
+    const canvas = new OffscreenCanvas(wide(i), wide(i) / 2);
+    paintTeam(canvas.getContext("2d", { willReadFrequently: false })!, canvas.width, canvas.height, team);
+    return canvas;
+  });
+  const pictures = clean.map((canvas) => {
+    const picture = engine.createPicture(canvas.width, canvas.height);
+    picture.update(canvas);
+    return picture;
+  });
+  const paints = TEAMS.map(({ colors, rough }, i) =>
+    material({ baseColor: linear(colors[0]), roughness: 0.2 + rough, clearcoat: rough > 0.3 ? 0.25 : 1, picture: pictures[i]! }),
+  );
+  const pair = (team: number, seat = -1): Uint32Array<ArrayBuffer> =>
+    all.filter((car) => teamOf(car) === team && (seat < 0 || Math.floor(car / TEAMS.length) === seat));
+  const teams = (offsets: readonly number[] = [0]) =>
+    paints.map((m, team) => [m, Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o)))] as const);
+  const seats = (seat: number) => paints.map((m, team) => [m, pair(team, seat)] as const);
+
+  const halves = (make: (side: number) => MeshData, group: Group, level: Level): void => {
+    shared(make(-1), group, level, teams([0]));
+    shared(make(1), group, level, teams([CARS]));
+  };
+  const plain = (s: Stuffs, group: Group, instances: Uint32Array<ArrayBuffer>, level: Level): void => {
+    for (const [shape, of] of [[s.carbon, carbon], [s.matte, matte], [s.metal, metal]] as const)
+      if (shape.triangles) batch(shape.build(), of, group, instances, level);
+  };
+  for (const level of levels) {
+    const s = body(level);
+    shared(s.paint.build(), "body", level, teams());
+    plain(s, "body", all, level);
+    for (const side of [-1, 1]) {
+      const half = frontHalf(side, level);
+      shared(half.paint.build(), "front", level, teams([side < 0 ? 0 : CARS]));
+      plain(half, "front", every(CARS, side < 0 ? 0 : CARS), level);
+    }
+    halves((side) => frontFlaps(side, level).build(), "flaps", level);
+    shared(rearFlap(level).build(), "rear", level, teams());
+
+    const t = tyre(level);
+    batch(t.side.build(), wall, "wheels", four, level);
+    batch(t.tread.build(), tread, "wheels", four, level);
+    batch(rim(level).build(), metal, "wheels", four, level, false);
+    if (level < 2) {
+      const front = duct(level, true).build();
+      const rear = duct(level, false).build();
+      const of = (wheel: number): Uint32Array<ArrayBuffer> => all.map((car) => car * 4 + wheel);
+      batch(front, carbon, "ducts", of(1), level, false);
+      batch(mirrored(front), carbon, "ducts", of(0), level, false);
+      batch(rear, carbon, "ducts", of(3), level, false);
+      batch(mirrored(rear), carbon, "ducts", of(2), level, false);
+    }
+    {
+      const front = arms(true, level).build();
+      const rear = arms(false, level).build();
+      const of = (wheel: number): Uint32Array<ArrayBuffer> => all.map((car) => car * 4 + wheel);
+      batch(front, carbon, "arms", of(1), level, level < 2);
+      batch(mirrored(front), carbon, "arms", of(0), level, level < 2);
+      batch(rear, carbon, "arms", of(3), level, level < 2);
+      batch(mirrored(rear), carbon, "arms", of(2), level, level < 2);
+    }
+    for (const fast of [false, true]) {
+      const wheels = (team: number): Uint32Array<ArrayBuffer> =>
+        Uint32Array.from([...pair(team)].flatMap((car) => [0, 1, 2, 3].map((w) => car * 4 + w + (fast ? CARS * 4 : 0))));
+      shared(cover(level, fast).build(), "covers", level, paints.map((m, team) => [m, wheels(team)] as const), false);
+    }
+    if (level < 2)
+      GLOW.forEach((emissive, k) =>
+        batch(disc(level).build(), material({ baseColor: [0.03, 0.03, 0.03], roughness: 0.6, emissive }), "glow", every(CARS * 4, k * CARS * 4), level, false),
+      );
+    // Two drivers a team, each with a helmet of his or her own.
+    for (const [seat, which] of (["helmetA", "helmetB"] as const).entries()) {
+      const h = helmet(which, level);
+      shared(h.paint.build(), "heads", level, seats(seat));
+      const mine = all.filter((car) => Math.floor(car / TEAMS.length) === seat);
+      batch(h.visor.build(), glossy, "heads", mine, level, false);
+      batch(cameraPod(level).build(), material({ baseColor: linear(SEATS[seat]!), roughness: 0.4, clearcoat: 1 }), "body", mine, level, false);
+      if (level < 2) shared(numbers(seat ? "numberB" : "numberA", level).build(), "body", level, seats(seat), false);
+    }
+    if (level === 2) continue;
+    const { suit, belts } = torso(level);
+    const overall = TEAMS.map(({ colors }) => material({ baseColor: linear(colors[1]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }));
+    const glove = TEAMS.map(({ colors }) => material({ baseColor: linear(colors[2]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }));
+    const wear = (of: readonly MaterialId[], offsets: readonly number[] = [0]) =>
+      of.map((m, team) => [m, Uint32Array.from(offsets.flatMap((o) => [...pair(team)].map((car) => car + o)))] as const);
+    shared(suit.build(), "body", level, wear(overall), false);
+    if (level === 0) batch(belts.build(), matte, "body", all, level, false);
+    shared(forearm(level).build(), "forearms", level, wear(overall, [0, CARS]), false);
+    const right = hand(level).build();
+    shared(right, "hands", level, wear(glove), false);
+    shared(mirrored(right), "hands", level, wear(glove), false);
+    const steering = steeringWheel(level);
+    batch(steering.shell.build(), carbon, "hands", all, level, false);
+    batch(steering.grip.build(), matte, "hands", all, level, false);
+    batch(steering.screen.build(), glossy, "hands", all, level, false);
+    if (level === 0)
+      ([[0.65, 0.02, 0.02], [0.02, 0.4, 0.1], [0.03, 0.12, 0.7], [0.8, 0.55, 0.02]] as const).forEach((baseColor, k) =>
+        batch(steering.knobs[k]!.build(), material({ baseColor, roughness: 0.35 }), "hands", all, 0, false),
+      );
+    for (const side of [-1, 1]) batch(mirrorGlass(side).build(), mirror, "body", all, level, false);
+  }
+  // Marks of the compounds; far away only the ring is left.
+  COMPOUNDS.forEach((compound, k) => {
+    const bright = linear(compound.color);
+    const paint = material({ baseColor: bright, roughness: 0.6 });
+    const blurred = material({ baseColor: bright.map((c) => c * compound.cover + 0.014 * (1 - compound.cover)) as unknown as Rgb, roughness: 0.6 });
+    const shape = { strokes: compound.strokes, cover: compound.cover, band: [0.296, 0.318] as const };
+    for (const level of levels)
+      for (const fast of [0, 1])
+        batch(mark(shape, fast > 0, level).build(), fast ? blurred : paint, "marks", every(CARS * 4, (k * 2 + fast) * CARS * 4), level, false);
+  });
+  batch(lettering("KOLVA").build(), material({ baseColor: [0.42, 0.42, 0.4], roughness: 0.6 }), "covers", four, null, false);
+
+  // Lamps at the back: one in the middle, two in the plates of the wing.
+  const lamp = lampShape();
+  engine.addBatch({ mesh: engine.addMesh(lamp.build()), material: material({ baseColor: [0.2, 0.004, 0.004], roughness: 0.3, emissive: [16, 0.35, 0.2] }), transforms: at.lamps.gpu, instances: all, castsShadow: false, far: far[2] });
+  shards().forEach((s, k) =>
+    engine.addBatch({ mesh: engine.addMesh(s.build()), material: carbon, transforms: at.shards.gpu, instances: every(SHARDS).filter((i) => i % 3 === k), far: far[1] }),
+  );
+
+  // Dirt: the clean picture with a share of it on top, one team at a time.
+  let dirt: OffscreenCanvas | undefined;
+  const dirty = new Float64Array(TEAMS.length);
+  const shown = new Float64Array(TEAMS.length);
+  let washed = 0;
+  const soil = (team: number): void => {
+    if (!dirt) {
+      dirt = new OffscreenCanvas(1024, 512);
+      paintDirt(dirt.getContext("2d")!, 1024, 512);
+    }
+    const from = clean[team]!;
+    const canvas = new OffscreenCanvas(from.width, from.height);
+    const ink = canvas.getContext("2d")!;
+    ink.drawImage(from, 0, 0);
+    ink.globalAlpha = Math.min(1, dirty[team]!);
+    ink.drawImage(dirt, 0, 0, from.width, from.height);
+    pictures[team]!.update(canvas);
+    shown[team] = dirty[team]!;
+  };
+
+  const cockpit: Cockpit = createCockpit(stage);
   const turned = new Float64Array(CARS * 4);
-  const [at, q, r] = [new Float64Array(3), new Float64Array(4), new Float64Array(4)];
+  const heat = new Float64Array(CARS * 4);
+  const before = new Float64Array(CARS * 3);
+  /** Pull in g: across, positive to the right, and ahead. */
+  const pull = new Float64Array(CARS * 2);
+  const wreck = createWreck(at.front.data, at.flaps.data, at.shards.data);
+  const [car_, m, n, elbow, wrist] = [frame(), frame(), frame(), frame(), frame()];
+  const ownBody = frame();
+  const ownWheel = frame();
+  const look = still ? stillCamera(params) : null;
+  const set = (group: Group, i: number, f: Frame): void => put(at[group].data, i, f);
+
   return {
-    update(dt) {
+    async settle() {
+      look?.next();
+    },
+    update(dt, time) {
       const { floats, words } = sim;
       const count = words[Word.count]!;
-      body.fill(0);
-      flap.fill(0);
-      wheel.fill(0);
+      const mine = view.car;
+      const inside = view.camera === "cockpit" && !look?.on;
+      const wet = floats[OWN_AT + Own.wet]!;
+      for (const group of Object.values(at)) group.data.fill(0);
       for (let car = 0; car < count; car++) {
         const o = car * CAR_STRIDE;
-        const [x, y, z] = [floats[o]!, floats[o + 1]!, floats[o + 2]!];
-        const place = (px: number, py: number, pz: number): void => {
-          rotate(floats, o + Car.rot, px, py, pz, at);
-          at[0] = at[0]! + x;
-          at[1] = at[1]! + y;
-          at[2] = at[2]! + z;
-        };
-        place(0, 0, 0);
-        turn(floats, o + Car.rot, 0, 0, q);
-        compose(body, car * 16, at, q, ONE);
-        place(0, 0.63, 2.24);
-        // Closed it stands steep, open it lies in the wind.
-        turn(floats, o + Car.rot, 0, 0.95 - 0.85 * floats[o + Car.wings]!, r);
-        compose(flap, car * 16, at, r, ONE);
+        const right = CARS + car;
+        const word = words[Word.cars + car]!;
+        const steer = floats[o + Car.steer]!;
+        fromCar(car_, floats, o + Car.pos, o + Car.rot);
+        set("body", car, car_);
+
+        // What the driver feels.
+        let [across, ahead] = [0, 0];
+        const step = car * 3;
+        for (let k = 0; k < 3; k++) {
+          const gain = dt > 0 ? (floats[o + Car.vel + k]! - before[step + k]!) / dt / 9.81 : 0;
+          before[step + k] = floats[o + Car.vel + k]!;
+          across += gain * car_[k]!;
+          ahead -= gain * car_[6 + k]!;
+        }
+        const ease = 1 - Math.exp(-8 * dt);
+        const calm = (v: number): number => Math.max(-6, Math.min(6, v));
+        const g = (pull[car * 2] = pull[car * 2]! + (calm(across) - pull[car * 2]!) * ease);
+        const f = (pull[car * 2 + 1] = pull[car * 2 + 1]! + (calm(ahead) - pull[car * 2 + 1]!) * ease);
+
+        const open = floats[o + Car.wings]!;
+        for (const side of [-1, 1]) {
+          const i = side < 0 ? car : right;
+          set("front", i, car_);
+          m.set(car_);
+          move(m, 0, FLAP.front[0], FLAP.front[1]);
+          turnX(m, -OPEN.front * open);
+          set("flaps", i, m);
+        }
+        wreck.update(car, floats[o + Car.aero]!, car_, floats, o + Car.vel, dt);
+        m.set(car_);
+        move(m, 0, FLAP.rear[0], FLAP.rear[1]);
+        turnX(m, -OPEN.rear * open);
+        set("rear", car, m);
+
+        const braking = f < -0.8 ? -f : 0;
+        const speed = Math.abs(floats[o + Car.speed]!);
+        let off = 0;
         for (let w = 0; w < 4; w++) {
           const hub = WHEELS[w]!;
           const i = car * 4 + w;
-          turned[i] = (turned[i]! - floats[o + Car.spin + w]! * dt) % (Math.PI * 2);
-          place(hub[0], hub[1] + floats[o + Car.press + w]!, hub[2]);
-          turn(floats, o + Car.rot, w < 2 ? -floats[o + Car.steer]! : 0, turned[i]!, r);
-          compose(wheel, i * 16, at, r, ONE);
+          const side = w % 2 ? 1 : -1;
+          const front = w < 2;
+          const press = floats[o + Car.press + w]!;
+          const spin = floats[o + Car.spin + w]!;
+          turned[i] = (turned[i]! + spin * dt) % (Math.PI * 2);
+          m.set(car_);
+          move(m, hub[0], hub[1] + press, hub[2]);
+          if (front) turnY(m, -steer);
+          set("ducts", i, m);
+          // The tyre gives way under load and to the side, and stands upright by itself.
+          const load = Math.max(0, Math.min(0.03, 0.006 + press * 0.35));
+          const shear = Math.max(-0.05, Math.min(0.05, g * 0.011));
+          for (let k = 0; k < 3; k++) m[3 + k] = m[3 + k]! * (1 - load) + m[k]! * shear;
+          if (side < 0) turnY(m, Math.PI);
+          turnX(m, -side * turned[i]!);
+          if (!front) stretch(m, WIDER, 1, 1);
+          set("wheels", i, m);
+          const fast = Math.abs(spin) > FAST ? 1 : 0;
+          set("covers", i + fast * CARS * 4, m);
+          set("marks", (compoundOf(sim, car) * 2 + fast) * CARS * 4 + i, m);
+          // Braking heats, air cools.
+          const share = front ? 1 : 0.55;
+          heat[i] = Math.max(0, heat[i]! + (braking * speed * 0.0021 * share - heat[i]! * (0.35 + speed * 0.012)) * dt * 1.6);
+          const glow = Math.floor(heat[i]! * GLOW.length * 1.6);
+          if (glow > 0) set("glow", (Math.min(GLOW.length, glow) - 1) * CARS * 4 + i, m);
+          const hinge = front ? HINGE.front : HINGE.rear;
+          m.set(car_);
+          move(m, side * hinge[0], hinge[1], hinge[2]);
+          turnZ(m, side * Math.atan(press / (front ? REACH.front : REACH.rear)));
+          set("arms", i, m);
+          const under = surfaceOf(word, w);
+          if (under === Surface.grass || under === Surface.gravel) off++;
         }
+        // A race of ten laps makes a car as dirty as it gets, a trip through the gravel much faster.
+        const team = teamOf(car);
+        dirty[team] = Math.min(1, dirty[team]! + speed * dt * (1 / 90_000 + off / 4000 + wet / 40_000));
+
+        // The head looks into the bend and leans, the wheel turns, the arms follow.
+        if (!(inside && car === mine)) {
+          m.set(car_);
+          move(m, NECK[0], NECK[1], NECK[2]);
+          turnZ(m, -steer * 0.22 + g * 0.012);
+          turnX(m, f * 0.016);
+          turnY(m, -steer * 1.7);
+          set("heads", car, m);
+        }
+        m.set(car_);
+        move(m, HUB[0], HUB[1], HUB[2]);
+        turnX(m, -LEAN);
+        turnZ(m, -Math.max(-2.1, Math.min(2.1, steer * 7)));
+        set("hands", car, m);
+        if (car === mine) {
+          ownBody.set(car_);
+          ownWheel.set(m);
+        }
+        for (const side of [-1, 1]) {
+          elbow.set(car_);
+          move(elbow, side * ELBOW[0], ELBOW[1], ELBOW[2]);
+          wrist.set(m);
+          move(wrist, side * (WRIST[0] + 0.016), WRIST[1] - 0.02, WRIST[2] + 0.03);
+          reach(n, elbow, wrist);
+          set("forearms", side < 0 ? car : right, n);
+        }
+        // It blinks while the car takes power back, and burns in the wet.
+        const taking = floats[o + Car.flow]! < -0.3;
+        if ((taking && (time * 4 + car * 0.37) % 1 < 0.5) || (wet > 0.25 && !taking)) set("lamps", car, car_);
       }
-      bodies.write(body);
-      flaps.write(flap);
-      wheels.write(wheel);
+      for (const group of Object.values(at)) group.gpu.write(group.data);
+      if (count > 0) cockpit.update(mine, ownBody, ownWheel, inside, dt);
+      look?.update(engine.camera, ownBody);
+
+      washed += dt;
+      if (washed < 1.5) return;
+      const worst = dirty.reduce((best, d, i) => (d - shown[i]! > dirty[best]! - shown[best]! ? i : best), 0);
+      if (dirty[worst]! - shown[worst]! < 0.12) return;
+      washed = 0;
+      soil(worst);
+    },
+  };
+}
+
+function lampShape(): Shape {
+  const s = new Shape([1, 1]);
+  const [x, y, z] = LAMP;
+  s.box([x, y, z], [0.075, 0.075, 0.006]);
+  for (const side of [-1, 1]) s.box([side * 0.505, 0.76 + GROUND, 2.417], [0.012, 0.2, 0.006]);
+  return s;
+}
+
+/** Halves of a front wing that come off: they fly, tumble, slide and lie there for a while, with a few shards. */
+function createWreck(front: Float32Array, flaps: Float32Array, pieces: Float32Array) {
+  const gone = new Uint8Array(CARS * 2);
+  const life = new Float64Array(CARS * 2 + SHARDS);
+  const places = Array.from({ length: CARS * 2 + SHARDS }, () => frame());
+  const vel = new Float64Array((CARS * 2 + SHARDS) * 3);
+  const floor = new Float64Array(CARS * 2 + SHARDS);
+  let next = 0;
+  let clock = -1;
+  const flap = frame();
+  const fly = (i: number, from: Frame, vx: number, vy: number, vz: number): void => {
+    places[i]!.set(from);
+    life[i] = 25;
+    floor[i] = from[10]! + GROUND;
+    vel.set([vx, vy, vz], i * 3);
+  };
+  const go = (i: number, dt: number): void => {
+    const p = places[i]!;
+    const v = i * 3;
+    life[i] = life[i]! - dt;
+    vel[v + 1] = vel[v + 1]! - 9.81 * dt;
+    for (let k = 0; k < 3; k++) p[9 + k] = p[9 + k]! + vel[v + k]! * dt;
+    const pace = Math.hypot(vel[v]!, vel[v + 2]!);
+    const rest = floor[i]! + (i < CARS * 2 ? -GROUND - 0.06 : 0.012);
+    if (p[10]! < rest) {
+      p[10] = rest;
+      vel[v + 1] = Math.abs(vel[v + 1]!) * 0.25;
+      const slow = Math.max(0, 1 - (7 * dt) / Math.max(pace, 0.01));
+      vel[v] = vel[v]! * slow;
+      vel[v + 2] = vel[v + 2]! * slow;
+    }
+    if (pace > 0.4) {
+      turnY(p, dt * Math.min(9, pace * 0.3));
+      if (p[10]! > rest + 0.05) turnX(p, dt * 7);
+    }
+  };
+  return {
+    update(car: number, left: number, body: Frame, floats: Float32Array, v: number, dt: number): void {
+      if (car === 0) clock++;
+      // Which side goes first differs from car to car.
+      const first = car % 2;
+      for (let k = 0; k < 2; k++) {
+        const side = (first + k) % 2;
+        const i = side * CARS + car;
+        if (left >= BREAKS[k]!) {
+          gone[i] = 0;
+          continue;
+        }
+        if (!gone[i]) {
+          gone[i] = 1;
+          const [vx, vy, vz] = [floats[v]!, floats[v + 1]!, floats[v + 2]!];
+          if (clock > 0) {
+            fly(i, body, vx * 0.7 + (side ? 2 : -2) * body[0]!, vy + 2.4, vz * 0.7 + (side ? 2 : -2) * body[2]!);
+            for (let q = 0; q < 6; q++) {
+              const at = CARS * 2 + (next++ % SHARDS);
+              fly(at, body, vx * (0.5 + 0.08 * q) + ((q * 37) % 7) - 3, 1.5 + ((q * 13) % 5) * 0.7, vz * (0.5 + 0.08 * q) + ((q * 53) % 7) - 3);
+              move(places[at]!, (side ? 1 : -1) * (0.3 + 0.1 * q), -0.1, -2.5);
+            }
+          }
+        }
+        hide(front, i);
+        hide(flaps, i);
+        if (life[i]! <= 0) continue;
+        go(i, dt);
+        put(front, i, places[i]!);
+        flap.set(places[i]!);
+        move(flap, 0, FLAP.front[0], FLAP.front[1]);
+        put(flaps, i, flap);
+      }
+      if (car > 0) return;
+      for (let q = 0; q < SHARDS; q++) {
+        const i = CARS * 2 + q;
+        if (life[i]! <= 0) continue;
+        go(i, dt);
+        put(pieces, q, places[i]!);
+      }
+    },
+  };
+}
+
+/** For stills: `cams=-4,1,-4,0,0,0;...` stands beside the player's car: right, up, back; then where it looks, and degrees of view. One for each name in `shot`. */
+function stillCamera(params: URLSearchParams) {
+  const list = (params.get("cams") ?? "").split(";").map((c) => c.split(",").map(Number));
+  let i = -1;
+  const p: Frame = frame();
+  return {
+    get on() {
+      return (list[Math.max(0, i)]?.length ?? 0) > 2;
+    },
+    next: () => void i++,
+    update(camera: Stage["engine"]["camera"], body: Frame): void {
+      if (!this.on) return;
+      const [x = 0, y = 0, z = 0, a = 0, b = 0, c = 0, fov = 40] = list[Math.max(0, i)]!;
+      p.set(body);
+      move(p, x, y, z);
+      for (let k = 0; k < 3; k++) camera.position[k] = p[9 + k]!;
+      p.set(body);
+      move(p, a, b, c);
+      for (let k = 0; k < 3; k++) camera.target[k] = p[9 + k]!;
+      camera.fov = (fov * Math.PI) / 180;
+      camera.roll = 0;
     },
   };
 }
