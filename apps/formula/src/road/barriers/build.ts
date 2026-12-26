@@ -165,8 +165,8 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
       const [from, to] = [curve.arc(a), curve.arc(b)];
       const profile = shape.profile(lean);
       for (let at = from; at < to - 0.01;) {
-        // On phones two panels in one, for half the rows.
-        const long = lean ? PANEL * 2 : PANEL;
+        // On phones six panels in one: a sixth of the rows on the straights.
+        const long = lean ? PANEL * 6 : PANEL;
         const panel = Math.floor(at / long + 1e-6);
         const next = Math.min(to, (panel + 1) * long);
         const [s, t] = [curve.along(at), curve.along(next)];
@@ -178,7 +178,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
         if (at > from) stand("joint", curve.at(s, off(s)));
         at = next;
       }
-      for (let at = from + 0.3; at < to - 0.2; at += 2) {
+      for (let at = from + 0.3; at < to - 0.2; at += lean ? 4 : 2) {
         const s = curve.along(at);
         stand("post", curve.at(s, off(s)));
       }
@@ -246,7 +246,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
       const [from, to] = [curve.arc(a), curve.arc(b)];
       const [first, last] = [curve.arc(a + BARE), curve.arc(b - BARE)];
       for (let row = 0; row < zone.rows; row++) {
-        if (lean && row > 0 && row < zone.rows - 1) continue;
+        if (lean && row > 0) continue;
         let i = 0;
         for (let at = from + 0.33 + (row % 2) * 0.32; at < to - 0.3; at += 0.65, i++) {
           const s = curve.along(at);
@@ -260,7 +260,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
       const [s0, s1] = [a + BARE, b - BARE];
       const fine: Spot[] = [];
       const [c0, c1] = [curve.arc(s0), curve.arc(s1)];
-      const count = Math.ceil((c1 - c0) / 0.8);
+      const count = Math.ceil((c1 - c0) / (lean ? 2.4 : 0.8));
       for (let i = 0; i <= count; i++) {
         const s = curve.along(c0 + ((c1 - c0) * i) / count);
         fine.push(curve.at(s, wave(s)));
@@ -367,11 +367,11 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
     copy("stackOpen", "tyre", shape.stack(1, true), 30);
     copy("stackOpen", "tyre", shape.stack(0, true), 110, 30, false);
   } else {
-    copy("joint", "steel", shape.joint(false), 80, 0, false);
+    copy("joint", "steel", shape.joint(false), 40, 0, false);
     copy("joint", "bolt", shape.jointBolts(), 30, 0, false);
     copy("post", "bolt", shape.postBolts(), 30, 0, false);
     copy("post", "steelDull", shape.post(true), 35);
-    copy("post", "steelDull", shape.post(false), 130, 35, false);
+    copy("post", "steelDull", shape.post(false), 75, 35, false);
     copy("stack", "tyre", shape.stack(2, false), 22);
     copy("stack", "tyre", shape.stack(1, false), 70, 22);
     copy("stack", "tyre", shape.stack(0, false), 220, 70, false);

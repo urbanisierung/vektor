@@ -21,15 +21,16 @@ import { GROUND } from "./surfaces";
 export function createRoad(stage: Stage): Part {
   const { engine, road, sim, view } = stage;
   const { grid } = road.facts;
+  const lean = isLean(engine.context.quality.tier);
   const layers = ["asphalt", "gravel", "turf", "concrete"];
   const four = (of: (name: string) => number) => layers.map(of) as [number, number, number, number];
   const track = engine.setTrack({
     length: road.length,
-    points: layPoints(road, isLean(engine.context.quality.tier) ? 3 : 2),
+    points: layPoints(road, lean ? 4 : 2),
     columns: COLUMNS,
     edges: EDGES,
     facts: layFacts(road),
-    cover: layCover(road, PAINTED),
+    cover: layCover(road, PAINTED, lean),
     kerb: KERB,
     line: LINE,
     layers: four((name) => SURFACES[name]!),
