@@ -174,6 +174,10 @@ impl Racer {
             trust: 1.0,
             steer: 0.0,
             stuck: 0,
+            side: 0,
+            firm: 0,
+            guard: 0,
+            yields: false,
         },
         skill: Skill {
             pace: 0.97,
@@ -768,7 +772,12 @@ impl Game for World {
                 // Held on the clutch: the engine howls, the car stands.
                 c.brake = 1.0;
                 (c.push, c.reverse, c.steer) = (false, false, 0.0);
-                self.racers[i].mind = Racer::EMPTY.mind;
+                let mut mind = Racer::EMPTY.mind;
+                let car = &self.racers[i].car;
+                let (seg, t) = track.road.seek(car.s);
+                // Off in its own lane.
+                mind.beside = car.d - track.line.at(seg, t).0;
+                self.racers[i].mind = mind;
             } else if self.phase == Phase::Race
                 && i != usize::from(self.own)
                 && self.since < 8 + (dice(self.seed, 200 + i as u32) * 16.0) as u32
