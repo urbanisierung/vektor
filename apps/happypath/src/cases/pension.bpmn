@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:happy="https://vektor-deck9.pages.dev/happypath" id="case" targetNamespace="https://vektor-deck9.pages.dev/happypath">
+  <bpmn:process id="pension" name="Grandma's pension" isExecutable="false"
+    happy:since="1987"
+    happy:ink="1"
+    happy:par="7"
+    happy:hint1="The proof of life does not survive the waiting room. Which rooms can you reach without sitting down?"
+    happy:hint2="One drop of ink bends one line at a time. Put a line back where it was, and you have the drop again."
+    happy:hint3="Bend “Proof of life” to room 214 and go there. Standing in 214, put that line back and bend the one from 214 to the cashier.">
+    <bpmn:documentation>Every paper is valid. Every room is open. And yet Grandma has been going round in here since 1987, because by the time she has one paper, another has expired.</bpmn:documentation>
+    <bpmn:startEvent id="claim" name="Claim filed">
+      <bpmn:documentation>4 March 1987. Grandma brings cake, because it can only take a minute.</bpmn:documentation>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="hall" name="The hall">
+      <bpmn:documentation>Two doors. The bench between them has the shape of Grandma.</bpmn:documentation>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="proof" name="Proof of life" happy:gives="proof">
+      <bpmn:documentation>“You are alive.” Stamped. Valid until you sit down.</bpmn:documentation>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:manualTask id="wait" name="Waiting room" happy:takes="proof">
+      <bpmn:documentation>You sit down. The proof of life expires.</bpmn:documentation>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:incoming>f9</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="sign" name="Signature, room 214" happy:gives="signature" happy:needs="proof">
+      <bpmn:documentation>Room 214 is on no plan. They sign for anybody who can prove to be alive.</bpmn:documentation>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="cash" name="Cashier" happy:gives="pension" happy:takes="proof signature" happy:needs="proof signature">
+      <bpmn:documentation>“Proof of life and a signature. Both, and both valid.”</bpmn:documentation>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="paid" name="Paid?" default="f9">
+      <bpmn:documentation>The cashier looks past you.</bpmn:documentation>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:manualTask id="kitchen" name="Grandma's kitchen">
+      <bpmn:documentation>Thirty-eight years in an envelope. She counts it twice, then puts the kettle on.</bpmn:documentation>
+      <bpmn:incoming>f8</bpmn:incoming>
+      <bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:endEvent id="end" name="Cake" happy:needs="pension" happy:good="She pays back the bus fare of 1987 to you, with interest. There is cake. It is a new one." happy:bad="You come home with empty hands. “Never mind,” says Grandma. That is the worst part.">
+      <bpmn:incoming>f10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="claim" targetRef="hall"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="hall" targetRef="proof"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="hall" targetRef="cash"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="proof" targetRef="wait" happy:loose="true"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="wait" targetRef="hall"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="sign" targetRef="wait" happy:loose="true"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="cash" targetRef="paid"/>
+    <bpmn:sequenceFlow id="f8" name="yes" sourceRef="paid" targetRef="kitchen"><bpmn:conditionExpression>= pension</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f9" name="no" sourceRef="paid" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="kitchen" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="pension">
+      <bpmndi:BPMNShape id="claim_di" bpmnElement="claim"><dc:Bounds x="42" y="82" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="20" y="132" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="hall_di" bpmnElement="hall" isMarkerVisible="true"><dc:Bounds x="145" y="75" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="197" y="62" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="proof_di" bpmnElement="proof"><dc:Bounds x="270" y="64" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="wait_di" bpmnElement="wait"><dc:Bounds x="270" y="199" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sign_di" bpmnElement="sign"><dc:Bounds x="380" y="334" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cash_di" bpmnElement="cash"><dc:Bounds x="110" y="264" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paid_di" bpmnElement="paid" isMarkerVisible="true"><dc:Bounds x="145" y="405" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="200" y="450" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="kitchen_di" bpmnElement="kitchen"><dc:Bounds x="110" y="524" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end"><dc:Bounds x="312" y="542" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="300" y="592" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="78" y="100"/><di:waypoint x="145" y="100"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="195" y="100"/><di:waypoint x="270" y="100"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="170" y="125"/><di:waypoint x="170" y="264"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="330" y="136"/><di:waypoint x="330" y="199"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="390" y="235"/><di:waypoint x="530" y="235"/><di:waypoint x="530" y="30"/><di:waypoint x="170" y="30"/><di:waypoint x="170" y="75"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="440" y="334"/><di:waypoint x="440" y="300"/><di:waypoint x="360" y="300"/><di:waypoint x="360" y="271"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="170" y="336"/><di:waypoint x="170" y="405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="170" y="455"/><di:waypoint x="170" y="524"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="195" y="430"/><di:waypoint x="300" y="430"/><di:waypoint x="300" y="350"/><di:waypoint x="300" y="271"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="230" y="560"/><di:waypoint x="312" y="560"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { findBlocker, gameUrl, pageUrl, serverAnswers, soloOnly } from "./game";
+import { findBlocker, gameUrl, needsGpu, pageUrl, serverAnswers, soloOnly } from "./game";
 
 const adapter = (found: unknown) => ({ requestAdapter: async () => found as GPUAdapter | null });
 
@@ -109,4 +109,11 @@ test("Wayleave is played alone, from its own folder", () => {
   expect(pageUrl("/", "wayleave")).toBe("/wayleave/");
   expect(gameUrl("/", "solo", "", "", "wayleave")).toBe("/wayleave/play/index.html?offline=");
   expect(soloOnly("wayleave")).toBe(true);
+});
+
+test("Happy Path needs no graphics card, the others do", () => {
+  expect(gameUrl("/", "solo", "", "", "happypath")).toBe("/happypath/play/index.html?offline=");
+  expect(soloOnly("happypath")).toBe(true);
+  expect(needsGpu("happypath")).toBe(false);
+  expect(needsGpu("wayleave")).toBe(true);
 });

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:happy="https://vektor-deck9.pages.dev/happypath" id="case" targetNamespace="https://vektor-deck9.pages.dev/happypath">
+  <bpmn:collaboration id="meeting">
+    <bpmn:participant id="office_p" name="Lost Property, night desk" processRef="office"/>
+    <bpmn:participant id="dog_p" name="Biscuit, a dog" processRef="dog"/>
+    <bpmn:messageFlow id="m1" sourceRef="call" targetRef="hears"/>
+    <bpmn:messageFlow id="m2" sourceRef="woof" targetRef="answer"/>
+  </bpmn:collaboration>
+  <bpmn:process id="office" name="The lost dog" isExecutable="false"
+    happy:since="1999"
+    happy:ink="1"
+    happy:par="9"
+    happy:hint1="Read what the dog does with a whistle, and what with a sausage."
+    happy:hint2="The dog wants both at once. Your diagram lets you pack only one."
+    happy:hint3="Redraw: pull the red end behind “Pack the whistle” to “Pack a sausage”. Then take the whistle first.">
+    <bpmn:documentation>Biscuit ran off during the fireworks of 1999. The night desk has called every evening since. The dog lives in another pool, and does what dogs do.</bpmn:documentation>
+    <bpmn:startEvent id="missing" name="Dog missing">
+      <bpmn:documentation>Biscuit, brown, answers to nothing. Missing since the fireworks of 1999.</bpmn:documentation>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="pack" name="Pack what?">
+      <bpmn:documentation>You have one hand free. The other holds the lamp.</bpmn:documentation>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>f11</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="whistle" name="Pack the whistle" happy:gives="whistle">
+      <bpmn:documentation>It carries for miles. It says nothing about dinner.</bpmn:documentation>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="sausage" name="Pack a sausage" happy:gives="sausage">
+      <bpmn:documentation>It smells wonderful. It makes no sound at all.</bpmn:documentation>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="one">
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateThrowEvent id="call" name="Call Biscuit" happy:sends="whistle sausage">
+      <bpmn:documentation>You throw it over to the other pool. No arrow may cross that gap. A message may.</bpmn:documentation>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="call_e"/>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateCatchEvent id="answer" name="An answer">
+      <bpmn:documentation>Something is coming back.</bpmn:documentation>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="answer_e"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="there" name="Dog?" default="f10">
+      <bpmn:documentation>You look down.</bpmn:documentation>
+      <bpmn:incoming>f8</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+      <bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="form" name="Fill in form 7b">
+      <bpmn:documentation>“Dog: still missing.” Two copies. Back to the shelf.</bpmn:documentation>
+      <bpmn:incoming>f10</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="home" name="Home" happy:needs="dog" happy:good="Biscuit walks in as if it had been ten minutes. The family has moved twice since. The dog knows the way." happy:bad="You go home. Alone. On the stairs you think you hear something, but nobody has drawn an arrow for that.">
+      <bpmn:incoming>f9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="missing" targetRef="pack"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="pack" targetRef="whistle"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="pack" targetRef="sausage"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="whistle" targetRef="one" happy:loose="true"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="sausage" targetRef="one" happy:loose="true"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="one" targetRef="call"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="call" targetRef="answer"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="answer" targetRef="there"/>
+    <bpmn:sequenceFlow id="f9" name="yes" sourceRef="there" targetRef="home"><bpmn:conditionExpression>= dog</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f10" name="no" sourceRef="there" targetRef="form"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="form" targetRef="pack"/>
+  </bpmn:process>
+  <bpmn:process id="dog" name="Biscuit, a dog" isExecutable="false">
+    <bpmn:startEvent id="hears" name="Ears up">
+      <bpmn:documentation>Far away, a brown ear turns.</bpmn:documentation>
+      <bpmn:outgoing>d1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="hears_e"/>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="head" name="What is it?">
+      <bpmn:documentation>The dog thinks it over.</bpmn:documentation>
+      <bpmn:incoming>d1</bpmn:incoming>
+      <bpmn:outgoing>d2</bpmn:outgoing>
+      <bpmn:outgoing>d3</bpmn:outgoing>
+      <bpmn:outgoing>d4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:manualTask id="comes" name="Comes running" happy:gives="dog">
+      <bpmn:documentation>A whistle AND a sausage. Biscuit has waited since 1999 for somebody to understand this.</bpmn:documentation>
+      <bpmn:incoming>d2</bpmn:incoming>
+      <bpmn:outgoing>d5</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:manualTask id="listens" name="Lifts one ear">
+      <bpmn:documentation>A whistle and no sausage. Biscuit has been fooled that way before, and sleeps on.</bpmn:documentation>
+      <bpmn:incoming>d3</bpmn:incoming>
+      <bpmn:outgoing>d6</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:manualTask id="sniffs" name="Runs the wrong way">
+      <bpmn:documentation>A sausage! Somewhere! Without a sound to follow, Biscuit runs in a large circle.</bpmn:documentation>
+      <bpmn:incoming>d4</bpmn:incoming>
+      <bpmn:outgoing>d7</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:endEvent id="woof" name="Woof" happy:sends="dog">
+      <bpmn:documentation>Woof.</bpmn:documentation>
+      <bpmn:incoming>d5</bpmn:incoming>
+      <bpmn:incoming>d6</bpmn:incoming>
+      <bpmn:incoming>d7</bpmn:incoming>
+      <bpmn:messageEventDefinition id="woof_e"/>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="d1" sourceRef="hears" targetRef="head"/>
+    <bpmn:sequenceFlow id="d2" name="both" sourceRef="head" targetRef="comes"><bpmn:conditionExpression>= whistle and sausage</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="d3" name="whistle" sourceRef="head" targetRef="listens"><bpmn:conditionExpression>= whistle</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="d4" name="sausage" sourceRef="head" targetRef="sniffs"><bpmn:conditionExpression>= sausage</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="d5" sourceRef="comes" targetRef="woof"/>
+    <bpmn:sequenceFlow id="d6" sourceRef="listens" targetRef="woof"/>
+    <bpmn:sequenceFlow id="d7" sourceRef="sniffs" targetRef="woof"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="meeting">
+      <bpmndi:BPMNShape id="office_p_di" bpmnElement="office_p" isHorizontal="true"><dc:Bounds x="0" y="0" width="560" height="455"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dog_p_di" bpmnElement="dog_p" isHorizontal="true"><dc:Bounds x="0" y="485" width="560" height="335"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="missing_di" bpmnElement="missing"><dc:Bounds x="52" y="97" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="42" y="147" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pack_di" bpmnElement="pack" isMarkerVisible="true"><dc:Bounds x="140" y="90" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="125" y="63" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="whistle_di" bpmnElement="whistle"><dc:Bounds x="250" y="34" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sausage_di" bpmnElement="sausage"><dc:Bounds x="250" y="134" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="one_di" bpmnElement="one" isMarkerVisible="true"><dc:Bounds x="445" y="145" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="call_di" bpmnElement="call"><dc:Bounds x="452" y="272" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="490" y="312" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="answer_di" bpmnElement="answer"><dc:Bounds x="342" y="272" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="320" y="238" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="there_di" bpmnElement="there" isMarkerVisible="true"><dc:Bounds x="225" y="265" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="220" y="238" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="form_di" bpmnElement="form"><dc:Bounds x="50" y="254" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="home_di" bpmnElement="home"><dc:Bounds x="232" y="372" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="270" y="380" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="88" y="115"/><di:waypoint x="140" y="115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="190" y="115"/><di:waypoint x="215" y="115"/><di:waypoint x="215" y="70"/><di:waypoint x="250" y="70"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="190" y="115"/><di:waypoint x="215" y="115"/><di:waypoint x="215" y="170"/><di:waypoint x="250" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="370" y="70"/><di:waypoint x="470" y="70"/><di:waypoint x="470" y="145"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="370" y="170"/><di:waypoint x="445" y="170"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="470" y="195"/><di:waypoint x="470" y="272"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="452" y="290"/><di:waypoint x="378" y="290"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="342" y="290"/><di:waypoint x="275" y="290"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="250" y="315"/><di:waypoint x="250" y="372"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="225" y="290"/><di:waypoint x="170" y="290"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="110" y="254"/><di:waypoint x="110" y="215"/><di:waypoint x="165" y="215"/><di:waypoint x="165" y="140"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="hears_di" bpmnElement="hears"><dc:Bounds x="452" y="527" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="495" y="535" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="head_di" bpmnElement="head" isMarkerVisible="true"><dc:Bounds x="445" y="615" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="490" y="602" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="comes_di" bpmnElement="comes"><dc:Bounds x="255" y="604" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="listens_di" bpmnElement="listens"><dc:Bounds x="255" y="714" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sniffs_di" bpmnElement="sniffs"><dc:Bounds x="65" y="714" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="woof_di" bpmnElement="woof"><dc:Bounds x="342" y="527" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="385" y="535" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="d1_di" bpmnElement="d1"><di:waypoint x="470" y="563"/><di:waypoint x="470" y="615"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d2_di" bpmnElement="d2"><di:waypoint x="445" y="640"/><di:waypoint x="375" y="640"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d3_di" bpmnElement="d3"><di:waypoint x="470" y="665"/><di:waypoint x="470" y="750"/><di:waypoint x="375" y="750"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d4_di" bpmnElement="d4"><di:waypoint x="495" y="640"/><di:waypoint x="535" y="640"/><di:waypoint x="535" y="802"/><di:waypoint x="125" y="802"/><di:waypoint x="125" y="786"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d5_di" bpmnElement="d5"><di:waypoint x="360" y="604"/><di:waypoint x="360" y="563"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d6_di" bpmnElement="d6"><di:waypoint x="255" y="750"/><di:waypoint x="222" y="750"/><di:waypoint x="222" y="545"/><di:waypoint x="342" y="545"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="d7_di" bpmnElement="d7"><di:waypoint x="125" y="714"/><di:waypoint x="125" y="545"/><di:waypoint x="342" y="545"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m1_di" bpmnElement="m1"><di:waypoint x="470" y="308"/><di:waypoint x="470" y="527"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="m2_di" bpmnElement="m2"><di:waypoint x="360" y="527"/><di:waypoint x="360" y="308"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

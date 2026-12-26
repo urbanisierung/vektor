@@ -1,0 +1,92 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import dog from "../../stills/happypath-dog.webp";
+import hero from "../../stills/happypath-hero.webp";
+import pen from "../../stills/happypath-pen.webp";
+import tape from "../../stills/happypath-tape.webp";
+
+const walking: [string, string[], string][] = [
+  ["Walk on", ["Click", "Space"], "Tap"],
+  ["Pick a way", ["Arrows"], "Tap the shape"],
+  ["Undo", ["U"], "Undo"],
+  ["Hint", ["H"], "Hint"],
+];
+const drawing: [string, string[], string][] = [
+  ["Turn to the drawing and back", ["R"], "Redraw"],
+  ["Redraw a loose line", ["Drag"], "Drag its red end"],
+  ["Change over to your twin", ["C"], "Change over"],
+  ["Wait a beat, as twins", ["W"], "Wait"],
+];
+const questions: Question[] = [
+  [
+    "Do I have to know BPMN?",
+    "No. You learn what a symbol means by standing in it. If you do know BPMN, the rules are the ones you know: only the default flow opens when no condition holds, sequence flows stay in their pool, and a parallel join waits for everybody.",
+  ],
+  [
+    "Are the levels real BPMN?",
+    "Yes. Every case is a BPMN 2.0 file with its diagram, and opens in a BPMN modeller. What the game adds, such as what a task hands you, stands in extra attributes.",
+  ],
+  [
+    "What is the happy path?",
+    "The way through a case with the fewest beats. Any way that ends well closes the case; the happy path is there for those who want to come back.",
+  ],
+  [
+    "What does it need?",
+    "Any current browser, on a phone, a tablet or a computer. It is the one game here that needs no WebGPU. Closed cases stay in this browser.",
+  ],
+];
+---
+
+<GamePage
+  game="happypath"
+  title="Happy Path: be the token in a BPMN diagram, in your browser"
+  description="A puzzle game in living process diagrams. You are the token: carry a love letter, a lost dog and Grandma's pension to their end, and redraw the process while you stand in it. Made for the phone."
+  color="#06100f"
+  hero={{ src: hero, alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right" }}
+  name={["Happy", "Path"]}
+  lead="In the Ministry of Loose Ends every human story is a running process, and many have been stuck for decades. You are the token. Go in and bring them to their end."
+  level={1}
+  controls={[
+    { title: "In the building", rows: walking },
+    { title: "On the drawing", rows: drawing },
+  ]}
+  other="Touch"
+  controlsNote="One thumb is enough. Two fingers go nearer, one finger moves the picture."
+  questionsTitle="Before the night shift"
+  questions={questions}
+>
+  <Deck level={2} id="rules" title="The symbols are the rules">
+    <div class="modes">
+      <p><b>Exclusive gateway.</b> A door that asks what you carry. It does not ask why.</p>
+      <p><b>Loose ends.</b> The red lines can be redrawn, but there is only ink for one at a time.</p>
+      <p><b>Message.</b> No arrow crosses into another pool. What you throw does, and somebody there makes up their own mind.</p>
+      <p><b>Boundary event.</b> A clock burns round the frame, and an error is only an exit that somebody has planned for.</p>
+      <p><b>Parallel gateway.</b> You become two. Play one, then the other beside your own recording.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Five cases, open since 1962">
+    <div class="views">
+      <figure>
+        <Picture src={pen} alt="The same diagram as ink on drafting paper, one red line bent to the stamp counter" {...wide} />
+        <figcaption>Every place has two sides: the building at night, and the drawing of it.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={dog} alt="Two pools: a whistle and a sausage fly from the night desk over to the dog" {...wide} />
+        <figcaption>Biscuit, missing since 1999, wants both at once.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={tape} alt="Inside a frame with a burning red border and a large red number one" {...wide} />
+        <figcaption>One beat left in the archive.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Happy Path is the flat first step: the Ministry itself is to be built in Vektor, from the same BPMN files.
+  </Fragment>
+</GamePage>

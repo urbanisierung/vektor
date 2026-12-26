@@ -1,13 +1,13 @@
 # Landing page: the Vektor site
 
-Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the eight
-games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/hudson/`, `/gallery/`, `/football/` and `/wayleave/` are their pages (`layouts/GamePage.astro`, colours per
+Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` chooses between the nine
+games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/` and `/happypath/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` is light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `hudson`, `gallery`, `football` and `wayleave`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,hudson/,gallery/,football/,wayleave/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `hudson`, `gallery`, `football`, `wayleave` and `happypath`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,hudson/,gallery/,football/,wayleave/,happypath/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -39,6 +39,8 @@ needs to `dist/`, the game included.
 - `football-*` come from `apps/football` `shot` (hero, night: `shot=own@walkout:6,own@lineup:3&home=lanterns&away=belvedere&sky=rain&hour=21&tier=high`; pitch, corner:
   `shot=own,middle&hour=18&ticks=700&seed=3&tier=medium`), `wayleave-*` from `apps/wayleave` (hero: `shot=crossing&town=moving&days=400&day=140&hour=9.5&sky=clear&tier=high&settle=14`; avenue, skyline:
   `shot=avenue,skyline&town=parade&days=300&tier=medium&settle=8`), all with `hud=0`.
+- `happypath-*` are pictures of the game itself at 1280x720 (hero: case 5 with both twins on their way). It is `flat` in `GAMES`: no WebGPU,
+  so its buttons work in every browser.
 - `gallery-*` come from `apps/gallery` (`pnpm --filter @vektor/gallery shot`): hero `shot=hall`, `long`, `gold`, `valley`.
 - A game with `soloOnly` in `GAMES` (all but Deck 9, Parkour Tag and Drone Heist) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in

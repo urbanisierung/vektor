@@ -8,5 +8,6 @@
 - A fourth game, CrashLoopBackOff: first person on call in a building that is a Kubernetes cluster, ten incidents with 85 problems, the real kubectl.
 - A fifth game: Longshadow, an open world adventure for one player, with six bells, 24 lost minutes and an ending that depends on whom you made ready.
 - A sixth game: Hudson, a flight over the real New York.
+- Happy Path, a flat puzzle game in BPMN diagrams, with five cases. It needs no WebGPU.
 - After Hours, a museum to walk through: eight rooms with real paintings, gold screens and scanned sculptures (Smithsonian Open Access).
 - Private rooms in Deck 9, Parkour Tag and Drone Heist: send a link, wait together, keep the seat after a lost connection.

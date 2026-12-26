@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:happy="https://vektor-deck9.pages.dev/happypath" id="case" targetNamespace="https://vektor-deck9.pages.dev/happypath">
+  <bpmn:process id="tape" name="The tape" isExecutable="false"
+    happy:since="1994"
+    happy:ink="1"
+    happy:par="12"
+    happy:hint1="The long way takes five beats, the clock gives you four. The red door is short, but it wants a key."
+    happy:hint2="The key hangs at the caretaker's desk. How does one get to the caretaker? By doing something forbidden."
+    happy:hint3="Press the red button. At the desk, bend the loose end from the street back to the archive, and take the red door.">
+    <bpmn:documentation>A man asks for a tape from 1994. It is in the archive, box and shelf are known. But the archive closes four beats after you go in, and the shelves are longer than that.</bpmn:documentation>
+    <bpmn:startEvent id="late" name="Closing time">
+      <bpmn:documentation>Somewhere in there is an answering machine tape from 1994. Her voice is on it.</bpmn:documentation>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="vault" name="The archive">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+      <bpmn:startEvent id="in">
+        <bpmn:documentation>The door falls shut. The clock on the frame begins to burn.</bpmn:documentation>
+        <bpmn:outgoing>i1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:exclusiveGateway id="where" name="Which way?">
+        <bpmn:documentation>Shelves to the horizon. A red door. And a button under a glass lid.</bpmn:documentation>
+        <bpmn:incoming>i1</bpmn:incoming>
+        <bpmn:outgoing>i2</bpmn:outgoing>
+        <bpmn:outgoing>i3</bpmn:outgoing>
+        <bpmn:outgoing>i4</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:manualTask id="door" name="Red door">
+        <bpmn:documentation>A shortcut. It opens with the caretaker's key.</bpmn:documentation>
+        <bpmn:incoming>i2</bpmn:incoming>
+        <bpmn:outgoing>i5</bpmn:outgoing>
+      </bpmn:manualTask>
+      <bpmn:manualTask id="shelves" name="Shelves A to M">
+        <bpmn:documentation>Aaron. Abel. Ada. This will take a while.</bpmn:documentation>
+        <bpmn:incoming>i3</bpmn:incoming>
+        <bpmn:outgoing>i6</bpmn:outgoing>
+      </bpmn:manualTask>
+      <bpmn:manualTask id="more" name="Shelves N to Z">
+        <bpmn:documentation>Nobody. Norma. Not now.</bpmn:documentation>
+        <bpmn:incoming>i6</bpmn:incoming>
+        <bpmn:outgoing>i7</bpmn:outgoing>
+      </bpmn:manualTask>
+      <bpmn:userTask id="box" name="Box 1994" happy:gives="tape">
+        <bpmn:documentation>A small tape, labelled in pencil: do not erase.</bpmn:documentation>
+        <bpmn:incoming>i5</bpmn:incoming>
+        <bpmn:incoming>i7</bpmn:incoming>
+        <bpmn:outgoing>i8</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="leave">
+        <bpmn:documentation>Out, with the clock still ticking.</bpmn:documentation>
+        <bpmn:incoming>i8</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:userTask id="button" name="Red button">
+        <bpmn:documentation>“Do not press.” You press.</bpmn:documentation>
+        <bpmn:incoming>i4</bpmn:incoming>
+        <bpmn:outgoing>i9</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="alarm" name="Alarm">
+        <bpmn:documentation>Bells. Lights. Boots.</bpmn:documentation>
+        <bpmn:incoming>i9</bpmn:incoming>
+        <bpmn:errorEventDefinition id="alarm_e"/>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="i1" sourceRef="in" targetRef="where"/>
+      <bpmn:sequenceFlow id="i2" name="key" sourceRef="where" targetRef="door"><bpmn:conditionExpression>= key</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="i3" sourceRef="where" targetRef="shelves"/>
+      <bpmn:sequenceFlow id="i4" sourceRef="where" targetRef="button"/>
+      <bpmn:sequenceFlow id="i5" sourceRef="door" targetRef="box"/>
+      <bpmn:sequenceFlow id="i6" sourceRef="shelves" targetRef="more"/>
+      <bpmn:sequenceFlow id="i7" sourceRef="more" targetRef="box"/>
+      <bpmn:sequenceFlow id="i8" sourceRef="box" targetRef="leave"/>
+      <bpmn:sequenceFlow id="i9" sourceRef="button" targetRef="alarm"/>
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="clock" name="4 beats" attachedToRef="vault" happy:beats="4">
+      <bpmn:documentation>Time is up.</bpmn:documentation>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="clock_e"><bpmn:timeDuration>PT4M</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="caught" name="Caught" attachedToRef="vault">
+      <bpmn:documentation>An error is only an exit that somebody has planned for.</bpmn:documentation>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="caught_e"/>
+    </bpmn:boundaryEvent>
+    <bpmn:manualTask id="guard" name="Night guard" happy:takes="tape">
+      <bpmn:documentation>“We are closed. And that stays here.”</bpmn:documentation>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="desk" name="Caretaker's desk" happy:gives="key">
+      <bpmn:documentation>They make you wait beside the hook with the red key. Nobody looks.</bpmn:documentation>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="street" name="The street" happy:needs="nothing" happy:good="" happy:bad="They walk you out to the street. Behind you the lights go off, row by row.">
+      <bpmn:incoming>f7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="play" name="Press play">
+      <bpmn:documentation>A click. Hiss. A breath.</bpmn:documentation>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="voice" name="Her voice" happy:needs="tape" happy:good="“It's me. Nothing important. I only wanted to hear you.” He plays it four times, and then he calls his sister." happy:bad="You press play on an empty machine. It hums politely.">
+      <bpmn:incoming>f3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="late" targetRef="vault"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="vault" targetRef="play"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="play" targetRef="voice"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="clock" targetRef="guard"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="guard" targetRef="vault"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="caught" targetRef="desk"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="desk" targetRef="street" happy:loose="true"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="tape">
+      <bpmndi:BPMNShape id="vault_di" bpmnElement="vault" isExpanded="true"><dc:Bounds x="20" y="135" width="520" height="330"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="late_di" bpmnElement="late"><dc:Bounds x="52" y="32" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="100" y="40" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="in_di" bpmnElement="in"><dc:Bounds x="52" y="282" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="where_di" bpmnElement="where" isMarkerVisible="true"><dc:Bounds x="135" y="275" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="80" y="252" width="64" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="door_di" bpmnElement="door"><dc:Bounds x="228" y="164" width="104" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shelves_di" bpmnElement="shelves"><dc:Bounds x="248" y="268" width="104" height="64"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="more_di" bpmnElement="more"><dc:Bounds x="378" y="268" width="104" height="64"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="box_di" bpmnElement="box"><dc:Bounds x="378" y="164" width="104" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="leave_di" bpmnElement="leave"><dc:Bounds x="497" y="182" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="button_di" bpmnElement="button"><dc:Bounds x="108" y="380" width="104" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="alarm_di" bpmnElement="alarm"><dc:Bounds x="272" y="392" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="320" y="400" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="clock_di" bpmnElement="clock"><dc:Bounds x="72" y="447" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="20" y="482" width="60" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="caught_di" bpmnElement="caught"><dc:Bounds x="272" y="447" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="313" y="480" width="50" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="guard_di" bpmnElement="guard"><dc:Bounds x="30" y="534" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="desk_di" bpmnElement="desk"><dc:Bounds x="230" y="534" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="street_di" bpmnElement="street"><dc:Bounds x="272" y="662" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="250" y="712" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="play_di" bpmnElement="play"><dc:Bounds x="400" y="534" width="120" height="72"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="voice_di" bpmnElement="voice"><dc:Bounds x="442" y="662" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="420" y="712" width="80" height="20"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="70" y="68"/><di:waypoint x="70" y="135"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i1_di" bpmnElement="i1"><di:waypoint x="88" y="300"/><di:waypoint x="135" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i2_di" bpmnElement="i2"><di:waypoint x="160" y="275"/><di:waypoint x="160" y="200"/><di:waypoint x="228" y="200"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i3_di" bpmnElement="i3"><di:waypoint x="185" y="300"/><di:waypoint x="248" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i4_di" bpmnElement="i4"><di:waypoint x="160" y="325"/><di:waypoint x="160" y="380"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i5_di" bpmnElement="i5"><di:waypoint x="332" y="200"/><di:waypoint x="378" y="200"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i6_di" bpmnElement="i6"><di:waypoint x="352" y="300"/><di:waypoint x="378" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i7_di" bpmnElement="i7"><di:waypoint x="430" y="268"/><di:waypoint x="430" y="236"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i8_di" bpmnElement="i8"><di:waypoint x="482" y="200"/><di:waypoint x="497" y="200"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="i9_di" bpmnElement="i9"><di:waypoint x="212" y="410"/><di:waypoint x="272" y="410"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="460" y="465"/><di:waypoint x="460" y="534"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="460" y="606"/><di:waypoint x="460" y="662"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="90" y="483"/><di:waypoint x="90" y="534"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="30" y="570"/><di:waypoint x="8" y="570"/><di:waypoint x="8" y="300"/><di:waypoint x="20" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="290" y="483"/><di:waypoint x="290" y="534"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="290" y="606"/><di:waypoint x="290" y="662"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

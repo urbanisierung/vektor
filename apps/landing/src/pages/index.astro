@@ -11,6 +11,7 @@ import football from "../stills/football-hero.webp";
 import deck9 from "../stills/hero.webp";
 import gallery from "../stills/gallery-hero.webp";
 import heist from "../stills/heist-hero.webp";
+import happypath from "../stills/happypath-hero.webp";
 import hudson from "../stills/hudson-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
 import tag from "../stills/tag-hero.webp";
@@ -76,6 +77,13 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     text: "Draw roads, paint zones and watch a city grow. Ten scenarios with a story, or free play on fifteen lands.",
   },
   {
+    game: "happypath",
+    still: happypath,
+    alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
+    stripe: "#ff6242",
+    text: "You are the token in a BPMN diagram. Carry stories to their end, and when the process is wrong, redraw it while you stand in it. Made for the phone.",
+  },
+  {
     game: "gallery",
     still: gallery,
     alt: "A long marble hall under a glass vault, stripes of sun on the floor and a seated marble figure at the end",
@@ -86,8 +94,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
 ---
 
 <Page
-  title="Vektor: eight games and a museum in your browser"
-  description="Vektor is a WebGPU engine with eight browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson, Floodlight, Wayleave and After Hours. Play each on your own, with nothing to install."
+  title="Vektor: nine games and a museum in your browser"
+  description="Vektor is a WebGPU engine with nine browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Hudson, Floodlight, Wayleave, Happy Path and After Hours. Play each on your own, with nothing to install."
   color="#0a0c10"
   mood="vektor"
 >
@@ -95,8 +103,8 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
     <header class="intro">
       <h1>Vektor</h1>
       <p class="lead">
-        A WebGPU engine with eight games and a museum made for it. They run in the browser with nothing to install,
-        and you can play each one alone: race, climb, fly, play football, build a city, repair a cluster, or only look at the art.
+        A WebGPU engine with nine games and a museum made for it. They run in the browser with nothing to install,
+        and you can play each one alone: race, climb, fly, play football, build a city, repair a cluster, walk through a diagram, or only look at the art.
       </p>
       <Play client:load base={base} server={server} hub />
     </header>
