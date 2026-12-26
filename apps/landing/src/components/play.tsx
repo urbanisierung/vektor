@@ -58,6 +58,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
     loading: "Pulling image",
     online: "",
   },
+  formula: { loading: "Warming the tyres" },
   hudson: { loading: "Over the harbour" },
   football: { loading: "Switching on the floodlights" },
   wayleave: { loading: "Surveying the land" },

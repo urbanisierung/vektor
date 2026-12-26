@@ -230,6 +230,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
   the line of the garage doors.
 - Open: nobody stands on the podium yet (`show`), pit crews do not move for a stop, camera towers do not turn. Never measured on a real graphics card or phone.
+
 ## Notes: road
 
 - The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,

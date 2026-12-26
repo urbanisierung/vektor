@@ -542,6 +542,9 @@ importers:
       '@vektor/football':
         specifier: workspace:*
         version: link:../football
+      '@vektor/formula':
+        specifier: workspace:*
+        version: link:../formula
       '@vektor/gallery':
         specifier: workspace:*
         version: link:../gallery

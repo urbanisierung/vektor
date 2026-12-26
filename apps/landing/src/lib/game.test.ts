@@ -83,6 +83,12 @@ test("Longshadow is played alone, from its own folder", () => {
   expect(soloOnly("tag")).toBe(false);
 });
 
+test("Purple Sector is driven alone, from its own folder", () => {
+  expect(pageUrl("/", "formula")).toBe("/formula/");
+  expect(gameUrl("/", "solo", "", "", "formula")).toBe("/formula/play/index.html?offline=");
+  expect(soloOnly("formula")).toBe(true);
+});
+
 test("Hudson is played alone, from its own folder", () => {
   expect(pageUrl("/", "hudson")).toBe("/hudson/");
   expect(gameUrl("/x", "solo", "?tier=low", "", "hudson")).toBe(
