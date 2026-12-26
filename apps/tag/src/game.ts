@@ -1,6 +1,7 @@
 import { createDevices, type Engine } from "@vektor/engine";
 import {
   buzz,
+  createVoiceChip,
   createLook,
   Cue,
   CUE_STRIDE,
@@ -71,6 +72,8 @@ export async function create(
         { volume: (v) => audio!.setVolume(v), solo },
         params.has("offline"),
       );
+  if (session.party && session.voice)
+    createVoiceChip(root, session.party, session.voice, { nobody: "Runner", key: "KeyM" });
   const hud = params.get("hud") === "0" ? null : createHud(root, sim, session);
   if (!still) solo();
 

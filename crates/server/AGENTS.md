@@ -20,6 +20,8 @@ axum HTTP service in the root Cargo workspace; the binary is named like the crat
   finds it again after a lost connection. Packets 0x40 (command) and 0x90 (state, JSON) are the same for all games and in
   no game's protocol; the browser's side is `packages/shell/src/party.ts`. Lock order: `parties`, party, `rooms`, room. The key is a secret: never log it
   or send it to others.
+- `voice.rs` + `sfu.rs`: voice in private rooms (`Kind::has_voice`) through Cloudflare Realtime: `VOICE_APP_ID` +
+  `VOICE_APP_SECRET` (both or neither; neither: no voice), `VOICE_API` for tests. Never log SDP: it holds the players' addresses.
 - `wt.rs`: the same packets as WebTransport datagrams, path `/ws`; `GET /ws/info` tells clients the port and, for
   a self-signed certificate, its SHA-256.
 - Subcommands: `<bin>` / `<bin> serve`, `<bin> migrate` (pre-deploy hook, `main.rs`).

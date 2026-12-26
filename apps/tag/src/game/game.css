@@ -57,11 +57,18 @@
   background: rgb(25 24 22 / 92%);
   border-right: 1px solid var(--hair);
 }
+.voice-chip,
 .menu .party {
   --party-ink: var(--ink);
   --party-dim: var(--dim);
   --party-line: var(--hair);
   --party-accent: var(--signal);
+}
+.menu .party .primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--on-signal);
+  font-weight: 800;
 }
 .menu .sheet > * {
   flex: none;
@@ -231,7 +238,12 @@
 }
 
 /* Play */
-#hud.in-menu :is(.hud > :not(.notice), .pad, .lockhint) {
+/* Beside the own score. */
+#hud .voice-chip {
+  top: var(--top);
+  left: calc(var(--left) + 136px);
+}
+#hud.in-menu :is(.hud > :not(.notice), .pad, .lockhint, .voice-chip) {
   display: none;
 }
 .hud {

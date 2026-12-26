@@ -55,6 +55,11 @@ impl Kind {
         std::mem::discriminant(&self) == std::mem::discriminant(&other)
     }
 
+    /// Whether the members of a private room can talk.
+    pub fn has_voice(self) -> bool {
+        matches!(self, Self::Tag)
+    }
+
     /// How many modes a host can choose from.
     pub fn modes(self) -> u8 {
         match self {

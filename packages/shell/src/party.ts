@@ -11,12 +11,16 @@ const COMMAND = 0x40;
 const STATE = 0x90;
 /** "Full" or "other version", in every game's codec. */
 const REJECT = 0x84;
-const Command = { start: 1, stop: 2, mode: 3, remove: 4, leave: 5 } as const;
+const Command = { start: 1, stop: 2, mode: 3, remove: 4, leave: 5, mic: 6 } as const;
 
 export interface PartyMember {
   place: number;
   here: boolean;
   name: string;
+  /** The number of this member's voice, another one for each connection. Missing without a microphone. */
+  voice?: number;
+  /** 1 open, 2 muted. */
+  mic?: number;
 }
 
 /** What the server says about the room. */
@@ -31,6 +35,8 @@ export interface PartyState {
   /** Players a match needs. */
   least: number;
   seats: number;
+  /** People in this room can talk. */
+  voice?: boolean;
   members: PartyMember[];
 }
 
@@ -60,6 +66,8 @@ export interface Party {
   stop(): void;
   chooseMode(mode: number): void;
   remove(place: number): void;
+  /** Says what the own microphone does: 0 off, 1 open, 2 muted. */
+  mic(value: number): void;
   /** Called at each change, the connection's included. Returns how to stop that. */
   onChange(listener: () => void): () => void;
 
@@ -218,6 +226,7 @@ export function createParty(
     stop: () => command(Command.stop),
     chooseMode: (mode) => command(Command.mode, mode),
     remove: (place) => command(Command.remove, place),
+    mic: (value) => command(Command.mic, value),
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

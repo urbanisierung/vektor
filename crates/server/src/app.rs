@@ -4,13 +4,15 @@ use std::path::Path;
 
 use std::sync::Arc;
 
-use axum::extract::{Request, State};
+use axum::Router;
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::{Router, routing::get};
+use axum::routing::{get, post};
 use tower_http::services::ServeDir;
 
+use crate::voice;
 use crate::ws::{self, Net};
 
 /// A header every request must carry (set by the CDN in front, e.g. Cloudflare), so the app
@@ -38,7 +40,8 @@ pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: N
         .route("/ws/heist", get(ws::upgrade).with_state(net.clone()))
         .route("/ws/info", get(ws::info).with_state(net.clone()))
         .route("/ws/tag/info", get(ws::info).with_state(net.clone()))
-        .route("/ws/heist/info", get(ws::info).with_state(net));
+        .route("/ws/heist/info", get(ws::info).with_state(net.clone()))
+        .merge(voice(net));
     let router = match static_dir {
         Some(dir) => {
             let files = ServeDir::new(dir).precompressed_gzip();
@@ -51,6 +54,14 @@ pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: N
         Some(lock) => router.layer(middleware::from_fn_with_state(Arc::new(lock), origin_guard)),
         None => router,
     }
+}
+
+/// `POST /ws/.../voice/<step>`, see `voice.rs`.
+fn voice(net: Net) -> Router {
+    Router::new()
+        .route("/ws/tag/voice/{step}", post(voice::step))
+        .layer(DefaultBodyLimit::max(voice::MAX_SDP))
+        .with_state(net)
 }
 
 /// Where Astro and Vite put files with a content hash in the name.
@@ -115,7 +126,7 @@ mod tests {
     use crate::ws::Net;
 
     fn router(dir: Option<&std::path::Path>, lock: Option<OriginLock>) -> axum::Router {
-        super::router(dir, lock, Net::new(1, None))
+        super::router(dir, lock, Net::new(1, None, None))
     }
 
     async fn get(app: axum::Router, path: &str) -> (StatusCode, Vec<u8>) {
@@ -149,8 +160,11 @@ mod tests {
             let body = to_bytes(response.into_body(), 1024).await.unwrap();
             String::from_utf8(body.to_vec()).unwrap()
         };
-        assert_eq!(info(Net::new(1, None)).await, r#"{"webTransport":null}"#);
-        let mut net = Net::new(1, None);
+        assert_eq!(
+            info(Net::new(1, None, None)).await,
+            r#"{"webTransport":null}"#
+        );
+        let mut net = Net::new(1, None, None);
         net.advertise(4433, None);
         assert_eq!(
             info(net.clone()).await,

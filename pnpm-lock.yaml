@@ -579,6 +579,9 @@ importers:
       '@vektor/gallery':
         specifier: workspace:*
         version: link:../gallery
+      '@vektor/greenwave':
+        specifier: workspace:*
+        version: link:../greenwave
       '@vektor/happypath':
         specifier: workspace:*
         version: link:../happypath

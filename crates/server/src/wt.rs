@@ -193,7 +193,7 @@ mod tests {
     }
 
     async fn server() -> Server {
-        server_with(Net::new(1, None)).await
+        server_with(Net::new(1, None, None)).await
     }
 
     async fn server_with(net: Net) -> Server {
@@ -289,7 +289,7 @@ mod tests {
 
     #[tokio::test]
     async fn sessions_over_the_address_limit_are_refused() {
-        let mut net = Net::new(1, None);
+        let mut net = Net::new(1, None, None);
         net.peers = Arc::new(Peers::counting_loopback(1));
         // The other transport uses the same count.
         let elsewhere = net.peers.enter(Ipv4Addr::LOCALHOST.into()).unwrap();

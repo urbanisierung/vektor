@@ -10,6 +10,8 @@ mod peers;
 mod room;
 mod serve;
 mod session;
+mod sfu;
+mod voice;
 mod ws;
 mod wt;
 
@@ -71,7 +73,8 @@ async fn serve(config: &Config) -> Result<(), String> {
         .await
         .map_err(|e| format!("cannot bind {}: {e}", config.bind_addr()))?;
     tracing::info!(addr = %config.bind_addr(), "listening");
-    let mut net = ws::Net::new(config.max_rooms, config.allowed_origins.clone());
+    let voice = config.voice.as_ref().map(sfu::Sfu::new).transpose()?;
+    let mut net = ws::Net::new(config.max_rooms, config.allowed_origins.clone(), voice);
     let (max, header) = (config.max_per_address, config.client_ip_header.clone());
     net.peers = Arc::new(peers::Peers::new(max, header));
     let limits = serve::Limits::new(net.limit.available_permits() + serve::HTTP_SPARE);
