@@ -10,8 +10,8 @@ import { createInput, createStuck } from "./input";
 import { createGhost, createStore } from "./store";
 import type { Finisher, Settings } from "./types";
 
-/** Back / Select: the gamepad's button that driving leaves free. F on the keys. */
-const BOX_BUTTON = 8;
+/** D-pad up: driving has all others of the gamepad (feel/controls.ts), and input.ts the one below. F on the keys. */
+const BOX_BUTTON = 12;
 
 export function createPlay(stage: Stage): Part {
   const { sim, desk, view, session, still } = stage;

@@ -242,3 +242,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
 - Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.
 - Open: never run on a real graphics card, so nobody knows what trees and shadows cost; levels of trees were compared in stills, never watched in motion; no cows, no god rays.
+
+## Notes: final
+
+- The built game played by keys, every menu, a weekend with a shower and a stop, a season, the ghost: `PICTURES=0 pnpm --filter @vektor/formula play out/ [part ...]`, half a minute to a minute a part;
+  the parts are `opening weekend season trial garage`, and up to three run side by side. `THUMBS=1` before it: the same by fingers on the emulated iPhone, which also fails on a button that is covered or too small.
+  Without `PICTURES=0` the scene is drawn for the pictures: minutes a part.
+- `scripts/pilot.mjs` is who drives there and in `drive`. It sees the other cars, unlike before. `beginner` meets his match at level 0, `casual` at 0.25, `quick` between 0.5 and 0.75: ask them after each change to the levels (`World::skill`).
+- What the computers qualify with is `share` in `World::qualify`; a test holds it to what they drive in a race.
+- Found by playing: two blows ended the player's race, now about seven; the rookies were 12 s a lap faster than a beginner; a shower came in the one qualifying lap; F did nothing, and the gamepad's Back both changed
+  the camera and called a stop (now d-pad up); a second finger could not press Pause in Safari; thumbs had no way back onto the road.
+- Speed test: `?bench`, `src/bench.ts`. That it runs, about 3 min: `pnpm --filter @vektor/formula bench out.png`.

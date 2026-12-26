@@ -78,3 +78,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   to build). One game at a time: more starve each other in software and lose the connection.
 - Purple Sector, the formula game (`formula`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
   and no names in them. In CI its tests run in `.github/workflows/formula.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FORMULA` is set, too.
+  Played whole by keys or thumbs, about a minute a part: `[THUMBS=1] PICTURES=0 pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage]`.

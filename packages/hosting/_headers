@@ -17,6 +17,9 @@
 /crashloop/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/formula/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /hudson/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
@@ -47,5 +50,8 @@
   ! Cache-Control
   Cache-Control: public, max-age=86400
 /hudson/play/index.json
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/spielberg/*
   ! Cache-Control
   Cache-Control: public, max-age=86400

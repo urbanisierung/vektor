@@ -35,7 +35,7 @@ export const LESSON: readonly Step[] = [
   {
     title: "Kerbs, limits and stops",
     keys: "Kerbs are fair; if you leave the road the lap does not count. R puts you back. In a race, F calls a pit stop.",
-    pad: "Kerbs are fair; if you leave the road the lap does not count. X puts you back. In a race, Back calls a pit stop.",
+    pad: "Kerbs are fair; if you leave the road the lap does not count. X puts you back. In a race, d-pad up calls a pit stop.",
     touch:
       "Kerbs are fair; if you leave the road the lap does not count. If you are stuck, a button puts you back. In a race, Box calls a pit stop.",
   },
