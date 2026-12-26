@@ -6,7 +6,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | License | Packages |
 | ------- | -------- |
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 |
-| Apache-2.0 | 34 |
+| Apache-2.0 | 35 |
 | Apache-2.0 AND ISC | 1 |
 | Apache-2.0 OR ISC OR MIT | 2 |
 | Apache-2.0 OR MIT | 10 |
@@ -344,6 +344,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | @jridgewell/resolve-uri | 3.1.3 | MIT | no | yes | https://github.com/jridgewell/resolve-uri#readme |
 | npm | @jridgewell/sourcemap-codec | 1.6.0 | MIT | no | yes | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
 | npm | @jridgewell/trace-mapping | 0.3.31 | MIT | no | yes | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
+| npm | @opentelemetry/api | 1.9.1 | Apache-2.0 | no | yes | https://github.com/open-telemetry/opentelemetry-js/tree/main/api |
 | npm | @oxc-project/runtime | 0.162.0 | MIT | no | yes | https://oxc.rs |
 | npm | @oxc-project/types | 0.162.0 | MIT | no | yes | https://oxc.rs |
 | npm | @oxfmt/binding-android-arm-eabi | 0.82.0 | MIT | no | yes | platform build of oxfmt |

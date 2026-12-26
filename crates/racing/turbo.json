@@ -1,0 +1,47 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/crates/{solid,netplay}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ],
+      "outputs": []
+    },
+    "lint": {
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/crates/{solid,netplay}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    },
+    "format:check": {
+      "inputs": ["src/**", "Cargo.toml"]
+    },
+    "typecheck": {
+      "inputs": [
+        "src/**",
+        "$TURBO_ROOT$/crates/{solid,netplay}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "src/**",
+        "tests/**",
+        "$TURBO_ROOT$/crates/{solid,netplay}/**",
+        "Cargo.toml",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/Cargo.lock"
+      ]
+    }
+  }
+}
