@@ -50,7 +50,13 @@ export interface View {
   camera: "chase" | "cockpit" | "nose" | "pod" | "tv";
   /** The car it follows: the player's, or after the finish another one. */
   car: number;
+  /** The player's team: see `teamOf` in names/. */
+  team: number;
   back: boolean;
+  /** Seconds that this lap is behind the ghost here, negative ahead; 0 without one. */
+  delta: number;
+  /** The taped car now: x, y, z, rotation (4), steering, speed; null when there is none. Written by play/. */
+  ghost: Float32Array | null;
   /** Less movement of the picture. */
   calm: boolean;
 }

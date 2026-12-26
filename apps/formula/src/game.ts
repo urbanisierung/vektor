@@ -55,7 +55,10 @@ export async function create(
     view: {
       camera: CAMERAS.find((it) => it === params.get("camera")) ?? "chase",
       car: 0,
+      team: 0,
       back: false,
+      delta: 0,
+      ghost: null,
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
     ground: null,
