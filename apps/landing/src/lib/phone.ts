@@ -36,8 +36,8 @@ export function manifest(game: string, name: string) {
     name,
     start_url: "./index.html?offline",
     display: "fullscreen",
-    // CrashLoopBackOff is mostly typing, which goes upright as well as sideways.
-    orientation: game === "crashloop" ? "any" : "landscape",
+    // CrashLoopBackOff is mostly typing, which goes upright as well as sideways. So does Happy Path.
+    orientation: game === "crashloop" || game === "happypath" ? "any" : "landscape",
     background_color: color,
     theme_color: color,
     icons: ICONS.map((side) => ({

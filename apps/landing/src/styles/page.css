@@ -204,6 +204,28 @@
     --cascivo-color-accent-active: #efd6a6;
   }
 
+  /* The Ministry at night: marble like bottle glass, brass, and one red thread. */
+  [data-mood="happypath"] {
+    --deck-blue: #7a2716;
+    --deck-yellow: #ffd98f;
+    --deck-dark: #0a1615;
+    --deck-pillar: linear-gradient(90deg, #13211f, #1f3531 35%, #0e1b19);
+    --deck-pillar-edge: #4b5a4a;
+    --deck-number: #fff;
+    --deck-scrim: rgb(6 16 15 / 84%);
+    --cascivo-color-background: #06100f;
+    --cascivo-color-surface: #0d1c1b;
+    --cascivo-color-surface-2: #172927;
+    --cascivo-color-foreground: #f3e9d2;
+    --cascivo-color-foreground-muted: #bab59e;
+    --cascivo-color-border: #2c4440;
+    --cascivo-color-accent: #ffd98f;
+    --cascivo-color-accent-foreground: #1a1206;
+    --cascivo-color-text-on-accent: #1a1206;
+    --cascivo-color-accent-hover: #ffe5b0;
+    --cascivo-color-accent-active: #fff0cf;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }
@@ -370,6 +392,17 @@
 
   [data-mood="crashloop"] :is(.deck-body h3, .controls kbd, .incidents li::marker) {
     color: #5ee08a;
+  }
+
+  /* Two short words, one below the other so that they fit a phone; the drawing behind steps back. */
+  [data-mood="happypath"] h1 b {
+    display: block;
+  }
+
+  [data-mood="happypath"] .hero picture::after {
+    background:
+      linear-gradient(0deg, var(--cascivo-color-background) 12%, transparent 62%),
+      linear-gradient(75deg, var(--deck-scrim) 25%, transparent 62%);
   }
 
   /* The ten incidents */
