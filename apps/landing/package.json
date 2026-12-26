@@ -37,6 +37,7 @@
     "@vektor/gallery": "workspace:*",
     "@vektor/hudson": "workspace:*",
     "@vektor/longshadow": "workspace:*",
+    "@vektor/rugrailway": "workspace:*",
     "@vektor/tag": "workspace:*",
     "@vektor/wayleave": "workspace:*",
     "happy-dom": "catalog:",
