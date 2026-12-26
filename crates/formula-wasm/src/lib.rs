@@ -39,6 +39,45 @@ pub extern "C" fn track_file_size(track: usize) -> usize {
 pub extern "C" fn track_length(track: usize) -> f32 {
     with(|s| s.client.level.get(track).map_or(0.0, |t| t.road.length()))
 }
+/// Writes what the page has to know about a circuit onto the desk, see `Facts` in packages/formula-wasm.
+#[unsafe(no_mangle)]
+pub extern "C" fn facts(track: usize) {
+    with(|state| {
+        let Some(track) = state.client.level.get(track) else {
+            return;
+        };
+        let f = track.facts;
+        let p = &f.pit;
+        let (long, beside) = formula::track::GRID;
+        let all = [
+            f.sectors[0],
+            f.sectors[1],
+            f.detection,
+            f.pole.0,
+            f.pole.1,
+            long,
+            beside,
+            p.entry,
+            p.exit,
+            p.slow[0],
+            p.slow[1],
+            p.limit,
+            p.wall[0],
+            p.wall[1],
+            p.wall_d,
+            p.lane_d,
+            p.box_d,
+            p.doors_d,
+            p.first,
+            p.step,
+            track.line.lap_time(),
+        ];
+        DESK.with_borrow_mut(|desk| {
+            desk[..all.len()].copy_from_slice(&all);
+            desk[all.len()..all.len() + f.posts.len()].copy_from_slice(&f.posts);
+        });
+    });
+}
 /// The desk holds `n` pairs s, d. They are answered from its start: x, y, z of the road there, its normal, the
 /// `Surface`, 0.
 #[unsafe(no_mangle)]

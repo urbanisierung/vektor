@@ -1,5 +1,5 @@
 import type { Engine } from "@vektor/engine";
-import { openDesk, openRoad, USUAL_HELP } from "@vektor/formula-wasm";
+import { openDesk, openRoad, Prop, USUAL_HELP } from "@vektor/formula-wasm";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createCars } from "./cars";
 import { createLand } from "./land";
@@ -13,7 +13,8 @@ import { loadSurfaces } from "./surfaces";
 const TRACKS = ["spielberg"] as const;
 
 /**
- * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone.
+ * For stills: `?shot=own&ticks=900&camera=cockpit`, the computer drives. `laps`, `place`, `rivals`, `level`, `seed`; `trial`: alone, `qualify`.
+ * `sky=1..3` a weather plan, `compound=0..4`, and to look at: `wear=0.8`, `wing=0.6` (broken), `yellow=5` (a post), `blue`, `out=3` (a car).
  */
 export function stage(sim: Sim, params: URLSearchParams): void {
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
@@ -21,8 +22,13 @@ export function stage(sim: Sim, params: URLSearchParams): void {
   sim.solo(0, 1, n("track", 0), n("seed", 1));
   desk.help(n("help", USUAL_HELP));
   desk.wet(n("wet", 0));
+  if (params.has("sky")) desk.sky(n("sky", 0));
+  desk.setup(n("compound", 1), 0);
   if (params.has("trial")) desk.trial();
+  else if (params.has("qualify")) desk.qualify(n("rivals", 19), n("level", 0.6));
   else desk.race(n("laps", 3), n("place", 9), n("rivals", 19), n("level", 0.6));
+  for (const [name, kind] of Object.entries(Prop))
+    if (params.has(name)) desk.prop(kind, n(name, 1));
   desk.autopilot(params.has("shot") || params.has("auto"));
 }
 
