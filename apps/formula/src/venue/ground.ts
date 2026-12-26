@@ -161,6 +161,7 @@ export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<Ar
   }
   // On a steep road the bank of the next bay may bury this one: dug free again.
   for (const group of stands) {
+    if (group.tribune.level !== 1) continue;
     const wide = (group.bays * BAY) / 2;
     const box = [-wide, wide, -1, TRIBUNE_DEPTH[group.tribune.kind]] as const;
     around(ground, group, box, 0, (i) => {
