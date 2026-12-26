@@ -143,7 +143,13 @@ const part = createCars({
   road,
   still: true,
   params: new URLSearchParams(),
-  view: { camera: inside ? "cockpit" : "chase", car: who[0]!, back: false, calm: false, line: false },
+  view: {
+    camera: inside ? "cockpit" : "chase",
+    car: who[0]!,
+    back: false,
+    calm: false,
+    line: false,
+  },
 } as unknown as Stage);
 if (params.has("dirt")) for (let k = 0; k < 20; k++) part.update(1.6, 0, 0);
 
