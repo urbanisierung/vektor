@@ -1,0 +1,25 @@
+{
+  "layout": "Spielberg.csv",
+  "circuit": "at-1969",
+  "length": 4318,
+  "smooth": 22,
+  "bank": 1.6,
+  "room": 13,
+  "soften": [
+    { "s": 455, "sigma": 20, "reach": 110 },
+    { "s": 1388, "sigma": 19, "reach": 100 },
+    { "s": 2212, "sigma": 8, "reach": 80 },
+    { "s": 3995, "sigma": 17, "reach": 90 }
+  ],
+  "rules": [
+    { "from": 4060, "to": 330, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 4060, "to": 330, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 400, "to": 560, "side": "left", "near": "asphalt", "apron": 16, "far": "gravel" },
+    { "from": 1340, "to": 1500, "side": "left", "near": "asphalt", "apron": 20, "far": "gravel" },
+    { "from": 2160, "to": 2330, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel" },
+    { "from": 2640, "to": 2900, "side": "right", "near": "asphalt", "apron": 3, "far": "gravel" },
+    { "from": 2960, "to": 3200, "side": "right", "near": "grass", "far": "gravel" },
+    { "from": 3730, "to": 3930, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel" },
+    { "from": 3965, "to": 4090, "side": "left", "near": "asphalt", "apron": 3, "far": "gravel" }
+  ]
+}

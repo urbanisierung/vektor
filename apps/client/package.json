@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./audio-kit": "./src/game/audio-kit.ts",
+    "./audio-map": "./src/game/audio-map.ts",
+    "./audio-voice": "./src/game/audio-voice.ts",
+    "./mesh": "./src/content/mesh.ts",
+    "./car-body": "./src/content/car-body.ts",
+    "./car-shape": "./src/content/car-shape.ts",
+    "./car-wheel": "./src/content/car-wheel.ts"
+  },
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",

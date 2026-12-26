@@ -9,7 +9,10 @@ export const QUAY = 1;
 const file = async (name: string) => unpack(await fetch(new URL(name, document.baseURI)));
 
 /** Returns the map's cover, see `Area`. */
-export async function createGround(engine: Engine, city: City): Promise<Uint8Array> {
+export async function createGround(
+  engine: Engine,
+  city: Pick<City, "land" | "landmarks">,
+): Promise<Uint8Array> {
   const [bytes, boxes] = await Promise.all([file("land.bin"), file("landmarks.bin")]);
   city.land(bytes);
   city.landmarks(boxes);

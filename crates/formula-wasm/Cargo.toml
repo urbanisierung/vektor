@@ -1,0 +1,18 @@
+[package]
+name = "formula-wasm"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+# No workspace lints: exporting symbols needs `#[unsafe(no_mangle)]`. There is no unsafe block here.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+formula = { path = "../formula" }
+netplay = { path = "../netplay" }
+racing = { path = "../racing" }

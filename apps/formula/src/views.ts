@@ -1,0 +1,30 @@
+import type { Engine } from "@vektor/engine";
+import { ANSWER, openRoad, type Road } from "@vektor/formula-wasm";
+import type { Pose, Sim } from "@vektor/shell";
+
+/** Set by `mark`: metres along the road, right of its centre, over the ground, and how far ahead it looks. */
+let spot: number[] | null = null;
+let road: Road | null = null;
+
+/** `shot=at@1388` stands in the middle of the road at 1388 m; `at@2212:-20:6:60` beside it, higher, looking 60 m ahead. */
+export const mark = (sim: Sim, says: string): void => {
+  road ??= openRoad(sim, 0);
+  spot = says.split(":").map(Number);
+};
+export const arrived = ({ camera }: Engine): void => {
+  if (!spot || !road) return;
+  const [s = 0, d = 0, up = 1.6, ahead = 60] = spot;
+  const found = road.at([s, d, s + ahead, 0]);
+  camera.position.set([found[0]!, found[1]! + up, found[2]!]);
+  camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + 1, found[ANSWER + 2]!]);
+  camera.roll = 0;
+  spot = null;
+};
+
+/**
+ * Cameras for stills, metres: x east, z south, y above the start line. Any other name keeps the game's own view:
+ * `shot=own&ticks=600&camera=cockpit`.
+ */
+export const VIEWS: Readonly<Record<string, Pose>> = {
+  above: { eye: [-300, 1300, 1500], at: [0, 0, 100] },
+};
