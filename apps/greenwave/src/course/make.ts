@@ -36,9 +36,10 @@ const LIFT = 0.12;
 const KERB = 3.5;
 /** From the edge of what may be driven on to a front. */
 const FRONT = 0.6;
-/** Room on the ramps, and between the trusses of the Manhattan Bridge. */
-const RAMP = 6.5;
-const BRIDGE = 5.2;
+/** Room between the trusses of the Manhattan Bridge, and on its ramps between the posts of the roads above. */
+const DECK = 5.2;
+/** A road beside a ramp that lies less than this above or below it has its parapet in the way, metres. */
+const LEVELLED = 1.8;
 /** Two junctions closer than this share a signal. */
 const APART = 60;
 /** Service roads and paths make no junction. */
@@ -222,6 +223,37 @@ function heights(raw: readonly { y: number; deck: number }[]): number[] {
   return smooth(wide, 1, 12).map((lift, i) => mixed[i]! + lift);
 }
 
+interface Raised {
+  a: Node;
+  b: Node;
+  /** Metres above the sea at both ends. */
+  from: number;
+  to: number;
+  half: number;
+}
+/** Roads on viaducts, those of the picture's own bridges left out. */
+const raisedOf = (nodes: readonly Node[]): Raised[] =>
+  nodes.flatMap((a, i) =>
+    a.edges.flatMap(({ to, deck, bridge, width }): Raised[] => {
+      const b = nodes[to]!;
+      const from = b.edges.find((e) => e.to === i)?.deck;
+      return to < i || bridge || !deck || !from ? [] : [{ a, b, from, to: deck, half: width / 2 }];
+    }),
+  );
+/** Room to the roads that run beside a ramp at its height. */
+function beside(roads: readonly Raised[], x: number, y: number, z: number): number {
+  let room = Infinity;
+  for (const { a, b, from, to, half } of roads) {
+    const [ux, uz] = [b.x - a.x, b.z - a.z];
+    const t = ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1);
+    if (t < 0 || t > 1 || Math.abs(from + (to - from) * t - y) > LEVELLED) continue;
+    const away = Math.hypot(a.x + ux * t - x, a.z + uz * t - z);
+    // Nearer than its own half: the course runs on it.
+    if (away > half) room = Math.min(room, away - half);
+  }
+  return room;
+}
+
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
@@ -292,7 +324,7 @@ export function courseFrom(
         z,
         y,
         half: edge.width / 2,
-        deck: edge.bridge ? BRIDGE : start || edge.deck ? RAMP : 0,
+        deck: edge.bridge || start || edge.deck ? DECK : 0,
       });
     }
     left -= edge.length;
@@ -314,6 +346,7 @@ export function courseFrom(
   for (let i = 1; i < xs.length; i++)
     along.push(along[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, zs[i]! - zs[i - 1]!));
   const walls = wallsOf(tiles);
+  const raised = raisedOf(nodes);
   const points: CoursePoint[] = [];
   for (let i = 1; i < xs.length; i++)
     while (points.length * SPACING <= along[i]!) {
@@ -321,7 +354,9 @@ export function courseFrom(
       const mix = (v: readonly number[]): number => v[i - 1]! + (v[i]! - v[i - 1]!) * t;
       const [x, z] = [mix(xs), mix(zs)];
       const { half, deck } = raw[i]!;
-      const room = deck || Math.min(half + KERB, clearance(walls, x, z) - FRONT);
+      const room = deck
+        ? Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
+        : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
       points.push({ x, y: mix(ys), z, half: room, road: half, left: 0, right: 0, deck: deck > 0 });
     }
   // It narrows gently: a wall never sticks out into the road.

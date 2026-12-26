@@ -50,6 +50,8 @@ export function createStream(
   city: Pick<City, "tile">,
   /** Buildings left out, by the first point of their outline: something else stands there. */
   gone: Order["gone"] = [],
+  /** Raised roads left out, see `Order`. */
+  under: Order["bare"] = [],
 ) {
   const held = Array.from({ length: COLUMNS * COLUMNS }, (): Held => ({
     ring: -1,
@@ -174,6 +176,7 @@ export function createStream(
       row,
       level: wanted as Order["level"],
       gone,
+      bare: under,
       raw: nearest < (SOLID + 1) * TILE * 1.5,
     };
     held[best]!.ordered = true;

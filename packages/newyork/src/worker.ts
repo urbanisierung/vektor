@@ -3,6 +3,7 @@ import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
 import { buildGround } from "./ground";
 import { unpackTall } from "./tall";
+import { strip } from "./bare";
 import { MODELLED } from "./modelled";
 import { COLUMNS, cornerOf, readTile, type Tile, UNIT, unpack } from "./tile";
 
@@ -15,6 +16,8 @@ export interface Order {
   level: 0 | 1 | 2 | 3;
   /** Buildings to leave out: x and z of the first point of the outline, metres. */
   gone: readonly (readonly [number, number])[];
+  /** The middle of a way, x and z, metres: raised roads and rails that run along it, less than 7 m away, are left out. */
+  bare?: readonly (readonly [number, number])[];
   /** Send the unpacked file back too, for the sim. */
   raw: boolean;
 }
@@ -44,7 +47,8 @@ function clear(tile: Tile, column: number, row: number, gone: Order["gone"]): Ti
   let [ring, at] = [0, 0];
   for (let b = 0; b < rings.length; b++) {
     const [x, z] = [x0 + points[at * 2]! / UNIT, z0 + points[at * 2 + 1]! / UNIT];
-    if (gone.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2)) mark[b] = MODELLED.values().next().value!;
+    if (gone.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2))
+      mark[b] = MODELLED.values().next().value!;
     for (let r = rings[b]!; r > 0; r--) at += sizes[ring++]!;
   }
   return tile;
@@ -70,10 +74,19 @@ const deliverTall = async ({ tall, gone }: TallOrder): Promise<void> => {
     scope.postMessage({ skyline: [], error: String(error) }, []);
   }
 };
-const deliver = async ({ id, url, column, row, level, gone, raw }: Order): Promise<void> => {
+const deliver = async ({
+  id,
+  url,
+  column,
+  row,
+  level,
+  gone,
+  bare = [],
+  raw,
+}: Order): Promise<void> => {
   try {
     const bytes = await unpack(await fetch(url));
-    const tile = clear(readTile(bytes), column, row, gone);
+    const tile = strip(clear(readTile(bytes), column, row, gone), cornerOf(column, row), bare);
     const block = buildBlock(tile, column, row, level);
     const ground = level < 3 ? buildGround(tile, column, row, level === 0) : null;
     const transfer: Transferable[] = block ? [block.data.buffer] : [];

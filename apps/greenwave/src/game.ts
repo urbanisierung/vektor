@@ -70,7 +70,13 @@ export async function create(
     loadSurfaces(engine),
     createGround(engine, { land: nothing, landmarks: nothing }),
   ]);
-  const stream = createStream(engine, { tile: nothing }, PASSAGES);
+  const stream = createStream(
+    engine,
+    { tile: nothing },
+    PASSAGES,
+    // The bridge's own road and the tracks beside it: `street/deck.ts` lays a wider one over them.
+    course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const),
+  );
   const landmarks = createLandmarks(engine, params);
   createDeck(all);
   createGates(all);

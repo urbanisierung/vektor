@@ -105,7 +105,8 @@ mod tests {
         assert!((130.0..230.0).contains(&time), "{time}");
         for (i, node) in course.road.nodes.iter().enumerate() {
             for e in [node.left, node.right] {
-                assert!(e.width >= 4.5 && e.wall >= e.width, "{i}: {e:?}");
+                // The ramps of the bridge are the narrowest: 6.4 m, three cars wide.
+                assert!(e.width >= 3.1 && e.wall >= e.width, "{i}: {e:?}");
                 assert!(e.wall * course.road.curve[i].abs() < 0.97, "{i}: folds");
             }
         }
