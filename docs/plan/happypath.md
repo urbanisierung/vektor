@@ -1,6 +1,6 @@
 # Happy Path: the token in the diagram
 
-A puzzle game in BPMN diagrams (`apps/happypath`). Adam's wish, 2026-12-25: a game around BPMN that can later be played with the 3D engine; he liked
+A puzzle game in BPMN diagrams (`apps/happypath`). Adam's wish, 2026-12-25: a game around BPMN that can later be played with the 3D engine; approved was
 the concept "you are the token, in the Ministry of Loose Ends". Step 1, this one, is flat and made for the phone, to prove that the puzzles are fun.
 Step 2 is the Ministry in Vektor, from the same files.
 
