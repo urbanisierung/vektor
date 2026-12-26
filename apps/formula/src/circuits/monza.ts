@@ -230,7 +230,7 @@ export const MONZA: Circuit = {
         grass: { height: 0.46, color: [0.2, 0.2, 0.065], dry: 0.6 },
       },
       wood: {
-        color: [1.35, 1.05, 0.75],
+        color: [1.12, 0.96, 0.74],
         grass: { height: 0.2, color: [0.1, 0.11, 0.035], dry: 0.35 },
       },
       // Ripe, and what the harvest has left.
