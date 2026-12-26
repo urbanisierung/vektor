@@ -360,7 +360,10 @@ export function createFlow(deps: FlowDeps): Flow {
     ],
   });
 
-  const leave = (): void => open(run.mode === "championship" ? table : main);
+  const leave = (): void => {
+    session.paused = true;
+    open(run.mode === "championship" ? table : main);
+  };
   const result = (order: Finisher[], own: number, lapBest: number) => (): Screen => {
     const place = order.findIndex((f) => f.car === own);
     const leader = order[0]?.time ?? 0;

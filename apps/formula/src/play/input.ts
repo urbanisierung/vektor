@@ -1,9 +1,5 @@
-/** Keys, gamepad and thumbs: the car's controls, and the presses that move through menus. */
+/** The presses that move through menus, and pause and recover. The car is driven by feel/. */
 import { createDevices } from "@vektor/engine";
-import { Button } from "@vektor/formula-wasm";
-import { createHands } from "@vektor/racing";
-import { type Controls, createPad } from "@vektor/shell";
-import type { View } from "../part";
 import type { Nav } from "./types";
 
 export function navOfKey(code: string): Nav | null {
@@ -68,45 +64,17 @@ export function createRepeat() {
   };
 }
 
-/** Bits of the pad's own buttons that are not the sim's. */
-const GAS = 1 << 8;
-const BRAKE = 1 << 9;
-
 export interface InputOptions {
-  view: View;
   onNav(n: Nav): void;
   onPause(): void;
   onRecover(): void;
   menuOpen(): boolean;
 }
 
-export function createInput(opts: InputOptions): {
-  controls(out: Controls, speed: number): void;
-  poll(): void;
-  destroy(): void;
-} {
-  const { view } = opts;
+export function createInput(opts: InputOptions): { poll(): void; destroy(): void } {
   const root = document.getElementById("hud")!;
   const devices = createDevices();
-  const hands = createHands();
   const abort = new AbortController();
-  const camera = (): void => {
-    view.camera = view.camera === "chase" ? "cockpit" : "chase";
-  };
-  const pad = createPad(root, {
-    stick: "Steer",
-    holds: [
-      { name: "gas", label: "Throttle", bit: GAS },
-      { name: "brake", label: "Brake", bit: BRAKE },
-      { name: "push", label: "Battery", bit: Button.push },
-      { name: "wings", label: "Wing", bit: Button.wings },
-    ],
-    taps: [
-      { name: "recover", label: "Reset", run: () => opts.onRecover() },
-      { name: "view", label: "View", run: camera },
-      { name: "pause", label: "Pause", run: () => opts.onPause() },
-    ],
-  });
 
   addEventListener(
     "keydown",
@@ -120,7 +88,6 @@ export function createInput(opts: InputOptions): {
         return;
       }
       if (e.repeat) return;
-      if (e.code === "KeyC") camera();
       if (e.code === "KeyR") opts.onRecover();
       if (e.code === "KeyP" || e.code === "Escape") opts.onPause();
       // Space and arrows would otherwise press a focused button or scroll.
@@ -129,50 +96,21 @@ export function createInput(opts: InputOptions): {
     { signal: abort.signal },
   );
 
-  const key = (a: string, b: string): number =>
-    devices.keys.has(a) || devices.keys.has(b) ? 1 : 0;
+  // A thumb has no Escape.
+  const pause = document.createElement("button");
+  pause.className = "pause";
+  pause.textContent = "II";
+  pause.ariaLabel = "Pause";
+  pause.addEventListener("click", () => opts.onPause(), { signal: abort.signal });
+  root.append(pause);
+
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
-  /** Start, select and X of the gamepad at the last poll, so that a press counts once. */
+  /** Start, X and A of the gamepad at the last poll, so that a press counts once. */
   let had = 0;
   let open = false;
 
   return {
-    controls(out, speed) {
-      if (opts.menuOpen()) {
-        hands.steer = hands.pedal = out.x = out.y = out.buttons = 0;
-        view.back = false;
-        return;
-      }
-      const gamepad = devices.gamepad();
-      let steer = key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
-      let pedal = key("ArrowUp", "KeyW") - key("ArrowDown", "KeyS");
-      let keys = steer !== 0 || pedal !== 0;
-      const touch = pad.shown ? pad.buttons : 0;
-      if (!keys && pad.shown && (pad.x !== 0 || touch & (GAS | BRAKE))) {
-        steer = pad.x;
-        pedal = (touch & GAS ? 1 : 0) - (touch & BRAKE ? 1 : 0);
-      } else if (!keys) {
-        const stick = gamepad?.axes[0] ?? 0;
-        const pull = (gamepad?.buttons[7]?.value ?? 0) - (gamepad?.buttons[6]?.value ?? 0);
-        // At rest the wheel comes back as with keys.
-        keys = Math.abs(stick) < 0.06 && Math.abs(pull) < 0.03;
-        if (!keys) {
-          steer = stick;
-          pedal = pull;
-        }
-      }
-      hands.update(steer, pedal, keys, speed, 1 / 60);
-      out.x = hands.steer;
-      out.y = hands.pedal;
-      const on = (i: number): number => (gamepad?.buttons[i]?.pressed ? 1 : 0);
-      out.buttons =
-        (key("Space", "Space") || on(0) || touch & Button.push ? Button.push : 0) |
-        (key("ShiftLeft", "ShiftRight") || on(3) || touch & Button.wings ? Button.wings : 0) |
-        (key("KeyE", "KeyE") || on(5) ? Button.up : 0) |
-        (key("KeyQ", "KeyQ") || on(4) ? Button.down : 0);
-      view.back = devices.keys.has("KeyB") || on(1) > 0;
-    },
     poll() {
       const gamepad = devices.gamepad();
       const menu = opts.menuOpen();
@@ -180,23 +118,23 @@ export function createInput(opts: InputOptions): {
         open = menu;
         root.classList.toggle("menus", menu);
       }
-      pad.sync(menu, gamepad);
       const held = gamepad ? padNav(gamepad.buttons, gamepad.axes) : 0;
       // Followed also while driving: what is held when a menu opens is no press in it.
       repeat(held, performance.now() / 1000, menu ? emit : ignore);
       const on = (i: number): boolean => gamepad?.buttons[i]?.pressed ?? false;
-      const now = (on(9) ? 1 : 0) | (on(8) ? 2 : 0) | (on(2) ? 4 : 0);
+      const now = (on(9) ? 1 : 0) | (on(2) ? 2 : 0) | (on(0) ? 4 : 0);
       const fresh = now & ~had;
       had = now;
       if (menu) return;
       if (fresh & 1) opts.onPause();
-      if (fresh & 2) camera();
-      if (fresh & 4) opts.onRecover();
+      if (fresh & 2) opts.onRecover();
+      // How to drive goes on; elsewhere nobody listens.
+      if (fresh & 4) opts.onNav("ok");
     },
     destroy() {
       abort.abort();
       devices.destroy();
-      pad.destroy();
+      pause.remove();
       root.classList.remove("menus");
     },
   };

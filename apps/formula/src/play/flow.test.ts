@@ -24,6 +24,14 @@ function set() {
     wet: () => {},
     autopilot: () => {},
     recover: () => {},
+    qualify: () => {},
+    sky: () => {},
+    setup: () => {},
+    box: () => {},
+    driver: () => {},
+    hold: () => {},
+    settle: () => {},
+    prop: () => {},
   };
   const session = { paused: false };
   const store = createStore({ getItem: () => null, setItem: () => {} });

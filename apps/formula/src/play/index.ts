@@ -1,7 +1,5 @@
-/** Everything around the race: input, cameras, the display and the menus. Sound comes from its own session. */
+/** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
 import { Car, CAR_STRIDE, Own, OWN_AT, Phase, Word } from "@vektor/formula-wasm";
-import { chaseCamera, cockpitCamera, type Followed } from "@vektor/racing";
-import type { Controls } from "@vektor/shell";
 import type { Part, Stage } from "../part";
 import { createFlow, type Flow } from "./flow";
 import { createHud } from "./hud";
@@ -9,22 +7,8 @@ import { createInput } from "./input";
 import { createStore } from "./store";
 import type { Finisher, Settings } from "./types";
 
-export interface Play extends Part {
-  controls(out: Controls): void;
-}
-
-export function createPlay(stage: Stage): Play {
-  const { engine, sim, desk, view, session, still } = stage;
-  const cameras = {
-    chase: chaseCamera({ back: 5.4, up: 1.75, fov: 50, fovFast: 66, fast: 90 }),
-    cockpit: cockpitCamera({ eye: [0, 0.42, 0.05], fov: 62 }),
-  };
-  const car: Followed = {
-    pos: new Float32Array(3),
-    rot: new Float32Array(4),
-    vel: new Float32Array(3),
-    steer: 0,
-  };
+export function createPlay(stage: Stage): Part {
+  const { sim, desk, view, session, still } = stage;
   const root = document.getElementById("hud")!;
   const hud = createHud(stage, root);
   const store = createStore();
@@ -48,7 +32,6 @@ export function createPlay(stage: Stage): Play {
     });
     const menus = flow;
     input = createInput({
-      view,
       onNav: (n) => menus.nav(n),
       onPause: () => menus.pause(),
       onRecover: () => desk.recover(),
@@ -76,28 +59,10 @@ export function createPlay(stage: Stage): Play {
   };
 
   return {
-    controls(out) {
-      input?.controls(out, sim.floats[view.car * CAR_STRIDE + Car.speed]!);
-    },
     update(dt) {
       const { floats, words } = sim;
       input?.poll();
       view.car = words[Word.own]!;
-      const o = view.car * CAR_STRIDE;
-      for (let k = 0; k < 3; k++) {
-        car.pos[k] = floats[o + Car.pos + k]!;
-        car.vel[k] = floats[o + Car.vel + k]!;
-      }
-      for (let k = 0; k < 4; k++) car.rot[k] = floats[o + Car.rot + k]!;
-      car.steer = floats[OWN_AT + Own.steer]!;
-      cameras[view.camera === "cockpit" ? "cockpit" : "chase"].update(
-        engine.camera,
-        car,
-        dt,
-        view.back,
-        view.calm,
-      );
-
       if (flow) {
         flow.update(dt);
         // Only a clean lap moves the best one.

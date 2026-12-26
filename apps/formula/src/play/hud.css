@@ -405,3 +405,26 @@
     bottom: calc(var(--b) + 190px);
   }
 }
+
+/* The way out for a thumb; keys and gamepads have their own. */
+#hud .pause {
+  position: absolute;
+  top: calc(0.6rem + env(safe-area-inset-top));
+  right: calc(11rem + env(safe-area-inset-right));
+  display: none;
+  width: 44px;
+  height: 44px;
+  font-weight: 700;
+  color: #fff;
+  background: #14121cc0;
+  border: 1px solid #ffffff30;
+  border-radius: 0.5rem;
+  pointer-events: auto;
+}
+#hud.touching .pause {
+  display: block;
+}
+#hud.menus .pause,
+#hud.menus .touchpad {
+  display: none;
+}
