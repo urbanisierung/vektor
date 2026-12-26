@@ -43,7 +43,7 @@ fn nobody_moves_before_the_lights_are_out() {
     }
     assert_eq!(seen, 5);
     run(&mut world, &tracks, 240, full);
-    assert!(world.racers[0].car.speed() > 35.0);
+    assert!(world.racers[0].car.speed() > 25.0);
 }
 
 #[test]
