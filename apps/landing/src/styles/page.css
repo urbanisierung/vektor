@@ -441,6 +441,7 @@
     display: block;
   }
 
+  [data-mood="keeplight"] .hero picture::after,
   [data-mood="happypath"] .hero picture::after {
     background:
       linear-gradient(0deg, var(--cascivo-color-background) 12%, transparent 62%),

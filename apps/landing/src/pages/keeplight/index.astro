@@ -16,8 +16,9 @@ const flying: [string, string[], string][] = [
   ["Dive", ["Shift"], "B"],
 ];
 const answering: [string, string[], string][] = [
-  ["Fly through the right ring", ["A", "D", "Arrows"], "Left stick"],
-  ["Light it and compare", ["Space"], "A"],
+  ["Fly through a ring: left, middle, right", ["1", "2", "3"], "X, Y, B"],
+  ["Turn the card, go on", ["Space", "Enter"], "A"],
+  ["Say how well you knew it", ["1", "2", "3"], "X, Y, B"],
   ["Write the answer", ["Type", "Enter"], "Keyboard"],
 ];
 const questions: Question[] = [
@@ -55,13 +56,14 @@ const questions: Question[] = [
   color="#060b17"
   hero={{ src: hero, alt: "A small island at night, full of lit lamps, with a striped lighthouse behind it" }}
   name={["Keep", "light"]}
+  joined
   lead="Every card you learn is a lamp on an island at night. It burns as brightly as you know it, and fades as you forget. Fly out in the evening and keep the lights on."
   level={1}
   controls={[
     { title: "In the air", rows: flying },
     { title: "At a lamp", rows: answering },
   ]}
-  controlsNote="On a phone, hold it sideways: the left thumb steers, the right one beats the wings."
+  controlsNote="On a phone, hold it sideways: the left thumb steers, the right one beats the wings, and a tap answers."
   questionsTitle="Before the lamps are lit"
   questions={questions}
 >

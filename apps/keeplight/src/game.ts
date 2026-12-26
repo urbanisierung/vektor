@@ -244,11 +244,13 @@ export async function create(
       let x = has("KeyD", "ArrowRight") - has("KeyA", "ArrowLeft");
       let y = has("KeyW", "ArrowUp") - has("KeyS", "ArrowDown");
       let held = keys.has("Space") ? Button.flap : 0;
+      if (keys.has("ShiftLeft") || keys.has("ShiftRight")) held |= Button.dive;
       if (pads) {
         x += dead(pads.axes[0] ?? 0);
         y -= dead(pads.axes[1] ?? 0);
         const down = pads.buttons.reduce((bits, b, i) => bits | (b.pressed ? 1 << i : 0), 0);
         if (down & 1) held |= Button.flap;
+        if (down & 2) held |= Button.dive;
         const pressed = down & ~buttons;
         buttons = down;
         if (pressed & (1 << 9)) harbour();

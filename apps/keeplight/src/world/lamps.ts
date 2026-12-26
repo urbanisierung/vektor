@@ -28,7 +28,8 @@ const ring = (y: number, r: number, turn = 0): V3[] =>
     return [Math.cos(a) * r, y, Math.sin(a) * r];
   });
 
-function iron(near: boolean): MeshData {
+/** The post casts shadows. */
+function post(near: boolean): MeshData {
   const m = new Mesher();
   const n = near ? 14 : 6;
   // The post grows out of its foot; a short arm on each side for hanging things.
@@ -41,9 +42,32 @@ function iron(near: boolean): MeshData {
       [2.66, 0.12],
       [2.72, 0.12],
       [2.8, 0.05],
-      [2.86, 0.3],
     ],
     n,
+    [0, 0, 0],
+    "y",
+  );
+  if (near)
+    m.pipe(
+      [
+        [-0.42, 2.42, 0],
+        [0.42, 2.42, 0],
+      ],
+      0.022,
+      6,
+    );
+  return m.build(35);
+}
+
+/** The lantern casts none: its floor would put out its own light on the ground around. */
+function lantern(near: boolean): MeshData {
+  const m = new Mesher();
+  m.lathe(
+    [
+      [2.79, 0.05],
+      [2.86, 0.3],
+    ],
+    near ? 14 : 6,
     [0, 0, 0],
     "y",
   );
@@ -80,14 +104,6 @@ function iron(near: boolean): MeshData {
       return [Math.sin(a) * 0.11, 4.45 - Math.cos(a) * 0.11, 0];
     });
     m.pipe(loop, 0.018, 6);
-    m.pipe(
-      [
-        [-0.42, 2.42, 0],
-        [0.42, 2.42, 0],
-      ],
-      0.022,
-      6,
-    );
   }
   return m.build(35);
 }
@@ -184,7 +200,13 @@ export function createLamps(engine: Engine, places: number): Lamps {
     layer: layer("limestone"),
     tiling: 2 / GROUND.layers["limestone"]!,
   });
-  const body = (mesh: MeshData, material: typeof metal, near: number, far: number): void => {
+  const body = (
+    mesh: MeshData,
+    material: typeof metal,
+    near: number,
+    far: number,
+    castsShadow = near === 0,
+  ): void => {
     engine.addBatch({
       mesh: engine.addMesh(mesh),
       material,
@@ -192,11 +214,13 @@ export function createLamps(engine: Engine, places: number): Lamps {
       instances: bodies.all,
       near,
       far,
-      castsShadow: near === 0,
+      castsShadow,
     });
   };
-  body(iron(true), metal, 0, 45);
-  body(iron(false), metal, 45, 260);
+  body(post(true), metal, 0, 45);
+  body(post(false), metal, 45, 260);
+  body(lantern(true), metal, 0, 45, false);
+  body(lantern(false), metal, 45, 260);
   body(foot(), stone, 0, 200);
 
   const pane = engine.addMesh(glass(0.33));
@@ -228,6 +252,8 @@ export function createLamps(engine: Engine, places: number): Lamps {
   const most = lean ? 14 : 44;
   const nearest = new Int32Array(most).fill(-1);
   const distances = new Float32Array(most);
+  /** Which lamp each of the engine's lights is. One keeps its place, or its shadows would be drawn anew. */
+  const seats = new Int32Array(most).fill(-1);
   let count = 0;
   let wait = 0;
   /** The nearest lamps that burn, by insertion into a short list. */
@@ -248,6 +274,9 @@ export function createLamps(engine: Engine, places: number): Lamps {
       distances[k] = d;
       nearest[k] = i;
     }
+    const kept = nearest.subarray(0, count);
+    for (let k = 0; k < most; k++) if (!kept.includes(seats[k]!)) seats[k] = -1;
+    for (const i of kept) if (!seats.includes(i)) seats[seats.indexOf(-1)] = i;
   };
   const light = {
     kind: LightKind.point,
@@ -257,6 +286,8 @@ export function createLamps(engine: Engine, places: number): Lamps {
     range: 24,
     castsShadow: false,
   };
+  // The engine leaves lights of a tiny range alone.
+  const parked = { ...light, position: [0, 0, 0], color: [0, 0, 0], range: 0.1 } as const;
   return {
     set(place, spot, shown) {
       const step = stepOf(shown);
@@ -288,12 +319,17 @@ export function createLamps(engine: Engine, places: number): Lamps {
         choose();
       }
       const edge = count === most ? Math.sqrt(distances[most - 1]!) : 1e9;
-      for (let k = 0; k < count; k++) {
-        const lamp = lamps[nearest[k]!];
-        if (!lamp) continue;
+      const [x = 0, y = 0, z = 0] = engine.camera.position;
+      for (let k = 0; k < most; k++) {
+        const lamp = lamps[seats[k]!];
+        if (!lamp) {
+          addLight(engine.lights, parked);
+          continue;
+        }
         lamp.shown += (lamp.glow - lamp.shown) * Math.min(1, dt * 3);
         // Those at the edge of the list fade, so that none jumps on or off.
-        const away = Math.sqrt(distances[k]!);
+        const { spot } = lamp;
+        const away = Math.sqrt((spot.x - x) ** 2 + (spot.y - y) ** 2 * 0.5 + (spot.z - z) ** 2);
         const fade = Math.min(1, Math.max(0, (edge - away) / (0.2 * edge)));
         const flicker =
           1 + 0.05 * Math.sin(time * 8.7 + lamp.spot.x) * Math.sin(time * 5.1 + lamp.spot.z);
