@@ -15,6 +15,8 @@ export interface SurfaceSet {
    * roughness (keep it above 0.2: colours fade with it). `finish` in WGSL may still work on it: `finish_<name>(uv, px, picture: vec4f) -> Surf`, the colour then linear.
    */
   drawn?: Readonly<Record<string, (context: OffscreenCanvasRenderingContext2D) => void>>;
+  /** Numbers for the layers that read them: a storage buffer at binding 7. None of these layers may be `drawn`. */
+  data?: { layers: readonly string[]; make: () => Float32Array<ArrayBuffer> };
 }
 
 /** Most pixels per side: a layer then takes 11 MB, with half of them 3. */
@@ -51,7 +53,7 @@ export function surfaceJobs(
   draw: (by: (context: OffscreenCanvasRenderingContext2D) => void) => Float32Array<ArrayBuffer>,
   texels = SIZE,
 ): Job[] {
-  return sets.flatMap(({ layers, wgsl, drawn = {} }) => {
+  return sets.flatMap(({ layers, wgsl, drawn = {}, data }) => {
     const pieces: [string, number][][] = [];
     for (const layer of Object.entries(layers)) {
       const last = pieces.at(-1);
@@ -80,6 +82,7 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
 }`,
         sizes: some.map(([, size]) => size),
         ...(by && { data: draw(by) }),
+        ...(some.some(([name]) => data?.layers.includes(name)) && { data: data!.make() }),
       };
     });
   });

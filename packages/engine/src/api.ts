@@ -197,8 +197,37 @@ export interface Terrain {
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    */
   streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
+  /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
+  fields?: readonly LandField[];
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
+}
+
+/** What was done to a field, and what one sees of it. */
+export const FieldWork = {
+  /** Mown in swaths that lie to and fro. */
+  swaths: 0,
+  /** The ruts of a tractor through corn. */
+  ruts: 1,
+  /** Hay raked together. */
+  hay: 2,
+  /** Furrows, or plants in rows. */
+  furrows: 3,
+} as const;
+export interface LandField {
+  /** Index into `Terrain.layers`. What grows there is that of the layer (`GrassDesc.kinds`). */
+  layer: number;
+  /** Times the layer's colour. Default 1. */
+  tint?: Rgb;
+  rows?: {
+    work: keyof typeof FieldWork;
+    /** Radians from x towards z. */
+    direction: number;
+    /** Metres between them. */
+    apart: number;
+    /** 0..1 */
+    strength: number;
+  };
 }
 
 /**
@@ -224,6 +253,23 @@ export interface Beyond {
   layers: { low: number; steep: number; high: number; wood: number };
   /** Height of the snow line. */
   snow: number;
+  /** A real country instead: `peaks` then only say how high it gets. */
+  map?: BeyondMap;
+}
+
+/**
+ * Heights and cover around the terrain, `rows` rows of `columns` places: columns by bearing, clockwise from north, rows outwards. Where each
+ * place lies: `map_point` in outdoor/beyond.wgsl.
+ */
+export interface BeyondMap {
+  /** 2048. */
+  columns: number;
+  /** 512. */
+  rows: number;
+  /** Metres, in the terrain's own zero. */
+  heights: Float32Array<ArrayBuffer>;
+  /** Four a place, 0..255: wood, fields, town, bare rock. The rest is meadow. */
+  cover: Uint8Array<ArrayBuffer>;
 }
 
 /** One surface of water. It is clipped by whatever stands in it. */

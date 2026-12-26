@@ -1,0 +1,199 @@
+/** Woods, hedges and single trees: real meshes near the road, six trees to a picture further out. */
+import { type BatchDesc, type Engine, isLean, type MaterialId } from "@vektor/engine";
+import { growBush, growConifer, growGroup, growTree, type Level } from "@vektor/plants";
+import { SURFACES } from "../surfaces";
+import { type Country, TREES, type TreeName, type Trees } from "./read";
+
+interface Kind {
+  /** Levels of each shape, nearest first. */
+  shapes: () => (readonly Level[])[];
+  /** Metres where each level ends; then come pictures, if there are any. */
+  ends: readonly number[];
+  picture: boolean;
+  /** Times the size in the file. */
+  size: number;
+  leaves: "needles" | "larch" | "leaves" | "bush";
+}
+const CONIFER = [32, 90, 210];
+
+const KINDS = (lean: boolean): Record<TreeName, Kind> => {
+  const shapes = (n: number, few: number, make: (i: number) => readonly Level[]) => () =>
+    Array.from({ length: lean ? few : n }, (_, i) => make(i));
+  /** A phone starts with the second level: its screen shows no more. */
+  const from = (levels: readonly Level[]) => (lean ? levels.slice(1) : levels);
+  const ends = (all: readonly number[]) => (lean ? [55, 150] : all);
+  const group = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[])[] => [
+    [growGroup(name)],
+  ];
+  return {
+    spruce: {
+      shapes: shapes(3, 2, (i) => from(growConifer("spruce", i).levels)),
+      ends: ends(CONIFER),
+      picture: true,
+      size: 1,
+      leaves: "needles",
+    },
+    larch: {
+      shapes: shapes(2, 1, (i) => from(growConifer("larch", i).levels)),
+      ends: ends(CONIFER),
+      picture: true,
+      size: 1,
+      leaves: "larch",
+    },
+    beech: {
+      // The finest level of these has 8,000 triangles: nobody walks up to one.
+      shapes: shapes(2, 1, (i) => growTree(0, i).levels.slice(1)),
+      ends: ends([40, 190]),
+      picture: true,
+      size: 1.35,
+      leaves: "leaves",
+    },
+    small: {
+      shapes: shapes(2, 1, (i) => growTree(3, i).levels.slice(1)),
+      ends: ends([32, 150]),
+      picture: true,
+      size: 1.5,
+      leaves: "leaves",
+    },
+    bush: {
+      shapes: shapes(2, 1, (i) => from(growBush(i).levels)),
+      ends: lean ? [30, 260] : [16, 60, 420],
+      picture: false,
+      size: 2.1,
+      leaves: "bush",
+    },
+    spruces: { shapes: group("spruces"), ends: [1], picture: true, size: 1, leaves: "needles" },
+    mixed: { shapes: group("mixed"), ends: [1], picture: true, size: 1, leaves: "needles" },
+    beeches: { shapes: group("beeches"), ends: [1], picture: true, size: 1, leaves: "leaves" },
+  };
+};
+
+function materials(engine: Engine) {
+  const bark = (r: number, g: number, b: number): MaterialId =>
+    engine.addMaterial({
+      baseColor: [r, g, b],
+      layer: SURFACES["pinebark"]!,
+      roughness: 1,
+      sway: 0.08,
+    });
+  const leaf = (
+    layer: string,
+    baseColor: readonly [number, number, number],
+    translucency: number,
+    sway: number,
+  ): MaterialId =>
+    engine.addMaterial({
+      baseColor,
+      layer: SURFACES[layer]!,
+      roughness: 1,
+      cutout: 0.5,
+      translucency,
+      sway,
+    });
+  return {
+    needles: { wood: bark(0.9, 0.85, 0.8), leaves: leaf("twigs", [0.72, 0.86, 0.8], 0.4, 0.08) },
+    larch: { wood: bark(1, 0.95, 0.9), leaves: leaf("twigs", [1.5, 1.75, 1], 1, 0.12) },
+    leaves: { wood: bark(0.85, 0.95, 1.05), leaves: leaf("twigs", [1, 1.02, 0.9], 1.1, 0.16) },
+    bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("brush", [0.95, 1.05, 0.9], 0.8, 2) },
+  };
+}
+
+/** Which of `trees` stand, by kind and shape. */
+export function groupTrees(
+  { count, kind, x, z }: Trees,
+  shapes: readonly number[],
+  stands: (i: number) => boolean,
+): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) {
+    if (!stands(i)) continue;
+    const k = kind[i]!;
+    const key = k * 16 + (Math.abs(Math.round(x[i]! * 8) * 7 + Math.round(z[i]! * 8)) % shapes[k]!);
+    const group = out.get(key);
+    if (group) group.push(i);
+    else out.set(key, [i]);
+  }
+  return out;
+}
+
+export function createTrees(
+  engine: Engine,
+  { trees, outer }: Pick<Country, "trees" | "outer">,
+  heightAt: (x: number, z: number) => number,
+  /** Whether something that reaches so far may stand at x, z. */
+  free: (x: number, z: number, reach: number) => boolean,
+): void {
+  const lean = isLean(engine.context.quality.tier);
+  const kinds = KINDS(lean);
+  const made = materials(engine);
+  const grown = TREES.map((name) => kinds[name].shapes());
+  const firstGroup = TREES.indexOf("spruces");
+  /** On a phone every second group is left out, and its neighbours are larger. */
+  const sparse = (k: number, i: number): boolean => lean && k >= firstGroup && i % 5 < 2;
+
+  const all: Country["outer"] = {
+    count: trees.count + outer.count,
+    kind: joined(Uint8Array, trees.kind, outer.kind),
+    size: joined(Float32Array, trees.size, outer.size),
+    x: joined(Float32Array, trees.x, outer.x),
+    z: joined(Float32Array, trees.z, outer.z),
+    y: joined(Float32Array, new Float32Array(trees.count), outer.y),
+  };
+  const groups = groupTrees(
+    all,
+    grown.map((g) => g.length),
+    (i) => {
+      const k = all.kind[i]!;
+      if (sparse(k, i)) return false;
+      return i >= trees.count || free(all.x[i]!, all.z[i]!, k >= firstGroup ? 9 : 2.5);
+    },
+  );
+  const standing = [...groups.values()].reduce((n, g) => n + g.length, 0);
+  const transforms = engine.createTransforms(standing);
+  const matrices = new Float32Array(standing * 16);
+  let next = 0;
+  for (const [key, which] of groups) {
+    const k = key >> 4;
+    const { ends, picture, size, leaves } = kinds[TREES[k]!];
+    const instances = new Uint32Array(which.length);
+    which.forEach((i, n) => {
+      const [x, z] = [all.x[i]!, all.z[i]!];
+      const y = i < trees.count ? heightAt(x, z) - 0.15 : all.y[i]!;
+      const s = all.size[i]! * size * (lean && k >= firstGroup ? 1.22 : 1);
+      // By where it stands, so that it stays when the file changes elsewhere.
+      const yaw = (((x * 12.9898 + z * 78.233) % 1) + 1) * Math.PI * 2;
+      const [sin, cos] = [Math.sin(yaw) * s, Math.cos(yaw) * s];
+      matrices.set([cos, 0, -sin, 0, 0, s, 0, 0, sin, 0, cos, 0, x, y, z, 1], next * 16);
+      instances[n] = next++;
+    });
+    const parts: { mesh: BatchDesc["mesh"]; material: MaterialId }[] = [];
+    for (const [l, level] of grown[k]![key & 15]!.entries()) {
+      const far = ends[l];
+      if (far === undefined) break;
+      for (const part of ["wood", "leaves"] as const) {
+        const data = level[part];
+        if (!data) continue;
+        const mesh = engine.addMesh(data);
+        const material = made[leaves][part];
+        if (l === 0) parts.push({ mesh, material });
+        // Of a group there is nothing but its picture.
+        if (k < firstGroup)
+          engine.addBatch({ mesh, material, transforms, instances, near: ends[l - 1] ?? 0, far });
+      }
+    }
+    if (picture)
+      engine.addImpostor({ parts, transforms, instances, near: k < firstGroup ? ends.at(-1)! : 1 });
+  }
+  transforms.write(matrices);
+}
+
+function joined<T extends Uint8Array | Float32Array>(
+  Kind: new (length: number) => T,
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+): T {
+  const out = new Kind(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+}

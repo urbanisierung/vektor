@@ -2,7 +2,7 @@
  * The land beyond the terrain, out to the horizon: a polar map baked once on the GPU (beyond_bake.wgsl) and a mesh of
  * sectors that reads it (beyond_draw.wgsl).
  */
-import { type EngineContext, type Stats, type Terrain } from "../api";
+import { type BeyondMap, type EngineContext, type Stats, type Terrain } from "../api";
 import brdfShader from "../renderer/brdf.wgsl?raw";
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer } from "../renderer/drawer";
@@ -171,6 +171,29 @@ export function borderLoop(
   return out;
 }
 
+interface Level {
+  width: number;
+  height: number;
+  data: Uint8Array<ArrayBuffer>;
+}
+/** Half as many texels each way, four bytes each. */
+export function halved({ width, height, data }: Level): Level {
+  const [w, h] = [Math.max(1, width >> 1), Math.max(1, height >> 1)];
+  const out = new Uint8Array(w * h * 4);
+  const [right, down] = [width > 1 ? 4 : 0, height > 1 ? width * 4 : 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const from = (y * (down ? 2 : 1) * width + x * (right ? 2 : 1)) * 4;
+      for (let c = 0; c < 4; c++) {
+        const i = from + c;
+        out[(y * w + x) * 4 + c] =
+          (data[i]! + data[i + right]! + data[i + down]! + data[i + right + down]! + 2) >> 2;
+      }
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** `count` values around the circle from evenly spaced ones. */
 export function resamplePeaks(peaks: readonly number[], count: number): Float32Array {
   return Float32Array.from({ length: count }, (_, i) => {
@@ -214,6 +237,7 @@ export function createBeyond(
         { binding: 2, visibility: VERTEX | FRAGMENT, texture: {} },
         { binding: 3, visibility: VERTEX, texture: { viewDimension: "2d-array" } },
         { binding: 4, visibility: FRAGMENT, buffer: storage },
+        { binding: 5, visibility: FRAGMENT, texture: {} },
       ],
     });
     const painted =
@@ -302,6 +326,7 @@ export function createBeyond(
         true,
       ),
       height: bake("fs_height", "r32float"),
+      real: bake("fs_real", "r32float"),
       shape: bake("fs_shape", MAP_FORMAT),
       mip: bake("fs_mip", MAP_FORMAT),
     };
@@ -317,11 +342,53 @@ export function createBeyond(
     return out;
   };
 
+  /** The heights of a `BeyondMap`, every so many columns. */
+  function heightMap({ columns, rows, heights }: BeyondMap, width: number): GPUTexture {
+    const texture = device.createTexture({
+      label: "beyond given heights",
+      format: "r32float",
+      size: [width, rows],
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    const step = columns / width;
+    const data = step === 1 ? heights : new Float32Array(width * rows);
+    if (step !== 1) for (let i = 0; i < data.length; i++) data[i] = heights[i * step]!;
+    device.queue.writeTexture({ texture }, data, { bytesPerRow: width * 4 }, [width, rows]);
+    return texture;
+  }
+
+  /** Its cover with mips; without a map one empty texel. */
+  function coverMap(map: BeyondMap | undefined, width: number): GPUTexture {
+    if (map && (map.columns !== MAP_WIDTH || map.rows !== MAP_HEIGHT))
+      throw new RangeError(`a map of the land beyond has ${MAP_WIDTH} x ${MAP_HEIGHT} places`);
+    let level = map
+      ? { width: map.columns, height: map.rows, data: map.cover }
+      : { width: 1, height: 1, data: new Uint8Array(4) };
+    if (map && width < map.columns) level = halved(level);
+    const texture = device.createTexture({
+      label: "beyond cover",
+      format: "rgba8unorm",
+      size: [level.width, level.height],
+      mipLevelCount: Math.floor(Math.log2(level.width)) + 1,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel++) {
+      if (mipLevel) level = halved(level);
+      device.queue.writeTexture(
+        { texture, mipLevel },
+        level.data,
+        { bytesPerRow: level.width * 4 },
+        [level.width, level.height],
+      );
+    }
+    return texture;
+  }
+
   function create(terrain: Terrain) {
     const { side, spacing, min } = terrain;
     // Under water a coast goes on as sea.
     const heights = terrain.streets?.natural?.beds ?? terrain.heights;
-    const { reach, peaks, layers, snow } = terrain.beyond!;
+    const { reach, peaks, layers, snow, map: real } = terrain.beyond!;
     const half = ((side - 1) * spacing) / 2;
     if (peaks.length < 1) throw new RangeError("beyond needs a peak");
     if (reach <= half * Math.SQRT2) throw new RangeError("beyond must reach past the terrain");
@@ -335,13 +402,14 @@ export function createBeyond(
     words.set([layers.low, layers.steep, layers.high, layers.wood].map(material), 4);
     info.set([snow, spacing], 8);
     words[10] = side - 1;
-    info[11] = terrain.streets?.natural ? 1 : 0;
+    info[11] = real ? 2 : terrain.streets?.natural ? 1 : 0;
     info.set(resamplePeaks(peaks, PEAKS), 12);
     const uniforms = filled("info", info, GPUBufferUsage.UNIFORM);
     const border = filled("border", borderLoop(heights, side, spacing), GPUBufferUsage.STORAGE);
 
     let highest = Math.max(...peaks) * 1.15;
     for (const h of heights) highest = Math.max(highest, h);
+    for (const h of real?.heights ?? []) highest = Math.max(highest, h);
     const corners = sectorCorners(centre, half, reach, SEA_BED, highest);
 
     const texture = (label: string, format: GPUTextureFormat, mips: number): GPUTexture =>
@@ -353,6 +421,8 @@ export function createBeyond(
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
       });
     const mips = Math.floor(Math.log2(mapWidth)) + 1;
+    const cover = coverMap(real, mapWidth);
+    const coverView = cover.createView();
     const raw = texture("heights", "r32float", 1);
     const map = texture("map", MAP_FORMAT, mips);
     const mapView = map.createView();
@@ -402,9 +472,11 @@ export function createBeyond(
           pass.end();
         };
         const rawView = raw.createView();
-        run(rawView, s.height, [
+        const given = real && heightMap(real, mapWidth);
+        run(rawView, given ? s.real : s.height, [
           [0, { buffer: uniforms }],
           [1, { buffer: border }],
+          ...(given ? [[3, given.createView()] as [number, GPUBindingResource]] : []),
         ]);
         run(level(0), s.shape, [
           [0, { buffer: uniforms }],
@@ -413,6 +485,7 @@ export function createBeyond(
         for (let mip = 1; mip < mips; mip++) run(level(mip), s.mip, [[2, level(mip - 1)]]);
         device.queue.submit([encoder.finish()]);
         raw.destroy();
+        given?.destroy();
       },
       cull(viewProj: Float32Array): void {
         frustumPlanes(planes, 0, viewProj);
@@ -435,6 +508,7 @@ export function createBeyond(
             { binding: 2, resource: mapView },
             { binding: 3, resource: near },
             { binding: 4, resource: { buffer: scene.geometry.materials } },
+            { binding: 5, resource: coverView },
           ],
         });
       },
@@ -442,6 +516,7 @@ export function createBeyond(
       drawAll: (pass: GPURenderPassEncoder) => draw(pass, SECTORS),
       destroy(): void {
         map.destroy();
+        cover.destroy();
         for (const b of [uniforms, border, list, every]) b.destroy();
       },
     };

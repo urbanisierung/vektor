@@ -45,7 +45,7 @@ export interface Tree {
   levels: readonly Level[];
 }
 
-interface Skeleton {
+export interface Skeleton {
   branches: Branch[];
   /** Leaves near by, and the few large cards that stand for them from 60 m on. */
   sprigs: Sprig[];
@@ -56,7 +56,7 @@ interface Skeleton {
   heart: (p: V3) => V3;
 }
 
-const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
+export const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
 
 /** Crown radius of a grown pine at height y. */
 export function pineCone(y: number): number {
@@ -78,7 +78,7 @@ export function pineCone(y: number): number {
 }
 
 /** Flare and root ridges at the foot of a trunk. */
-const foot =
+export const foot =
   (lobes: number, amount: number, height: number, turn: number) =>
   (y: number, angle: number): number => {
     const t = clamp(1 - y / height, 0, 1.3) ** 2;
@@ -86,7 +86,7 @@ const foot =
   };
 
 /** Roots that leave the foot and go into the ground. */
-function roots(r: Rng, n: number, radius: number): Branch[] {
+export function roots(r: Rng, n: number, radius: number): Branch[] {
   return Array.from({ length: n }, (_, i) => {
     const d = round((i / n) * TAU + r(-0.3, 0.3));
     const reach = radius * r(1.8, 2.4);
@@ -103,7 +103,7 @@ function roots(r: Rng, n: number, radius: number): Branch[] {
 }
 
 /** A trunk through given heights that wanders off the plumb line above the foot. */
-function trunkPath(r: Rng, heights: readonly number[], wander: number): V3[] {
+export function trunkPath(r: Rng, heights: readonly number[], wander: number): V3[] {
   const [a, b, p, q] = [r(0.35, 0.6), r(0.35, 0.6), r(0, TAU), r(0, TAU)];
   return heights.map((y) => {
     const w = wander * clamp((y - 1.3) / 3, 0, 1);
@@ -111,7 +111,7 @@ function trunkPath(r: Rng, heights: readonly number[], wander: number): V3[] {
   });
 }
 
-const radiusAt = (y: number, table: readonly (readonly [number, number])[]): number => {
+export const radiusAt = (y: number, table: readonly (readonly [number, number])[]): number => {
   const i = table.findIndex(([h]) => y <= h);
   if (i <= 0) return table[i === 0 ? 0 : table.length - 1]![1];
   const [[a, p], [b, q]] = [table[i - 1]!, table[i]!];
@@ -155,7 +155,7 @@ function twigs(
 }
 
 /** How deep in the crown a point lies, as a shade step. `deep`: 0 in the middle, 1 at the rim. */
-const shadeStep = (deep: number, low: number, r: Rng): number =>
+export const shadeStep = (deep: number, low: number, r: Rng): number =>
   clamp(Math.round((0.95 - deep) * 7 + Math.max(0, low) * 1.2 + r(-0.6, 0.6)), 0, 6);
 
 /** Direction i of n that cover the sphere evenly. */
