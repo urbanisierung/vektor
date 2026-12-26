@@ -160,3 +160,14 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - For `race`: a car crosses about 60 m of gravel at 280 km/h and loses only about 40 km/h. Once floor strikes and places of hits are in the car's floats, `thrown.ts` should use them for sparks and debris.
 - Traps: smoke is stepped on the GPU, so a still must run `settle` frames before it shows; heat over the own car bends its wing, so its source lies in front of it.
 - Never tried: a real graphics card, a real gamepad's rumble, a real steering wheel, tilt on an iPhone.
+
+## Notes: race
+
+- Whole races of the computers, about ten seconds each: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`
+  (`OWN=1.08` drives car 0 at that pace, `TRACE=1` names hard touches). Look at the spread, touches, sets and wins after each change to the car, the tyres or the drivers.
+- Where to tune: tyres `tyres.rs`, wear of a lap `World::begin`, levels `World::skill`, mistakes, failures, damage and limits `rules.rs`,
+  stops and strategy `pit.rs`, weather `sky.rs`; how they fight `crates/racing/src/driver.rs` (`chance` decides on a move).
+- The computer drives the player's car in the pits, from 70 m before the entry until it is back on the road; `desk.box` calls it in.
+- Level 0.7, dry: 6 laps on soft or medium and 10 on medium or hard have no stop, 20 have one. 20 to 40 light touches a race, one to five hard ones, every third race loses a car.
+  A driver 1.7 s a lap faster than the field gets from place 20 to 14 in 10 laps.
+- Open: a race without stops is mostly won from the first two places. Never driven by a person against the others.

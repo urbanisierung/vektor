@@ -114,6 +114,13 @@ impl Sky {
     }
 }
 
+/// The water on the road some time from now, with this rain meanwhile and cars that drive.
+pub fn later(water: f32, rain: f32, seconds: f32) -> f32 {
+    let goal = full(rain);
+    let rate = if goal > water { 0.022 } else { 0.010 };
+    goal + (water - goal) / (1.0 + rate * seconds)
+}
+
 /// The water that stays on the road in a rain that lasts.
 fn full(rain: f32) -> f32 {
     smooth(0.0, 0.9, rain)
