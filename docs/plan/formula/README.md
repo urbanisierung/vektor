@@ -230,6 +230,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Traps: a 2D canvas is spoilt whole if a WebGPU canvas is copied onto it before its first frame. White seats or pale steps between people who stand against the light sparkle: keep both dark and dull. In the pits the road's right wall is
   the line of the garage doors.
 - Open: camera towers do not turn. Never measured on a real graphics card or phone.
+
 ## Notes: road
 
 - The ground from wall to wall is one sheet along the road (`Engine.setTrack`, `packages/engine/src/outdoor/track*`). A pixel knows its `s` and `d` and works out the rest: sheets, seams, rubber, marks, kerbs, lines,
@@ -242,6 +243,7 @@ draws, triangles and memory in the report, notes for those after you at the end 
 - Grass and pebbles stand from tier `medium` on. The yellow humps are only seen, the sim has none.
 - Never run on a real graphics card; the shader's cost there is unknown. To save: `lean` in `track_ground.wgsl` leaves out patches, cracks and texture mixing.
 - Open: never run on a real graphics card, so nobody knows what trees and shadows cost; levels of trees were compared in stills, never watched in motion; no cows, no god rays.
+
 ## Notes: show
 
 - `apps/formula/src/show`. `index.ts` is the only piece that knows the game. `game.ts` calls `show.direct` before every part: it tapes the frame, or puts another moment of the tape into the sim's floats and words, and answers how much
