@@ -59,6 +59,7 @@ export async function create(
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
     },
     ground: null,
+    mood: { name: "evening", lamps: 0 },
   };
   await loadSurfaces(engine, Number(params.get("texels")));
   const feel = createFeel(all);

@@ -22,8 +22,19 @@ export interface Stage {
   /** Of the circuit: its folder under public/. */
   readonly track: string;
   readonly view: View;
+  readonly mood: Mood;
   /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */
   ground: Ground | null;
+}
+
+export type MoodName = "evening" | "noon" | "mist" | "overcast" | "dusk" | "rain";
+
+/** The light of a session. The race's rain draws its clouds over any of them. */
+export interface Mood {
+  /** Written by play/. */
+  name: MoodName;
+  /** 0..1: how much of the lamps, windows and lights burns. Written by sky.ts. */
+  lamps: number;
 }
 
 /** A square grid of heights around the origin, rows along x, then z, metres. */
