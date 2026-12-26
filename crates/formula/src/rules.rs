@@ -342,6 +342,9 @@ impl World {
         for (place, i) in self.order[..count].iter().enumerate() {
             self.racers[usize::from(*i)].place = place as u8;
         }
+        if timed {
+            self.qualified = self.order;
+        }
     }
 }
 

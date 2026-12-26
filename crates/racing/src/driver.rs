@@ -376,7 +376,13 @@ pub fn drive(
             r.d
         };
         let clear = |d: f32| d < r.d.min(to) - wide + 0.25 || d > r.d.max(to) + wide - 0.25;
-        if clear(mine) && clear(car.d) {
+        // Where the two meet: before a bend both go to the same line, however far apart they are now.
+        let meet = room / (v - r.speed).max(1.0);
+        let shares = mind.side == 0 && meet < 2.5 && {
+            let at = road.seek(car.s + v * meet);
+            line.at(at.0, at.1).2.abs() > 0.003
+        };
+        if clear(mine) && clear(car.d) && !shares {
             continue;
         }
         let calm = lerp(7.0, 15.0, skill.nerve) * friction;

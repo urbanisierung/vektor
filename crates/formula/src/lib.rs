@@ -268,12 +268,23 @@ pub struct World {
     pub racers: [Racer; CARS],
     /// Cars by place.
     pub order: [u8; CARS],
+    /// Cars as the last qualifying ended.
+    pub qualified: [u8; CARS],
     /// What the player's hands did last tick, for the wheel in the cockpit and the display.
     pub hands: Control,
     /// The buttons of the last tick: gears change once per press.
     pub held: u16,
 }
 
+const NUMBERS: [u8; CARS] = {
+    let mut all = [0; CARS];
+    let mut i = 0;
+    while i < CARS {
+        all[i] = i as u8;
+        i += 1;
+    }
+    all
+};
 /// A place on the grid that says: as qualified.
 pub const QUALIFIED: u8 = 255;
 
@@ -291,9 +302,11 @@ impl World {
         let count = usize::from(self.count);
         self.own = 0;
         // Car 0 is the player's; the others fill the places from the front.
-        let mut order: [u8; CARS] = core::array::from_fn(|slot| slot as u8);
+        let mut order = NUMBERS;
         if place == QUALIFIED {
-            order = self.order;
+            // Fewer cars than then: the others move up.
+            order = self.qualified;
+            order.sort_by_key(|i| usize::from(*i) >= count);
         } else {
             order[..=usize::from(place).min(count - 1)].rotate_left(1);
         }
@@ -410,7 +423,8 @@ impl World {
             progress: Progress::begin(&car, &track.road, 0.0),
             ..Racer::EMPTY
         };
-        self.order[0] = 0;
+        // Everybody once, also after a race with its own order.
+        self.order = NUMBERS;
     }
 
     pub fn command(&mut self, tracks: &[Track], command: Command) {
@@ -703,7 +717,8 @@ impl Game for World {
                 nerve: 0.35 + 0.3 * (i * 7 % CARS) as f32 / CARS as f32,
             }),
             racers: [Racer::EMPTY; CARS],
-            order: core::array::from_fn(|i| i as u8),
+            order: NUMBERS,
+            qualified: NUMBERS,
             hands: Control::default(),
             held: 0,
         }
