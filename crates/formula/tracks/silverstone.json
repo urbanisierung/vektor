@@ -49,5 +49,14 @@
     { "from": 4840, "to": 5120, "side": "left", "near": "asphalt", "apron": 26, "far": "gravel", "wall": 46 },
     { "from": 5360, "to": 5450, "side": "right", "near": "asphalt", "apron": 14, "far": "gravel", "wall": 30 },
     { "from": 5445, "to": 5630, "side": "left", "near": "asphalt", "apron": 20, "far": "gravel", "wall": 36 }
-  ]
+  ],
+  "country": {
+    "open": 62000,
+    "sown": { "farmland": [0.1, 0.16, 0.18, 0.26, 0.2, 0.02, 0.08], "open": [0.2, 0.16, 0.34, 0.13, 0.11, 0, 0.06] },
+    "hedges": 800,
+    "industrial": "turf",
+    "meadow parks": 15000,
+    "infield": 75,
+    "strips": [[42, -190, 418, 330, 132]]
+  }
 }

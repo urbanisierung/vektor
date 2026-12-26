@@ -335,3 +335,14 @@ Bends below: metres `s`, L or R.
 - See the oval: `at@3410:45:4:-50:75:3` from the wood, `at@3290:-14:9:62:0:6` the bridge, `valley` its arc between the trees.
 - Small stills show dashes of light along backlit trunks and rails: the picture's edges at one sample, on every circuit.
 - Never run on a real graphics card.
+## Notes: midlands
+
+- `circuits/silverstone.ts`: 21 stands, 10 earth walls with people, the pits' second roof, brick villages, stubble, paler light. Stills: `/mnt/project-files/formula/silverstone/`.
+- Flat land gives nobody a view: `Bank.high` heaps an earth wall of so many metres (`heap` in `venue/ground.ts`). Leave it out where hills are.
+- `Pits.roof: "wing"` lays a silver blade over the garages (`venue/models/wing.ts`), about 30 triangles a bay. Seats, timber and cladding are repainted by `look.venue`, with the same call as in the model (`seats([..])`).
+- `country` in `tracks/<name>.json` steers `tool/country.py`, its head says how: fields where the map has none, shares of crops, hedges round fields, meadows as car parks, buildings and old runways inside the circuit. Without it all is as before.
+- Old runways are a road of the kind `concrete` (`land/things.ts`); yards of concrete are `asphalt` in `look.ground`.
+- Phones keep at most as many spectators as Styria has (`thinned` in `venue/people.ts`), as many are seen as before.
+- Emulated iPhone 222.8 MB, at the most 235.2 while loading (before: 213.8 and 228.6). Own camera on the grid: 302 draws, 690,000 triangles at `medium`.
+- Road, walls and the sim are untouched, so races are as balanced as before.
+- Open: the crowd's orange and blue are the same everywhere (`COLOURS` in `people.ts`); at the slow left (932) the rail inside comes close to the kerb, as the road's data has it. Never run on a real graphics card or phone; `tier=high` not looked at.

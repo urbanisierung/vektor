@@ -82,6 +82,20 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", async (fol
     expect(taken.filter((t) => t === Taken.people).length * 16).toBeGreaterThan(30000);
   });
 
+  test("earth walls rise away from the road and end level with the land", () => {
+    for (const { from, to, side, near, deep, high } of venue.banks) {
+      if (!high) continue;
+      const s = (from + to) / 2;
+      const lift = (d: number): number => {
+        const { x, z } = spotAt(road, s, sign(side) * (wallAt(road, s, side) + d));
+        return heightAt(file, x, z) - heightAt({ ...file, heights: before }, x, z);
+      };
+      expect(lift(near + deep * 0.62), `crest at ${s}`).toBeGreaterThan(high * 0.8);
+      expect(lift(near + deep * 0.3), `slope at ${s}`).toBeLessThan(high * 0.75);
+      expect(Math.abs(lift(near)), `foot at ${s}`).toBeLessThan(0.5);
+    }
+  });
+
   test("lamps under the roofs point down at the road, few enough for the engine", () => {
     const lamps = lampsOf(file, 2);
     expect(lamps.length).toBeGreaterThan(15);

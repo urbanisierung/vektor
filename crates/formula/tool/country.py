@@ -6,6 +6,11 @@
 What the json of a circuit may say about its woods: `leafy` trees of ten with leaves (10: no conifer at all); `grown` times the usual size of those, that much
 further apart; `clear` metres behind the wall without trees; `belts` [from, to, side, near, deep] of trees behind the wall that the map lacks;
 `oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one; `crops` shares of FIELDS.
+What is special about the country stands there under "country", all of it optional:
+  open: square metres of a field, where the map says nothing about the land; sown: shares of FIELDS on farmland, and on open land;
+  hedges: metres from the road up to which every field has a hedge; industrial: what covers its ground;
+  meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
+  circuit; strips: old runways [width, x, z, x, z] in metres.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -46,7 +51,7 @@ COVER = ["turf", "meadow", "wood", "gravel", "asphalt", "stones", "soil"]
 FIELDS = ["mown", "hay", "grass", "wheat", "barley", "maize", "soil"]
 TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches"]
 HOUSES = ["house", "farm", "shed", "hall", "flats", "church", "hangar"]
-ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4}
+ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4, "concrete": 42}
 HALF = (SIDE - 1) * SPACING / 2
 NEAR_WOOD = 330  # metres from the road up to which trees stand on their own; further out six share an instance
 MOST_HOUSES = 1500
@@ -226,6 +231,7 @@ def main():
     rng = np.random.default_rng(1969)
     land, nodes = make(name)
     # How many trees of ten have leaves, in the woods; Styria's are spruces.
+    special = how.get("country", {})
     leafy_share = how.get("leafy", 0) / 10
     far_heights, far_wood = far(name, where, chart, out)
 
@@ -298,10 +304,21 @@ def main():
             for field in strips(piece.buffer(-0.5), size, rng):
                 for f in parts(field):
                     taken.append((kind, f))
+    if "open" in special:
+        # Nobody mapped who ploughs there: hedges and roads tell the fields.
+        used = [s for k, v in use.items() if k not in ("farmland", "meadow") for s in v] + ponds
+        used += [s for row, s in things if row["class"] in ("parking", "apron")]
+        mapped = shapely.union_all([f for _, f in taken] + used)
+        hedged = shapely.union_all([s for row, s in things if row["class"] == "hedge"]).buffer(1.5)
+        inner = shapely.Polygon(np.r_[p, p[:1]]).buffer(0).buffer(90)
+        for piece in parts(square.difference(shapely.union_all([cuts, mapped, hedged, inner]).buffer(1))):
+            taken += [("open", f) for field in strips(piece.buffer(-3).buffer(3), special["open"], rng) for f in parts(field) if f.area > 5000]
     taken.sort(key=lambda t: -t[1].area)
     for kind, f in taken[:239]:
         _, way, _, _ = longest(f)
         chance = how.get("crops", [0.04, 0.06, 0.05, 0.33, 0.2, 0.27, 0.05]) if kind == "farmland" else [0.34, 0.22, 0.44, 0, 0, 0, 0]
+        if "sown" in special:
+            chance = special["sown"]["farmland" if kind == "farmland" else "open"]
         cover[grid.mask([f])] = 16 + len(fields)
         fields.append([int(rng.choice(len(FIELDS), p=chance)), round(math.degrees(math.atan2(way[1], way[0])) % 180)])
     # Around the circuit people mow.
@@ -311,7 +328,7 @@ def main():
     scrub = grid.mask(wild.get("scrub", []))
     cover[scrub] = COVER.index("meadow")
     for kind in ("farmyard", "quarry", "industrial"):
-        cover[grid.mask(use.get(kind, []))] = COVER.index("gravel")
+        cover[grid.mask(use.get(kind, []))] = COVER.index(special.get(kind, "gravel"))
     cover[grid.mask(wild.get("shingle", [])) & (past > 60)] = COVER.index("stones")
     clear = (past < how.get("clear", 7)) | pits
     for a, b, side, near, deep in how.get("belts", []):
@@ -348,10 +365,18 @@ def main():
             width = 42 if row["class"] == "runway" else 14
             for piece in parts(shape.intersection(square.buffer(-6)), "LineString"):
                 c = np.array(shapely.segmentize(piece, 12).coords)
-                roads.append([1, width * 10, *np.round(c * 10).astype(int).ravel().tolist()])
+                roads.append([list(ROADS).index("concrete") if "strips" in special else 1, width * 10, *np.round(c * 10).astype(int).ravel().tolist()])
             paved |= grid.mask([shape], width)
         if row["class"] in ("apron", "parking") and parts(shape):
+            if shape.area > special.get("meadow parks", math.inf):
+                cover[grid.mask([shape]) & (past > 1)] = COVER.index("turf")
+                continue
             paved |= grid.mask([shape])
+    for width, *line in special.get("strips", []):
+        strip = shapely.LineString(np.reshape(line, (-1, 2)))
+        c = np.array(shapely.segmentize(strip, 12).coords)
+        roads.append([list(ROADS).index("concrete"), width * 10, *np.round(c * 10).astype(int).ravel().tolist()])
+        paved |= grid.mask([strip], width)
     cover[paved & (past > 1) & ~pits] = COVER.index("asphalt")
 
     # Water lies level across and falls with the valley; the ground goes down under it.
@@ -385,7 +410,7 @@ def main():
         if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
             continue
         away, pit, _ = beside(np.array(c.x), np.array(c.y))
-        if pit or away < 90 and (shape.area > 500 or away < 12) or around.contains(c):
+        if pit or away < 90 and (shape.area > 500 or away < 12) or around.contains(c) and away < special.get("infield", math.inf):
             continue
         for polygon in parts(shape):
             for at, way, long, wide in boxes(polygon):
@@ -461,7 +486,7 @@ def main():
     for row, shape in things:
         if row["class"] == "hedge":
             for line in parts(shape, "LineString") + [p.exterior for p in parts(shape)]:
-                banks += [np.array(line.interpolate(d).coords[0]) for d in np.arange(0, line.length, 1.6)]
+                banks += [np.array(line.interpolate(d).coords[0]) for d in np.arange(0, line.length, 2.8 if "hedges" in special else 1.6)]
     for shape in [line for row in wild.get("tree_row", []) for line in parts(row, "LineString")]:
         banks += [np.array(shape.interpolate(d).coords[0]) for d in np.arange(0, shape.length, 9)]
     if oval:
@@ -469,6 +494,12 @@ def main():
         for side, gap, n in ((3.5, 7, 1.0), (-15.5, 6, 1.6)):
             edge_ = oval.offset_curve(side)
             banks += [np.array(edge_.interpolate(d).coords[0]) + rng.normal(0, n, 2) for d in np.arange(0, edge_.length, gap)]
+    if "hedges" in special:
+        # Neighbours share theirs: one plant to a square of three metres.
+        rows = [f.exterior.interpolate(d).coords[0] for _, f in taken[:239] for d in np.arange(0, f.exterior.length, 2.8)]
+        rows = np.array(list({(round(x / 3), round(z / 3)): (x, z) for x, z in rows}.values()))
+        away = beside(rows[:, 0], rows[:, 1])
+        banks += list(rows[(away[2] < special["hedges"]) & (away[0] > 75)])
     if banks:
         b = np.array(banks)
         ok = look(free & ~wood, b[:, 0], b[:, 1]) & (np.abs(b).max(1) < HALF - 4)
