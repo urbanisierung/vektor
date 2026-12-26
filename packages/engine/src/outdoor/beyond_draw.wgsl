@@ -258,5 +258,8 @@ fn surface(in: Varying) -> Surface {
   out.occlusion = mix(1.0, mix(0.55, 1.0, smoothstep(0.1, 0.6, ridge)), (1.0 - in.seam) * (1.0 - snow * 0.6));
   out.coat_roughness = 0.05;
   out.puddle = 0.0;
+  if real {
+    plants = (1.0 - stone) * (1.0 - snow) * (1.0 - lies_here.b) * (1.0 - 0.6 * rain);
+  }
   return out;
 }

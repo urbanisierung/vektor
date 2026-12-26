@@ -28,7 +28,7 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
   const ends = (all: readonly number[]) => (lean ? [55, 150] : all);
   return {
     spruce: {
-      shapes: shapes(3, 2, (i) => from(growConifer("spruce", i).levels)),
+      shapes: shapes(3, 1, (i) => from(growConifer("spruce", i).levels)),
       ends: ends(CONIFER),
       picture: true,
       size: 1,
@@ -129,8 +129,9 @@ export function createTrees(
   const made = materials(engine);
   const grown = TREES.map((name) => kinds[name].shapes());
   const firstGroup = TREES.indexOf("spruces");
-  /** On a phone every second group is left out, and its neighbours are larger. */
-  const sparse = (k: number, i: number): boolean => lean && k >= firstGroup && i % 5 < 2;
+  /** On a phone two of five groups are left out, and their neighbours are larger; of single trees every fourth. */
+  const sparse = (k: number, i: number): boolean =>
+    lean && (k >= firstGroup ? i % 5 < 2 : i % 4 === 0);
 
   const all: Country["outer"] = {
     count: trees.count + outer.count,

@@ -63,7 +63,8 @@ export interface Material {
   /**
    * Light that comes through from behind, 0..1: leaves, linen. Default 0. Above 0 the mesh's normals are
    * not turned on back faces (crowns have normals that point out of them), and `floor(uv.x)`, 0..7, is how
-   * much crown shade a card has.
+   * much crown shade a card has. On a layer of a terrain: how much of it is plants, 0..1. Those have no sheen
+   * against the light, it comes through them.
    */
   translucency?: number;
   /**
@@ -199,6 +200,11 @@ export interface Terrain {
   streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
   /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
   fields?: readonly LandField[];
+  /**
+   * The baked look of the ground (slope, colour, borders of the cover) has every second sample only, a quarter of the
+   * memory: 21 MB less at a side of 1025. The shape stays as it is. Not with `streets`, and `addWater` soaks no shore.
+   */
+  halved?: boolean;
   /** Generated land and sea bed around it, out to the horizon. Default none: sky. */
   beyond?: Beyond;
 }

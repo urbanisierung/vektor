@@ -14,21 +14,22 @@ fn vs_bake(@builtin(vertex_index) i: u32) -> Fullscreen {
 }
 @fragment
 fn fs_bake(@builtin(position) position: vec4f) -> Baked {
-  let at = vec2i(position.xy);
+  let e = i32(land.map_step);
+  let at = vec2i(position.xy) * e;
   let last = i32(land.side) - 1;
   let h = array<f32, 4>(
-    textureLoad(ground_heights, vec2i(max(at.x - 1, 0), at.y), 0).r,
-    textureLoad(ground_heights, vec2i(min(at.x + 1, last), at.y), 0).r,
-    textureLoad(ground_heights, vec2i(at.x, max(at.y - 1, 0)), 0).r,
-    textureLoad(ground_heights, vec2i(at.x, min(at.y + 1, last)), 0).r,
+    textureLoad(ground_heights, vec2i(max(at.x - e, 0), at.y), 0).r,
+    textureLoad(ground_heights, vec2i(min(at.x + e, last), at.y), 0).r,
+    textureLoad(ground_heights, vec2i(at.x, max(at.y - e, 0)), 0).r,
+    textureLoad(ground_heights, vec2i(at.x, min(at.y + e, last)), 0).r,
   );
-  let n = normalize(vec3f(h[0] - h[1], 2.0 * land.spacing, h[2] - h[3]));
+  let n = normalize(vec3f(h[0] - h[1], 2.0 * land.spacing * f32(e), h[2] - h[3]));
   let p = ground_sample(vec2u(at));
   // Softened over the neighbours, as the borders are up close.
   var colour = vec4f(0.0);
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
-      let near = clamp(at + vec2i(x, y), vec2i(0), vec2i(last));
+      let near = clamp(at + vec2i(x, y) * e, vec2i(0), vec2i(last));
       choose(textureLoad(cover, near, 0).r);
       var mean = vec4f(material.base, material.roughness);
       if material.layer >= 0.0 {
@@ -40,7 +41,7 @@ fn fs_bake(@builtin(position) position: vec4f) -> Baked {
     }
   }
   return Baked(
-    vec4f(n.x, n.z, textureLoad(water, at, 0).r, f32(textureLoad(cover, at, 0).r)),
+    vec4f(n.x, n.z, textureLoad(water, min(at, vec2i(textureDimensions(water)) - 1), 0).r, f32(textureLoad(cover, at, 0).r)),
     vec4f(colour.rgb * weathered(p, n.y), colour.a),
   );
 }
