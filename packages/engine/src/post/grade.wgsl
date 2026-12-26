@@ -139,11 +139,13 @@ fn shimmer(uv: vec2f) -> vec2f {
       continue;
     }
     let back = view_distance(textureLoad(scene_depth, inside(uv), 0)) - clip.w;
-    // Waves that rise, of two sizes, in the measure of the source.
-    let p = d * vec2f(5.0, 3.5);
+    // Waves that rise, of two sizes, in the measure of the source. Air bends light by an angle however near one stands: close by
+    // the waves stay as fine and as low as from afar, or straight walls behind would look melted.
+    let far = min(radius, 0.08);
+    let p = d * vec2f(5.0, 3.5) * radius / far;
     let t = g.time * 9.0 + f32(i) * 2.1;
     let wave = vec2f(sin(p.y * 2.3 + t + sin(p.x * 1.7 + t * 0.6)), cos(p.x * 2.9 - t * 0.8 + sin(p.y * 3.1 + t)));
-    bent += wave * near * near * radius * 0.028 * saturate(back / 2.0);
+    bent += wave * near * near * far * 0.028 * saturate(back / 2.0);
   }
   return bent / vec2f(aspect, 1.0);
 }

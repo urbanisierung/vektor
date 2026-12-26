@@ -60,9 +60,9 @@ function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
       road.at([s, wallD - half - 0.02, s + 2.3, wallD - half - 0.02]),
     );
     const [a, b] = [found.subarray(0, 3), found.subarray(8, 11)] as [Float32Array, Float32Array];
-    // Seen from the road the way goes to the right.
+    // Seen from the road the way goes to the left.
     boards.face(
-      [at(a, 0.44), at(b, 0.44), at(b, 1.0), at(a, 1.0)],
+      [at(b, 0.44), at(a, 0.44), at(a, 1.0), at(b, 1.0)],
       printed(Print.sponsor((n * 3) % 8)),
     );
   }
