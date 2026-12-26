@@ -82,6 +82,8 @@ pub struct Sheet {
     /// With help the front wheels turn into a slide by this share of its angle, past a free angle in rad. A car that
     /// is to drift gets more of both, and rear tyres that keep more grip in a slide (`Tyre::slide`).
     pub counter: [f32; 2],
+    /// With help the front wheels pull less into the bend from this angle of slide on, and not at all this much later, rad.
+    pub catch: [f32; 2],
 }
 
 impl Sheet {
@@ -154,6 +156,7 @@ pub const FORMULA: Sheet = Sheet {
     traction: 0.62,
     yaw_damping: 3.0,
     counter: [0.9, 0.05],
+    catch: [0.07, 0.08],
 };
 
 /// A sports car for the road, the measures of Deck 9's.
@@ -213,4 +216,5 @@ pub const ROAD: Sheet = Sheet {
     traction: 1.0,
     yaw_damping: 4.0,
     counter: [0.9, 0.05],
+    catch: [0.14, 0.14],
 };
