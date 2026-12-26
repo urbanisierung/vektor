@@ -118,6 +118,7 @@ export function createRound(parts: RoundParts): Round {
     hud.gates(null);
     marks.gates(0, 0, 0, 0, 0, 0);
     chase.look = null;
+    chase.rings = null;
     bird.write("");
     sim.release(by);
     state = "fly";
@@ -172,6 +173,7 @@ export function createRound(parts: RoundParts): Round {
     }
     marks.gates(texts.length, mx, y, mz, yaw, apart);
     if (narrow && texts.length === GATES) marks.middles[4]! += 5.6;
+    chase.rings = { x: mx, y: narrow ? y + 1.9 : y, z: mz };
     hud.gates(texts);
   };
   /** From where one sees the lamp without trees and houses in between, as near as may be to `from`. */
@@ -214,6 +216,7 @@ export function createRound(parts: RoundParts): Round {
     target.z = lamp.z + dz * REST;
     target.y = Math.max(lamp.y + FLAME + 0.7, world.height(target.x, target.z) + 2.2);
     sim.hold(target.x, target.y, target.z, Math.atan2(dx, dz));
+    chase.rings = null;
     chase.look = { x: lamp.x, y: lamp.y + FLAME, z: lamp.z };
     const q = evening!.ask(k);
     bird.write(q.question.length < 40 ? q.question : "");

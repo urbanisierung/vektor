@@ -35,6 +35,7 @@
     "@vektor/heist": "workspace:*",
     "@vektor/gallery": "workspace:*",
     "@vektor/hudson": "workspace:*",
+    "@vektor/keeplight": "workspace:*",
     "@vektor/longshadow": "workspace:*",
     "@vektor/tag": "workspace:*",
     "@vektor/wayleave": "workspace:*",

@@ -63,6 +63,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   wayleave: { loading: "Surveying the land" },
   greenwave: { loading: "Waiting for green" },
   happypath: { loading: "Unrolling the diagram" },
+  keeplight: { loading: "Winding the lamp" },
   gallery: { loading: "Unlocking the doors" },
 };
 

@@ -12,3 +12,4 @@
 - After Hours, a museum to walk through: eight rooms with real paintings, gold screens and scanned sculptures (Smithsonian Open Access).
 - Private rooms in Deck 9, Parkour Tag and Drone Heist: send a link, wait together, keep the seat after a lost connection.
 - Voice in private rooms of Parkour Tag: talk, mute yourself or others, and see who is talking.
+- Keeplight, learning cards as a night flight: your own sets by pasting, rules that make sums, sets shared as links, no accounts and no server.

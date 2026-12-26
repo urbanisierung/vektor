@@ -20,11 +20,15 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.addInitScript(mute);
-  await page.addInitScript(() => (window.drawing = true));
+  // Drawn from the start, but only when asked: the first frame compiles for a minute.
+  await page.addInitScript(() => {
+    window.drawing = true;
+    window.budget = { left: 1, held: [], done() {} };
+  });
   await page.goto(
     `${server.resolvedUrls.local[0]}?tier=${process.env.TIER ?? "medium"}&texels=${process.env.TEXELS ?? 256}&scale=1&tour`,
   );
-  await page.waitForFunction(() => window.tour);
+  await page.waitForFunction(() => window.tour, null, { polling: 200 });
   /** Draws so many frames, then stands still. */
   const draw = (frames) =>
     page.evaluate(
@@ -37,9 +41,12 @@ try {
       frames,
     );
   const shoot = async (name, frames = 6) => {
-    await draw(frames);
+    await draw(2);
+    const start = Date.now();
+    await draw(frames - 2);
+    const each = (Date.now() - start) / Math.max(1, frames - 2) / 1000;
     await page.screenshot({ path: `${out}/${name}.png` });
-    console.log(name);
+    console.log(`${name}: ${each.toFixed(1)} s a frame`);
   };
   const want = (name) => !wanted.length || wanted.includes(name);
   // Some weeks in: two islands well known, one half, some lamps due.
@@ -104,13 +111,13 @@ try {
       .fill(
         "la mer = the sea\nle phare = the lighthouse\nl'oiseau = the bird\nla lampe = the lamp\nla nuit = the night",
       );
-    await shoot("editor", 1);
+    await shoot("editor", 3);
     await page.getByRole("button", { name: "Cancel" }).click();
   }
   if (want("share")) {
     await page.getByRole("button", { name: "Share" }).first().click();
     await page.locator(".qr").waitFor();
-    await shoot("share", 1);
+    await shoot("share", 3);
     await page.getByRole("button", { name: "Back" }).click();
   }
   await page.locator(".btn.go").click();

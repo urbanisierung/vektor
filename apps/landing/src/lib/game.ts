@@ -65,6 +65,14 @@ export const GAMES = {
     soloOnly: true,
     flat: true,
   },
+  keeplight: {
+    name: "Keeplight",
+    dir: "keeplight",
+    path: "keeplight/",
+    page: "keeplight/",
+    socket: "",
+    soloOnly: true,
+  },
   gallery: {
     name: "After Hours",
     dir: "gallery",

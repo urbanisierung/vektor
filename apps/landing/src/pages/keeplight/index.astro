@@ -1,0 +1,96 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import card from "../../stills/keeplight-card.webp";
+import hero from "../../stills/keeplight-hero.webp";
+import home from "../../stills/keeplight-home.webp";
+import isle from "../../stills/keeplight-isle.webp";
+
+const flying: [string, string[], string][] = [
+  ["Turn, climb and sink", ["W", "A", "S", "D", "Arrows"], "Left stick"],
+  ["Beat the wings", ["Space"], "A"],
+  ["Dive", ["Shift"], "B"],
+];
+const answering: [string, string[], string][] = [
+  ["Fly through the right ring", ["A", "D", "Arrows"], "Left stick"],
+  ["Light it and compare", ["Space"], "A"],
+  ["Write the answer", ["Type", "Enter"], "Keyboard"],
+];
+const questions: Question[] = [
+  [
+    "Where do the cards come from?",
+    "From you. Paste a list, one card on a line, such as “la mer = the sea”. A rule such as {2-12} × {2-12} makes a whole times table. Three sets are there at the start: English words, times tables and capitals of Europe.",
+  ],
+  [
+    "I have a worksheet, not a list.",
+    "The editor has a text to copy. Give it to any AI chat together with a photo of the worksheet, and paste what comes back. Read it over once: what is wrong in the list is learned wrong.",
+  ],
+  [
+    "How does it know what to ask?",
+    "It estimates for every card how likely you still know it, with FSRS, an open memory model. The weakest lamps call first, and a few new ones are added each evening. Say when the test is, and the set is brought up in time.",
+  ],
+  [
+    "How do I give a set to my class?",
+    "Share makes a link and a QR code. The whole set is inside the link, so nothing is uploaded, and whoever opens it gets the cards without your results.",
+  ],
+  [
+    "Where are my results?",
+    "In this browser only: no account, no name, no server. Browsers may clear what a page saved when it has not been visited for a while, so save a backup file from the menu now and then. It also moves everything to another device.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="keeplight"
+  title="Keeplight: learning cards as a night flight, in your browser"
+  description="Every card is a lamp on an island at night and burns as brightly as you know it. Paste your own words, sums and dates, fly out for about ten minutes an evening, and share a set as a link."
+  color="#060b17"
+  hero={{ src: hero, alt: "A small island at night, full of lit lamps, with a striped lighthouse behind it" }}
+  name={["Keep", "light"]}
+  lead="Every card you learn is a lamp on an island at night. It burns as brightly as you know it, and fades as you forget. Fly out in the evening and keep the lights on."
+  level={1}
+  controls={[
+    { title: "In the air", rows: flying },
+    { title: "At a lamp", rows: answering },
+  ]}
+  controlsNote="On a phone, hold it sideways: the left thumb steers, the right one beats the wings."
+  questionsTitle="Before the lamps are lit"
+  questions={questions}
+>
+  <Deck level={2} id="evening" title="One evening">
+    <div class="modes">
+      <p><b>The lamps that call.</b> Up to twenty that are about to go dark, and up to eight new ones. When they burn, the evening is over.</p>
+      <p><b>Three ways to answer.</b> Fly through the right ring, say it to yourself and compare, or write it. A lamp asks harder as you know it better.</p>
+      <p><b>Wrong is not lost.</b> The lamp keeps an ember and asks again the same evening. No countdown, no lives, no streak to break.</p>
+      <p><b>The islands wake.</b> As a set grows brighter, windows light up, boats come in and animals settle. A set known for months rises as a constellation.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Your sets, as islands">
+    <div class="views">
+      <figure>
+        <Picture src={isle} alt="Lamps along the paths of an island, warm light on grass and trees" {...wide} />
+        <figcaption>One set, one island. Warm air rises from lit lamps and carries you higher.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={card} alt="A paper bird before three glowing rings, each with an answer" {...wide} />
+        <figcaption>Three rings, one right answer.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={home} alt="The lighthouse with its two beams over the dark sea" {...wide} />
+        <figcaption>The lighthouse, where every evening begins and ends.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Keeplight runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

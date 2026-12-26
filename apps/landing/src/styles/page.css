@@ -246,6 +246,28 @@
     --cascivo-color-accent-active: #fff0cf;
   }
 
+  /* Night at sea, and one warm lamp. */
+  [data-mood="keeplight"] {
+    --deck-blue: #1c3a68;
+    --deck-yellow: #ffc566;
+    --deck-dark: #0a1326;
+    --deck-pillar: linear-gradient(90deg, #0d1830, #1b2f55 35%, #0a1326);
+    --deck-pillar-edge: #3d5480;
+    --deck-number: #fff;
+    --deck-scrim: rgb(6 11 23 / 82%);
+    --cascivo-color-background: #060b17;
+    --cascivo-color-surface: #0d1629;
+    --cascivo-color-surface-2: #17233d;
+    --cascivo-color-foreground: #f2ead9;
+    --cascivo-color-foreground-muted: #aebbd3;
+    --cascivo-color-border: #2a3a5c;
+    --cascivo-color-accent: #ffc566;
+    --cascivo-color-accent-foreground: #1c1204;
+    --cascivo-color-text-on-accent: #1c1204;
+    --cascivo-color-accent-hover: #ffd692;
+    --cascivo-color-accent-active: #ffe6ba;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }

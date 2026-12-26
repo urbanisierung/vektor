@@ -628,6 +628,9 @@ importers:
       '@vektor/hudson':
         specifier: workspace:*
         version: link:../hudson
+      '@vektor/keeplight':
+        specifier: workspace:*
+        version: link:../keeplight
       '@vektor/longshadow':
         specifier: workspace:*
         version: link:../longshadow

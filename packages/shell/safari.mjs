@@ -21,6 +21,7 @@ const GAMES = {
   football: "/football/play/",
   wayleave: "/wayleave/play/",
   greenwave: "/greenwave/play/",
+  keeplight: "/keeplight/play/",
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";

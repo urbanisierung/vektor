@@ -123,3 +123,10 @@ test("Happy Path needs no graphics card, the others do", () => {
   expect(needsGpu("happypath")).toBe(false);
   expect(needsGpu("wayleave")).toBe(true);
 });
+
+test("Keeplight is played alone, from its own folder", () => {
+  expect(pageUrl("/", "keeplight")).toBe("/keeplight/");
+  expect(gameUrl("/", "solo", "", "", "keeplight")).toBe("/keeplight/play/index.html?offline=");
+  expect(soloOnly("keeplight")).toBe(true);
+  expect(needsGpu("keeplight")).toBe(true);
+});

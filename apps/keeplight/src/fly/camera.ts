@@ -5,6 +5,8 @@ import { Fly, turnTo } from "./flight";
 export interface Chase {
   /** The lamp's flame while the bird rests at it, null in flight. */
   look: { x: number; y: number; z: number } | null;
+  /** The middle of the three rings behind the lamp, null when there are none. */
+  rings: { x: number; y: number; z: number } | null;
   /** Share of the picture's height that the card covers from below, 0..0.6: what matters stays above it. */
   covered: number;
   /** The same from the right. */
@@ -16,18 +18,24 @@ export interface Chase {
   update(floats: Float32Array, dt: number): void;
 }
 
+/** At a lamp. */
+const FOV = 0.9;
+
 export function createChase(engine: Engine, height: (x: number, z: number) => number): Chase {
   const { camera } = engine;
   camera.near = 0.2;
   let yaw = 0;
   let pitch = 0;
   let near = 0;
+  let hung = 0;
   let fresh = true;
   const last = { x: 0, y: 0, z: 0 };
+  const far = { x: 0, y: 0, z: 0 };
   const eye = new Float64Array(3);
   const at = new Float64Array(3);
   const chase: Chase = {
     look: null,
+    rings: null,
     covered: 0,
     aside: 0,
     aspect: 16 / 9,
@@ -40,6 +48,9 @@ export function createChase(engine: Engine, height: (x: number, z: number) => nu
       pitch += (floats[Fly.pitch]! - pitch) * ease(2.6);
       const { look } = chase;
       if (look) Object.assign(last, look);
+      const { rings } = chase;
+      if (rings) Object.assign(far, rings);
+      hung += ((rings ? 1 : 0) - hung) * (near < 0.05 ? 1 : ease(3));
       near += ((look ? 1 : 0) - near) * ease(2.4);
       const k = near * near * (3 - 2 * near);
       const [x, y, z] = [floats[0]!, floats[1]!, floats[2]!];
@@ -64,11 +75,21 @@ export function createChase(engine: Engine, height: (x: number, z: number) => nu
           z - uz * 5.2 * wide - ux * 3.4 * wide,
         ];
         const py = Math.max(y, last.y) + 1.5;
-        const drop = chase.covered * 6.5 * wide;
         const shift = chase.aside * 9;
-        const tx = x + dx * 0.55 - uz * shift;
-        const ty = y + (last.y - y) * 0.5 + 0.2 - drop;
-        const tz = z + dz * 0.55 + ux * shift;
+        const fx = x + dx * 0.55;
+        const fz = z + dz * 0.55;
+        const reach = Math.hypot(fx - px, fz - pz) || 1;
+        const beyond = Math.hypot(far.x - px, far.z - pz) || 1;
+        // Towards bird and lamp, or rather to the rings if there are any.
+        const h = 0.75 * hung;
+        const tx =
+          px + (((fx - px) / reach) * (1 - h) + ((far.x - px) / beyond) * h) * 8 - uz * shift;
+        const tz =
+          pz + (((fz - pz) / reach) * (1 - h) + ((far.z - pz) / beyond) * h) * 8 + ux * shift;
+        // What matters stands in the middle of what the card leaves free.
+        const lamp = (y + (last.y - y) * 0.5 - py) / reach;
+        const rise = lamp + ((far.y - py) / beyond - lamp) * 0.5 * hung;
+        const ty = py + (rise - chase.covered * Math.tan(FOV / 2)) * 8;
         eye[0]! += (px - eye[0]!) * k;
         eye[1]! += (py - eye[1]!) * k;
         eye[2]! += (pz - eye[2]!) * k;
@@ -80,7 +101,7 @@ export function createChase(engine: Engine, height: (x: number, z: number) => nu
       if (eye[1]! < low) eye[1] = low;
       camera.position.set(eye);
       camera.target.set(at);
-      camera.fov = 1.02 + 0.2 * fast * (1 - k) - 0.12 * k;
+      camera.fov = 1.02 + 0.2 * fast * (1 - k) + (FOV - 1.02) * k;
       camera.roll = -floats[Fly.bank]! * 0.22 * (1 - k);
       fresh = false;
     },

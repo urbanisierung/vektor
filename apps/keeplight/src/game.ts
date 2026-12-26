@@ -104,8 +104,9 @@ export async function create(
     },
     settings: apply,
     state(set) {
-      const { due, fresh } = plan([{ ...set, asleep: false }], library.memories, now());
-      return { glow: chart?.glow(set, now()) ?? 0, due: due.length, fresh: fresh.length };
+      const { due } = plan([{ ...set, asleep: false }], library.memories, now());
+      const fresh = set.cards.filter((c) => !library.memories.has(`${set.id}/${c.id}`)).length;
+      return { glow: chart?.glow(set, now()) ?? 0, due: due.length, fresh };
     },
     now,
   });
