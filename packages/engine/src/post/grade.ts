@@ -1,4 +1,4 @@
-import type { EngineContext, Feature, Lens } from "../api";
+import { type EngineContext, type Feature, type Lens, MAX_HEAT } from "../api";
 import { computePipeline, screenPipeline, texture } from "../screen/pipelines";
 import shader from "./grade.wgsl?raw";
 import meterShader from "./meter.wgsl?raw";
@@ -20,7 +20,14 @@ export function createGrade(
     ctx,
     "grade",
     `const SHARPEN = ${quality.taa ? "0.18" : "0.0"};\n${shader}`,
-    [texture(), texture(), { buffer: { type: "read-only-storage" } }, { buffer: {} }],
+    [
+      texture(),
+      texture(),
+      { buffer: { type: "read-only-storage" } },
+      { buffer: {} },
+      texture("unfilterable-float"),
+      texture("depth"),
+    ],
     { format: ctx.outputFormat },
   );
   // The adapted factor; zero until the first frame has been metered.
@@ -31,7 +38,7 @@ export function createGrade(
   });
 
   // LensLook in grade.wgsl and meter.wgsl.
-  const look = new Float32Array(12);
+  const look = new Float32Array(12 + MAX_HEAT * 4);
   const lookBuffer = device.createBuffer({
     label: "lens look",
     size: look.byteLength,
@@ -39,6 +46,8 @@ export function createGrade(
   });
 
   let meterGroup: GPUBindGroup;
+  let velocity: GPUTextureView;
+  let depth: GPUTextureView;
   // Per picture that was read, see bloom.ts.
   let groups = new WeakMap<GPUTextureView, GPUBindGroup>();
   const attachment: GPURenderPassColorAttachment = {
@@ -51,7 +60,9 @@ export function createGrade(
 
   return {
     name: "grade",
-    resize() {
+    resize(targets) {
+      velocity = targets.velocity.createView();
+      depth = targets.depth.createView();
       meterGroup = meter.bind(bloom.smallest(), { buffer: adapted }, { buffer: lookBuffer });
       groups = new WeakMap();
     },
@@ -62,12 +73,16 @@ export function createGrade(
         look.set(lens.lit, 4);
         look[7] = lens.saturation;
         look[8] = lens.cut ? 1 : 0;
+        // As far as things move in a sixtieth of a second, whatever the frames take.
+        look[9] = lens.cut ? 0 : lens.rush / Math.max(1, frame.dt * 60);
+        look[10] = Math.min(lens.heats, MAX_HEAT);
+        look.set(lens.heat, 12);
         device.queue.writeBuffer(lookBuffer, 0, look);
 
         const color = input(frame.index);
         let group = groups.get(color);
         if (!group) {
-          const resources = [{ buffer: adapted }, { buffer: lookBuffer }] as const;
+          const resources = [{ buffer: adapted }, { buffer: lookBuffer }, velocity, depth] as const;
           groups.set(color, (group = grade.bind(color, bloom.result(), ...resources)));
         }
 

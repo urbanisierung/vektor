@@ -11,7 +11,7 @@ The same bits in server and browser; no allocation per tick. Metres, seconds, ki
 | `contact` | `step(cars, controls, sheet_of, road, weather, blocks)`: one tick for all cars, 6 substeps. `Block`: an upright box that moves, its pose from the tick alone: trams, barriers, gates.                                                  |
 | `laps`    | `Progress` of a car (lap line at any `s`, laps lost on the way back, wrong way), `drafts` for slipstreams.                                                                                                                             |
 | `line`    | `Line::new(road, sheet, margin)`: where to drive and how fast; about 30 ms for 4 km, so at load.                                                                                                                                       |
-| `driver`  | `drive(...)`: the controls of a computer driver with `Skill` and `Mind`.                                                                                                                                                               |
+| `driver`  | `drive(...)`: the controls of a computer driver with `Skill` and `Mind`; `Mind::yields` and `calm` are set by the rules. `follow(...)`: to a place, no faster than that (pit lanes).                                                   |
 
 A tick: controls for every car, `laps::drafts`, `contact::step`, `Progress::step`. `tests/base.rs` shows it; the
 same start and the same controls end the same.

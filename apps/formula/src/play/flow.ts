@@ -1,0 +1,701 @@
+/** Which screen is on and what every press does. Draws nothing itself: see `menu.ts`. */
+import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/formula-wasm";
+import type { Session } from "@vektor/shell";
+import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
+import type { Theme } from "../sound";
+import { clock } from "./clock";
+import { LESSON } from "./learn";
+import { prefs, savePrefs } from "../feel/prefs";
+import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
+import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
+import { CAMERA_NAMES, HELMETS, medalFor, MEDALS, type Store, TEXT_SIZES } from "./store";
+import type { Finisher, Mode, Nav, Settings } from "./types";
+
+export interface FlowDeps {
+  desk: Desk;
+  session: Pick<Session, "paused">;
+  store: Store;
+  /** #hud. */
+  root?: HTMLElement;
+  /** Instead of the menu drawn into `root`. */
+  view?: MenuView;
+  /** The settings hold from now on: at once on creation, and after each change. */
+  changed(settings: Settings): void;
+  /** `pitOf` the player's car now. */
+  pit?(): number;
+  /** What plays under the screen that is on, "off" on the road. */
+  music?(theme: Theme): void;
+}
+
+export interface Flow {
+  /** A menu is on the screen: it takes the presses, and the car gets none. */
+  readonly open: boolean;
+  readonly settings: Settings;
+  nav(n: Nav): void;
+  pause(): void;
+  finished(order: Finisher[], own: number, lapBest: number): void;
+  /** A clean lap of the player. */
+  lap(time: number): void;
+  /** The one press on the road: box this lap for the tyre last chosen, or cancel the stop. */
+  box(): void;
+  update(dt: number): void;
+}
+
+const LAPS = [3, 5, 10, 20];
+const WEEKEND_LAPS = [5, 10, 20];
+const WEATHERS = ["Dry", "Shower", "Rain", "Drying"] as const satisfies readonly string[];
+const TYRES = ["Soft", "Medium", "Hard", "Inter", "Rain"] as const;
+const WINGS = ["Very low", "Low", "Middle", "High", "Very high"] as const;
+const SKILLS = ["Rookie", "Amateur", "Racer", "Pro", "Elite"];
+/** On the grid from 0, and how many others. */
+const GRID = 9;
+const RIVALS = 19;
+const TRACK = ROUNDS[0];
+
+const HELPS: readonly (readonly [number, string, string])[] = [
+  [Help.traction, "Traction", "Stops the rear wheels spinning out of bends."],
+  [Help.brakes, "Anti-lock", "Keeps the wheels turning under hard braking."],
+  [Help.balance, "Stability", "Catches the car when the tail steps out."],
+  [Help.gears, "Gears", "Shifts up and down for you."],
+  [Help.wings, "Wings", "Opens and closes the wings for you."],
+  [Help.battery, "Battery", "Spends the battery where it is worth most."],
+  [Help.slowing, "Braking", "Brakes for the bends by itself."],
+  [Help.steering, "Steering", "Follows the ideal line; your hands add to it."],
+];
+
+const CREDITS = [
+  "Road centre line and widths: racetrack-database, TU Munich, LGPL-3.0, made from OpenStreetMap. © OpenStreetMap contributors, ODbL.",
+  "Where the circuit lies on the map: circuit data by bacinger, MIT licence.",
+  "Heights: Terrain Tiles on AWS Open Data; in Austria from data.gv.at (CC BY).",
+  "All teams, drivers, sponsors and trophies are invented. Kerbs, run-off and barriers are our own, not measured.",
+];
+
+const clamp = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, v));
+const wrap = (v: number, n: number): number => ((v % n) + n) % n;
+const gapTo = (time: number, leader: number, first: boolean): string =>
+  first ? clock(time) : `+${(time - leader).toFixed(3)}`;
+const onOff = (on: boolean): string => (on ? "On" : "Off");
+const button = (label: string, ok: () => void, primary = false): Item => ({ label, ok, primary });
+
+/**
+ * For the sim's phase of each frame: at the player's flag `settle`, and `read` the classification
+ * in the frame after, when the sim has written it.
+ */
+export function createFinish(settle: () => void, read: () => void): (phase: number) => void {
+  let was = -1;
+  let due = false;
+  return (phase) => {
+    if (due && phase === Phase.finished) read();
+    due = false;
+    if (phase === was) return;
+    was = phase;
+    if (phase === Phase.finished) {
+      settle();
+      due = true;
+    }
+  };
+}
+
+export function createFlow(deps: FlowDeps): Flow {
+  const { desk, session, store, changed } = deps;
+  const settings = store.settings;
+  const view = deps.view ?? createMenu(deps.root!, () => settings.text);
+
+  let screen: (() => Screen) | null = null;
+  let focus = 0;
+  /** What is being driven. The page starts on the grid of a race: see game.ts. */
+  let run = {
+    mode: "race" as Mode,
+    laps: 3,
+    level: 0.6,
+    weather: Plan.dry as number,
+    tyre: Compound.medium as number,
+    wing: 0,
+    /** A weekend begins with `qualify` on, for one lap; then its race. */
+    qualify: false,
+    /** On the grid from 0, or as qualified. */
+    place: GRID,
+  };
+  let flagged = false;
+  /** Step of the lesson, or -1. */
+  let lesson = -1;
+  let toast = 0;
+  const quick = { laps: 0, level: 2 };
+  /** What the next session is run in; `tyre` null: as the weather asks. */
+  const chosen = { weather: 0, tyre: null as number | null, wing: 2 };
+  let weekendLaps = 0;
+  /** For the next stop, as last chosen. */
+  let stop: number = Compound.medium;
+
+  const apply = (): void => {
+    desk.help(settings.help);
+    changed(settings);
+  };
+
+  const press = (index: number, n: Nav): void => {
+    if (!screen) return;
+    focus = index;
+    act(n);
+  };
+  const draw = (): void => {
+    if (!screen) return;
+    const now = screen();
+    deps.music?.(now.id === "result" || now.id === "standings" ? "podium" : "menu");
+    view.show(now, focus, press);
+  };
+  const open = (next: () => Screen): void => {
+    screen = next;
+    focus = 0;
+    view.lesson(null);
+    draw();
+  };
+  const step = (): void => {
+    const at = LESSON[lesson];
+    view.lesson(at ? { ...at, at: lesson, of: LESSON.length, next: advance } : null);
+  };
+  const advance = (): void => {
+    lesson = lesson + 1 < LESSON.length ? lesson + 1 : -1;
+    step();
+  };
+  const drive = (): void => {
+    screen = null;
+    view.hide();
+    deps.music?.("off");
+    session.paused = false;
+    step();
+  };
+  const start = (next: typeof run): void => {
+    run = next;
+    flagged = false;
+    desk.sky(run.weather);
+    desk.setup(run.tyre, run.wing);
+    if (run.mode === "trial") desk.trial();
+    else if (run.qualify) desk.qualify(RIVALS, run.level);
+    else desk.race(run.laps, run.place, RIVALS, run.level);
+    desk.help(settings.help);
+    drive();
+  };
+  const tyre = (): number =>
+    chosen.tyre ?? (chosen.weather === Plan.rain || chosen.weather === Plan.drying ? 3 : 1);
+  /** A session as chosen on the screens. */
+  const enter = (mode: Mode, laps: number, level: number, qualify = false): void => {
+    lesson = -1;
+    start({
+      mode,
+      laps,
+      level,
+      qualify,
+      weather: chosen.weather,
+      tyre: tyre(),
+      wing: (chosen.wing - 2) / 2,
+      place: qualify ? QUALIFIED : GRID,
+    });
+  };
+  /** Dry, medium tyres, no wing either way: what medals are measured in. */
+  const alone = (): void =>
+    start({ ...run, mode: "trial", qualify: false, weather: Plan.dry, tyre: 1, wing: 0 });
+
+  const back = (to: () => Screen): Item => button("Back", () => open(to));
+  const pick = (
+    label: string,
+    value: string,
+    by: (n: number) => void,
+    more: Partial<Item> = {},
+  ): Item => ({
+    label,
+    value,
+    step: (n) => {
+      by(n);
+      draw();
+    },
+    ...more,
+  });
+  const set = <K extends keyof Settings>(key: K, value: Settings[K]): void => {
+    settings[key] = value;
+    store.save();
+    apply();
+  };
+
+  const main = (): Screen => ({
+    id: "main",
+    title: "Purple Sector",
+    kicker: `${TRACK.name} circuit`,
+    items: [
+      button("Quick race", () => open(quickRace), true),
+      button("Race weekend", () => open(weekend)),
+      button("Championship", () => open(championship)),
+      button("Time trial", () => open(trial)),
+      button("Garage", () => open(garage)),
+      button("How to drive", () => {
+        lesson = 0;
+        alone();
+      }),
+      button("Credits", () => open(credits)),
+    ],
+  });
+
+  const skill = (at: number, to: (v: number) => void): Item =>
+    pick("Opponents", SKILLS[at]!, (n) => to(clamp(at + n, 0, SKILLS.length - 1)));
+
+  const weather = (): Item =>
+    pick("Weather", WEATHERS[chosen.weather]!, (n) => {
+      chosen.weather = wrap(chosen.weather + n, WEATHERS.length);
+    });
+  const carItems = (): Item[] => [
+    weather(),
+    pick("Start tyre", TYRES[tyre()]!, (n) => (chosen.tyre = wrap(tyre() + n, TYRES.length))),
+    pick("Front wing", WINGS[chosen.wing]!, (n) => {
+      chosen.wing = clamp(chosen.wing + n, 0, WINGS.length - 1);
+    }),
+  ];
+
+  /** Before qualifying: a single race weekend, or with `round` one of the championship. */
+  const weekend = (): Screen => ({
+    id: "weekend",
+    title: "Race weekend",
+    kicker: `${TRACK.name}: one lap for the grid, then the race`,
+    back: () => open(main),
+    items: [
+      pick("Laps", String(WEEKEND_LAPS[weekendLaps]), (n) => {
+        weekendLaps = clamp(weekendLaps + n, 0, WEEKEND_LAPS.length - 1);
+      }),
+      skill(quick.level, (v) => (quick.level = v)),
+      ...carItems(),
+      button(
+        "Start qualifying",
+        () => enter("weekend", WEEKEND_LAPS[weekendLaps]!, quick.level / (SKILLS.length - 1), true),
+        true,
+      ),
+      back(main),
+    ],
+  });
+
+  const round = () => ROUNDS[Math.min(store.champ?.results.length ?? 0, ROUNDS.length - 1)]!;
+  const champRound = (): Screen => ({
+    id: "round",
+    title: round().name,
+    kicker: `One lap for the grid, then ${round().laps} laps`,
+    back: () => open(championship),
+    items: [
+      ...carItems(),
+      button(
+        "Start qualifying",
+        () => {
+          const next =
+            store.champ ?? (store.champ = newChampionship(champSkill / (SKILLS.length - 1)));
+          enter("championship", round().laps, next.level, true);
+        },
+        true,
+      ),
+      back(championship),
+    ],
+  });
+
+  const quickRace = (): Screen => ({
+    id: "quick",
+    title: "Quick race",
+    kicker: `${TRACK.name}, 20 cars, tenth on the grid`,
+    back: () => open(main),
+    items: [
+      pick("Laps", String(LAPS[quick.laps]), (n) => {
+        quick.laps = clamp(quick.laps + n, 0, LAPS.length - 1);
+      }),
+      skill(quick.level, (v) => (quick.level = v)),
+      weather(),
+      button(
+        "Start",
+        () => {
+          // Tyre and wing are the weekend's business: here they follow the weather.
+          chosen.tyre = null;
+          chosen.wing = 2;
+          enter("race", LAPS[quick.laps]!, quick.level / (SKILLS.length - 1));
+        },
+        true,
+      ),
+      back(main),
+    ],
+  });
+
+  const driver = (car: number, mine: number) => {
+    const team = TEAMS[teamOf(car, mine, settings.team)]!;
+    const who = DRIVERS[car]!;
+    return car === mine ? ["You", team.name] : [`${who.first} ${who.last}`, team.name];
+  };
+  const points = (): Table => {
+    const champ = store.champ!;
+    return {
+      head: ["Pos", "Driver", "Team", "Points"],
+      rows: standings(champ).map(({ car, points: total }, i) => ({
+        cells: [String(i + 1), ...driver(car, champ.own), String(total)],
+        own: car === champ.own,
+      })),
+    };
+  };
+
+  /** Level chosen for a championship not yet begun. */
+  let champSkill = 2;
+  const championship = (): Screen => {
+    const champ = store.champ;
+    const done = champ?.results.length ?? 0;
+    const over = champ !== null && isOver(champ);
+    const fresh = button("New championship", () => {
+      store.champ = null;
+      focus = 0;
+      draw();
+    });
+    const go = button("Start round", () => open(champRound), true);
+    const items = over ? [fresh] : [go];
+    if (!champ) items.push(skill(champSkill, (v) => (champSkill = v)));
+    else if (!over) items.push(fresh);
+    items.push(back(main));
+    return {
+      id: "championship",
+      title: "Championship",
+      kicker: over
+        ? "Season complete"
+        : `Round ${done + 1} of ${ROUNDS.length}: ${round().name}, ${round().laps} laps`,
+      lines: [`${TROPHY.name}. ${TROPHY.story}`],
+      table: champ && done > 0 ? points() : undefined,
+      back: () => open(main),
+      items,
+    };
+  };
+
+  const toMain = (): void => open(main);
+  const table = (): Screen => {
+    const champ = store.champ!;
+    const first = standings(champ)[0]!.car;
+    return {
+      id: "standings",
+      title: isOver(champ) ? TROPHY.name : "Standings",
+      kicker: isOver(champ)
+        ? first === champ.own
+          ? "You are the champion"
+          : `Champion: ${driver(first, champ.own)[0]}`
+        : `After round ${champ.results.length} of ${ROUNDS.length}`,
+      lines: isOver(champ) ? [TROPHY.story] : undefined,
+      trophy: isOver(champ),
+      table: points(),
+      back: toMain,
+      items: [button("Continue", toMain, true)],
+    };
+  };
+
+  const trial = (): Screen => {
+    const best = store.best(TRACK.track);
+    const medal = medalFor(best);
+    return {
+      id: "trial",
+      title: "Time trial",
+      kicker: `${TRACK.name}, alone against the clock`,
+      lines: [
+        `Best lap ${clock(best)}${medal ? `, ${medal} medal` : ""}`,
+        `Gold ${clock(MEDALS.gold)}   Silver ${clock(MEDALS.silver)}   Bronze ${clock(MEDALS.bronze)}`,
+      ],
+      back: () => open(main),
+      items: [
+        button(
+          "Start",
+          () => {
+            lesson = -1;
+            alone();
+          },
+          true,
+        ),
+        back(main),
+      ],
+    };
+  };
+
+  const garage = (): Screen => {
+    const s = settings;
+    const team = TEAMS[s.team]!;
+    /** A share of feel/, stepped by tenths. */
+    const share = (
+      label: string,
+      key: "shake" | "blur" | "sensitivity" | "rumble",
+      min: number,
+      max: number,
+      group?: string,
+    ): Item =>
+      pick(
+        label,
+        `${Math.round(prefs[key] * 100)} %`,
+        (n) => {
+          prefs[key] = clamp(Math.round(prefs[key] * 10) + n, min * 10, max * 10) / 10;
+          savePrefs();
+        },
+        { group },
+      );
+    const toggle = (label: string, key: "calm" | "colourBlind", hint: string): Item =>
+      pick(label, onOff(s[key]), () => set(key, !s[key]), { hint });
+    return {
+      id: "garage",
+      title: "Garage",
+      back: () => open(main),
+      items: [
+        pick("Team", team.name, (n) => set("team", wrap(s.team + n, TEAMS.length)), {
+          hint: team.story,
+        }),
+        pick("Car number", String(s.number), (n) => set("number", 2 + wrap(s.number - 2 + n, 98))),
+        pick(
+          "Helmet",
+          `${s.helmet + 1} of ${HELMETS.length}`,
+          (n) => set("helmet", wrap(s.helmet + n, HELMETS.length)),
+          { swatch: HELMETS[s.helmet] },
+        ),
+        ...HELPS.map(([bit, label, hint], i) =>
+          pick(label, onOff((s.help & bit) !== 0), () => set("help", s.help ^ bit), {
+            hint,
+            group: i === 0 ? "Driving help" : undefined,
+          }),
+        ),
+        pick(
+          "Camera",
+          CAMERA_NAMES.find(([id]) => id === s.camera)![1],
+          (n) => {
+            const at = CAMERA_NAMES.findIndex(([id]) => id === s.camera);
+            set("camera", CAMERA_NAMES[wrap(at + n, CAMERA_NAMES.length)]![0]);
+          },
+          { group: "Picture and sound" },
+        ),
+        toggle("Calm picture", "calm", "Less shake and movement."),
+        share("Camera shake", "shake", 0, 1),
+        share("Speed blur", "blur", 0, 1),
+        share("Steering sensitivity", "sensitivity", 0.5, 1.5, "Hands and feel"),
+        share("Rumble", "rumble", 0, 1),
+        pick("Phone steering", prefs.steerBy === "tilt" ? "Tilt" : "Thumb", () => {
+          prefs.steerBy = prefs.steerBy === "tilt" ? "thumb" : "tilt";
+          savePrefs();
+        }),
+        pick("Phone throttle", prefs.autoThrottle ? "Automatic" : "By pedal", () => {
+          prefs.autoThrottle = !prefs.autoThrottle;
+          savePrefs();
+        }),
+        pick("Display", s.reduced ? "Reduced" : "Full", () => set("reduced", !s.reduced), {
+          hint: "Reduced shows only speed, gear, place and lap time.",
+        }),
+        toggle("Colour-blind colours", "colourBlind", "Colours that differ without red and green."),
+        pick(
+          "Text size",
+          ["Small", "Normal", "Large"][TEXT_SIZES.findIndex((v) => v === s.text)]!,
+          (n) => {
+            const at = TEXT_SIZES.findIndex((v) => v === s.text);
+            set("text", TEXT_SIZES[clamp(at + n, 0, TEXT_SIZES.length - 1)]!);
+          },
+        ),
+        pick("Volume", `${Math.round(s.volume * 10)} of 10`, (n) =>
+          set("volume", clamp(Math.round(s.volume * 10) + n, 0, 10) / 10),
+        ),
+        back(main),
+      ],
+    };
+  };
+
+  const credits = (): Screen => ({
+    id: "credits",
+    title: "Credits",
+    back: () => open(main),
+    // Each is a stop for the keys, so that all can be read on a small screen.
+    items: [...CREDITS.map((label) => ({ label, text: true })), back(main)],
+  });
+
+  /** The stop can be called or cancelled: in a race, before the lane. */
+  const inRace = (): boolean => run.mode !== "trial" && !run.qualify && !flagged;
+  const stopNow = (): number | null => {
+    const pit = deps.pit?.() ?? Pit.none;
+    return inRace() && (pit === Pit.none || pit === Pit.called) ? pit : null;
+  };
+  const say = (text: string): void => {
+    view.toast(text);
+    toast = 4;
+  };
+  const call = (compound: number | null): void => {
+    desk.box(compound);
+    say(
+      compound === null
+        ? "Stop cancelled"
+        : `Box this lap: ${TYRES[compound]!.toLowerCase()} tyres`,
+    );
+  };
+  /** From the pause menu: back on the road, and said there. */
+  const resumeAndCall = (compound: number | null) => (): void => {
+    drive();
+    call(compound);
+  };
+  const stops = (): Item[] => {
+    const pit = stopNow();
+    if (pit === null) return [];
+    const items = [
+      pick("Stop tyres", TYRES[stop]!, (n) => {
+        stop = wrap(stop + n, TYRES.length);
+        // Already called: the crew hears of the change at once.
+        if (pit === Pit.called) desk.box(stop);
+      }),
+    ];
+    items.push(
+      pit === Pit.called
+        ? button("Cancel the stop", resumeAndCall(null))
+        : button("Box this lap", resumeAndCall(stop)),
+    );
+    return items;
+  };
+
+  const paused = (): Screen => ({
+    id: "pause",
+    title: "Paused",
+    kicker:
+      run.mode === "trial"
+        ? "Time trial"
+        : `${TRACK.name}, ${run.qualify ? "qualifying" : `${run.laps} laps`}`,
+    back: drive,
+    items: [
+      button("Resume", drive, true),
+      ...stops(),
+      button(run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place", () =>
+        start(run),
+      ),
+      button("Quit", () => {
+        lesson = -1;
+        open(main);
+      }),
+    ],
+  });
+
+  const grid = (order: Finisher[], own: number) => (): Screen => {
+    const pole = order[0]?.best ?? 0;
+    return {
+      id: "grid",
+      title: `Qualified P${order.findIndex((f) => f.car === own) + 1}`,
+      kicker: "Qualifying",
+      table: {
+        head: ["Pos", "Driver", "Team", "Time"],
+        rows: order.map(({ car: at, best = 0 }, i) => ({
+          cells: [
+            String(i + 1),
+            ...driver(at, own),
+            best > 0 ? gapTo(best, pole, i === 0) : "No time",
+          ],
+          own: at === own,
+        })),
+      },
+      items: [
+        button(
+          "Start race",
+          () => {
+            const { place } = run;
+            start({ ...run, qualify: false, place: QUALIFIED });
+            run.place = place;
+          },
+          true,
+        ),
+        button("Quit", () => open(main)),
+      ],
+    };
+  };
+
+  const leave = (): void => {
+    session.paused = true;
+    open(run.mode === "championship" ? table : main);
+  };
+  const result = (order: Finisher[], own: number, lapBest: number) => (): Screen => {
+    const place = order.findIndex((f) => f.car === own);
+    const leader = order[0]?.time ?? 0;
+    const penalties = order.some((f) => (f.penalty ?? 0) > 0);
+    const head = ["Pos", "Driver", "Team", "Gap"];
+    if (penalties) head.push("Penalty");
+    return {
+      id: "result",
+      title: place === 0 ? "You win" : `Finished P${place + 1}`,
+      kicker: "Classification",
+      lines: lapBest > 0 ? [`Your best lap ${clock(lapBest)}`] : undefined,
+      table: {
+        head,
+        rows: order.map(({ car: at, time, penalty = 0 }, i) => {
+          const cells = [
+            String(i + 1),
+            ...driver(at, own),
+            time > 0 ? gapTo(time, leader, i === 0) : "DNF",
+          ];
+          if (penalties) cells.push(penalty > 0 ? `+${penalty} s` : "");
+          return { cells, own: at === own };
+        }),
+      },
+      back: leave,
+      items: [button("Continue", leave, true)],
+    };
+  };
+
+  const act = (n: Nav): void => {
+    const now = screen!();
+    const item = now.items[focus];
+    if (n === "back") now.back?.();
+    else if (n === "ok") {
+      if (item?.ok) item.ok();
+      else item?.step?.(1);
+    } else if (n === "left" || n === "right") item?.step?.(n === "left" ? -1 : 1);
+    else {
+      const by = n === "up" ? -1 : 1;
+      const to = clamp(focus + by, 0, now.items.length - 1);
+      // At either end the page itself moves on: a long table above the only button.
+      if (to === focus) view.scroll(by);
+      else {
+        focus = to;
+        draw();
+      }
+    }
+  };
+
+  apply();
+
+  return {
+    get open() {
+      return screen !== null;
+    },
+    settings,
+    nav(n) {
+      if (screen) act(n);
+      else if (lesson >= 0 && n === "ok") advance();
+      else if (lesson >= 0 && n === "back") {
+        lesson = -1;
+        step();
+      }
+    },
+    pause() {
+      if (screen) return;
+      session.paused = true;
+      open(paused);
+    },
+    finished(order, own, lapBest) {
+      if (flagged || run.mode === "trial") return;
+      flagged = true;
+      lesson = -1;
+      // After a race the cars roll on behind the result; after qualifying waiting must not improve the lap.
+      session.paused = run.qualify;
+      if (run.qualify) {
+        // For a restart of the race: the sim's order will be the race's by then.
+        run.place = order.findIndex((f) => f.car === own);
+        open(grid(order, own));
+        return;
+      }
+      if (run.mode === "championship" && store.champ) {
+        const cars = order.map((f) => f.car);
+        store.champ = addResult({ ...store.champ, own }, cars);
+      }
+      open(result(order, own, lapBest));
+    },
+    lap(time) {
+      if (run.mode !== "trial") return;
+      const { best, medal } = store.record(TRACK.track, time);
+      if (!best) return;
+      say(medal ? `${medal} medal, ${clock(time)}` : `New best lap ${clock(time)}`);
+    },
+    box() {
+      const pit = screen ? null : stopNow();
+      if (pit !== null) call(pit === Pit.called ? null : stop);
+    },
+    update(dt) {
+      if (toast > 0 && (toast -= dt) <= 0) view.toast(null);
+    },
+  };
+}

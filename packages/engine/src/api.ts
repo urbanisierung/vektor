@@ -1097,6 +1097,7 @@ export interface Floods {
   cold: number;
 }
 
+export const MAX_HEAT = 8;
 /** What the camera's glass, shutter and picture desk do. Written like `Camera`. All 0, the default: nothing, at no cost. */
 export interface Lens {
   /** Metres from the camera to what is sharp. */
@@ -1107,6 +1108,11 @@ export interface Lens {
   shutter: number;
   /** Speed of the picture, 1 or slower: in slow motion things smear less far. */
   speed: number;
+  /** 0..1: things that rush by smear towards the edges of the picture, what goes along stays sharp. Cheap, for playing. */
+  rush: number;
+  /** Air that shimmers over something hot: x, y, z, metres of radius each, and how many. At most `MAX_HEAT`. */
+  readonly heat: Float32Array<ArrayBuffer>;
+  heats: number;
   /** Set it in a frame that shows another place or time: exposure and history begin anew. The engine takes it back. */
   cut: boolean;
   /** Colour of the shade and of what is lit, added to 1: [0.02, 0, -0.03] is a little warmer. */
@@ -1137,6 +1143,40 @@ export interface Quality {
 
 export const ParticleKind = { smoke: 0, spark: 1, splash: 2 } as const;
 
+export const PlumeForm = { cloud: 0, chip: 1, trail: 2 } as const;
+/**
+ * A thing that wheels, floors and wings throw into the air outdoors: dust, spray, stones, threads of mist. A cloud rolls and
+ * thins out, a chip falls and bounces, a trail hangs where its source went and joins piece to piece.
+ */
+export interface Plume {
+  form: (typeof PlumeForm)[keyof typeof PlumeForm];
+  /** Linear, of what it is made of. */
+  color: Rgb;
+  /** Opacity 0..1 when it is born. */
+  thick: number;
+  /** Radius in metres, and what a cloud gains in its life. */
+  size: number;
+  grows: number;
+  /** Seconds, at most. */
+  life: number;
+  /** m/s^2 upwards, for clouds. */
+  rise: number;
+  /** 1/s. */
+  drag: number;
+  /** Share of its source's speed that it takes along. */
+  carry: number;
+  /** m/s to all sides. */
+  spread: number;
+}
+export const MAX_PLUMES = 16;
+
+/** Of a tyre: metres of width, metres between two points (the more, the longer marks stay), seconds until it fades. */
+export interface SkidMark {
+  width: number;
+  step: number;
+  hold: number;
+}
+
 /** Never allocates; drops emissions beyond the per-frame budget. */
 export interface Effects {
   /** `amount` is the number of particles, fractions accumulate as probability. */
@@ -1150,8 +1190,30 @@ export interface Effects {
     vz: number,
     amount: number,
   ): void;
-  /** Extends the skid mark of `wheel` (car * 4 + wheel) to this ground point. 0 lifts the wheel. */
+  /** Extends the skid mark of `wheel` (car * 4 + wheel, below 128) to this ground point. 0 lifts the wheel. */
   skid(wheel: number, x: number, y: number, z: number, strength: number): void;
+}
+
+/** What races outdoors need more. */
+export interface OutdoorEffects extends Effects {
+  skid(wheel: number, x: number, y: number, z: number, strength: number, mark?: SkidMark): void;
+  /** What `plume` can throw, once, before the first frame. Costs memory only for who calls it. */
+  plumes(looks: readonly Plume[]): void;
+  /** For stills, before each frame's plumes: another `dt` may have passed without `Engine.render`. */
+  undrawn(dt: number): void;
+  /** `look`: index into `plumes`. The speed is the source's. `floor`: height of the ground; `thick` scales the opacity. */
+  plume(
+    look: number,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    amount: number,
+    floor: number,
+    thick?: number,
+  ): void;
 }
 
 /**
@@ -1272,7 +1334,7 @@ export interface Engine {
   readonly camera: Camera;
   readonly lights: Lights;
   readonly environment: Environment;
-  readonly effects: Effects;
+  readonly effects: OutdoorEffects;
   readonly beams: Beams;
   readonly lens: Lens;
   readonly stats: Stats;
