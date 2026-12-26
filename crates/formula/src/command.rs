@@ -17,7 +17,7 @@ pub mod help {
     pub const SLOWING: u8 = 64;
     /// Steers along the ideal line; the player's hands add to it.
     pub const STEERING: u8 = 128;
-    pub const USUAL: u8 = TRACTION | BRAKES | BALANCE | GEARS | WINGS | BATTERY;
+    pub const USUAL: u8 = TRACTION | BRAKES | BALANCE | GEARS | WINGS | BATTERY | STEERING;
 }
 
 /// Kinds of `Command::Prop`.

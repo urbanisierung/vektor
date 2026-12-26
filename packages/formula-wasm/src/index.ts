@@ -1,8 +1,6 @@
 /** The browser side of crates/formula: offsets into its floats and words, the road, and commands. */
 import type { Layout, Sim } from "@vektor/shell";
 
-export { createTape, type Tape } from "./tape";
-
 /** `CARS`, `CAR` and `own::COUNT` in crates/formula/src/draw.rs. */
 export const CARS = 20;
 export const CAR_STRIDE = 51;
@@ -216,7 +214,7 @@ export const Help = {
   slowing: 64,
   steering: 128,
 } as const;
-export const USUAL_HELP = 63;
+export const USUAL_HELP = 191;
 export const Surface = {
   asphalt: 0,
   kerb: 1,
