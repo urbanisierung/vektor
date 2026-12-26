@@ -127,6 +127,8 @@ export function createAir(road: Road, ground: Ground, venue: Venue, growth: Grow
     spot.y = land(spot.x, spot.z);
     box(spot, [-size[0] / 2, size[0] / 2, -0.5, size[1]], size[2]);
   }
+  // The marshals' hut, and the light panel on its pole.
+  for (const [s, side] of venue.posts) box(behindWall(road, s, side, 1), [-4, 5, -1, 3], 5);
   const { pits } = venue;
   const out = sign(pits.side);
   for (let i = -1; i <= 11; i++) {
