@@ -688,7 +688,9 @@ function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<Ar
 // --- bridges ---
 
 /** Whether a place is near a tile's roads: a town's come whole and reach far over its edges. */
-function near(points: ArrayLike<number>): (place: readonly [number, number, number]) => boolean {
+function reaching(
+  points: ArrayLike<number>,
+): (place: readonly [number, number, number]) => boolean {
   let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < points.length; i += 2) {
     x0 = Math.min(x0, points[i]!);
@@ -1053,7 +1055,7 @@ export function buildGround(
       city ? MARKED : MODELLED,
       (city?.free ?? [])
         .map(([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const)
-        .filter(near(tile.roads.points)),
+        .filter(reaching(tile.roads.points)),
     ),
     ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
