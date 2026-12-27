@@ -53,6 +53,12 @@ export interface Look {
   readonly leaves?: readonly Colour[];
   /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
   readonly crowd?: readonly number[];
+  /** It lies in a city: walls and roofs of land/city.ts instead of a village's. Its json has "city", too. */
+  readonly city?: boolean;
+  /** What covers the far land where neither wood nor rock is: a name of `STUFF` in land/ground.ts. Meadow unless it says so. */
+  readonly far?: string;
+  /** How much broader the crowns of its trees are; 1.3 makes umbrellas. */
+  readonly crowns?: number;
 }
 export interface Medals {
   readonly gold: number;

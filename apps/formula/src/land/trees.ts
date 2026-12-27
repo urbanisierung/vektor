@@ -1,6 +1,7 @@
 /** Woods, hedges and single trees: real meshes near the road, six trees to a picture further out. */
 import { type BatchDesc, type Engine, isLean, type MaterialId, type Rgb } from "@vektor/engine";
 import { growBush, growConifer, growGroup, growTree, type Level } from "@vektor/plants";
+import { growPalm } from "./palm";
 import type { Look } from "../circuits/circuit";
 import { SURFACES } from "../surfaces";
 import { type Country, TREES, type TreeName, type Trees } from "./read";
@@ -13,7 +14,7 @@ interface Kind {
   picture: boolean;
   /** Times the size in the file. */
   size: number;
-  leaves: "needles" | "larch" | "leaves" | "bush";
+  leaves: "needles" | "larch" | "leaves" | "bush" | "palm";
 }
 const CONIFER = [32, 90, 210];
 
@@ -67,15 +68,23 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
     spruces: { shapes: inGroup("spruces"), ends: [1], picture: true, size: 1, leaves: "needles" },
     mixed: { shapes: inGroup("mixed"), ends: [1], picture: true, size: 1, leaves: "needles" },
     beeches: { shapes: inGroup("beeches"), ends: [1], picture: true, size: 1, leaves: "leaves" },
+    palm: {
+      shapes: shapes(2, 1, (i) => from(growPalm(i))),
+      ends: lean ? [70, 700] : [45, 160, 1400],
+      picture: false,
+      size: 1,
+      leaves: "palm",
+    },
   };
 };
 
 export type LeafTints = Partial<Record<Kind["leaves"], Rgb>>;
 
 /** `trees`: times the usual colours. `leaves`: colours of the beeches' leaves by shape. */
-type Tints = Pick<Look, "trees" | "leaves">;
+type Tints = Pick<Look, "trees" | "leaves" | "crowns">;
 
 const LEAF = [0.66, 0.74, 0.74] as const;
+const PALM = [0.07, 0.12, 0.025] as const;
 function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: Tints) {
   const bark = (r: number, g: number, b: number): MaterialId =>
     engine.addMaterial({
@@ -116,6 +125,17 @@ function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: 
     },
     leaves: beech,
     bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("bush", "brush", [0.8, 0.95, 0.9], 0.6, 2) },
+    palm: {
+      wood: bark(1.5, 1.35, 1.2),
+      leaves: engine.addMaterial({
+        baseColor: PALM.map((v, c) => v * (tints.palm?.[c] ?? 1)) as [number, number, number],
+        roughness: 0.6,
+        // Of no texture: only so that both sides are seen.
+        cutout: 0.5,
+        translucency: 0.5,
+        sway: 0.2,
+      }),
+    },
   };
 }
 
@@ -189,8 +209,13 @@ export function createTrees(
       const s = all.size[i]! * size * (lean && k >= firstGroup ? 1.22 : 1);
       // By where it stands, so that it stays when the file changes elsewhere.
       const yaw = (((x * 12.9898 + z * 78.233) % 1) + 1) * Math.PI * 2;
-      const [sin, cos] = [Math.sin(yaw) * s, Math.cos(yaw) * s];
-      matrices.set([cos, 0, -sin, 0, 0, s, 0, 0, sin, 0, cos, 0, x, y, z, 1], next * 16);
+      // Crowns like umbrellas: broader by as much as they are lower.
+      const broad = leaves === "leaves" ? (tints.crowns ?? 1) : 1;
+      const [sin, cos] = [Math.sin(yaw) * s * broad, Math.cos(yaw) * s * broad];
+      matrices.set(
+        [cos, 0, -sin, 0, 0, s / broad ** 0.6, 0, 0, sin, 0, cos, 0, x, y, z, 1],
+        next * 16,
+      );
       instances[n] = next++;
     });
     const parts: { mesh: BatchDesc["mesh"]; material: MaterialId }[] = [];
