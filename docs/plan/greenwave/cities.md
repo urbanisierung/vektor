@@ -51,5 +51,6 @@ Something several cities need (signals on posts, plane trees, shop signs) belong
 
 ## State
 
-2026-12-27: the ground is laid. All four can be chosen and raced to the end by six computers at all levels; map, courses, white lines, menu and ghost links work.
-The houses still have New York's fronts, the signals are New York's, there are no landmarks, and the great bridges are flat.
+2026-12-27: all four are built and put together. Each has its own page with what stands where, its traps and its state: [San Francisco](san-francisco.md),
+[Paris](paris.md), [London](london.md), [Tokyo](tokyo.md). A race takes 200 to 250 s at the middle level. Graphics memory on the emulated phone: 146 to
+167 MB (`DRY=1`), New York 143. Never measured: a real graphics card, a real phone, how it feels in the hands.
