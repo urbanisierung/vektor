@@ -1,0 +1,71 @@
+name: perf
+
+# Finds out which part of this branch leaves Deck 9 black in WebKit. Only on this branch, not for main.
+on:
+  push:
+    branches: [claude/project-thread-4p3s9p]
+    paths: [.github/workflows/perf.yml, scripts/perf/**]
+
+concurrency:
+  group: perf
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: safari
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Build Deck 9 four times
+        run: |
+          pnpm install --frozen-lockfile --prefer-offline
+          pnpm --filter @vektor/sim-wasm build
+          keep() { (cd apps/client && npx vp build); mkdir -p "site/$1"; mv apps/client/dist "site/$1/play"; git checkout -q HEAD -- apps packages; }
+          keep ours
+          sed -i 's/^    else parcel.add(at, data);/    else device.queue.writeBuffer(geometry!, at * 4, data);/; s/) parcel.add(at, data);$/) device.queue.writeBuffer(geometry, at * 4, data);/' packages/engine/src/renderer/geometry.ts
+          git diff --stat; keep single
+          sed -i '/^  await whenReady(/d' apps/client/src/main.ts
+          git diff --stat; keep unready
+          git checkout -q origin/main -- apps packages
+          keep main
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+  black:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site
+      - run: |
+          npm install --prefix ../tools playwright
+          ../tools/node_modules/.bin/playwright install webkit
+      - env:
+          PHONE: "0"
+          PLAYWRIGHT: ../tools/node_modules/playwright/index.js
+          SECONDS_EACH: "25"
+        run: bash scripts/perf/black.sh 6 ours main single unready
