@@ -148,7 +148,7 @@ function swings(kit: Kit): void {
     for (let y = 0; y < high; y += 4)
       kit.near("lineDark").line([corner(k, y), corner(k + 1, y + 4)], 0.05, 2.2);
     for (let y = 3; y < high; y += 3)
-      kit.both(BULBS[Math.floor(y / 15) % 5]!).lamp(corner(k, y, 0.7), 0.5, 3);
+      kit.both(BULBS[Math.floor(y / 15) % 5]!).lamp(corner(k, y, 0.7), 0.5);
   }
   const crown = 70;
   for (let i = 0; i < 20; i++) {
@@ -156,7 +156,7 @@ function swings(kit: Kit): void {
     const [c, s] = [Math.cos(a), Math.sin(a)];
     const rim: V3 = [x + c * 6, crown, z + s * 6];
     mast.line([[x + c * 1.6, crown + 3, z + s * 1.6], rim], 0.06, 5);
-    kit.both("lineLampWarm").lamp(rim, 0.5, 2);
+    kit.both("lineLampWarm").lamp(rim, 0.5);
     // It turns: the chains lean out.
     const seat: V3 = [x + c * 11, crown - 8, z + s * 11];
     kit.near("lineDark").line([rim, seat], 0.03, 3.4);
@@ -180,8 +180,8 @@ function coaster(kit: Kit): void {
   path.forEach((p, i) => {
     if (i === n) return;
     const bulb = i % 10 < 5 ? "lineLampWarm" : "lineLamp";
-    kit.near(bulb).lamp([p[0], p[1] + 0.5, p[2]], 0.3, 2.6);
-    if (i % 4 === 0) kit.far(bulb).lamp([p[0], p[1] + 0.5, p[2]], 0.4, 8);
+    kit.near(bulb).lamp([p[0], p[1] + 0.5, p[2]], 0.3);
+    if (i % 4 === 0) kit.far(bulb).lamp([p[0], p[1] + 0.5, p[2]], 0.4);
     if (i % 5 === 0) kit.near("lineDark").line([[p[0], 0, p[2]], p], 0.12, 13);
   });
 }
@@ -208,7 +208,7 @@ function flower(kit: Kit): void {
     const a = (i / 48) * TAU;
     kit
       .both(BULBS[i % 5]!)
-      .lamp([x + Math.sin(a) * r * 0.25, y + Math.sin(a) * r, z + Math.cos(a) * r], 0.2, 1.9);
+      .lamp([x + Math.sin(a) * r * 0.25, y + Math.sin(a) * r, z + Math.cos(a) * r], 0.25);
   }
   for (const s of [-1, 1]) kit.both("steelWhite").bar([x, 0, z + s * 7], [x, y, z], 0.4, 0.4, true);
   for (const [tx, tz, tr, stuff] of [
