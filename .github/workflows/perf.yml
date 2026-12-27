@@ -31,16 +31,14 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - name: Build Deck 9 four times
+      - name: Build Deck 9 three times
         run: |
           pnpm install --frozen-lockfile --prefer-offline
           pnpm --filter @vektor/sim-wasm build
           keep() { (cd apps/client && npx vp build); mkdir -p "site/$1"; mv apps/client/dist "site/$1/play"; git checkout -q HEAD -- apps packages; }
           keep ours
-          sed -i 's/^    else parcel.add(at, data);/    else device.queue.writeBuffer(geometry!, at * 4, data);/; s/) parcel.add(at, data);$/) device.queue.writeBuffer(geometry, at * 4, data);/' packages/engine/src/renderer/geometry.ts
-          git diff --stat; keep single
-          sed -i '/^  await whenReady(/d' apps/client/src/main.ts
-          git diff --stat; keep unready
+          node scripts/perf/split.mjs
+          git diff --stat; keep split
           git checkout -q origin/main -- apps packages
           keep main
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -68,4 +66,4 @@ jobs:
           PHONE: "0"
           PLAYWRIGHT: ../tools/node_modules/playwright/index.js
           SECONDS_EACH: "25"
-        run: bash scripts/perf/black.sh 6 ours main single unready
+        run: bash scripts/perf/black.sh 5 ours main split
