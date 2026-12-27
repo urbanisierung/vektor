@@ -29,7 +29,7 @@ export const CITY: City = {
   },
   fronts,
   traffic,
-  weather: "hour=20.5&sky=broken&wetness=0.8",
+  weather: "hour=20.5&sky=broken&wetness=0.9",
   build(stage) {
     // Where a flyover of the map stood in the way the course has its own roadway, too.
     const own = new Set(bare);

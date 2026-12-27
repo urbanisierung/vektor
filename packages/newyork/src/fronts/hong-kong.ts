@@ -29,21 +29,61 @@ const GLASS = [0x6d8794, 0x7f95a2, 0x5a6e78, 0x9aa9ad, 0x8a7a60, 0x4d6a72].map(r
 const ROOFS = [0x8f918f, 0xa3a5a2, 0x7d807f, 0x86756a, 0x74857c].map(rgb);
 const pickOf = (list: readonly number[], r: number): number => list[Math.floor(r * list.length)]!;
 
-/** Metres: offices of glass stand west of here along the harbour, flats east of it. */
+/** Metres: offices of glass stand west of here and down to there along the harbour, flats elsewhere. */
 const CENTRAL = 700;
-const HARBOUR = 900;
+const HARBOUR = 640;
 
 /** Raised roads in the course's way, by kind and first point. */
 const LEFT_OUT = new Set(RAISED.map(([kind, x, z]) => `${kind}:${x}:${z}`));
 
+/** Upper parts of houses whose lower part the map lacks hang in the air: those stand on the ground. */
+function stand(buildings: Parameters<Dress>[0]["buildings"]): void {
+  const { rings, sizes, points, top, base, mark } = buildings;
+  const boxes: (readonly [number, number, number, number])[] = [];
+  let [ring, at] = [0, 0];
+  for (const count of rings) {
+    const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = at; k < at + sizes[ring]!; k++) {
+      const [x, z] = [points[k * 2]!, points[k * 2 + 1]!];
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], z);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], z);
+    }
+    boxes.push(box);
+    for (let r = 0; r < count; r++) at += sizes[ring++]!;
+  }
+  boxes.forEach(([x0, z0, x1, z1], b) => {
+    // Lower ones are bridges between houses.
+    if (base[b]! < 100 || mark[b]) return;
+    const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    const held = boxes.some(
+      (o, i) =>
+        i !== b &&
+        base[i]! < base[b]! &&
+        top[i]! >= base[b]! - 30 &&
+        x > o[0] &&
+        x < o[2] &&
+        z > o[1] &&
+        z < o[3],
+    );
+    if (held) return;
+    base[b] = 0;
+  });
+}
+
 export const dress: Dress = (tile, column, row) => {
   const { buildings, roads } = tile;
+  stand(buildings);
   const [x0, z0] = cornerOf(column, row);
   const { rings, sizes, points, top, base, ground, kind, roof, roofHeight } = buildings;
   const { colour, roofColour, material, floors, mark } = buildings;
   const edges = new Uint8Array(points.length / 2);
   const things: Thing[] = [];
   const street = facing(roads);
+  /** A tower's wall with a lower house at its foot would be a blank one all the way up: it has windows above it. */
+  const hangs = new Uint8Array(rings.length);
+  const stands: [b: number, x: number, z: number, high: number][] = [];
   let ring = 0;
   let at = 0;
   for (let b = 0; b < rings.length; b++) {
@@ -94,8 +134,10 @@ export const dress: Dress = (tile, column, row) => {
       top[b] = Math.round(Math.max(top[b]!, high));
     }
     const high = top[b]! / 10;
+    stands.push([b, cx, cz, high]);
     const pick = seed(3);
-    const offices = wx / UNIT < CENTRAL && wz / UNIT < HARBOUR && wz / UNIT > -900;
+    const [ex, ez] = [wx / UNIT, wz / UNIT];
+    const offices = ez > -900 && ez < (ex < -250 ? 900 : ex < CENTRAL ? HARBOUR : -900);
     let own: number;
     if (kind[b] === 6 && area > 700 && high < 25) own = HALL;
     else if (high > 75) own = pick < (offices ? 0.85 : area > 900 ? 0.35 : 0.05) ? SPIRE : TOWER;
@@ -120,7 +162,12 @@ export const dress: Dress = (tile, column, row) => {
         seed(8),
       );
   }
+  const towers = stands.filter(([, , , high]) => high > 60);
+  for (const [b, x, z, high] of stands)
+    if (towers.some(([, tx, tz, t]) => high < t * 0.8 && Math.hypot(tx - x, tz - z) < 90 * UNIT))
+      hangs[b] = 1;
   buildings.edges = edges;
+  buildings.hangs = hangs;
 
   let p = 0;
   roads.sizes.forEach((size, r) => {

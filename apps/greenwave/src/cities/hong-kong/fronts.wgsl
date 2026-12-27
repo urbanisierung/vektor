@@ -77,7 +77,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let pick = city_hash(seed, 21u, 7u);
   let old = kind == HK_OLD;
   // Above a lower neighbour's roof most walls have windows all the same; where it is as high nobody sees them.
-  let bald = length < 2.0 || (in.pane.x == 0.0 && city_hash(seed, key, 28u) < 0.3);
+  let bald = length < 2.0 || (in.pane.x == 0.0 && city_hash(seed, key, 28u) < 0.12);
   let paint = in.wall.rgb;
   let broad = noise(vec2f(u * 0.31 + f32(seed & 63u), y * 0.19));
   let runs = noise(vec2f(u * 3.7 + f32(key & 127u) * 3.1, y * 0.13));
@@ -119,13 +119,23 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       let shutter = vec3f(0.30, 0.31, 0.31) * (0.7 + 0.3 * covered(y / 0.09, w.y / 0.09, 0.6) / 0.6);
       out.base = mix(out.base, mix(vec3f(0.02), shutter, shut), pane);
       out.rough = mix(out.rough, mix(0.1, 0.6, shut), pane);
-      // Goods stacked to the ceiling: little boxes of every colour in the light.
-      let stack = vec2f(side, y) / vec2f(0.34, 0.27);
-      let thing = city_hash(u32(vec2i(floor(stack)).x + 512) + shop * 57u, u32(vec2i(floor(stack)).y + 8), seed + 2u);
-      let coarse = smoothstep(0.4, 1.2, max(w.x, w.y) / 0.3);
-      let goods = mix(HK_INKS[u32(thing * 9.99)] * (0.25 + 0.6 * thing), vec3f(0.36, 0.27, 0.22), coarse);
-      let full = step(0.42, city_hash(shop, seed, 35u)) * step(abs(side), wide * 0.42) * step(y, 2.5) * step(1.0, abs(side) + 0.55 * step(1.9, y) + 0.1);
-      glow += mix(inside * 1.8, goods * white * 1.25 * night, full * 0.85) * pane * (1.0 - shut);
+      // Shelves to the ceiling along the walls, or a counter before a bright room: narrow things in every colour, boards between them.
+      let board_at = floor(y / 0.38);
+      let thing = city_hash(u32(i32(floor(side / 0.13)) + 512) + shop * 57u, u32(i32(board_at) + 8), seed + 2u);
+      let tall = 0.5 + 0.4 * city_hash(u32(i32(floor(side / 0.13)) + 90), u32(i32(board_at) + 8), seed + 6u);
+      let coarse = smoothstep(0.3, 0.9, max(w.x / 0.13, w.y / 0.38));
+      let kind_of = HK_INKS[u32(city_hash(shop, u32(i32(board_at) + 8), seed + 7u) * 9.99)];
+      let packed = mix(mix(kind_of, HK_INKS[u32(thing * 9.99)], 0.45), vec3f(0.8, 0.72, 0.6), 0.35) * (0.10 + 0.5 * thing);
+      let shelf = mix(packed * mix(0.16, 1.0, band(fract(y / 0.38), 0.08, 0.08 + tall, w.y / 0.38)), mix(kind_of, vec3f(0.8, 0.72, 0.6), 0.6) * 0.24, coarse);
+      let style = city_hash(shop, seed, 35u);
+      let door = band(abs(side - wide * (style - 0.5) * 0.5), -1.0, 0.75, w.x);
+      let full = step(0.34, style) * band(y, 0.3, mix(1.7, 2.9, step(0.66, style)), w.y) * (1.0 - door);
+      let falls = 0.45 + 0.55 * smoothstep(0.0, base_top - 1.4, y);
+      let tone = mix(0.55, 1.05, city_hash(shop, seed, 37u));
+      let frame = max(lines(side + wide * 0.5, wide * 0.5, 0.06, w.x), band(abs(y - 2.65), -1.0, 0.04, w.y));
+      glow += mix(inside * falls * tone, shelf * white * 1.5 * tone * night, full) * pane * (1.0 - shut) * (1.0 - 0.85 * frame);
+      // Tubes along the ceiling.
+      glow += white * 2.6 * night * pane * (1.0 - shut) * band(abs(y - base_top + 1.55), -1.0, 0.045, w.y) * band(abs(side), -1.0, wide * 0.36, w.x);
       // The board over it, as high as a man.
       let low = base_top - 1.3;
       let board = band(y, low, base_top - 0.06, w.y) * covered(q, w.x / wide, 0.985);
@@ -137,7 +147,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       let face = mix(mix(ink * 0.8, vec3f(1.0, 0.94, 0.80), text), mix(vec3f(0.98, 0.96, 0.9), ink * 0.6, text), pale);
       out.base = mix(out.base, face * 0.5, board);
       out.rough = mix(out.rough, 0.35, board);
-      glow = mix(glow, face * 1.5 * step(0.12, own) * night, board);
+      glow = mix(glow, face * 1.0 * step(0.12, own) * night, board);
     } else {
       let door = band(abs(u - length * (0.25 + 0.5 * pick)), -1.0, 1.1, w.x) * band(y, 0.05, 2.6, w.y);
       out.base = mix(out.base * 0.8, vec3f(0.03), door);
@@ -171,7 +181,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       let face = mix(mix(ink * 0.75, vec3f(1.0, 0.94, 0.78), max(text, small)), mix(vec3f(0.98, 0.97, 0.92), ink * 0.6, max(text, small)), pale);
       let edge = field - band(p.x, 0.12, length - 0.72, w.x) * band(p.y, 0.12, storey - 0.62, w.y);
       out.base = mix(out.base, face * 0.5, field);
-      glow = mix(glow, mix(face * 1.05, vec3f(1.0, 0.85, 0.5) * 2.2, edge) * night, field);
+      glow = mix(glow, mix(face * 0.8, vec3f(1.0, 0.85, 0.5) * 1.9, edge) * night, field);
     } else {
       let x = fract(u / bay);
       let cell = vec2i(i32(floor(u / bay)), level);
@@ -184,7 +194,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       let field = HK_INKS[u32(city_hash(u32(cell.x + 64), u32(level + 9), seed + 1u) * 9.99)];
       out.base = mix(out.base, vec3f(0.02), glazed);
       out.rough = mix(out.rough, 0.1, glazed);
-      glow += mix(behind * 1.2, mix(field * 0.7, vec3f(1.0, 0.97, 0.88), words) * 0.75 * night, poster) * glazed;
+      glow += mix(behind * 0.85, mix(field * 0.7, vec3f(1.0, 0.97, 0.88), words) * 0.6 * night, poster) * glazed;
     }
     material.emissive = glow + out.base * bounce * night;
     return out;

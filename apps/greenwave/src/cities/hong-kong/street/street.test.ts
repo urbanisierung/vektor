@@ -2,6 +2,9 @@ import { VEHICLES_HALF } from "@vektor/greenwave-wasm";
 import { describe, expect, it } from "vite-plus/test";
 import file from "../../../../data/hong-kong.json";
 import { readCourse, SPACING } from "../../../course/course";
+import { strokes } from "./script";
+import { SHAPES, sizeOf } from "./shapes";
+import signs from "./signs.json";
 import { traffic } from "./traffic";
 import { LINES, RAILS, tramModel } from "./trams";
 import trams from "./trams.json";
@@ -59,6 +62,21 @@ describe("Hong Kong's streets", () => {
     expect(high[1]!).toBeCloseTo(4.75, 1);
     const triangles = [...body, pole].reduce((n, m) => n + m.triangles, 0);
     expect(triangles).toBeLessThan(6000);
+  });
+  it("hangs its signs higher than a bus over the road", () => {
+    expect(signs.length).toBeGreaterThan(300);
+    for (const [x = 0, y = 0, z = 0, way = 0, shape = 0, size = 0, from = 0] of signs) {
+      const reach = from + sizeOf(shape)[0] * size;
+      const [tx, tz] = [x + Math.sin(way) * reach, z + Math.cos(way) * reach];
+      const near = points.reduce((a, p) =>
+        Math.hypot(p.x - tx, p.z - tz) < Math.hypot(a.x - tx, a.z - tz) ? p : a,
+      );
+      // `y` is its lower edge.
+      expect(y - near.y, `${x}, ${z}`).toBeGreaterThan(beside(tx, tz) < 0 ? 5 : 2.8);
+    }
+  });
+  it("can write every sign", () => {
+    for (const { word } of SHAPES) expect(strokes(word, 1).length).toBeGreaterThan(word.length * 2);
   });
   it("makes those that cross as large as the sim has them", () => {
     traffic().looks.forEach((l, kind) => {

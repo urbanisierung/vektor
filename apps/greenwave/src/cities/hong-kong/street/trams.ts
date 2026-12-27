@@ -257,10 +257,6 @@ function line({ engine, course, ground }: Stage): void {
         castsShadow: false,
       });
   };
-  const beds = [-1, 1].map((t) => flat(t * TRACK, 0.95, 0.035, 3));
-  lay({ baseColor: [0.19, 0.18, 0.165], roughness: 0.85, porosity: 0.9 }, (from, to) =>
-    merge(beds.map((bed) => bed(from, to))),
-  );
   const rails = RAILS.map((d) => flat(d, 0.036, 0.055, 2));
   lay({ baseColor: [0.7, 0.7, 0.72], roughness: 0.38, metallic: 0.55 }, (from, to) =>
     merge(rails.map((rail) => rail(from, to))),
