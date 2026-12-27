@@ -4,7 +4,10 @@ import { readCourse } from "../../course/course";
 import { createDeck } from "../../street/deck";
 import { createSignals } from "../../street/signals";
 import { createTrees, type TreeLook } from "../../street/trees";
+import { createFloodlights } from "../../street/floodlights";
 import type { City } from "../city";
+import { createFinish } from "./finish";
+import { FLOODS } from "./floodlights";
 import bare from "./bare.json";
 import fronts from "./fronts.wgsl?raw";
 import { MODELS } from "./models";
@@ -71,6 +74,12 @@ export const CITY: City = {
     });
     createTrees(stage, offTracks(trees, stage.course), LIMES);
     createPillars(stage);
-    return [createSignals(stage, SIGNALS), createRopes(stage), createTrams(stage)];
+    return [
+      createSignals(stage, SIGNALS),
+      createRopes(stage),
+      createTrams(stage),
+      createFinish(stage),
+      createFloodlights(stage, FLOODS, 44),
+    ];
   },
 };

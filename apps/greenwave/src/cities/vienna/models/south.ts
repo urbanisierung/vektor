@@ -5,16 +5,12 @@ import { karlskirche } from "./karlskirche";
 import { mariaTheresia } from "./maria-theresia";
 import { kunsthistorisches, naturhistorisches } from "./museums";
 import { opera } from "./opera";
+import { relit } from "./relit";
 import { secession } from "./secession";
 
 export const SOUTH: readonly Model[] = [
-  secession,
-  opera,
-  burgtor,
-  neueBurg,
+  ...[secession, opera, burgtor, neueBurg, kunsthistorisches, naturhistorisches].map(relit),
   riders,
-  kunsthistorisches,
-  naturhistorisches,
   mariaTheresia,
   karlskirche,
 ];

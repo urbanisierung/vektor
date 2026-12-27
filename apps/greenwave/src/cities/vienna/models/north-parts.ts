@@ -3,6 +3,7 @@ import type { Kit } from "@vektor/hudson/landmarks/model";
 import { arch, type P2, type V3 } from "@vektor/shell/shape";
 
 export type Stone =
+  | "bronze"
   | "floodStone"
   | "floodStoneMid"
   | "floodStoneDim"

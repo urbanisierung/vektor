@@ -8,7 +8,8 @@ const VIENNA_STALL = 88u;   // of the market: boards, a lit counter, an awning
 const VIENNA_TILES = 1u;    // styles of the third: flowers on glazed tiles,
 const VIENNA_MEDALS = 2u;   // gilded medallions and palm leaves
 const VIENNA_FLOODED = 8u;
-const VIENNA_FLOOD = vec3f(1.0, 0.72, 0.43);
+// `floodlights.ts` does the rest where the great houses stand.
+const VIENNA_FLOOD = vec3f(0.42, 0.31, 0.19);
 const VIENNA_GOLD = vec3f(0.78, 0.52, 0.16);
 
 fn vienna_crown(sort: u32) -> f32 {
