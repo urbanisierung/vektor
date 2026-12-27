@@ -329,7 +329,7 @@ export class World {
     if (s[S.dash]! === 0 && !lifted) {
       if (s[S.vy]! <= 0) s[S.rising] = 0;
       const soft = s[S.rising]! > 0 && jumps && s[S.vy]! > 0;
-      s[S.vy]! -= 
+      s[S.vy]! -=
         (soft || s[S.rising]! === 2 ? MOVE.rise : s[S.rising]! > 0 ? MOVE.cut : MOVE.fall) * DT;
       if (s[S.slam]! > 0 && ++s[S.slam]! > 9) s[S.vy] = -MOVE.slam;
       else if (s[S.wall]! !== 0) s[S.vy] = Math.max(s[S.vy]!, -MOVE.slide);
@@ -373,7 +373,8 @@ export class World {
       // Only its high end and what lies under it stop anybody.
       if (r <= b.x || l >= b.x + b.w || high <= b.base) continue;
       const t = Math.max(0, Math.min(1, (x - b.x) / b.w));
-      if (low + STEP < b.y0 + (b.y1 - b.y0) * t && low < Math.max(b.y0, b.y1)) return { x: b.x, y: b.base, w: b.w, h: Math.max(b.y0, b.y1) - b.base };
+      if (low + STEP < b.y0 + (b.y1 - b.y0) * t && low < Math.max(b.y0, b.y1))
+        return { x: b.x, y: b.base, w: b.w, h: Math.max(b.y0, b.y1) - b.base };
     }
     return null;
   }
@@ -535,8 +536,7 @@ export class World {
         }
       } else {
         const t = ++s[o]! - PAD_HOLD;
-        s[o + 1] =
-          t < PAD_BACK - 30 ? Math.min(4, 0.35 + t * 0.12) : (4 * (PAD_BACK - t)) / 30;
+        s[o + 1] = t < PAD_BACK - 30 ? Math.min(4, 0.35 + t * 0.12) : (4 * (PAD_BACK - t)) / 30;
         if (t >= PAD_BACK) s[o] = s[o + 1] = 0;
       }
     }
@@ -652,7 +652,8 @@ export class World {
       this.tell("wheel", g.wx, g.wy, i);
     }
     for (const t of level.thorns)
-      if (this.within({ x: t.x + 0.25, y: t.y, w: t.w - 0.5, h: t.h - 0.15 })) this.hurt(s[S.vx]! > 0 ? -1 : 1);
+      if (this.within({ x: t.x + 0.25, y: t.y, w: t.w - 0.5, h: t.h - 0.15 }))
+        this.hurt(s[S.vx]! > 0 ? -1 : 1);
     for (let i = 0; i < level.foes.length; i++) {
       const o = at.foes + i * FOE;
       if (Math.abs(s[o + F.x]! - x) < 2 && s[o + F.mood] !== GONE) this.meet(i, o);

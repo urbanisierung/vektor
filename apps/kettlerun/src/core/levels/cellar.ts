@@ -48,10 +48,7 @@ export const cellar: Level = {
     ledge("pipe", 180.4, 6, 3.2),
   ],
   ramps: [ramp("coal", 141, 10, 9, 2, DEEP), ramp("brick", 222, 8, 6, 10, DEEP)],
-  movers: [
-    mover("shelf", 106.6, 10.4, 3, 4, 0, 4.4),
-    mover("shelf", 119.6, 8, 3, 0, 3.4, 5),
-  ],
+  movers: [mover("shelf", 106.6, 10.4, 3, 4, 0, 4.4), mover("shelf", 119.6, 8, 3, 0, 3.4, 5)],
   pads: [],
   pots: [
     pot(40.2, 3, 1.2, 1.5, 4),
@@ -123,9 +120,27 @@ export const cellar: Level = {
     [215, 6],
   ],
   hints: [
-    { x: 46, w: 6, keys: "Broken pipes blow hot air. It carries a kettle.", pad: "Broken pipes blow hot air. It carries a kettle.", touch: "Broken pipes blow hot air. It carries a kettle." },
-    { x: 84, w: 6, keys: "Against a wall in the air, jump again to kick off it.", pad: "Against a wall in the air, jump again to kick off it.", touch: "Against a wall in the air, jump again to kick off it." },
-    { x: 154, w: 6, keys: "Steam breaks jars, too.", pad: "Steam breaks jars, too.", touch: "Steam breaks jars, too." },
+    {
+      x: 46,
+      w: 6,
+      keys: "Broken pipes blow hot air. It carries a kettle.",
+      pad: "Broken pipes blow hot air. It carries a kettle.",
+      touch: "Broken pipes blow hot air. It carries a kettle.",
+    },
+    {
+      x: 84,
+      w: 6,
+      keys: "Against a wall in the air, jump again to kick off it.",
+      pad: "Against a wall in the air, jump again to kick off it.",
+      touch: "Against a wall in the air, jump again to kick off it.",
+    },
+    {
+      x: 154,
+      w: 6,
+      keys: "Steam breaks jars, too.",
+      pad: "Steam breaks jars, too.",
+      touch: "Steam breaks jars, too.",
+    },
   ],
   route: [
     [32, 5.2],

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@vektor/engine": "workspace:*",
+    "@vektor/plants": "workspace:*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

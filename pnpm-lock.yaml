@@ -576,6 +576,9 @@ importers:
       '@vektor/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell

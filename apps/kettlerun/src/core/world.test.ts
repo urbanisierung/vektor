@@ -107,7 +107,7 @@ test("bristles spill water, and without water one goes back to the candle", () =
   expect(kinds(w)).toEqual(expect.arrayContaining(["candle", "hurt"]));
   expect(w.state[S.water]).toBeLessThan(TANK.start - TANK.hit + 0.5);
   w.state[S.water] = w.state[S.safe] = 0;
-  run(w, 100, 1);
+  for (let i = 0; i < 100 && !w.state[S.gone]; i++) run(w, 1, 1);
   expect(kinds(w)).toContain("gone");
   run(w, 60);
   expect(w.state[S.x]).toBe(4);

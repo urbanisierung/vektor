@@ -105,8 +105,20 @@ export const roof: Level = {
     [225, 8],
   ],
   hints: [
-    { x: 47, w: 6, keys: "Warm air over a chimney lifts you.", pad: "Warm air over a chimney lifts you.", touch: "Warm air over a chimney lifts you." },
-    { x: 106, w: 8, keys: "Wait for the wind. It blows your way.", pad: "Wait for the wind. It blows your way.", touch: "Wait for the wind. It blows your way." },
+    {
+      x: 47,
+      w: 6,
+      keys: "Warm air over a chimney lifts you.",
+      pad: "Warm air over a chimney lifts you.",
+      touch: "Warm air over a chimney lifts you.",
+    },
+    {
+      x: 106,
+      w: 8,
+      keys: "Wait for the wind. It blows your way.",
+      pad: "Wait for the wind. It blows your way.",
+      touch: "Wait for the wind. It blows your way.",
+    },
   ],
   route: [
     [96, 3.4],

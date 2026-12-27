@@ -81,7 +81,7 @@ export function solve(
               ? (s[S.sugar]! & (1 << lump)) !== 0
               : gate >= 0
                 ? s[world.at.gates + gate] !== 0
-              : Math.abs(ax - s[S.x]!) < 1.6 && Math.abs(ay - s[S.y]!) < 0.8;
+                : Math.abs(ax - s[S.x]!) < 1.6 && Math.abs(ay - s[S.y]!) < 0.8;
           if (!there) break;
           next.goal = ++goal;
         }
