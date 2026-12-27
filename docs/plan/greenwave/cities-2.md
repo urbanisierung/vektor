@@ -84,4 +84,16 @@ In `/mnt/project-files/greenwave/tools/` (paths inside point to `/home/claude/ve
 
 ## State
 
-2026-12-27: all five can be chosen and raced to the end by six computers at every level. Houses and signals are New York's, there are no landmarks, the great bridges are flat.
+2026-12-27: all five are built and merged. Each was raced whole in the page, with the link and a race against its ghost. Notes of each: [chicago.md](chicago.md), [hong-kong.md](hong-kong.md),
+[rome.md](rome.md), [sydney.md](sydney.md), [vienna.md](vienna.md).
+
+| City      | Time in the page | Phone memory at the end, at most (limit 160 MB) |
+| --------- | ---------------- | ----------------------------------------------- |
+| Chicago   | 230.9 s          | 148.9, 159.1                                    |
+| Hong Kong | 224.0 s          | 139.0, 143.1                                    |
+| Rome      | 255.3 s          | 145.5, 155.3                                    |
+| Sydney    | 244.0 s          | 148.6, 159.1                                    |
+| Vienna    | 232.7 s          | 148.1, 155.2                                    |
+
+The peak comes when the engine's geometry buffer grows and the old and the new one exist at once. A landmark's `ahead` says how early phones fetch its close shapes: 200 to 300 m are enough for a car.
+Never measured: a real graphics card, a real phone, how the courses feel in the hands.
