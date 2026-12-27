@@ -102,6 +102,16 @@ export interface Venue {
   tents?: boolean;
   /** Light for races at night, see masts.ts. */
   masts?: Masts;
+  /** Pleated roofs of woven bands over the main stands, in place of their own: `models/klang.ts`. Give those an even number of bays. */
+  sails?: boolean;
+  /** Where aeroplanes begin to roll (metres x and z), the bearing they fly, and where others are parked: x, z and their bearing. */
+  runway?: {
+    at: readonly [number, number];
+    heading: number;
+    parked: readonly (readonly [number, number, number])[];
+  };
+  /** Rain comes as a wall over the hills, and the wet road steams when the sun is back. */
+  storms?: boolean;
 }
 
 /** Metres. */

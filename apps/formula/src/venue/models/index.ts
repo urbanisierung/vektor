@@ -4,6 +4,7 @@ import { ARDENNES } from "./ardennes";
 import { CIRCUIT } from "./circuit";
 import { FUNFAIR } from "./funfair";
 import { GULF } from "./gulf";
+import { KLANG } from "./klang";
 import { NORTHSEA } from "./northsea";
 import { HILL_COUNTRY } from "./hillcountry";
 import { PADDOCK } from "./paddock";
@@ -26,4 +27,5 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...NORTHSEA,
   ...HILL_COUNTRY,
   ...RIVER,
+  ...KLANG,
 };

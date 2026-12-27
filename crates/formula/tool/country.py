@@ -23,6 +23,9 @@ What is special about the country stands there under "country", all of it option
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
   the land beside it stands above that; shore: metres of stones along the water;
   quay: metres beside the road that stay dry though the map has the ocean there;
+  oil: {"alone": metres from the road up to which palms stand one by one, "from": metres behind the wall where they begin, "open": true if they also grow
+  where the map says nothing, "lawn": metres behind the wall, outside of the lap, from which on they stand in groups on mown grass}: plantations of oil palms in rows, on land that the map calls orchard, and past the edge;
+  laterite: how rarely the red earth shows through the grass, in deviations of noise; building sites are all red;
   bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
@@ -64,11 +67,14 @@ from land import SIDE, SPACING, make, save
 
 COVER = ["turf", "meadow", "wood", "gravel", "asphalt", "stones", "soil"]
 FIELDS = ["mown", "hay", "grass", "wheat", "barley", "maize", "soil"]
-TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches", "palm"]
+TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches", "palm", "oil", "grove"]
 CITY = ["villa", "house", "bare", "hall", "flats"]
 ON_LAND = 0x7FFF
 # Layers of the page (`STUFF` in land/ground.ts) that a city has instead of fields.
 YARDS, RED_SOIL = 7, 8
+# Metres between two rows of oil palms and from palm to palm; sixteen of them make a grove. As in land/palm.ts.
+ROW, APART = 7.8, 9.0
+GROVE = 4 * APART, 4 * ROW
 HOUSES = ["house", "farm", "shed", "hall", "flats", "church", "hangar"]
 ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4, "concrete": 42}
 HALF = (SIDE - 1) * SPACING / 2
@@ -615,6 +621,28 @@ def main():
         wood &= ~beach
         scrub &= ~beach
     cover[wood] = COVER.index("wood")
+    oil = special.get("oil")
+    orchard = np.zeros_like(wood)
+    if oil:
+        orchard = grid.mask(use.get("orchard", []))
+        if oil.get("open"):
+            lived = [s.buffer(22) for _, s in chart.rows("building") if square.contains(s.centroid)]
+            lived += [s for k in ("residential", "commercial", "industrial", "retail", "school", "cemetery", "construction") for s in use.get(k, [])]
+            orchard |= (cover == COVER.index("meadow")) & ~ndimage.binary_opening(grid.mask(lived), iterations=1)
+        if "lawn" in oil:
+            groups = noise(wood.shape, 13, np.random.default_rng(1957)) > oil.get("groups", -0.2)
+            orchard |= (cover == COVER.index("turf")) & (past > oil["lawn"]) & groups & ~grid.mask([shapely.Polygon(np.r_[p, p[:1]]).buffer(0)])
+        orchard = ndimage.binary_opening(orchard & ~wood & ~scrub & ~clear & (past > oil["from"]), iterations=2)
+        cover[orchard] = 16 + len(fields)
+        fields.append([FIELDS.index("maize"), 0])
+    if "laterite" in special:
+        site = grid.mask(use.get("construction", []))
+        steep = np.hypot(*np.gradient(ndimage.gaussian_filter(land, 2), SPACING))
+        own = np.random.default_rng(1999)
+        worn = noise(wood.shape, 5, own) + 0.5 * noise(wood.shape, 2, own) + 3 * steep > special["laterite"]
+        bald = np.isin(cover, [COVER.index("turf"), COVER.index("meadow")])
+        cover[bald & worn & (past > 34)] = COVER.index("soil")
+        cover[site & bald & (noise(wood.shape, 12, own) < 0.9)] = COVER.index("soil")
 
     roads = []
     paved = np.zeros_like(wood)
@@ -804,6 +832,23 @@ def main():
         kind = np.where(kind == S["mixed"], S["spruces"], kind)
     add(kind, (88 + 11 * np.clip(old, -2, 1.6)) * rng.uniform(0.88, 1.08, len(x)) * grown**0.5, x, z)
 
+    if oil:
+        # The lattice is one for the whole land: from palm to palm near the road, by the piece further out.
+        planted = orchard & free
+        gx_, gz_ = np.meshgrid(np.arange(-HALF, HALF, GROVE[0]), np.arange(-HALF, HALF, GROVE[1]))
+        x, z = (gx_ + GROVE[0] / 2).ravel(), (gz_ + GROVE[1] / 2).ravel()
+        # A piece stands where all of it is planted.
+        full = ndimage.minimum_filter(planted, 7)
+        whole = look(full, x, z) & (look(middle, x, z) > oil["alone"])
+        add(S["grove"], 100, x[whole], z[whole])
+        n, m = int(2 * HALF / APART), int(2 * HALF / ROW)
+        i, k = (v.ravel() for v in np.meshgrid(np.arange(n), np.arange(m)))
+        x, z = -HALF + (i + 0.25 + 0.5 * (k % 2)) * APART, -HALF + (k + 0.5) * ROW
+        cell = np.minimum(((z + HALF) // GROVE[1]).astype(int), gx_.shape[0] - 1), np.minimum(((x + HALF) // GROVE[0]).astype(int), gx_.shape[1] - 1)
+        ok = look(planted, x, z) & ~whole.reshape(gx_.shape)[cell] & (look(middle, x, z) < oil.get("loose", 900)) & (rng.random(len(x)) < 0.97)
+        x, z = x[ok] + rng.normal(0, 0.35, ok.sum()), z[ok] + rng.normal(0, 0.35, ok.sum())
+        add(S["oil"], rng.uniform(82, 116, len(x)), x, z)
+
     # Clearings grow over; streams run between alders; hedges and single trees stand where fields meet.
     x, z = sow(7)
     ok = look(scrub & free, x, z) & (rng.random(len(x)) < 0.62)
@@ -894,6 +939,18 @@ def main():
     kinds = np.where(dice > 1 - leafy_share, S["beeches"], np.where(dice < 0.76, S["spruces"], np.where((dice < 0.9) & larches, S["mixed"], S["beeches"])))
     outer = np.zeros(int(ok.sum()), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2"), ("y", "<i2")])
     outer["kind"], outer["size"] = kinds[ok], (rng.uniform(90, 122, len(x)))[ok]
+    if oil:
+        # The plantations go on: the same lattice of pieces, wherever trees grow at all.
+        reach = np.arange(math.ceil(OUTER / GROVE[0]) * -GROVE[0] - HALF, HALF + OUTER, GROVE[0]), np.arange(math.ceil(OUTER / GROVE[1]) * -GROVE[1] - HALF, HALF + OUTER, GROVE[1])
+        x, z = (v.ravel() for v in np.meshgrid(reach[0] + GROVE[0] / 2, reach[1] + GROVE[1] / 2))
+        off = np.maximum(np.abs(x) - GROVE[0] / 2, np.abs(z) - GROVE[1] / 2) - HALF
+        ok = (off > 1) & (off < OUTER - 200) & (noise((64, 64), 1.5, rng).ravel()[(np.abs(x // 90).astype(int) % 64) * 64 + np.abs(z // 90).astype(int) % 64] < 1.4)
+        angle, r = np.arctan2(x, -z) % (2 * math.pi), np.hypot(x, z)
+        edge_at = ring_radius(angle, 1.0)
+        row = 1 + np.log(1 + np.maximum(r - edge_at, 0) / (REACH - edge_at) * (SPREAD - 1)) / math.log(SPREAD) * (ROWS - 2)
+        y = ndimage.map_coordinates(far_heights, [row, angle / (2 * math.pi) * COLUMNS], order=1, mode="nearest") - 0.6
+        outer = np.zeros(int(ok.sum()), outer.dtype)
+        outer["kind"], outer["size"] = S["grove"], 100
     outer["x"], outer["z"], outer["y"] = np.round(x[ok] * 8), np.round(z[ok] * 8), np.round(y[ok] * 10)
 
     if leafy_share >= 1:

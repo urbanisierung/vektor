@@ -9,8 +9,10 @@ import { createFlares } from "./flares";
 import { createFloodlights } from "./floodlights";
 import { createMastLights } from "./masts";
 import { createHelicopter } from "./helicopter";
+import { createPlanes } from "./planes";
 import { createScreens } from "./screens";
 import { createSignals } from "./signals";
+import { createStorm } from "./storm";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
 import { createPeople, seatPeople } from "./people";
@@ -108,6 +110,8 @@ export async function createVenue(stage: Stage): Promise<Part> {
     createFlares(stage, ground),
     createScreens(stage, placed.get("screen")),
     createHelicopter(stage, placed.get("helicopter")),
+    createPlanes(ground, venue, placed.get("airliner")),
+    createStorm(stage),
   ];
   return {
     update(dt, time, cues) {

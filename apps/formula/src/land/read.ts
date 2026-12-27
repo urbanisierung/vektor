@@ -22,6 +22,8 @@ export const TREES = [
   "mixed",
   "beeches",
   "palm",
+  "oil",
+  "grove",
 ] as const;
 export type TreeName = (typeof TREES)[number];
 /** Values of the cover from here on name a field. */
