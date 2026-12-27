@@ -143,7 +143,7 @@ function bridge({ id, a, b, high, wide, arches, iron, road }: Span): Model {
         const foot = iron
           ? Math.max(WATER + 2.6, crown - w * 0.12)
           : Math.max(WATER + 0.6, crown - w / 2);
-        const curve = Array.from({ length: 15 }, (_, k): P2 => {
+        const curve = Array.from({ length: 15 }, (__, k): P2 => {
           const u = -1 + (2 * k) / 14;
           return [x + (u * w) / 2, foot + (crown - foot) * Math.sqrt(1 - u * u * 0.98)];
         });
@@ -282,6 +282,11 @@ const alexandre: Model = {
         kit.both("floodCream").bar(p(i - 1, -0.2), p(i, -0.2), 0.9, 0.5);
         balustrade(kit, p(i - 1, 0.05), p(i, 0.05), "floodStone");
       }
+      // Pavements beside the road of the map.
+      for (let i = 1; i < rows.length; i++) {
+        const p = (k: number): V3 => [side * 13.2, rows[k]![1] - 0.12, rows[k]![2]];
+        kit.both("graniteGrey").bar(p(i - 1), p(i), 11.6, 0.3);
+      }
       // Candelabra with globes.
       for (let i = 0; i < 9; i++) {
         const t = -half + 14 + i * 15.1;
@@ -386,6 +391,9 @@ const alexandre: Model = {
   },
 };
 
+/** The road under the metro, as the map has it: height by metres from the middle. */
+const road = (t: number): number => 40.6 - (t < -47 ? (t + 47) ** 2 * 0.0007 : (t + 47) * 0.0475);
+
 /** The metro over the Pont de Bir-Hakeim, 1905: its viaduct stands on slim iron columns in the middle of the bridge. */
 const birHakeim: Model = {
   id: "bir-hakeim",
@@ -394,9 +402,6 @@ const birHakeim: Model = {
   far: 900,
   build(kit) {
     const half = 104;
-    /** The road below, as the map has it. */
-    const road = (t: number): number =>
-      40.6 - (t < -47 ? (t + 47) ** 2 * 0.0007 : (t + 47) * 0.0475);
     const rail = 49.6;
     const iron = kit.both("steelGreen");
     for (let t = -half; t <= half; t += 8) {

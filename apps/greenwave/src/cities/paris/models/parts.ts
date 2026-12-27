@@ -77,7 +77,7 @@ export function group(
   [x, y, z]: V3,
   [w, high, d]: V3,
   count: number,
-  stuff: "floodStone" | "floodStoneMid" | "floodCopper" | "floodGold",
+  stuff: "floodStone" | "floodStoneMid" | "floodCopper" | "floodCopperDim" | "floodGold",
 ): void {
   const shape = kit.near(stuff);
   for (let i = 0; i < count; i++) {
@@ -113,10 +113,12 @@ export function group(
   kit.far(stuff).box([x, y + high * 0.4, z], [w * 0.5, high * 0.8, d * 0.6]);
 }
 
+/** `p`, so many metres higher. */
+export const up = (p: V3, h: number): V3 => [p[0], p[1] + h, p[2]];
+
 /** A row of balusters as one reads it at speed: rail, plinth, and posts between them. */
 export function balustrade(kit: Kit, a: V3, b: V3, stuff: "floodStone" | "floodStoneMid"): void {
   const shape = kit.near(stuff);
-  const up = (p: V3, h: number): V3 => [p[0], p[1] + h, p[2]];
   shape.bar(up(a, 0.12), up(b, 0.12), 0.42, 0.24, true);
   shape.bar(up(a, 1), up(b, 1), 0.4, 0.18, true);
   const long = Math.hypot(b[0] - a[0], b[2] - a[2]);

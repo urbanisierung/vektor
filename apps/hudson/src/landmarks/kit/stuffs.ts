@@ -356,11 +356,11 @@ const table = {
   },
   /** Roofs of glass with a lit hall under them. */
   vaultGlass: {
-    baseColor: [0.05, 0.065, 0.07],
+    baseColor: [0.075, 0.066, 0.05],
     roughness: 0.12,
     lit: true,
     atNight: true,
-    emissive: [16, 15, 11],
+    emissive: [13, 12, 10],
   },
   /** Steep roofs. */
   slate: { ...plain("lm-granite", 2.5), baseColor: [0.105, 0.12, 0.145] },

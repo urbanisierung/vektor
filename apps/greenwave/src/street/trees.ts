@@ -16,6 +16,8 @@ export interface TreeLook {
   /** As `Material.baseColor` over the pictures of leaves and bark. */
   leaves: Rgb;
   bark: Rgb;
+  /** How bright the leaves are at night. */
+  glow: Rgb;
 }
 
 /** Metres where the finer meshes end; then come pictures. */
@@ -38,6 +40,10 @@ export function createTrees({ engine }: Stage, { count, places }: Planted, look:
     roughness: 1,
     cutout: 0.5,
     translucency: 0.7,
+    // By night the crowns catch the glow of the whole street, not only of the lamps near the car.
+    emissive: [...look.glow],
+    lit: true,
+    atNight: true,
     sway: 0.16,
   });
   const shapes = lean ? 1 : 2;

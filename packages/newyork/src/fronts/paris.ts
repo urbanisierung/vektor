@@ -19,10 +19,10 @@ const SPIRE = 73;
 const CONCRETE = 4;
 const CLADDING = 7;
 
-const [HALL, LOUVRE] = [1, 2] as const;
+const [HALL, LOUVRE, CITY_HALL] = [1, 2, 3] as const;
 /** Palaces under floodlights: x, z and metres around with all buildings whose middle lies there; `HALL`: iron and glass. */
-const PALACES: readonly (readonly [number, number, number, how?: 1 | 2])[] = [
-  [2225, 590, 75], // Hôtel de Ville
+const PALACES: readonly (readonly [number, number, number, how?: 1 | 2 | 3])[] = [
+  [2225, 590, 75, CITY_HALL], // Hôtel de Ville
   [1770, 640, 95], // Conciergerie and courts
   [1080, 40, 250, LOUVRE], // Louvre
   [690, 40, 170, LOUVRE],
@@ -149,6 +149,12 @@ export const dress: Dress = (tile, column, row) => {
     if (palace && high > 9) {
       // The map has the wings of the Louvre by their ground floor.
       if (palace[3] === LOUVRE && high < 15 && area > 300) b.top[i] = 215;
+      // Its pavilions reach to the point of the belfry there.
+      if (palace[3] === CITY_HALL && high > 30) {
+        b.top[i] = 275;
+        b.roof[i] = Shape.mansard;
+        b.roofHeight[i] = 85;
+      }
       b.kind[i] =
         (palace[3] === HALL ? Kind.hall : Kind.palace) + (b.roof[i] || high < 15 ? UNDER_ROOF : 0);
       b.material[i] = FLOODED;

@@ -3,6 +3,14 @@ import type { Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
 import { columns } from "./parts";
 
+const ring = (n: number, r: number, y: number, turn = 0): V3[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = ((i + turn) / n) * Math.PI * 2;
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  });
+/** A point of the dome, measured from its foot. */
+const at = (r: number, y: number, a: number): V3 => [Math.cos(a) * r, 58.4 + y, Math.sin(a) * r];
+
 export const invalides: Model = {
   id: "invalides",
   marks: [6],
@@ -29,11 +37,6 @@ export const invalides: Model = {
       ],
       32,
     );
-    const ring = (n: number, r: number, y: number, turn = 0): V3[] =>
-      Array.from({ length: n }, (_, i) => {
-        const a = ((i + turn) / n) * Math.PI * 2;
-        return [Math.cos(a) * r, y, Math.sin(a) * r];
-      });
     columns(kit, ring(12, 13.8, 36, 0.14), 12, 0.62, "floodCream", 8);
     columns(kit, ring(12, 13.8, 36, -0.14), 12, 0.62, "floodCream", 8);
     for (const [r, y, h] of [
@@ -58,11 +61,6 @@ export const invalides: Model = {
     kit.both("slate").lathe([0, 58.4, 0], curve, 36);
     const gold = kit.both("floodGold");
     for (let i = 0; i < 12; i++) {
-      const at = (r: number, y: number, a: number): V3 => [
-        Math.cos(a) * r,
-        58.4 + y,
-        Math.sin(a) * r,
-      ];
       const a = (i / 12) * Math.PI * 2;
       for (let k = 1; k < curve.length; k++) {
         const [p, q] = [curve[k - 1]!, curve[k]!];

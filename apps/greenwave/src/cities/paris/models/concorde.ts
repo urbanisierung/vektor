@@ -4,7 +4,7 @@ import { rect, type V3 } from "@vektor/shell/shape";
 import { columns, group } from "./parts";
 
 function fountain(kit: Kit, z: number): void {
-  const [stone, bronze] = [kit.near("floodGranite"), kit.near("floodCopper")];
+  const [stone, bronze] = [kit.near("floodGranite"), kit.near("floodCopperDim")];
   const water = kit.near("floodFall");
   kit.both("floodGranite").lathe(
     [0, 0, z],
@@ -55,10 +55,10 @@ function fountain(kit: Kit, z: number): void {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const at: V3 = [Math.cos(a) * 1.9, 1.7, z + Math.sin(a) * 1.9];
-    group(kit, at, [0.9, 2.4, 0.9], 1, i % 2 ? "floodGold" : "floodCopper");
+    group(kit, at, [0.9, 2.4, 0.9], 1, i % 2 ? "floodGold" : "floodCopperDim");
     // Tritons in the basin throw water up to the bowls.
     const out: V3 = [Math.cos(a) * 6.4, 0.5, z + Math.sin(a) * 6.4];
-    group(kit, out, [1.2, 1.9, 1], 1, i % 2 ? "floodGold" : "floodCopper");
+    group(kit, out, [1.2, 1.9, 1], 1, i % 2 ? "floodGold" : "floodCopperDim");
     let before: V3 = [out[0], 1.7, out[2]];
     for (let k = 1; k <= 6; k++) {
       const t = k / 6;

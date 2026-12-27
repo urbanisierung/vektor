@@ -18,6 +18,7 @@ const PLANES: TreeLook = {
   size: 0.95,
   leaves: [0.8, 0.82, 0.62],
   bark: [1.25, 1.2, 1],
+  glow: [0.3, 0.21, 0.09],
 };
 
 export const CITY: City = {

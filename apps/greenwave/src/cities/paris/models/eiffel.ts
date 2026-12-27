@@ -2,7 +2,7 @@
 import type { Model } from "@vektor/hudson/landmarks/model";
 import type { Shape, V3 } from "@vektor/shell/shape";
 import { type P2, rect } from "@vektor/shell/shape";
-import { between } from "./parts";
+import { between, up } from "./parts";
 
 const FOOT = 37.6;
 /** Half its width from outside to outside, by height. */
@@ -62,14 +62,13 @@ function bay(line: Shape, a: V3, b: V3, c: V3, d: V3, r: number, fine: boolean):
       continue;
     }
     // Two bars side by side with rungs between them.
-    const over = (v: V3, t: number): V3 => [v[0], v[1] + t, v[2]];
-    line.line([over(p, r * 2.6), over(q, r * 2.6)], r * 0.6, 0);
-    line.line([over(p, -r * 2.6), over(q, -r * 2.6)], r * 0.6, 0);
+    line.line([up(p, r * 2.6), up(q, r * 2.6)], r * 0.6, 0);
+    line.line([up(p, -r * 2.6), up(q, -r * 2.6)], r * 0.6, 0);
     for (let k = 0; k < 6; k++)
       line.line(
         [
-          over(mix(p, q, (k + (k % 2 ? 1 : 0)) / 6), r * 2.6),
-          over(mix(p, q, (k + (k % 2 ? 0 : 1)) / 6), -r * 2.6),
+          up(mix(p, q, (k + (k % 2 ? 1 : 0)) / 6), r * 2.6),
+          up(mix(p, q, (k + (k % 2 ? 0 : 1)) / 6), -r * 2.6),
         ],
         r * 0.35,
         2,
