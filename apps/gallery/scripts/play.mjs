@@ -5,8 +5,8 @@ import { preview } from "vite-plus";
 import { launch, mute } from "./browser.mjs";
 import { WAY } from "./way.mjs";
 
-/** `LIFT=1`: starts in the lift, for the places only. */
-const only = Boolean(process.env.LIFT);
+/** `LIFT=1`: starts in the lift, for the places only; `LIFT=45`: only for floors 4 and 5. */
+const only = process.env.LIFT ?? "";
 const server = await preview({ root: process.cwd(), preview: { port: 0 } });
 const browser = await launch();
 const failures = [];
@@ -39,7 +39,7 @@ try {
       }),
   );
 
-  /** Walks there, turning as one does with the mouse. Gives up when no closer after four seconds. */
+  /** Walks there, turning as one does with the mouse. Gives up when no closer after ten seconds: with slow frames the lift's doors are slow, too. */
   const walk = async (x, z) => {
     await page.keyboard.down("KeyW");
     const arrived = await page.evaluate(
@@ -59,7 +59,7 @@ try {
             window.tour.look.pitch = 0;
             if (d < 0.5) return stop(true);
             if (d < best - 0.05) [best, since] = [d, performance.now()];
-            if (performance.now() - since > 4000) return stop([px, pz]);
+            if (performance.now() - since > 10_000) return stop([px, pz]);
             setTimeout(step, 16);
           };
           step();
@@ -176,6 +176,7 @@ try {
     [5, "The Collector's Desk"],
     [0, "After Hours"],
   ]) {
+    if (only && floor > 0 && only !== "1" && !only.includes(floor)) continue;
     await page.keyboard.press(`Digit${floor}`);
     const there = await page
       .waitForFunction(
@@ -193,7 +194,7 @@ try {
         return [s.at[0] + Math.sin(s.yaw) * o, s.at[2] + Math.cos(s.yaw) * o];
       }, out);
     await walk(...(await spot(1.6)));
-    const [tx, tz, label] = await page.evaluate(() => {
+    const [tx, tz, label, which] = await page.evaluate(() => {
       const [px, , pz] = window.tour.floats;
       const [best] = window.tour.stops.toSorted(
         (a, b) => Math.hypot(a.at[0] - px, a.at[2] - pz) - Math.hypot(b.at[0] - px, b.at[2] - pz),
@@ -201,18 +202,27 @@ try {
       const reach = best.half[0] + 2;
       const d = Math.hypot(best.at[0] - px, best.at[2] - pz);
       const k = Math.max(0, d - reach) / d;
-      return [px + (best.at[0] - px) * k, pz + (best.at[2] - pz) * k, best.work.title];
+      return [
+        px + (best.at[0] - px) * k,
+        pz + (best.at[2] - pz) * k,
+        best.work.title,
+        window.tour.stops.indexOf(best),
+      ];
     });
     console.log(`     nearest: ${label}`);
     await walk(tx, tz);
-    await page.evaluate((w) => {
+    // By its number: the walls of the Quarry share one title.
+    await page.evaluate((i) => {
       const [px, , pz] = window.tour.floats;
-      const s = window.tour.stops.find((one) => one.work.title === w);
+      const s = window.tour.stops[i];
       window.tour.look.yaw = Math.atan2(px - s.at[0], pz - s.at[2]);
-    }, label);
+    }, which);
     await page.keyboard.press("KeyE");
     // In the Quarry it may have become another one on the way.
-    const seen = await page.evaluate(() => window.tour.closer.stop?.work.title);
+    const seen = await page
+      .waitForFunction(() => window.tour.closer.stop?.work.title, null, { timeout: 10_000 })
+      .then((title) => title.jsonValue())
+      .catch(() => undefined);
     check(seen && (await shown(".label", seen)), `${name}: a closer look at "${seen}"`);
     await page.keyboard.press("KeyE");
     await page.waitForTimeout(1300);
