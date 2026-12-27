@@ -28,8 +28,9 @@ def deck_at(bridge, points):
     return np.where(on, PchipInterpolator(at, deck[:, 2])(along), np.nan)
 
 
-def cut_at_bridges(lines, levels):
-    """Lines apart where a great bridge begins: (lines, index of the old line, the bridge's id or 0)."""
+def cut_at_bridges(lines, levels, kinds):
+    """Lines apart where a great bridge begins: (lines, index of the old line, the bridge's id or 0). A deck with `kinds` carries only those, one
+    with `not` all others: two storeys of one bridge are two entries."""
     out, index, ids = [], [], []
     tree = shapely.STRtree(lines)
     areas = {}
@@ -40,7 +41,7 @@ def cut_at_bridges(lines, levels):
         area = axis.buffer(b["width"] / 2 + 3, cap_style="flat")
         (x0, z0), (x1, z1) = axis.coords[0], axis.coords[-1]
         for i in tree.query(area, predicate="intersects"):
-            if levels[i] <= 0:
+            if levels[i] <= 0 or kinds[i] in b.get("not", []) or kinds[i] not in b.get("kinds", [kinds[i]]):
                 continue
             part = shapely.intersection(lines[i], area)
             if part.length < 15:
