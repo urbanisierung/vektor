@@ -10,7 +10,10 @@ What is special about the country stands there under "country", all of it option
   open: square metres of a field, where the map says nothing about the land; sown: shares of FIELDS on farmland, and on open land;
   hedges: metres from the road up to which every field has a hedge; industrial: what covers its ground;
   meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
-  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres.
+  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres;
+  unbuilt: circles [x, z, metres] without houses, where the venue puts something of its own;
+  low trees: broad low ones of so many times the usual size take the place of tall ones with leaves, as live oaks do; savanna: [metres from tree to tree, how
+  much of the open land has some, 0 half of it, 1 a sixth], loose clumps of them where nobody ploughs.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -303,6 +306,7 @@ def main():
     ahead /= step[:, None]
     along = np.r_[0, np.cumsum(step)[:-1]]
     start = how["rules"][0]  # the pits' side of the start straight
+    pits_right = start["side"] == "right"
 
     def beside(x, z):
         """Metres past the wall; whether the pits stand there; metres from the middle of the road."""
@@ -310,7 +314,7 @@ def main():
         ox, oz = x - p[i, 0], z - p[i, 1]
         right = -ahead[i, 1] * ox + ahead[i, 0] * oz > 0
         wall = np.where(right, nodes[i, 11 + 5], nodes[i, 3 + 5])
-        pits = right & (d < 95) & ((along[i] > start["from"] - 14) | (along[i] < start["to"] + 20))
+        pits = (right == pits_right) & (d < 95) & ((along[i] > start["from"] - 14) | (along[i] < start["to"] + 20))
         return d - wall, pits, d
 
     past, pits, middle = beside(gx, gz)
@@ -485,6 +489,8 @@ def main():
         away, pit, _ = beside(np.array(c.x), np.array(c.y))
         if pit or away < 90 and (shape.area > 500 or away < near_houses) or around.contains(c) and away < special.get("infield", math.inf):
             continue
+        if any(math.hypot(c.x - x, c.y - z) < r for x, z, r in special.get("unbuilt", [])):
+            continue
         for polygon in parts(shape):
             for at, way, long, wide in boxes(polygon):
                 if long * wide * 4 < 9:
@@ -628,6 +634,28 @@ def main():
         broad[[S["spruce"], S["larch"], S["spruces"], S["mixed"]]] = [S["beech"], S["small"], S["beeches"], S["beeches"]]
         found = [(broad[kind].astype(np.uint8), *rest) for kind, *rest in found]
         outer["kind"] = broad[outer["kind"]]
+
+    if "savanna" in special:
+        gap, least = special["savanna"]
+        meadow = [COVER.index("meadow"), *(16 + i for i, (kind, _) in enumerate(fields) if FIELDS[kind] in ("grass", "mown", "hay"))]
+        loose = (np.isin(cover, meadow) | (cover == COVER.index("turf")) & (past > 45)) & free & ~wood
+        loose &= noise((SIDE, SIDE), 9, rng) + 0.7 * stand > least
+        x, z = sow(gap)
+        ok = look(loose, x, z) & (look(middle, x, z) < 600)
+        x, z = x[ok], z[ok]
+        dice = rng.random(len(x))
+        add(np.where(dice < 0.62, S["small"], S["bush"]), np.where(dice < 0.4, rng.uniform(125, 190, len(x)), rng.uniform(70, 120, len(x))), x, z)
+        # Further away six of them share a picture.
+        x, z = sow(gap * 2.2)
+        ok = look(loose, x, z) & (look(middle, x, z) >= 600)
+        add(S["beeches"], rng.uniform(80, 120, int(ok.sum())), x[ok], z[ok])
+    if "low trees" in special:
+        low = special["low trees"]
+        found = [
+            (np.where(kind == S["beech"], S["small"], kind).astype(np.uint8), np.clip(np.where(kind == S["beech"], size * low, np.where(kind == S["beeches"], size * 0.62, size)), 5, 250).astype(np.uint8), x, z)
+            for kind, size, x, z in found
+        ]
+        outer["size"] = outer["size"] * 0.62
 
     trees = np.zeros(sum(len(f[0]) for f in found), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2")])
     for i, key in enumerate(("kind", "size", "x", "z")):

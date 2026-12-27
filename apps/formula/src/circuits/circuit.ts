@@ -2,6 +2,7 @@
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Crossing } from "../road/bridge";
 import type { Painted } from "../road/lay";
+import type { Marked } from "../road/marks";
 import type { MoodName } from "../part";
 import type { Hours } from "../sky";
 import type { Dress, Rows } from "../land/ground";
@@ -31,6 +32,8 @@ export interface Circuit {
   readonly colours?: Partial<Colours>;
   /** What its country looks like, where that is not Styria's. */
   readonly look?: Look;
+  /** Rows of large arrows painted on the asphalt outside of the bends, `road/marks.ts`. */
+  readonly marks?: readonly Marked[];
 }
 export interface Look {
   /** The hour at which its races are driven; evening unless it says so. */

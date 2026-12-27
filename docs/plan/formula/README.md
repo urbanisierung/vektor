@@ -429,3 +429,15 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
   `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
 - New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
 - Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits. Ise Bay: 225 MB, 238 at its peak.
+
+## Notes: hillcountry
+
+- `circuits/austin.ts`: 21 stands, 15 banks with people, pits under the silver blade, straw-coloured land, the evening sun behind the grid so that hill and cars are lit. Stills: `/mnt/project-files/formula/austin/`.
+- Models in `venue/models/hillcountry.ts`: lookout, stage, water tower, windpump, cattle fence, and `skyline`, the city in its true size 18 km away. It is an ordinary thing with `behind: 17850`:
+  any circuit can have a skyline so, at the `s` where the road's side looks at the city.
+- New for every circuit: `marks`, rows of large arrows on the asphalt outside of bends in red, white and blue (`road/marks.ts`); `painted` has only two colours for the whole circuit. They want 12 m of asphalt, a test looks.
+- `country` in the json: `low trees` (live oaks instead of tall trees), `savanna` (loose clumps on open land; from 600 m on six trees share a picture), `unbuilt` (circles without houses). The map had the real tower as a house 57 m high: look for such.
+  `country.py` now keeps the pits free on the side where they are (Paulista should run it once more).
+- The colours of turf and meadow in `look.ground` are times a texture with hardly any blue: dry grass needs two to three times the blue, or it is mustard.
+- The hill's stand has `turn: 0.4`, so it looks down the straight at the grid. The region within the long right (4176 to 4568) is outside of the lap: `infield` does not count there.
+- Emulated phone: 183 MB, 189 at its peak (182 before). Road, walls and sim untouched. Never seen on a real graphics card or phone.
