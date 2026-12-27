@@ -42,14 +42,18 @@ that nothing writes, light cells in a quarter, buffers of the right size, fewer 
 about 110 MB for the process itself, and pipelines. Safari then reports a lost device with the reason "destroyed", which the engine took for its own doing until 2026-12-26: the picture
 stood still or stayed black without a word. `safari.mjs` prints what that process takes ("MEMORY graphics now/peak"). Before and after the cuts of 2026-12-26, peaks in MB:
 
-| Peak in MB, WebKit as a phone | Deck 9        | Tag | Heist | Rug R. | Football | Wayleave | Green Wave | Hudson | Longshadow | CrashLoop | Formula | Gallery |
-| ----------------------------- | ------------- | --- | ----- | ------ | -------- | -------- | ---------- | ------ | ---------- | --------- | ------- | ------- |
-| before 2026-12-26             | 4843, leaking | 357 | 473   |        | 380      | 414      | 439        | 454    | 460        | 455       | 458     | 513     |
-| normal                        | 248           | 271 | 244   | 295    | 312      | 337      | 374        | 377    | 386        | 405       | 411     | 444     |
-| simpler, `?less`              | 201           | 224 | 200   | 236    | 239      | 283      | 305        | 324    | 325        | 320       | 314     | 409     |
+| Peak in MB, WebKit as a phone       | Deck 9        | Tag | Heist | Rug R. | Football | Wayleave | Green Wave | Hudson | Longshadow | CrashLoop | Formula | Gallery | Keeplight |
+| ----------------------------------- | ------------- | --- | ----- | ------ | -------- | -------- | ---------- | ------ | ---------- | --------- | ------- | ------- | --------- |
+| before 2026-12-26                   | 4843, leaking | 357 | 473   |        | 380      | 414      | 439        | 454    | 460        | 455       | 458     | 513     |           |
+| normal                              | 248           | 271 | 244   | 295    | 312      | 337      | 374        | 377    | 386        | 405       | 411     | 444     | 372       |
+| as they start on phones, 2026-12-27 | 240           | 262 | 267   | 290    | 251      | 278      | 304        | 311    | 338        | 320       | 310     | 357     | not yet   |
 
 A game above 300 MB with normal graphics starts with the simpler ones on phones: `phone: { lean: true }` in its `main.ts`; `?less=0` gives the normal ones. The process takes what we request
 (`DRY=1` with `phone.mjs`) and about 30 MB, 30 to 100 MB for canvases and the page's own layers, and about 50 MB of WebKit's own.
+
+**A black picture without a lost device:** once in about twenty starts on a Mac Deck 9 stayed black to the end, frames and submits going on, with "GPUCanvasContext is not configured correctly" and
+"device mismatch" as the only signs. Twelve more starts did not show it again, so the cause is a guess: a resize while the GPU process compiles. `gpu/surface.ts` checks the canvas and configures
+it again, tested with a fake canvas only; the canvas has its size before anything compiles (`sizeCanvas`).
 
 The cuts: shader modules are let go in WebKit (`gpu/modules.ts`; a megabyte each while the page can reach them), 1.5 pixels per CSS pixel (`pixelRatio`), shadow maps, normals of surfaces in half the
 texels, lists, street pages, no blurs of the page over the picture (`phone.css`; the page is drawn by the same process). After a lost device the page starts with less (`loadsLess`).
