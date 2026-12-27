@@ -76,6 +76,8 @@ export const eiffel: Model = {
   build(kit) {
     const iron = kit.both("eiffelIron");
     const line = kit.near("lineEiffel");
+    // What lies deeper in the tower gets less of the light: without it the lattice is one flat orange.
+    const deep = kit.near("lineEiffelDeep");
     const thin = kit.far("lineEiffel");
     // Feet of masonry.
     for (const sx of [-1, 1])
@@ -91,7 +93,7 @@ export const eiffel: Model = {
             const n = (c + 1) % 4;
             iron.bar(low[c]!, high[c]!, k < 7 ? 1.05 : 0.75);
             bay(
-              line,
+              c === 0 || c === 3 ? line : deep,
               low[c]!,
               low[n]!,
               high[c]!,
@@ -102,7 +104,7 @@ export const eiffel: Model = {
             if (k % 2 === 0) thin.line([legAt(FLOORS[k - 2]!, sx, sz)[c]!, high[n]!], 0.5, 0);
           }
           // The lifts and stairs inside: darker lines up the middle.
-          line.line([mix(low[0]!, low[2]!, 0.5), mix(high[0]!, high[2]!, 0.5)], 0.45, 0);
+          deep.line([mix(low[0]!, low[2]!, 0.5), mix(high[0]!, high[2]!, 0.5)], 0.45, 0);
         }
       }
     // The upper part: one tapering mast, two crosses wide up to where the legs meet.
@@ -146,16 +148,16 @@ export const eiffel: Model = {
       for (let i = 0; i < steps; i++) {
         iron.bar(at(i, 37.4), at(i + 1, 37.4), 0.7, 0.5);
         iron.bar(at(i, 40.8), at(i + 1, 40.8), 0.9, 0.7);
-        line.line([at(i, 37.4), at(i + 1, 40.8)], 0.14, 0);
-        line.line([at(i + 1, 37.4), at(i, 40.8)], 0.14, 0);
-        line.line([at(i, 37.4), at(i, 40.8)], 0.16, 0);
+        deep.line([at(i, 37.4), at(i + 1, 40.8)], 0.14, 0);
+        deep.line([at(i + 1, 37.4), at(i, 40.8)], 0.14, 0);
+        deep.line([at(i, 37.4), at(i, 40.8)], 0.16, 0);
         // Uprights from the arch to the floor over it.
         const foot = at(i, 40.8);
         if (i % 2 === 0 && foot[1] < 48) line.line([foot, [foot[0], 50, foot[2]]], 0.12, 4);
       }
     }
     // Floors: a deep girder with a lattice, a gallery with arches, a railing.
-    for (const [y, half, deep, room] of [
+    for (const [y, half, depth, room] of [
       [57.6, 35.4, 6.6, 5],
       [115.7, 20.5, 4.2, 4.4],
     ] as const) {
@@ -163,8 +165,8 @@ export const eiffel: Model = {
         .both("eiffelIron")
         .walls(rect(0, 0, half * 2, half * 2), { from: y - 0.7, to: y + 0.3, bottom: true });
       kit.both("eiffelIron").walls(rect(0, 0, half * 2 - 1.4, half * 2 - 1.4), {
-        from: y - deep,
-        to: y - deep + 0.7,
+        from: y - depth,
+        to: y - depth + 0.7,
         bottom: true,
       });
       kit.near("lampWarm").walls(rect(0, 0, half * 1.55, half * 1.55), {
@@ -189,9 +191,9 @@ export const eiffel: Model = {
                 : [z, h2, -x];
         for (let i = 0; i < many; i++) {
           const [a, b] = [-half + (2 * half * i) / many, -half + (2 * half * (i + 1)) / many];
-          line.line([turn(a, y - deep, half - 0.7), turn(b, y - 0.6, half)], 0.13, 0);
-          line.line([turn(b, y - deep, half - 0.7), turn(a, y - 0.6, half)], 0.13, 0);
-          line.line([turn(a, y - deep, half - 0.7), turn(a, y + 1.5, half)], 0.16, 0);
+          deep.line([turn(a, y - depth, half - 0.7), turn(b, y - 0.6, half)], 0.13, 0);
+          deep.line([turn(b, y - depth, half - 0.7), turn(a, y - 0.6, half)], 0.13, 0);
+          line.line([turn(a, y - depth, half - 0.7), turn(a, y + 1.5, half)], 0.16, 0);
           if (i % 2 === 0)
             line.line(
               [turn(a * 0.86, y, half * 0.86), turn(a * 0.86, y + room - 0.8, half * 0.86)],
@@ -201,7 +203,7 @@ export const eiffel: Model = {
         }
         line.line([turn(-half, y + 1.5, half), turn(half, y + 1.5, half)], 0.09, 0);
         line.line(
-          [turn(-half, y - deep / 2, half - 0.3), turn(half, y - deep / 2, half - 0.3)],
+          [turn(-half, y - depth / 2, half - 0.3), turn(half, y - depth / 2, half - 0.3)],
           0.2,
           0,
         );
@@ -297,9 +299,9 @@ export const eiffel: Model = {
           beams.data[o + 5] = top[1] + 14;
           beams.data[o + 6] = top[2] + Math.sin(a) * 2600;
           beams.data[o + 7] = 0;
-          beams.data[o + 8] = 0.12;
-          beams.data[o + 9] = 0.135;
-          beams.data[o + 10] = 0.17;
+          beams.data[o + 8] = 0.05;
+          beams.data[o + 9] = 0.056;
+          beams.data[o + 10] = 0.07;
           beams.data[o + 11] = 0;
           beams.count++;
         }

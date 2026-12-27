@@ -85,8 +85,9 @@ export function group(
     | "floodCopperDim"
     | "floodGold",
 ): void {
-  const shape = kit.near(stuff);
   for (let i = 0; i < count; i++) {
+    // Every other one a little darker: floodlit stone has no shade of its own.
+    const shape = kit.near(stuff === "floodCream" && i % 2 ? "floodStone" : stuff);
     const t = count > 1 ? i / (count - 1) - 0.5 : 0;
     // The tallest in the middle, those at the sides lean inwards.
     const tall = high * (1 - 1.3 * Math.abs(t) * (0.8 + 0.2 * (i % 2)));

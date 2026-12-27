@@ -345,14 +345,21 @@ const table = {
     baseColor: [0.34, 0.24, 0.15],
     lit: true,
     atNight: true,
-    emissive: [3.4, 2.15, 0.9],
+    emissive: [2.2, 1.24, 0.42],
   },
   lineEiffel: {
     ...LINE,
     baseColor: [0.34, 0.24, 0.15],
     lit: true,
     atNight: true,
-    emissive: [2.3, 1.4, 0.55],
+    emissive: [1.25, 0.66, 0.2],
+  },
+  lineEiffelDeep: {
+    ...LINE,
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.2, 0.055],
   },
   /** Roofs of glass with a lit hall under them. */
   vaultGlass: {
