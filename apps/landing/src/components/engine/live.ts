@@ -1,3 +1,4 @@
+import { type Loop, startLoop } from "@vektor/engine/loop";
 import type { Scene } from "../../engine/scene";
 
 export interface Live {
@@ -15,16 +16,6 @@ export async function goLive(
   const { engine } = scene;
   scene.setHour(hour);
 
-  const fit = (): void => {
-    const sharp = Math.min(devicePixelRatio, 1.5);
-    engine.resize(
-      Math.round(canvas.clientWidth * sharp),
-      Math.round(canvas.clientHeight * sharp),
-    );
-  };
-  new ResizeObserver(fit).observe(canvas);
-  fit();
-
   let around = 0;
   let above = 0;
   canvas.addEventListener("pointermove", (e) => {
@@ -34,26 +25,30 @@ export async function goLive(
   });
   canvas.addEventListener("pointerdown", (e) => canvas.setPointerCapture(e.pointerId));
 
-  let seen = true;
-  new IntersectionObserver(([entry]) => (seen = entry!.isIntersecting)).observe(canvas);
-
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Reduced motion: the rings stand still, the view still turns by hand.
+  const pace = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
   let time = 0;
-  let last = performance.now();
-  await new Promise<void>((drawn) => {
-    const frame = (now: number): void => {
-      requestAnimationFrame(frame);
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      if (!seen) return;
-      if (!still) time += dt;
-      scene.turn(time);
-      scene.look(canvas.clientWidth / canvas.clientHeight, around, above);
-      engine.render(dt);
-      drawn();
-    };
-    requestAnimationFrame(frame);
-  });
+  const { promise: drawn, resolve } = Promise.withResolvers<void>();
+  const update = (dt: number): void => {
+    time += dt * pace;
+    scene.turn(time);
+    scene.look(canvas.clientWidth / canvas.clientHeight, around, above);
+    resolve();
+  };
+  const start = (): Loop =>
+    startLoop(engine, canvas, update, { pixelRatio: Math.min(devicePixelRatio, 1.5) });
+  let loop: Loop | null = start();
+  new IntersectionObserver((entries) => {
+    const seen = entries.at(-1)!.isIntersecting;
+    if (seen) loop ??= start();
+    else {
+      loop?.stop();
+      loop = null;
+    }
+  }).observe(canvas);
+  // The still stays until there is a picture to take its place.
+  await drawn;
+  await new Promise(requestAnimationFrame);
   await engine.context.device.queue.onSubmittedWorkDone();
   return scene;
 }

@@ -1,5 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "react" },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "types": ["node", "@webgpu/types", "vite-plus/client", "astro/client"]
+  },
   "include": ["src", "astro.config.mjs"]
 }

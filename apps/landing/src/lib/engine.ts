@@ -2,6 +2,8 @@
 export const PACKAGE = "vektor-engine";
 /** Set to true in the change that follows the first release on npm: the install step changes with it. */
 export const PUBLISHED = false;
+/** Said wherever somebody could try to install it. */
+export const NOT_YET = `${PACKAGE} is not on npm yet, so "npm install ${PACKAGE}" does not work today.`;
 export const SITE = "https://vektor-deck9.pages.dev";
 export const REPOSITORY = "https://github.com/urbanisierung/vektor";
 
@@ -23,7 +25,7 @@ export const clock = (hour: number): string => {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
-/** A file of the package's docs: `README` and `docs/README` have names of their own. */
+/** A file of the package's docs. */
 export interface Doc {
   slug: string;
   title: string;

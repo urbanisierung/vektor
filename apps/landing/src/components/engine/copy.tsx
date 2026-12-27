@@ -16,7 +16,7 @@ export function CopyMarkdown({ href }: { href: string }) {
   };
   return (
     <Button variant="secondary" size="sm" onClick={() => void copy()} aria-live="polite">
-      {said}
+      {said.value}
     </Button>
   );
 }

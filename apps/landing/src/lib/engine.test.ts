@@ -27,9 +27,10 @@ test("names the package's files", () => {
   expect(slugOf("docs/first-scene.md")).toBe("first-scene");
 });
 
+const to = (slug: string) => `/engine/docs/${slug}/`;
+
 test("links between the files stay on the site, other files lead to the repository", () => {
   const slugs = new Set(["start", "lights"]);
-  const to = (slug: string) => `/engine/docs/${slug}/`;
   const link = (text: string, from = "docs/scene.md") => relink(text, from, slugs, to);
   expect(link("[a](./lights.md#sun)")).toBe("[a](/engine/docs/lights/#sun)");
   expect(link("[a](../README.md)")).toBe("[a](/engine/docs/start/)");

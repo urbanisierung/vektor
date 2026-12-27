@@ -67,20 +67,22 @@ export function Stage({ hour: first }: { hour: number }) {
       <div className="hour">
         <Slider
           ariaLabel="Hour of the day"
-          aria-valuetext={clock(hour)}
+          aria-valuetext={clock(hour.value)}
           min={7}
           max={22}
           step={0.1}
-          value={hour}
+          value={hour.value}
           onChange={(e) => move(Number(e.currentTarget.value))}
         />
-        <output>{clock(hour)}</output>
+        <output>{clock(hour.value)}</output>
       </div>
-      {state === "live" ? (
-        <p className="stage-note">Running on your graphics card. Drag the picture to look around.</p>
+      {state.value === "live" ? (
+        <p className="stage-note">
+          Running on your graphics card. Drag the picture to look around.
+        </p>
       ) : (
-        <Button size="lg" disabled={state === "starting"} onClick={() => void run()}>
-          {state === "starting" ? (
+        <Button size="lg" disabled={state.value === "starting"} onClick={() => void run()}>
+          {state.value === "starting" ? (
             <>
               <Spinner size="sm" /> Starting
             </>
@@ -89,7 +91,7 @@ export function Stage({ hour: first }: { hour: number }) {
           )}
         </Button>
       )}
-      {trouble && <Alert variant="warning">{trouble}</Alert>}
+      {trouble.value && <Alert variant="warning">{trouble.value}</Alert>}
     </div>
   );
 }

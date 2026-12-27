@@ -4,7 +4,7 @@ import { Button } from "@cascivo/react";
 import { Play } from "../components/play";
 import { PlayLink } from "../components/play-link";
 import Page from "../layouts/Page.astro";
-import { type Game, GAMES, gameUrl, pageUrl } from "../lib/game";
+import { type Game, GAMES, gameUrl, pageUrl, root } from "../lib/game";
 import { full } from "../lib/pictures";
 import crashloop from "../stills/crashloop-hero.webp";
 import football from "../stills/football-hero.webp";
@@ -137,6 +137,7 @@ const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; te
       <p class="lead">
         A WebGPU engine with thirteen games and a museum made for it. They run in the browser with nothing to install,
         and you can play each one alone: drift, race, climb, fly, play football, build a city, repair a cluster, walk through a diagram, lay a toy railway, learn for school, or only look at the art.
+        <a href={`${root(base)}engine/`}>Build with the engine</a>
       </p>
       <Play client:load base={base} server={server} hub />
     </header>

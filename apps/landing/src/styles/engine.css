@@ -3,12 +3,13 @@
   html {
     --cascivo-font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
     --cascivo-font-mono: "Commit Mono", ui-monospace, monospace;
-    --cascivo-radius-button: 999px;
+    --cascivo-button-radius: 999px;
     --side: clamp(1.25rem, 5vw, 5rem);
     --cascivo-button-primary-bg: var(--ring);
     --cascivo-button-primary-bg-hover: #a81f0a;
     --cascivo-button-primary-bg-active: #8a1806;
     --cascivo-color-text-on-accent: #fff;
+    --cascivo-color-primary-fg: #fff;
     --ring: #c4260d;
     scroll-behavior: smooth;
     scroll-padding-block-start: 1.5rem;
@@ -487,6 +488,17 @@
     font-size: 1rem;
   }
 
+  .notice {
+    margin-block-end: 2rem;
+    padding: 0.9rem 1.25rem;
+    border-radius: 10px;
+    background: var(--cascivo-color-surface-2);
+  }
+
+  .page-tools button {
+    border: 1px solid var(--cascivo-color-border);
+  }
+
   .prose > * + * {
     margin-block-start: 1.1rem;
   }
@@ -598,14 +610,15 @@
       min-block-size: 100svh;
     }
 
-    .stage::after {
-      background:
-        linear-gradient(0deg, rgb(var(--veil)) 34%, transparent 66%),
-        linear-gradient(180deg, rgb(var(--veil) / 60%), transparent 14%);
+    /* The gimbal stands above the words. */
+    .stage :is(picture, canvas) {
+      block-size: 78%;
     }
 
-    .stage picture {
-      block-size: 62%;
+    .stage::after {
+      background:
+        linear-gradient(0deg, rgb(var(--veil)) 24%, rgb(var(--veil) / 72%) 46%, transparent 60%),
+        linear-gradient(180deg, rgb(var(--veil) / 60%), transparent 14%);
     }
 
     .words {

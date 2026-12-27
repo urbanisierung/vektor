@@ -2,11 +2,15 @@
 import { CopyMarkdown } from "../../../components/engine/copy";
 import EnginePage from "../../../layouts/EnginePage.astro";
 import { docs, type DocPage, markdownOf, pageOf } from "../../../lib/docs";
+import { NOT_YET, PUBLISHED } from "../../../lib/engine";
+import { root } from "../../../lib/game";
 
 export async function getStaticPaths() {
   const pages = await docs();
   return pages.map((page) => ({ params: { slug: page.slug }, props: { page, pages } }));
 }
+
+const NAMES: Record<string, string> = { start: "Start here", agents: "For agents" };
 
 interface Props {
   page: DocPage;
@@ -29,22 +33,24 @@ const sections = page.headings.filter(({ depth }) => depth === 2);
       {
         pages.map(({ slug, title }) => (
           <a href={pageOf(slug)} aria-current={slug === page.slug ? "page" : undefined}>
-            {slug === "start" ? "Start here" : title}
+            {NAMES[slug] ?? title}
           </a>
         ))
       }
+      <a href={`${root(import.meta.env.BASE_URL)}engine/api.txt`}>Every type</a>
     </nav>
     <main id="main">
       <div class="page-tools">
         <CopyMarkdown client:idle href={markdownOf(page.slug)} />
         <a href={markdownOf(page.slug)}>Open as Markdown</a>
       </div>
+      {!PUBLISHED && page.slug === "start" && <p class="notice">{NOT_YET}</p>}
       <article class="prose" set:html={page.html} />
       {
         next && (
           <a class="next" href={pageOf(next.slug)}>
             <span>Next</span>
-            <b>{next.title}</b>
+            <b>{NAMES[next.slug] ?? next.title}</b>
             {next.summary}
           </a>
         )
