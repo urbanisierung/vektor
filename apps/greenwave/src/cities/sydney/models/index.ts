@@ -1,4 +1,23 @@
 /** Its landmarks as models. How to make one: apps/hudson/src/landmarks/README.md. A mark in packages/cities/places needs its model here. */
 import type { Model } from "@vektor/hudson/landmarks/model";
+import { anzacBridge } from "./anzac-bridge";
+import { saintAndrews, saintMarys } from "./churches";
+import { harbourBridge } from "./harbour-bridge";
+import { operaHouse } from "./opera-house";
+import { barracks, landsDepartment, queenVictoriaBuilding, townHall } from "./sandstone";
+import { fair, goldenTop, petals } from "./towers";
 
-export const MODELS: readonly Model[] = [];
+export const MODELS: readonly Model[] = [
+  harbourBridge,
+  anzacBridge,
+  operaHouse,
+  goldenTop,
+  townHall,
+  queenVictoriaBuilding,
+  saintAndrews,
+  saintMarys,
+  landsDepartment,
+  barracks,
+  petals,
+  fair,
+];
