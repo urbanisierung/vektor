@@ -460,14 +460,14 @@ const table = {
   },
   /** Rome: ancient brick, the lead of its domes, clay tiles, and the light inside the arches of the Colosseum. */
   floodBrick: {
-    ...plain("lm-granite", 3),
+    ...plain("lm-granite", 1.1),
     baseColor: [0.46, 0.25, 0.145],
     lit: true,
     atNight: true,
     emissive: [1.15, 0.85, 0.55],
   },
   floodBrickDim: {
-    ...plain("lm-granite", 3),
+    ...plain("lm-granite", 1.1),
     baseColor: [0.46, 0.25, 0.145],
     lit: true,
     atNight: true,
@@ -486,6 +486,13 @@ const table = {
     lit: true,
     atNight: true,
     emissive: [0.24, 0.21, 0.17],
+  },
+  floodMarbleDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.74, 0.73, 0.7],
+    lit: true,
+    atNight: true,
+    emissive: [0.27, 0.235, 0.19],
   },
   clayRoof: { ...plain("lm-granite", 2.5), baseColor: [0.34, 0.15, 0.085] },
   archGlow: {
