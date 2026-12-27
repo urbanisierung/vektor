@@ -571,7 +571,7 @@ export function createShadows(
   const feature: Feature = {
     name: "shadows",
     warm() {
-      if (scene.geometry.survey()) cut();
+      if (scene.geometry.survey().cut) cut();
     },
     passes: {
       // After the scene has brought the geometry up to date, before the light grid reads the maps.

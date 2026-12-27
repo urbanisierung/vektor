@@ -186,30 +186,33 @@ export function createSun(
       values: new Float32Array(VIEW_FLOATS),
     };
   }
+  let glassPipeline: GPURenderPipeline | undefined;
+  const tint = (module: GPUShaderModule): GPURenderPipeline =>
+    (glassPipeline ??= device.createRenderPipeline({
+      label: "sun through glass",
+      layout,
+      vertex: { module, entryPoint: "vs_glass" },
+      fragment: {
+        module,
+        entryPoint: "fs_glass",
+        targets: [
+          {
+            format: GLASS_FORMAT,
+            blend: {
+              color: { srcFactor: "zero", dstFactor: "src" },
+              alpha: { srcFactor: "one", dstFactor: "one", operation: "max" },
+            },
+          },
+        ],
+      },
+      // The maps are seen with y up, so what faces the sun winds as it does for a camera.
+      primitive: { cullMode: "back" },
+    }));
   function createGlass(module: GPUShaderModule) {
     const texture = target("sun through glass", GLASS_FORMAT, size / 2);
     return {
       texture,
-      pipeline: device.createRenderPipeline({
-        label: "sun through glass",
-        layout,
-        vertex: { module, entryPoint: "vs_glass" },
-        fragment: {
-          module,
-          entryPoint: "fs_glass",
-          targets: [
-            {
-              format: GLASS_FORMAT,
-              blend: {
-                color: { srcFactor: "zero", dstFactor: "src" },
-                alpha: { srcFactor: "one", dstFactor: "one", operation: "max" },
-              },
-            },
-          ],
-        },
-        // The maps are seen with y up, so what faces the sun winds as it does for a camera.
-        primitive: { cullMode: "back" },
-      }),
+      pipeline: tint(module),
       cascades: layers(texture).map((view, i) => {
         const attachment: GPURenderPassColorAttachment = {
           view,
@@ -325,12 +328,12 @@ export function createSun(
     const panes = glass!.cascades[i]!;
     panes.list.setView(0, viewProj, camera.position, CASTS | BatchFlag.transparent, 0, false);
     panes.list.record(frame.encoder, 1);
-    const tint = frame.encoder.beginRenderPass(panes.desc);
-    tint.setPipeline(glass!.pipeline);
-    tint.setBindGroup(0, none);
-    tint.setBindGroup(2, group);
-    panes.list.draw(tint);
-    tint.end();
+    const tinted = frame.encoder.beginRenderPass(panes.desc);
+    tinted.setPipeline(glass!.pipeline);
+    tinted.setBindGroup(0, none);
+    tinted.setBindGroup(2, group);
+    panes.list.draw(tinted);
+    tinted.end();
     stats.drawCalls++;
   };
 
@@ -437,7 +440,11 @@ export function createSun(
     name: "sun",
     // After `prepare`.
     warm() {
-      if (maps && scene.geometry.survey()) cut();
+      if (!maps) return;
+      const some = scene.geometry.survey();
+      if (some.cut) cut();
+      // The map itself comes with the frame after the first: probes and bounce light were made to that.
+      if (some.glass && !wide && cascades > 0) tint(maps.module);
     },
     resize(targets) {
       aspect = targets.width / targets.height;

@@ -314,7 +314,7 @@ export function createVolume(
     warm() {
       if (!made) return;
       capturing ??= createCapture(made);
-      if (scene.geometry.survey()) capturing.cut();
+      if (scene.geometry.survey().cut) capturing.cut();
     },
     passes: {
       // After the sun's maps and the sky.

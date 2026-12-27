@@ -247,7 +247,6 @@ export async function createEngine({
   /** Asks for the pipelines that the next frame needs. */
   const warm = (): void => {
     if (!targets || lost) return;
-    scene.geometry.survey();
     sun.prepare();
     sky.feature.warm!(); // clouds.ts wants its noise
     volume.prepare(sky.version, floods.version());

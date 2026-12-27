@@ -382,7 +382,7 @@ it("a survey finds glass and cut-outs before the first frame", () => {
       instances: new Uint32Array([0]),
     });
   add({ opacity: 0.4 });
-  expect([geometry.survey(), geometry.glazed]).toEqual([false, true]);
+  expect(geometry.survey()).toEqual({ cut: false, glass: true });
   add({ cutout: 0.5 });
-  expect(geometry.survey()).toBe(true);
+  expect(geometry.survey()).toEqual({ cut: true, glass: true });
 });

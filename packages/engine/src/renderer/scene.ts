@@ -446,8 +446,8 @@ export function createScene(
     name: "scene",
     warm() {
       const some = geometry.survey();
-      if (some) cut();
-      mirror.warm(some);
+      if (some.cut) cut();
+      mirror.warm(some.cut);
       if (sight.mirror) pictures.warmMirrored();
       culler.warm();
       for (const d of drawers) d.warm?.();

@@ -610,14 +610,15 @@ export function createGeometry(device: GPUDevice, packed = false) {
       return (meshes.length - 1) as MeshId;
     },
 
-    /** Before the first `update`: finds out about glass, and returns whether anything, visible or not, needs the cut lists. */
-    survey(): boolean {
+    /** For `Feature.warm`, before the first `update`: whether anything is cut out or scattered, and whether there is glass. */
+    survey(): { cut: boolean; glass: boolean } {
       let cut = false;
+      let glass = false;
       for (const b of batches) {
-        if (b.opacity < 1) glazed ||= b.handle.visible;
+        if (b.opacity < 1) glass = true;
         else cut ||= scattered(b) || (b.kind.word & CUT_BIT) !== 0;
       }
-      return cut;
+      return { cut, glass };
     },
 
     /** Raw words of `geometry`; returns their offset. */
