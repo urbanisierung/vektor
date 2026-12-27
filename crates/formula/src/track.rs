@@ -443,6 +443,9 @@ pub const FACTS: [Facts; 15] = [
     },
 ];
 
+/// Circuits whose road runs under a roof, and there from where to where.
+const ROOFS: [(&str, [f32; 2]); 1] = [("Riviera", [1478.0, 1962.0])];
+
 /// All circuits, each made when it is first asked for: a page drives on one of them.
 #[derive(Default)]
 pub struct Tracks([OnceLock<Track>; FACTS.len()]);
@@ -499,6 +502,13 @@ impl Track {
     pub fn cell(&self, s: f32) -> usize {
         ((s / self.road.length() * CELLS as f32) as usize).min(CELLS - 1)
     }
+    /// Whether this piece lies in a gallery all the way, so that no rain falls on it: the same metres as `tunnel` in the page's circuit.
+    pub fn roofed(&self, cell: usize) -> bool {
+        let long = self.road.length() / CELLS as f32;
+        ROOFS.iter().any(|(name, [from, to])| {
+            *name == self.facts.name && cell as f32 * long >= *from && (cell + 1) as f32 * long <= *to
+        })
+    }
     /// The post whose flags hold here.
     pub fn post(&self, s: f32) -> usize {
         let past = self.facts.posts.iter().take_while(|p| **p <= s).count();
@@ -528,6 +538,17 @@ impl Track {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_gallery_has_a_roof() {
+        let roofed = |i: usize| {
+            let track = Track::load(i);
+            (0..CELLS).filter(|c| track.roofed(*c)).count()
+        };
+        assert_eq!(FACTS[10].name, "Riviera");
+        assert!((7..=9).contains(&roofed(10)), "{}", roofed(10));
+        assert_eq!(roofed(0) + roofed(6), 0);
+    }
 
     #[test]
     fn every_circuit_can_be_driven() {

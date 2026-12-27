@@ -8,7 +8,8 @@ import { CAR_SURFACES } from "./cars/surfaces";
 import type { Look } from "./circuits/circuit";
 import { CITY_SURFACES } from "./land/city";
 import { HOUSES } from "./land/houses/surfaces";
-import { LAND, SANDY, TREES } from "./land/surfaces";
+import { LAND, SANDY, TREES, WALLED } from "./land/surfaces";
+import { RIVIERA_SURFACES } from "./land/riviera";
 import { GROUND } from "./road/surfaces";
 import { VENUE } from "./venue/surfaces";
 
@@ -21,8 +22,11 @@ export const SURFACES = indexLayers(SETS);
 export const loadSurfaces = (engine: Engine, wanted = 0, { sand, city }: Look = {}) =>
   loadLayers(
     engine,
-    SETS.map((set) =>
-      sand && set === LAND ? SANDY : city && set === HOUSES ? CITY_SURFACES : set,
-    ),
+    SETS.map((set) => {
+      const riviera = city === "riviera";
+      if (set === LAND) return sand ? SANDY : riviera ? WALLED : set;
+      if (set === HOUSES && city) return riviera ? RIVIERA_SURFACES : CITY_SURFACES;
+      return set;
+    }),
     wanted || (isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE),
   );
