@@ -10,6 +10,8 @@ import { GAP } from "./walls";
 export interface LampLook {
   /** From one to the next, which stands on the other side. */
   every: number;
+  /** Metres of the course where none stand. */
+  not?: (s: number) => boolean;
   /** Where its light comes from. */
   light: readonly [x: number, y: number];
   /** Of the light on the road. */
@@ -71,6 +73,7 @@ export function createLamps({ engine, course }: Stage, look: LampLook = NEW_YORK
     const near = course.signals.some((q) => s > q.s - GAP - 1 && s < q.s + GAP + 1);
     const at = near ? s + 2 * GAP + 2 : s;
     if (at > course.length - 10) break;
+    if (look.not?.(at)) continue;
     const [x, y, z, way] = placeAt(course, at, [0, 0, 0, 0]);
     const out = (wide(course, at) + 0.42) * (left ? -1 : 1);
     const [rx, rz] = [-Math.cos(way), Math.sin(way)];
