@@ -63,7 +63,7 @@ const SIDE = 1024 / CELL + 6;
 const REACH = 24;
 
 /** The streets of a tile by cells of 32 m: how good the best one near a place is, 0 none, 1 a street, 2 one with shops. */
-function streets({ sizes, points, kind, level }: Tile["roads"]) {
+export function streets({ sizes, points, kind, level }: Tile["roads"]) {
   const cells: number[][] = Array.from({ length: SIDE * SIDE }, () => []);
   const lines: number[] = [];
   let at = 0;
@@ -249,7 +249,7 @@ export const dress: Dress = (tile, column, row) => {
 
 type Pair = readonly [number, number];
 /** A box `wide` along `u` and `deep` across it. */
-function box(
+export function box(
   things: Thing[],
   kind: number,
   [x, z]: Pair,
