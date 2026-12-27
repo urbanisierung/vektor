@@ -1,11 +1,25 @@
 /** Street lamps along both walls: long arms over the road, and real light under those near the camera. */
+import type { Material } from "@vektor/engine";
 import { Mesher } from "@vektor/shell";
 import { placeAt } from "../course/course";
 import { type Part, shine, type Stage } from "../part";
 import { wide } from "./along";
 import { GAP } from "./walls";
 
-const EVERY = 34;
+/** What the lamps of a city look like. Metres; the foot at 0, the road towards +x. */
+export interface LampLook {
+  /** From one to the next, which stands on the other side. */
+  every: number;
+  /** Where its light comes from. */
+  light: readonly [x: number, y: number];
+  /** Of the light on the road. */
+  colour: readonly [number, number, number];
+  /** Everything but the glass. */
+  post(): Mesher;
+  metal: Material;
+  glass(): Mesher;
+  glow: Material;
+}
 const HIGH = 8.6;
 const REACH = 3.2;
 /** How many ahead and behind give light. */
@@ -15,7 +29,7 @@ const BEHIND = 2;
 const OUTER = Math.cos(1.15);
 const INNER = Math.cos(0.5);
 
-export function createLamps({ engine, course }: Stage): Part {
+function longArm(): Mesher {
   const post = new Mesher();
   post.pipe(
     [
@@ -29,14 +43,31 @@ export function createLamps({ engine, course }: Stage): Part {
   );
   post.box([0, 0.35, 0], [0.16, 0.35, 0.16], 0.05);
   post.box([REACH, HIGH + 0.08, 0], [0.42, 0.06, 0.16], 0.04);
+  return post;
+}
+function longArmGlass(): Mesher {
   const glass = new Mesher();
   glass.box([REACH, HIGH, 0], [0.34, 0.025, 0.12]);
+  return glass;
+}
+const NEW_YORK: LampLook = {
+  every: 34,
+  light: [REACH, HIGH - 0.1],
+  colour: [95, 62, 32],
+  post: longArm,
+  metal: { baseColor: [0.05, 0.055, 0.06], roughness: 0.5, metallic: 0.5 },
+  glass: longArmGlass,
+  glow: { baseColor: [0.4, 0.35, 0.3], emissive: [30, 19, 9.5], atNight: true },
+};
 
+export function createLamps({ engine, course }: Stage, look: LampLook = NEW_YORK): Part {
+  const [reach, high] = look.light;
+  const [red, green, blue] = look.colour;
   const spots: number[] = [];
   const matrices: number[] = [];
   const places: number[] = [];
   let left = true;
-  for (let s = 20; s < course.length - 10; s += EVERY) {
+  for (let s = 20; s < course.length - 10; s += look.every) {
     const near = course.signals.some((q) => s > q.s - GAP - 1 && s < q.s + GAP + 1);
     const at = near ? s + 2 * GAP + 2 : s;
     if (at > course.length - 10) break;
@@ -47,7 +78,7 @@ export function createLamps({ engine, course }: Stage): Part {
     const [ax, az] = left ? [rx, rz] : [-rx, -rz];
     const [px, pz] = [x + rx * out, z + rz * out];
     matrices.push(ax, 0, az, 0, 0, 1, 0, 0, -az, 0, ax, 0, px, y, pz, 1);
-    spots.push(px + ax * REACH, y + HIGH - 0.1, pz + az * REACH);
+    spots.push(px + ax * reach, y + high, pz + az * reach);
     places.push(at);
     left = !left;
   }
@@ -55,19 +86,15 @@ export function createLamps({ engine, course }: Stage): Part {
   transforms.write(Float32Array.from(matrices));
   const instances = Uint32Array.from(places, (_, i) => i);
   engine.addBatch({
-    mesh: engine.addMesh(post.build(40)),
-    material: engine.addMaterial({ baseColor: [0.05, 0.055, 0.06], roughness: 0.5, metallic: 0.5 }),
+    mesh: engine.addMesh(look.post().build(40)),
+    material: engine.addMaterial(look.metal),
     transforms,
     instances,
     castsShadow: false,
   });
   engine.addBatch({
-    mesh: engine.addMesh(glass.build()),
-    material: engine.addMaterial({
-      baseColor: [0.4, 0.35, 0.3],
-      emissive: [30, 19, 9.5],
-      atNight: true,
-    }),
+    mesh: engine.addMesh(look.glass().build()),
+    material: engine.addMaterial(look.glow),
     transforms,
     instances,
     castsShadow: false,
@@ -101,9 +128,9 @@ export function createLamps({ engine, course }: Stage): Part {
           spots[o + 1]!,
           spots[o + 2]!,
           26,
-          95 * on,
-          62 * on,
-          32 * on,
+          red * on,
+          green * on,
+          blue * on,
           0,
           -1,
           0,

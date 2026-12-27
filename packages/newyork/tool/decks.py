@@ -1,14 +1,13 @@
 """How high roads and rails on bridges and viaducts run. The great bridges' decks are measured: ../landmarks.json."""
-import json
 import math
-import os
 
 import numpy as np
 import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
-LANDMARKS = json.load(open(os.path.join(os.path.dirname(__file__), "../landmarks.json")))
+from place import LANDMARKS
+
 STEP = 30  # metres between points on a deck
 STOREY = 6.3  # of a level over what it crosses
 SLOPE = 0.05
@@ -29,8 +28,9 @@ def deck_at(bridge, points):
     return np.where(on, PchipInterpolator(at, deck[:, 2])(along), np.nan)
 
 
-def cut_at_bridges(lines, levels):
-    """Lines apart where a great bridge begins: (lines, index of the old line, the bridge's id or 0)."""
+def cut_at_bridges(lines, levels, kinds):
+    """Lines apart where a great bridge begins: (lines, index of the old line, the bridge's id or 0). A deck with `kinds` carries only those, one
+    with `not` all others: two storeys of one bridge are two entries."""
     out, index, ids = [], [], []
     tree = shapely.STRtree(lines)
     areas = {}
@@ -41,7 +41,7 @@ def cut_at_bridges(lines, levels):
         area = axis.buffer(b["width"] / 2 + 3, cap_style="flat")
         (x0, z0), (x1, z1) = axis.coords[0], axis.coords[-1]
         for i in tree.query(area, predicate="intersects"):
-            if levels[i] <= 0:
+            if levels[i] <= 0 or kinds[i] in b.get("not", []) or kinds[i] not in b.get("kinds", [kinds[i]]):
                 continue
             part = shapely.intersection(lines[i], area)
             if part.length < 15:

@@ -509,7 +509,20 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8, raised: 16 } as const;
+/**
+ * `white`: every line is white, as outside America. `left`: one drives on the left. Both not with `europe`.
+ * `hangs`: a bridge without the engine's posts, the game draws what carries it; under 3.5 m over the ground without parapets, too.
+ */
+export const StreetFlag = {
+  oneWay: 1,
+  pavement: 2,
+  manhattan: 4,
+  europe: 8,
+  raised: 16,
+  white: 32,
+  left: 64,
+  hangs: 128,
+} as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;
@@ -1468,6 +1481,12 @@ export interface Engine {
    * @experimental
    */
   addCityBlock(block: CityBlockDesc): CityBlock;
+  /**
+   * House fronts of a game's own, for buildings of the kinds 78 to 127: WGSL with `own_grid`, `own_pane` and `own_front`, as in
+   * outdoor/city_own.wgsl, which may use what city_town.wgsl and city_shade.wgsl have. Before the first `addCityBlock`.
+   * @experimental
+   */
+  setCityFronts(wgsl: string | null): void;
   /**
    * What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts.
    * @experimental

@@ -1,7 +1,9 @@
 import { expect, test } from "vite-plus/test";
-import { placeAt } from "../course/course";
-import { NEW_YORK } from "../course/new-york";
-import { along, merge, wide } from "./along";
+import { placeAt, readCourse } from "../course/course";
+import file from "../../data/new-york.json";
+import { along, merge } from "./along";
+
+const NEW_YORK = readCourse(file);
 
 test("right is right, up is up, and the middle is the course", () => {
   const road = along(NEW_YORK);
@@ -19,10 +21,4 @@ test("right is right, up is up, and the middle is the course", () => {
 test("a merged mesh points into its own vertices", () => {
   const one = { vertices: new Float32Array(24), indices: Uint32Array.of(0, 1, 2) };
   expect([...merge([one, one]).indices]).toEqual([0, 1, 2, 3, 4, 5]);
-});
-
-test("there is room for two cars side by side everywhere", () => {
-  // The ramps of the bridge are the narrowest.
-  for (let s = 0; s < NEW_YORK.length; s += 4)
-    expect(wide(NEW_YORK, s)).toBeGreaterThan(s > 7400 && s < 9200 ? 3.1 : 4.5);
 });

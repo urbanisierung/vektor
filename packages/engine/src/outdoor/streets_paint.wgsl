@@ -430,6 +430,8 @@ fn road_at(at: u32, along: f32) -> Road {
 const ONE_WAY = 1u;
 const PAVEMENT = 2u;
 const MANHATTAN = 4u;
+const ALL_WHITE = 32u;
+const LEFT_HAND = 64u;
 const EUROPE = 8u; // see streets_europe.wgsl
 fn chance(road: Road, n: u32) -> f32 {
   return hash2(vec2i(i32(road.seed), i32(n)));
@@ -552,7 +554,8 @@ fn fs_marks(in: Line) -> Paint {
   }
   let u = road.from_start;
   let left = road.to_end;
-  let v = in.q.y;
+  let v = select(in.q.y, -in.q.y, (road.flags & LEFT_HAND) != 0u);
+  let white = (road.flags & ALL_WHITE) != 0u;
   let half = road.half;
   // Pieces of a bent road overlap: each paints its own part only.
   let own = within(in.q.x, 0.0, in.length) * within(v, -half, half);
@@ -646,17 +649,21 @@ fn fs_marks(in: Line) -> Paint {
       over(&c, WHITE, dash * open * worn);
     }
     if !one {
-      over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+      if white {
+        over(&c, WHITE, within(abs(v), -1.0, 0.07) * mix(lines(u, 6.0, 4.0), 1.0, near_end) * open * worn);
+      } else {
+        over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+      }
     }
     if parks && road.kind < 5u {
       over(&c, WHITE, within(abs(abs(v) - half + rim), -1.0, 0.05) * open * worn * 0.8);
     }
     if highway {
-      over(&c, YELLOW, within(v, -half + 0.7, -half + 0.88) * worn);
+      over(&c, select(YELLOW, WHITE, white), within(v, -half + 0.7, -half + 0.88) * worn);
       over(&c, WHITE, within(v, half - 0.88, half - 0.7) * worn);
     }
   } else if !one && road.kind == 6u && !town && chance(road, 3u) > 0.75 {
-    over(&c, YELLOW, ring(abs(v), 0.16, 0.12) * open * worn);
+    over(&c, select(YELLOW, WHITE, white), ring(abs(v), 0.16, 0.12) * open * worn);
   }
   if stops && (road.flags & PAVEMENT) != 0u {
     let bold = town || road.kind < 6u || chance(road, 9u) > 0.6;

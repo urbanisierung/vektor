@@ -1,11 +1,9 @@
 /** Makes a course out of the map: the way through its roads, rounded, with heights, room to both sides and signals. Used by `tool/course.ts` only. */
-import { cornerOf, HALF, type Land, LAND_SIDE, type Tile, UNIT } from "@vektor/newyork/tile";
-import { MODELLED } from "@vektor/newyork/modelled";
-import { isPassage } from "./passages.ts";
+import { cornerOf, type Land, MARKED, type Tile, UNIT } from "@vektor/newyork/tile";
+import type { Way, Waypoint } from "../cities/city.ts";
 import { type Course, type CoursePoint, SPACING } from "./course.ts";
+import { heightOf } from "./land.ts";
 
-/** A place to come by: x and z in metres, see docs/plan/hudson/README.md. */
-export type Waypoint = readonly [number, number];
 export interface PlacedTile {
   column: number;
   row: number;
@@ -38,25 +36,15 @@ const KERB = 3.5;
 const FRONT = 0.6;
 /** Room between the trusses of the Manhattan Bridge, and on its ramps between the posts of the roads above. */
 const DECK = 5.2;
+/** Elsewhere a bridge is as wide as its road in the map, within these; the other half of a dual carriageway is no wall. */
+const NARROWEST = 3.6;
+const WIDEST = 7;
 /** A road beside a ramp that lies less than this above or below it has its parapet in the way, metres. */
 const LEVELLED = 1.8;
 /** Two junctions closer than this share a signal. */
 const APART = 60;
 /** Service roads and paths make no junction. */
 const STREET = 6;
-
-const heightOf = (land: Land, x: number, z: number): number => {
-  const spacing = (2 * HALF) / (LAND_SIDE - 1);
-  const [u, v] = [(x + HALF) / spacing, (z + HALF) / spacing];
-  const [i, j] = [Math.floor(u), Math.floor(v)];
-  const [a, b] = [u - i, v - j];
-  const h = (di: number, dj: number): number =>
-    Math.max(1, land.heights[(j + dj) * LAND_SIDE + i + di]!);
-  // Two triangles, as the picture has them.
-  return a > b
-    ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(1, 1) - h(1, 0)) * b
-    : h(0, 0) + (h(0, 1) - h(0, 0)) * b + (h(1, 1) - h(0, 1)) * a;
-};
 
 function graphOf(tiles: readonly PlacedTile[]): Node[] {
   const nodes: Node[] = [];
@@ -94,6 +82,29 @@ function graphOf(tiles: readonly PlacedTile[]): Node[] {
     });
   }
   return nodes;
+}
+
+/** Of each node whether it hangs together with the most others. */
+function mainland(nodes: readonly Node[]): boolean[] {
+  const part = new Int32Array(nodes.length).fill(-1);
+  const sizes: number[] = [];
+  nodes.forEach((_, first) => {
+    if (part[first]! >= 0) return;
+    const open = [first];
+    part[first] = sizes.length;
+    let size = 0;
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      size++;
+      for (const { to } of nodes[at]!.edges)
+        if (part[to]! < 0) {
+          part[to] = sizes.length;
+          open.push(to);
+        }
+    }
+    sizes.push(size);
+  });
+  const best = sizes.indexOf(Math.max(...sizes));
+  return Array.from(part, (p) => p === best);
 }
 
 /** Narrow streets cost more, so that the way keeps to the avenues between two waypoints. */
@@ -146,7 +157,13 @@ function smooth(values: readonly number[], step: number, wide: number): number[]
 const cell = (a: number): number => Math.floor(a / 32);
 
 /** Walls of houses by squares of 32 m, for `clearance`. */
-function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
+function wallsOf(
+  tiles: readonly PlacedTile[],
+  modelled: ReadonlySet<number>,
+  passages: Way["passages"],
+): Map<string, number[]> {
+  const isPassage = (x: number, z: number): boolean =>
+    passages.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2);
   const cells = new Map<string, number[]>();
   for (const { column, row, tile } of tiles) {
     const [x0, z0] = cornerOf(column, row);
@@ -158,7 +175,7 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
         const size = sizes[ring++]!;
         for (let k = 0; k < size; k++) {
           // What begins above a lorry's height can be driven under.
-          if (base[building]! > 45 || MODELLED.has(mark[building]!)) continue;
+          if (base[building]! > 45 || modelled.has(mark[building]!)) continue;
           if (isPassage(x0 + points[p * 2]! / UNIT, z0 + points[p * 2 + 1]! / UNIT)) continue;
           const [i, j] = [p + k, p + ((k + 1) % size)];
           const wall = [i, i, j, j].map(
@@ -208,8 +225,101 @@ function clearance(cells: ReadonlyMap<string, number[]>, x: number, z: number): 
   return best;
 }
 
+/** Nearer to a front than this the line gives way, and by so much at most. */
+const TIGHT = 9;
+const GIVE = 7;
+/** Metres to the first wall on the way of a unit vector, at most 24. */
+function sight(
+  cells: ReadonlyMap<string, number[]>,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+): number {
+  let best = 24;
+  for (let i = cell(x) - 1; i <= cell(x) + 1; i++)
+    for (let j = cell(z) - 1; j <= cell(z) + 1; j++) {
+      const walls = cells.get(`${i},${j}`);
+      if (!walls) continue;
+      for (let w = 0; w < walls.length; w += 4) {
+        const [ax, az, bx, bz] = walls.slice(w, w + 4) as [number, number, number, number];
+        const [ex, ez] = [bx - ax, bz - az];
+        const cross = dx * ez - dz * ex;
+        if (Math.abs(cross) < 1e-9) continue;
+        const t = ((ax - x) * ez - (az - z) * ex) / cross;
+        const u = ((ax - x) * dz - (az - z) * dx) / cross;
+        if (t >= 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+      }
+    }
+  return best;
+}
+/** Moves a line, a point a metre, away from fronts that are close to it. */
+function centre(
+  cells: ReadonlyMap<string, number[]>,
+  xs: number[],
+  zs: number[],
+  deck: readonly boolean[],
+): void {
+  const side = (i: number): [number, number] => {
+    const [a, b] = [Math.max(0, i - 4), Math.min(xs.length - 1, i + 4)];
+    const [x, z] = [xs[b]! - xs[a]!, zs[b]! - zs[a]!];
+    const long = Math.hypot(x, z) || 1;
+    return [-z / long, x / long];
+  };
+  const sides = xs.map((_, i) => side(i));
+  const shift = xs.map((x, i) => {
+    if (deck[i]) return 0;
+    const [rx, rz] = sides[i]!;
+    const right = sight(cells, x, zs[i]!, rx, rz);
+    const left = sight(cells, x, zs[i]!, -rx, -rz);
+    if (Math.min(left, right) > TIGHT) return 0;
+    const middle = (right - left) / 2;
+    // No farther than out of the tight.
+    const need = TIGHT - Math.min(left, right);
+    return Math.sign(middle) * Math.min(Math.abs(middle), need, GIVE);
+  });
+  smooth(shift, 1, 12).forEach((d, i) => {
+    xs[i] = xs[i]! + sides[i]![0] * d;
+    zs[i] = zs[i]! + sides[i]![1] * d;
+  });
+}
+
+/** From here on a line is no longer moved onto an axis. */
+const OFF_AXIS = 12;
+/** Moves a line, a point a metre, onto the axes that it runs beside. */
+function straighten(xs: number[], zs: number[], axes: NonNullable<Way["axes"]>): void {
+  for (const axis of axes) {
+    const shifts = xs.map((x, i): [number, number] => {
+      let [best, dx, dz] = [OFF_AXIS, 0, 0];
+      axis.slice(1).forEach(([bx, bz], k) => {
+        const [ax, az] = axis[k]!;
+        const [ux, uz] = [bx - ax, bz - az];
+        const t = ((x - ax) * ux + (zs[i]! - az) * uz) / (ux * ux + uz * uz);
+        if (t < 0 || t > 1) return;
+        const [ox, oz] = [ax + ux * t - x, az + uz * t - zs[i]!];
+        if (Math.hypot(ox, oz) < best) [best, dx, dz] = [Math.hypot(ox, oz), ox, oz];
+      });
+      return [dx, dz];
+    });
+    for (const [line, k] of [
+      [xs, 0],
+      [zs, 1],
+    ] as const)
+      smooth(
+        shifts.map((s) => s[k]!),
+        1,
+        ROUND,
+      ).forEach((d, i) => (line[i] = line[i]! + d));
+  }
+}
+
 /** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
-function heights(raw: readonly { y: number; deck: number }[]): number[] {
+function heights(
+  raw: readonly { y: number; deck: number }[],
+  above = false,
+  /** Of ramps, which lie level across: the highest land under them. */
+  floor?: readonly number[],
+): number[] {
   const y = raw.map((p) => p.y);
   const [near, soft] = [smooth(y, 1, LEVEL), smooth(y, 1, RAMP_LEVEL)];
   // 1 on ramps, going over within some 20 m.
@@ -219,7 +329,11 @@ function heights(raw: readonly { y: number; deck: number }[]): number[] {
     8,
   );
   const mixed = near.map((v, i) => v + (soft[i]! - v) * share[i]!);
-  const under = raw.map(({ deck }, i) => (deck ? Math.max(0, y[i]! + LIFT - mixed[i]!) : 0));
+  const under = raw.map(({ deck }, i) =>
+    deck || above
+      ? Math.max(0, Math.max(y[i]!, floor?.[i] ?? -Infinity) + (deck ? LIFT : 0) - mixed[i]!)
+      : 0,
+  );
   const wide = under.map((_, i) => Math.max(...under.slice(Math.max(0, i - 20), i + 21)));
   return smooth(wide, 1, 12).map((lift, i) => mixed[i]! + lift);
 }
@@ -258,28 +372,39 @@ function beside(roads: readonly Raised[], x: number, y: number, z: number): numb
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
-  waypoints: readonly Waypoint[],
-  /** Straight over a square, where the map leads around its islands: from one of its points to another. */
-  links: readonly (readonly [Waypoint, Waypoint])[] = [],
+  { waypoints, links, passages, centred, axes, above }: Way,
+  /** Marks of buildings that a model draws. */
+  modelled: ReadonlySet<number> = MARKED,
 ): Course {
   const nodes = graphOf(tiles);
-  const nearest = ([x, z]: Waypoint): number => {
+  const nearest = ([x, z]: Waypoint, main?: readonly boolean[]): number => {
     let best = -1;
     let d = Infinity;
     nodes.forEach((n, i) => {
       const away = Math.hypot(n.x - x, n.z - z);
-      if (away < d && n.edges.some(({ width }) => width >= 8)) [best, d] = [i, away];
+      if (away < d && (!main || main[i]) && n.edges.some(({ width }) => width >= 8))
+        [best, d] = [i, away];
     });
     return best;
   };
   for (const [a, b] of links) {
     const ends = [nearest(a), nearest(b)] as const;
     const [p, q] = [nodes[ends[0]]!, nodes[ends[1]]!];
-    const link = { length: Math.hypot(p.x - q.x, p.z - q.z), width: 14, deck: 0, bridge: 0 };
-    p.edges.push({ ...link, to: ends[1] });
-    q.edges.push({ ...link, to: ends[0] });
+    // Between two ends of a bridge it stays up there.
+    const height = (n: Node, i: number): number =>
+      centred
+        ? Math.max(
+            0,
+            ...n.edges.map((e) => nodes[e.to]!.edges.find((back) => back.to === i)?.deck ?? 0),
+          )
+        : 0;
+    const link = { length: Math.hypot(p.x - q.x, p.z - q.z), width: 14, bridge: 0 };
+    const decks = [height(p, ends[0]), height(q, ends[1])] as const;
+    p.edges.push({ ...link, to: ends[1], deck: decks[1] });
+    q.edges.push({ ...link, to: ends[0], deck: decks[0] });
   }
-  const stops = waypoints.map(nearest);
+  const main = mainland(nodes);
+  const stops = waypoints.map((p) => nearest(p, main));
   const way = stops.slice(1).flatMap((stop, i) => {
     const part = wayBetween(nodes, stops[i]!, stop);
     return i === 0 ? part : part.slice(1);
@@ -341,12 +466,29 @@ export function courseFrom(
     1,
     ROUND,
   );
-  const ys = heights(raw);
+  const walls = wallsOf(tiles, modelled, passages);
+  if (centred)
+    centre(
+      walls,
+      xs,
+      zs,
+      raw.map(({ deck }) => deck > 0),
+    );
+  if (axes) straighten(xs, zs, axes);
+  const floor = xs.map((x, i) => {
+    if (!above || !raw[i]!.deck) return -Infinity;
+    const [j, k] = [Math.max(0, i - 1), Math.min(xs.length - 1, i + 1)];
+    const long = Math.hypot(xs[k]! - xs[j]!, zs[k]! - zs[j]!) || 1;
+    const [rx, rz] = [-(zs[k]! - zs[j]!) / long, (xs[k]! - xs[j]!) / long];
+    return Math.max(
+      ...[-9, -6, -3, 0, 3, 6, 9].map((d) => heightOf(land, x + rx * d, zs[i]! + rz * d)),
+    );
+  });
+  const ys = heights(raw, above, floor);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
   for (let i = 1; i < xs.length; i++)
     along.push(along[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, zs[i]! - zs[i - 1]!));
-  const walls = wallsOf(tiles);
   const raised = raisedOf(nodes);
   const points: CoursePoint[] = [];
   for (let i = 1; i < xs.length; i++)
@@ -356,7 +498,9 @@ export function courseFrom(
       const [x, z] = [mix(xs), mix(zs)];
       const { half, deck } = raw[i]!;
       const room = deck
-        ? Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
+        ? centred
+          ? Math.min(Math.max(half, NARROWEST), WIDEST)
+          : Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
         : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
       points.push({ x, y: mix(ys), z, half: room, road: half, left: 0, right: 0, deck: deck > 0 });
     }

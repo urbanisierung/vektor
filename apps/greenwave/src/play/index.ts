@@ -24,11 +24,20 @@ import {
   type GameFrame,
   isPhone,
 } from "@vektor/shell";
+import { CITIES } from "../cities";
 import { placeAt } from "../course/course";
 import type { Part, Stage } from "../part";
 import { createSound } from "../sound";
 import { clock, gap } from "./clock";
-import { createRecorder, type Ghost, ghostAt, ghostTime, packGhost, readGhost } from "./ghost";
+import {
+  createRecorder,
+  type Ghost,
+  ghostAt,
+  ghostTime,
+  ghostOfLink,
+  packGhost,
+  readGhost,
+} from "./ghost";
 import { createPanel, NAMES, ordinal, type Page } from "./panel";
 import type { Phantom } from "./phantom";
 import { load, save } from "./save";
@@ -45,7 +54,7 @@ const SAYS = { good: "On the wave", early: "Too early", late: "Too late" } as co
 const COLOURS = ["#ff4433", "#ffb224", "#2dff8c"] as const;
 
 export function createPlay(stage: Stage, phantom: Phantom): Play {
-  const { engine, sim, desk, session, still, course, late, view, params } = stage;
+  const { engine, sim, desk, session, still, course, city, late, view, params } = stage;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const saved = load(globalThis.localStorage);
   view.inside = params.has("camera") ? params.get("camera") === "cockpit" : saved.inside;
@@ -123,7 +132,7 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   }
 
   // The ghost: of the link one came by, or one's own best.
-  const rival = readGhost(new URLSearchParams(location.hash.slice(1)).get("ghost") ?? "");
+  const rival = ghostOfLink();
   const recorder = createRecorder();
   let last: Ghost | null = null;
   let page: Page = still ? null : "menu";
@@ -131,7 +140,7 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
 
   const start = (): void => {
     sound?.unlock();
-    phantom.ghost = rival ?? saved.best;
+    phantom.ghost = rival ?? saved.bests[city] ?? null;
     desk.autopilot(params.has("auto"));
     desk.race(Number(params.get("rivals") ?? CARS - 1), LEVELS[saved.level as 0 | 1 | 2]);
     // For tests: `?auto&s=9000` begins there.
@@ -148,6 +157,15 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   };
   const panel = createPanel(root, {
     saved,
+    city,
+    travel(next) {
+      saved.city = next;
+      save(saved, globalThis.localStorage);
+      const query = new URLSearchParams(location.search);
+      query.set("city", CITIES[next]!.id);
+      // A new page: the old city's memory is free before the next one needs it.
+      location.assign(`${location.pathname}?${query}`);
+    },
     rival,
     changed() {
       if (sound) sound.volume = saved.volume;
@@ -217,10 +235,11 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
     const { floats, words } = sim;
     const time = floats[Own.finish]!;
     const greens = words[Word.greens]!;
-    last = recorder.done(time, greens, saved.name);
-    const best = !params.has("auto") && (!saved.best || time < saved.best.time);
+    last = recorder.done(city, time, greens, saved.name);
+    const before = saved.bests[city];
+    const best = !params.has("auto") && (!before || time < before.time);
     if (best) {
-      saved.best = last;
+      saved.bests[city] = last;
       save(saved, globalThis.localStorage);
     }
     const count = words[Word.count]!;

@@ -23,6 +23,7 @@ import vertexShader from "../renderer/vertex.wgsl?raw";
 import cityShader from "./city.wgsl?raw";
 import blendShader from "./city_blend.wgsl?raw";
 import cullShader from "./city_cull.wgsl?raw";
+import ownShader from "./city_own.wgsl?raw";
 import passShader from "./city_passes.wgsl?raw";
 import roofShader from "./city_roof.wgsl?raw";
 import shadeShader from "./city_shade.wgsl?raw";
@@ -92,6 +93,7 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
   const reach = CITY_REACH[ctx.quality.tier];
   let made: ReturnType<typeof create> | undefined;
   let version = 0;
+  let fronts = ownShader;
   let triangles = 0;
   let culled = 0;
 
@@ -133,7 +135,8 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
       before(surfaceShader, "surface") +
       shadeShader +
       roofShader +
-      townShader;
+      townShader +
+      fronts;
     const main = ctx.common + cityShader + painted + passShader;
     // The ground's prepass as a function that both of the city's call.
     const shared = groundPasses
@@ -496,6 +499,11 @@ export function createCity(ctx: EngineContext, scene: Scene, stats: Stats) {
   };
 
   return {
+    /** Null: the engine's own again. */
+    setFronts(wgsl: string | null): void {
+      if (made) throw new Error("setCityFronts comes before the first addCityBlock");
+      fronts = wgsl ?? ownShader;
+    },
     add(desc: CityBlockDesc): CityBlock {
       if (!made) scene.drawers.push(drawer);
       const m = (made ??= create());

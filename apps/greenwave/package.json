@@ -21,6 +21,7 @@
     "@vektor/hudson": "workspace:*",
     "@vektor/hudson-wasm": "workspace:*",
     "@vektor/newyork": "workspace:*",
+    "@vektor/plants": "workspace:*",
     "@vektor/racing": "workspace:*",
     "@vektor/shell": "workspace:*"
   },

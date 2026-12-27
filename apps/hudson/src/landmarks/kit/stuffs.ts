@@ -35,6 +35,16 @@ const plain = (surface: string, size: number) => ({
   roughness: 1,
 });
 
+const RED_LEAD = [0.55, 0.12, 0.042] as const;
+const redLead = (r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-steel", 2),
+    baseColor: RED_LEAD,
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+
 const table = {
   // Small lamps, only for `Shape.lamp`: a pixel at least, so that they are seen from far away.
   lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
@@ -339,6 +349,115 @@ const table = {
   },
   /** The warning paint of an airport's trestles and masts. */
   steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
+  // San Francisco: the red lead paint of the Golden Gate Bridge, bare and under its lamps; the Palace of Fine Arts.
+  steelOrangeRed: { ...plain("lm-steel", 2), baseColor: RED_LEAD },
+  lineOrangeRed: { ...LINE, baseColor: RED_LEAD },
+  floodOrangeRed: redLead(0.5, 0.5, 0.42),
+  floodOrangeRedMid: redLead(0.33, 0.32, 0.27),
+  floodOrangeRedDim: redLead(0.17, 0.16, 0.14),
+  floodOchre: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.36, 0.2],
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 0.95, 0.6],
+  },
+  floodOchreDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.36, 0.2],
+    lit: true,
+    atNight: true,
+    emissive: [0.45, 0.32, 0.2],
+  },
+  lampAmber: {
+    baseColor: [0.6, 0.45, 0.25],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [16, 7.5, 1.8],
+  },
+  /** Windows of a church with light behind them, the same everywhere. */
+  leadedAmber: {
+    baseColor: [0.2, 0.12, 0.06],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [3.4, 1.7, 0.6],
+  },
+  leadedBlue: {
+    baseColor: [0.04, 0.07, 0.2],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [0.35, 0.5, 1.15],
+  },
+  jade: { baseColor: [0.03, 0.2, 0.13], roughness: 0.4 },
+  /** Paris: brown iron that sodium lamps light from inside by night. */
+  eiffelIron: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [2.2, 1.24, 0.42],
+  },
+  lineEiffel: {
+    ...LINE,
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [1.25, 0.66, 0.2],
+  },
+  lineEiffelDeep: {
+    ...LINE,
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.2, 0.055],
+  },
+  /** Roofs of glass with a lit hall under them. */
+  vaultGlass: {
+    baseColor: [0.075, 0.066, 0.05],
+    roughness: 0.12,
+    lit: true,
+    atNight: true,
+    emissive: [13, 12, 10],
+  },
+  /** Steep roofs. */
+  slate: { ...plain("lm-granite", 2.5), baseColor: [0.105, 0.12, 0.145] },
+  /** Towers in the colours that warn aircraft, under warm floodlights at night. */
+  floodOrange: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.62, 0.17, 0.018],
+    lit: true,
+    atNight: true,
+    emissive: [2.1, 2.1, 1.1],
+  },
+  lineFloodOrange: {
+    ...LINE,
+    baseColor: [0.62, 0.17, 0.018],
+    lit: true,
+    atNight: true,
+    emissive: [2.1, 2.1, 1.1],
+  },
+  lineFloodCream: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [1.5, 0.78, 0.3],
+  },
+  /** White steel under white floodlights. */
+  floodSteelWhite: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
+  lineFloodWhite: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
