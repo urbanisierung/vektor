@@ -3,7 +3,7 @@ import { Field, STREET_CELLS, STREET_ROOFS, STREET_TOPS, StreetFlag } from "@vek
 import { describe, expect, it } from "vite-plus/test";
 import { buildGround, onManhattan } from "./ground";
 import { MODELLED } from "./modelled";
-import { Area, Extra, readTile, type Tile, unpack } from "./tile";
+import { Area, cornerOf, Extra, readTile, type Tile, unpack } from "./tile";
 
 type Ring = [number, number][];
 interface Made {
@@ -757,4 +757,30 @@ describe("real tiles", () => {
       expect(ms).toBeLessThan(200);
     });
   }
+});
+
+describe("free places of a town", () => {
+  it("take the posts of raised roads only where they would stand in them", () => {
+    const [column, row] = [20, 20];
+    const [x0, z0] = cornerOf(column, row);
+    const road: Ring = [
+      [100, 100],
+      [400, 100],
+    ];
+    const { decks } = buildGround(
+      tile({ roads: [[1, 1, 8, road, 0, [100, 100]]] }),
+      column,
+      row,
+      true,
+      undefined,
+      { free: [[x0 + 250, z0 + 100, 8]] },
+    );
+    const hanging: number[] = [];
+    for (let at = 0; at < decks.length; at += 6)
+      if ((decks[at + 4]! >>> 16) & StreetFlag.hangs) hanging.push((decks[at]! & 0xffff) / 8);
+    expect(decks.length / 6).toBeGreaterThan(5);
+    expect(hanging.length).toBeGreaterThan(0);
+    expect(hanging.length).toBeLessThan(4);
+    expect(hanging.every((x) => x > 190 && x < 270)).toBe(true);
+  });
 });

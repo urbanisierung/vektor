@@ -83,7 +83,19 @@ export async function create(
     passages,
     // The bridge's own road and the tracks beside it: the city lays a wider one over them.
     course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const),
-    { base, ...(town && { town }), ...(reach && { reach }) },
+    {
+      base,
+      // No posts of other roads on the course.
+      ...(town && {
+        town: {
+          ...town,
+          free: course.points
+            .filter((p, i) => !p.deck && i % 2 === 0)
+            .map(({ x, z, half }) => [x, z, half + 1] as const),
+        },
+      }),
+      ...(reach && { reach }),
+    },
   );
   const landmarks = createLandmarks(engine, params, models);
   const own = CITY.build(all);
