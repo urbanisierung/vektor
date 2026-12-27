@@ -1,0 +1,82 @@
+/** Mexico City: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Circuit } from "./circuit";
+
+export const MEXICO: Circuit = {
+  folder: "mexico",
+  name: "Anahuac",
+  laps: 6,
+  medals: { gold: 79.5, silver: 83.5, bronze: 90 },
+  venue: {
+    pits: {
+      side: "right",
+      from: -140,
+      to: 110,
+      lane: 17,
+      doors: 27,
+      back: 118,
+      first: -105,
+      bay: 18,
+    },
+    tribunes: [
+      { kind: "main", s: 8, side: "left", behind: 5, bays: 22 },
+      { kind: "roofed", s: 912, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1136, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1744, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1984, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 2295, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 2547, side: "right", behind: 6, bays: 6 },
+    ],
+    banks: [],
+    things: [],
+    bridges: [],
+    boards: [],
+    posts: [
+      [60, "left"],
+      [490, "left"],
+      [710, "left"],
+      [922, "left"],
+      [1066, "right"],
+      [1410, "right"],
+      [1753, "right"],
+      [1953, "left"],
+      [2305, "right"],
+      [2477, "left"],
+      [2669, "left"],
+      [3000, "right"],
+      [3341, "left"],
+      [3525, "right"],
+      [3692, "right"],
+      [3950, "left"],
+    ],
+    fields: [],
+    helipad: { s: -205, side: "right", behind: 95 },
+  },
+  barriers: {
+    left: {
+      base: [
+        { from: 4072, to: 285, kind: "concrete" },
+        { from: 285, to: 4072, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    right: {
+      base: [
+        { from: 4072, to: 4168, kind: "concrete" },
+        { from: 4168, to: 88, kind: "none" },
+        { from: 88, to: 285, kind: "concrete" },
+        { from: 285, to: 4072, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    braking: [
+      { s: 947, side: "left" },
+      { s: 1778, side: "right" },
+    ],
+    boards: [150, 100, 50],
+  },
+  painted: [],
+  humps: [],
+  look: { hours: { evening: { up: 34, from: 240, haze: 0.00014 } }, city: true, far: "mown" },
+};

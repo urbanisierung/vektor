@@ -22,6 +22,7 @@ What is special about the country stands there under "country", all of it option
   much of the open land has some, 0 half of it, 1 a sixth], loose clumps of them where nobody ploughs.
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
   the land beside it stands above that; shore: metres of stones along the water;
+  quay: metres beside the road that stay dry though the map has the ocean there;
   bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
@@ -112,7 +113,8 @@ class Raster:
         image = Image.new("L", (self.side, self.side))
         draw = ImageDraw.Draw(image)
         for shape in shapes:
-            for line in parts(shape, "LineString"):
+            # A line without a width, such as a row of trees that counts as a wood, covers nothing.
+            for line in parts(shape, "LineString") if width else []:
                 draw.line(self.points(line), fill=1, width=max(1, round(width / self.spacing)))
             for polygon in parts(shape):
                 if polygon.interiors:
@@ -479,12 +481,16 @@ def main():
     past, pits, middle = beside(gx, gz)
     away = None
     if ocean is not None:
-        wet = grid.mask(parts(ocean))
+        made = special.get("quay", 0)
+        # What was built into the water for the road: no sea there, nor in gaps as narrow as twice that.
+        dry = shapely.LineString(np.r_[p, p[:1]]).buffer(2 * made).buffer(-made)
+        wet = grid.mask(parts(ocean.difference(dry) if made else ocean))
         # A coast past the square leaves the land as it is.
         if wet.any():
             away = (ndimage.distance_transform_edt(~wet) - ndimage.distance_transform_edt(wet)) * SPACING
             away = ndimage.gaussian_filter(away, 1.5)
-            land = shored(land, away, tide, special.get("beach", 60))
+            shore = shored(land, away, tide, special.get("beach", 60))
+            land = np.where(past < 0, np.minimum(shore, land), shore) if made else shore
 
     use, wild = {}, {}
     for row, shape in chart.rows("land_use"):

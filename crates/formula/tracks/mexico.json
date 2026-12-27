@@ -1,0 +1,53 @@
+{
+  "layout": "MexicoCity.csv",
+  "circuit": "mx-1962",
+  "length": 4304,
+  "start": 0,
+  "heights": "radar",
+  "smooth": 80,
+  "bank": 1.6,
+  "room": 11,
+  "leafy": 9,
+  "round": 6,
+  "tight": 0.5,
+  "soften": [
+    { "s": 984, "sigma": 12, "reach": 80 },
+    { "s": 1080, "sigma": 9, "reach": 60 },
+    { "s": 1124, "sigma": 9, "reach": 60 },
+    { "s": 1824, "sigma": 11, "reach": 70 },
+    { "s": 1890, "sigma": 11, "reach": 80 },
+    { "s": 2032, "sigma": 10, "reach": 90 },
+    { "s": 3427, "sigma": 9, "reach": 60 },
+    { "s": 3607, "sigma": 8, "reach": 60 },
+    { "s": 3667, "sigma": 10, "reach": 60 },
+    { "s": 3785, "sigma": 10, "reach": 70 }
+  ],
+  "rules": [
+    { "from": 4084, "to": 285, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 4120, "to": 291, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 4096, "to": 331, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 4084, "to": 285, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 956, "to": 1064, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 1040, "to": 1144, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 1092, "to": 1192, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 1784, "to": 1892, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 1856, "to": 1968, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 1992, "to": 2120, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 2336, "to": 2440, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 2432, "to": 2548, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 2520, "to": 2652, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 2708, "to": 2828, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 2812, "to": 2932, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 3372, "to": 3484, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 3556, "to": 3668, "side": "right", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 3616, "to": 3716, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 },
+    { "from": 3780, "to": 4000, "side": "left", "near": "asphalt", "apron": 12, "far": "grass", "wall": 26 }
+  ],
+  "widen": [
+    { "s": 3600, "bend": "left", "out": 3, "reach": 50 }
+  ],
+  "country": {
+    "city": { "most": 24000, "trees": 12 },
+    "spikes": 120
+  }
+}

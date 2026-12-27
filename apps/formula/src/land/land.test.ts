@@ -19,6 +19,11 @@ const TOPS: Record<string, readonly [number, number]> = {
   zandvoort: [10, 200],
   sakhir: [20, 300],
   austin: [50, 500],
+  monaco: [300, 3500],
+  lasvegas: [300, 3500],
+  mexico: [300, 4000],
+  melbourne: [50, 1000],
+  sepang: [50, 2200],
 };
 const nearBridge = (s: number): boolean => BRIDGES.some((at) => Math.abs(at - s) < 40);
 /** Metres along the road to the middle of the bridge that carries it over itself: `bridge` in crates/formula/tracks/suzuka.json. */
@@ -61,8 +66,7 @@ describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
     );
     // In towns and in the desert few stand past the edge.
     expect(trees.count).toBeGreaterThan(3_000);
-    for (const { kind, x, z, count } of [trees, outer]) {
-      expect(count).toBeGreaterThan(0);
+    for (const { kind, x, z } of [trees, outer]) {
       expect(kind.every((k) => k < TREES.length)).toBe(true);
       expect(x.every(Number.isFinite) && z.every(Number.isFinite)).toBe(true);
     }

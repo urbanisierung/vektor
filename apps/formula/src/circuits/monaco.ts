@@ -1,0 +1,78 @@
+/** Monaco: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Circuit } from "./circuit";
+
+export const MONACO: Circuit = {
+  folder: "monaco",
+  name: "Riviera",
+  laps: 7,
+  medals: { gold: 70.5, silver: 74, bronze: 79.5 },
+  venue: {
+    pits: {
+      side: "right",
+      from: -151,
+      to: 4,
+      lane: 17,
+      doors: 27,
+      back: 44,
+      first: -140,
+      bay: 15,
+    },
+    tribunes: [
+      { kind: "main", s: -70, side: "left", behind: 5, bays: 9 },
+      { kind: "roofed", s: 160, side: "left", behind: 4, bays: 6 },
+      { kind: "roofed", s: 400, side: "left", behind: 4, bays: 6 },
+      { kind: "open", s: 640, side: "right", behind: 4, bays: 6 },
+      { kind: "roofed", s: 880, side: "left", behind: 4, bays: 6 },
+      { kind: "roofed", s: 1400, side: "left", behind: 4, bays: 6 },
+    ],
+    banks: [],
+    things: [],
+    bridges: [],
+    boards: [],
+    posts: [
+      [60, "left"],
+      [340, "right"],
+      [480, "right"],
+      [622, "right"],
+      [806, "right"],
+      [1054, "left"],
+      [1189, "left"],
+      [1357, "left"],
+      [1569, "left"],
+      [1790, "left"],
+      [2017, "right"],
+      [2296, "right"],
+      [2448, "right"],
+      [2612, "left"],
+      [2816, "right"],
+      [3020, "left"],
+    ],
+    fields: [],
+    helipad: { s: 60, side: "left", behind: 95 },
+  },
+  barriers: {
+    left: {
+      base: [
+        { from: 3057, to: 80, kind: "concrete" },
+        { from: 80, to: 3057, kind: "concrete" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    right: {
+      base: [
+        { from: 3057, to: 3153, kind: "concrete" },
+        { from: 3153, to: 45, kind: "none" },
+        { from: 45, to: 80, kind: "concrete" },
+        { from: 80, to: 3057, kind: "concrete" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    braking: [],
+    boards: [150, 100, 50],
+  },
+  painted: [],
+  humps: [],
+  look: { hours: { evening: { up: 24, from: 262, haze: 0.00006 } }, city: true, far: "mown" },
+};

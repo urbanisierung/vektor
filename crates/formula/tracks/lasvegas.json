@@ -1,0 +1,44 @@
+{
+  "circuit": "us-2023",
+  "length": 6201,
+  "start": 6128,
+  "heights": "radar",
+  "smooth": 80,
+  "bank": 1.6,
+  "room": 4,
+  "leafy": 10,
+  "round": 6,
+  "tight": 0.5,
+  "soften": [
+    { "s": 1428, "sigma": 10, "reach": 80 },
+    { "s": 1896, "sigma": 12, "reach": 80 },
+    { "s": 1940, "sigma": 10, "reach": 60 },
+    { "s": 3096, "sigma": 10, "reach": 80 },
+    { "s": 5052, "sigma": 12, "reach": 90 }
+  ],
+  "rules": [
+    { "from": 6080, "to": 160, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 6116, "to": 166, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 6088, "to": 206, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 6032, "to": 160, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 232, "to": 448, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 476, "to": 696, "side": "left", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 1480, "to": 1600, "side": "left", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 1732, "to": 1840, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 1936, "to": 2048, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 2008, "to": 2136, "side": "left", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 2140, "to": 2264, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 2624, "to": 2792, "side": "left", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 3124, "to": 3232, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 5076, "to": 5184, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 5132, "to": 5232, "side": "left", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 5192, "to": 5312, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 },
+    { "from": 6004, "to": 6120, "side": "right", "near": "asphalt", "apron": 12, "far": "asphalt", "wall": 14 }
+  ],
+  "run": 6,
+  "country": {
+    "city": { "most": 20000, "trees": 8 },
+    "spikes": 120
+  },
+  "width": 14
+}

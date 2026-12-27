@@ -1,0 +1,82 @@
+/** Las Vegas: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Circuit } from "./circuit";
+
+export const LASVEGAS: Circuit = {
+  folder: "lasvegas",
+  name: "Mojave",
+  laps: 5,
+  medals: { gold: 93, silver: 98, bronze: 105 },
+  venue: {
+    pits: {
+      side: "right",
+      from: -54,
+      to: 110,
+      lane: 17,
+      doors: 27,
+      back: 118,
+      first: -45,
+      bay: 15,
+    },
+    tribunes: [
+      { kind: "main", s: -30, side: "left", behind: 5, bays: 12 },
+      { kind: "roofed", s: 132, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 372, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1432, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1688, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1936, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 2172, side: "right", behind: 6, bays: 6 },
+    ],
+    banks: [],
+    things: [],
+    bridges: [],
+    boards: [],
+    posts: [
+      [60, "right"],
+      [382, "right"],
+      [910, "left"],
+      [1442, "left"],
+      [1698, "right"],
+      [1906, "right"],
+      [2102, "right"],
+      [2562, "left"],
+      [2854, "right"],
+      [3090, "right"],
+      [3580, "right"],
+      [4070, "right"],
+      [4560, "right"],
+      [5046, "right"],
+      [5510, "right"],
+      [5966, "right"],
+    ],
+    fields: [],
+    helipad: { s: -205, side: "right", behind: 95 },
+  },
+  barriers: {
+    left: {
+      base: [
+        { from: 6018, to: 160, kind: "concrete" },
+        { from: 160, to: 6018, kind: "concrete" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    right: {
+      base: [
+        { from: 6018, to: 6162, kind: "concrete" },
+        { from: 6162, to: 125, kind: "none" },
+        { from: 125, to: 160, kind: "concrete" },
+        { from: 160, to: 6018, kind: "concrete" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    braking: [
+      { s: 1467, side: "left" },
+      { s: 5071, side: "right" },
+    ],
+    boards: [150, 100, 50],
+  },
+  painted: [],
+  humps: [],
+  look: { hours: { dusk: { from: 262, haze: 0.00004 } }, city: true, far: "mown" },
+};

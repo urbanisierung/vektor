@@ -276,6 +276,65 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Pits on the left with a long roof. Crowd in caps and plain bright shirts.
 - Bends: L372-500 (28), R604-756 (11), esses L908 to L1460-1600, R1604-1720, L1724-1788 (23), hairpin L2284-2392 (16), straight to L3484-3564 (6), R3700-3780, R3800, L3928-4060, long R4176-4568, L4716-4816, L5016-5092.
 
+## Five more, third batch (2026-12-27)
+
+Adam's wish: again five more. Riviera (Monaco), Mojave (Las Vegas), Anahuac (Mexico City), Port Phillip (Melbourne), Klang Valley (Sepang), one pull request for all five. Roads, heights, rules, pits, races, a first country, menus, fifteen rounds, medals and
+credits are done; what is missing is each place's face. **One session per circuit**, Opus 5.6, on its own branch from the base; the thread "Design Formula 1 game with real tracks" merges, plays and opens the pull request. "How a circuit is made",
+"Whose file is what", "A real place without its owner" and "Done" of "Four more circuits" hold word for word, as do the points about shared files of "Five more circuits", with these changes:
+
+- Numbers `n`: 10 Riviera, 11 Mojave, 12 Anahuac, 13 Port Phillip, 14 Klang Valley. The `circuits/<name>.ts` are sketches. Finished ones to learn from: `montreal.ts` (walls, water, a city across it), `sakhir.ts` (night), `saopaulo.ts` (a city), `austin.ts`. Read the notes of that circuit at the end of this file before you build something that it has.
+- Emulated phone (`DRY=1 DPR=2`): **at most 150 MB**. Now 122, 129, 132, 125, 121.
+- No engine changes and none in `packages/shell`. New options go at the end of lists, small, with every other circuit's land and picture unchanged.
+- New since then: `circuit` without `layout` in a json takes the line of the map itself, `width` wide; `widen` pushes a hairpin from its centre; `run` limits how far walls stand back outside of bends; `country.quay` keeps the ocean off what was built into the water.
+- After a change to a json: `build.py`, `country.py`, `pnpm --filter @vektor/formula-wasm build`, a race of the computers (`TRACK=n ... --example races 3 6 0.6`: fewer than 7 hard touches a race, nobody off the road), and the page's tests.
+
+Bends below: metres `s`, L or R; height above the lowest point in brackets.
+
+### riviera: no room beside a harbour (`monaco`, n = 10)
+
+- Streets eleven metres wide between walls, houses straight behind them, 45 m up and down again. The picture: from the hill one looks over the harbour full of white boats, the cars far below on the quay; behind it a wall of flats in cream, ochre and pink climbs a bare grey mountain. The far ridge exists; its woods are too green: garrigue, pale limestone cliffs, umbrella pines, cypresses, palms along the quay.
+- **The tunnel** (s 1470 to about 1960, a long flat-out right) is missing and must come: a curved gallery of our own under a terrace, open to the sea between pillars on the left for its last third, lit from the ceiling, dark to bright at the exit, wet road only at its mouths. Rain and spray stop within. Cameras, sun shadows and the sky's light must behave (`road/bridge.ts` shows how something spans the road). Costs on a phone: decide early, a few boxes and emissive strips; no new shader. Its floor's heights are pinned in the json (`pins`, `hidden`).
+- Harbour: the sea's sheet is there; the quays are soft slopes with surf along them now. Vertical quay walls with bollards and steps, no surf in the basin (`surf`, `beach`), rows of moored yachts of our own (three or four sizes, instanced, moving a little), rowing boats further in, two big ones outside.
+- Walls: steel rails in two and three rows with fences on top right at the edge, tyres in the bends, no grass anywhere near the road: `turf` around the road must be paving, kerbstones, zebra crossings and lane marks of a real street (`painted`), lamps, awnings, balconies with people and flags. Verge now is lawn: wrong.
+- Stands are high scaffolding along the quay and around the pool section (R2082 to R2562), a grand one on the straight. The rock with the old town above the last bends (its buildings are in the map). A palace-like casino at the top (s 850 to 930, height 45): `bare` its place and build something of our own; no name, not its towers.
+- Hours: evening gold over the rock, noon hard and blue, rain in the tunnel's mouth. Boards for braking have no room: hang plates on the walls (`barriers.braking` is empty).
+- Bends: R180-232 (8), climb, L652-832 (44), R836-932 (45), down R1084-1155, hairpin L1219-1299 (23), R1299-1363, R1387-1455 (12), tunnel, chicane L2047-2082 R2082-2118 (3), L2326-2378, pool L2478-2522 R2526-2562, R2642-2678 L2682-2726 (0), last R2846-2986 (4).
+
+### mojave: a boulevard at night (`lasvegas`, n = 11)
+
+- **Night** as at the Gulf (`look.first: "dusk"`, `hours`, `venue/masts.ts`): deep violet sky, the road bright as day, light everywhere that is not needed: façades that change colours, signs of our own, fountains lit from below, headlights on the freeway, planes landing. The straight L3184 to L5076 runs between hotels 100 to 180 m high, 20 to 60 m from the wall: this is the picture, and a flat 334 km/h.
+- The city in `country.bin` gives the masses in plain plaster. Hotels need lit windows and edges at night: a night side of `land/city.ts` (emissive windows by a hash, kept off by day) serves here and for Anahuac's and Port Phillip's dusk; build it first and tell the others. Eight to ten hotels of our own as models or mould parts, each with one idea (a slab with a wave of light, a round tower, terraces with palms, a ring that turns), **none that exists**: `bare` the places of the known ones beside the road and of the big ball, and put ours there.
+- No ball-shaped screen, no Eiffel tower, no pyramid with a beam, no sign that says welcome. Ours: a great arch of light over the boulevard and a tall slender observation wheel.
+- Ground: asphalt lots, gravel gardens with agaves and palms, dust; the golf course may stay green, other lawn may not. Bare brown mountains around, visible against the last light.
+- Pits on the right with a glass front over four floors, parties on the roofs. Crowd in dark clothes with phones alight. Fireworks at the finish if `flares.ts` can be used for it.
+- Bends: L172-396 (2), R412-648, R1472-1548 (4), L1728-1792, slow part around the big place L1936-1996 R2000-2084 L2132-2216, R2592-2744, L3120-3184 (6), L5076-5132 R5136-5180 L5184-5260 (17), L5996-6072.
+
+### anahuac: a stadium in thin air (`mexico`, n = 12)
+
+- A flat sports park in the middle of an endless city on a dry lake bed at 2,230 m: air at 78 % gives long speed and weak grip (already in the rules). The picture: the road dives into an old baseball stadium (R3371 to R3666, hairpin L3555-3618) whose steep concrete stands close around it on three sides, 25,000 people, confetti, a podium in its middle. It does not exist yet: build a horseshoe of steep terraces of our own around it, `unbuilt` or `bare` where the map has the old one.
+- City: low flat roofs in ochre, rose, turquoise and raw grey with tanks on them, streets in a grid with ash trees and jacarandas (violet, if only a tint), overhead lines; far towers. Haze of a warm brown at the horizon, over it two volcanoes, one with snow and a thin plume (the far land has them: see that they show). A canal, football fields, an arena with a copper-like roof of our own.
+- Grass is short, dry and tired between bends; run-off asphalt with bars in pink, green and orange of our own, papel picado garlands over the paddock, marigolds in beds.
+- Long pit straight (first bend at R952): slipstream; huge stands on both sides. Crowd in all colours, big hats few.
+- Hours: evening behind the volcanoes' side, thunder clouds building up at noon, rain heavy and short.
+- Bends: R952-1016, L1044-1092, R1096-1144, L1783-1843, R1851-1919, R1983-2071, esses L2335 to L2883, R3371-3435, stadium L3555-3618 R3622-3666, long R3722-3950.
+
+### portphillip: around a lake (`melbourne`, n = 13)
+
+- Public park around a long lake in a big city: the road circles it. Black swans, rowing shells and dinghies with white sails on the water, palms (tall thin ones and thick ones along the shore), eucalyptus with pale trunks, big dark figs, cricket ovals with white fences, clubhouses with verandas, a golf course; behind them the skyline 3 km north in silver and blue glass (20,000 buildings are there, 771 towers), beyond the houses the bay.
+- Park roads: asphalt patched, painted kerbs, concrete blocks with fences on them, gravel traps in warm yellow, grass right to the edge, green in March but dry in places. Temporary white stands and tents, food trucks, families on the grass banks: banks are flat here, up to 3 m of earth walls.
+- Water must look like water from the car: calm, stone edge, the towers mirrored if the page's water can.
+- The skyline: ours, by mould or by the map's masses with glass (`flats` of a city are plaster now): agree with mojave on what `land/city.ts` can do.
+- Hours: afternoon light from the north-west (southern half of the earth: the sun stands in the north), late golden evening over the bay; a hard cold front as rain.
+- Bends: R316-364 (0), L368-516, R1032-1104, L1176-1244, R1404-1460 (3), R1820-1883 L1887-1979, fast sweep along the lake R2007 to R2235, R2415-2531 L2555-2619 flat out, L3239-3331 R3379-3455, R4059-4115, R4299-4407, L4575-4639, R4699-4807.
+
+### klangvalley: heat before the downpour (`sepang`, n = 14)
+
+- Wide road (15 m) through low hills of oil palms: rows of them to the horizon, each one the same dark star from above; the map's woods and open land are broadleaf trees now. A palm of our own exists (`palm`, see notes of Paulista and Gulf): an oil palm is shorter, fuller, with brown stubs. Rainforest rests with tall pale trunks between, red laterite where the earth is cut, ponds.
+- One very long stand serves two straights, back to back: L5069-5205 turns around its end (start straight and the one before it run 160 m apart, the pits on the other side). Over it roofs like great leaves or shells on single masts are theirs: ours are folded sails of woven white bands on bamboo-like trusses, repeated over 400 m. That row of roofs is the picture, from the car on both straights.
+- Weather is the event: towering clouds, violet light, a wall of rain that comes over the hills, steam from the road when the sun is back. Everything for rain exists (`sky.rs`, `hours.rain`); see that dry to flooded within a race looks right here first. Humid haze, soft shadows, night falls fast.
+- Lush wet grass, run-off in asphalt then gravel, kerbs in our own yellow and blue, hibiscus hedges and travellers' palms at the paddock, a mosque-like dome or temple in the far villages only as the map's houses give it; the airport's planes low on the horizon.
+- Bends: R592-740 (15), L748-840 (13), down R1004-1192 (0), up R1544-1624 (14), fast L1824-2100 R2104-2276, R2536-2596 R2644-2704 (17), L3113-3196 (13), R3236-3552 (21), L3801-3897, long R4025-4249 (14), L5069-5205 (15).
+
 ## Notes: sound
 
 - Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
