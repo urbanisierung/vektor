@@ -1,3 +1,7 @@
+/* Linked by the layout, not bundled: the build would put it on all pages. It can come before cascivo's own styles, so it names the order of
+   the layers, as astro.config.mjs does. */
+@layer vendor, cascivo.reset, cascivo.base, cascivo.tokens, cascivo.component, cascivo.platform, cascivo.theme, cascivo.blocks, cascivo.vektor, cascivo.override;
+
 /* The page's own layer sits above cascivo's components and below cascivo.override. */
 @layer cascivo.vektor {
   /* What all pages share. Each mood below only sets colours. */

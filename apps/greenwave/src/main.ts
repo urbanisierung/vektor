@@ -12,7 +12,7 @@ runGame({
   socket: "",
   views: viewsAlong(new URLSearchParams(location.search)),
   tier: () => null,
-  phone: { shadowSize: 512 },
+  phone: { shadowSize: 512, lean: true },
   create,
   stage,
   mark: (_sim, says) => retune(says),
