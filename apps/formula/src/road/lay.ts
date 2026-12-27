@@ -178,6 +178,8 @@ export function layCover(
   road: Road,
   painted: readonly Painted[],
   coarse = false,
+  /** What grass is drawn as. */
+  verge?: "gravel",
 ): TrackDesc["cover"] {
   // Rows for each side; metres along the road for a texel. Phones get a quarter of the memory.
   const HALF = coarse ? 52 : 104;
@@ -202,7 +204,8 @@ export function layCover(
         const inner = Math.max(0, Math.min(1, apron / cell - y));
         const put = (surface: number, share: number): void => {
           if (surface === Surface.asphalt) raw[o]! += share;
-          else if (surface === Surface.gravel) raw[o + 1]! += share;
+          else if (surface === Surface.gravel || (verge && surface === Surface.grass))
+            raw[o + 1]! += share;
           else if (surface === Surface.paint) raw[o + 2]! += share;
           else if (surface === Surface.concrete) raw[o + 3]! += share;
         };

@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
 import { groupsIn, heightAt } from "./ground";
+import { mastsOf } from "./masts";
 import { PADDOCK_LAYOUT } from "./models/paddock";
 import { BAY, behindWall, outOf, sign, type Spot, spotAt, START_LIGHT, type Venue } from "./plan";
 
@@ -26,6 +27,7 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     for (let b = 0; b < group.bays; b++) {
       const [x, z] = outOf(group, (b + 0.5 - group.bays / 2) * BAY, 0);
       put(`tribune-${kind}`, { ...group, x, z });
+      if (venue.tents && kind !== "open") put(`tent-${kind}`, { ...group, x, z });
     }
     for (const [side, name] of [
       [-1, "left"],
@@ -36,12 +38,17 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     }
   }
 
+  for (const mast of mastsOf(road, ground, venue)) put("light-mast", mast);
+
   // Garages: their origin is the middle of the doors.
   for (let i = 0; i < 10; i++)
     put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   if (pits.roof === "wing")
     for (let i = 0; i < 10; i++)
       put("pits-wing", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+  if (venue.tents)
+    for (let i = 0; i < 10; i++)
+      put("tent-pits", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   const last = pits.first + 9.5 * pits.bay;
   put("control-tower", spotAt(road, last, out * pits.doors));
   put("pits-end", spotAt(road, pits.first - 0.5 * pits.bay, out * pits.doors));

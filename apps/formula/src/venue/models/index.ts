@@ -3,7 +3,9 @@ import type { Model } from "../kit";
 import { ARDENNES } from "./ardennes";
 import { CIRCUIT } from "./circuit";
 import { FUNFAIR } from "./funfair";
+import { GULF } from "./gulf";
 import { PADDOCK } from "./paddock";
+import { PALM } from "./palm";
 import { PITS } from "./pits";
 import { TRIBUNES } from "./tribunes";
 import { WING } from "./wing";
@@ -16,4 +18,6 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...WING,
   ...ARDENNES,
   ...FUNFAIR,
+  ...GULF,
+  ...PALM,
 };

@@ -53,6 +53,8 @@ export interface Look {
   readonly leaves?: readonly Colour[];
   /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
   readonly crowd?: readonly number[];
+  /** What the grass between the walls is drawn as. Only seen: for the sim it stays grass. */
+  readonly verge?: "gravel";
 }
 export interface Medals {
   readonly gold: number;
