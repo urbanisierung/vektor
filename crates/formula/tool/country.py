@@ -5,12 +5,14 @@
 
 What the json of a circuit may say about its woods: `leafy` trees of ten with leaves (10: no conifer at all); `grown` times the usual size of those, that much
 further apart; `clear` metres behind the wall without trees; `belts` [from, to, side, near, deep] of trees behind the wall that the map lacks;
-`oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one; `crops` shares of FIELDS.
+`oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one (true, or metres from the road up to which); `crops` shares of FIELDS.
 What is special about the country stands there under "country", all of it optional:
   open: square metres of a field, where the map says nothing about the land; sown: shares of FIELDS on farmland, and on open land;
   hedges: metres from the road up to which every field has a hedge; industrial: what covers its ground;
   meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
-  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres.
+  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres;
+  sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
+  the land beside it stands above that; shore: metres of stones along the water.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -224,7 +226,13 @@ class Wide(Heights):
         return ndimage.map_coordinates(sheet, [y - y0 * 256, x - x0 * 256], order=1)
 
 
-def far(name, where, chart, out, highest):
+def beyond_edge(x, z):
+    """How far the earth has bent away from the square's edge on, in metres."""
+    past = np.maximum(np.maximum(np.abs(x), np.abs(z)) - HALF, 0)
+    return past * (past + 2 * HALF) / (2 * EARTH)
+
+
+def far(name, where, chart, out, highest, sea):
     angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
     row = np.arange(ROWS)[:, None]
     r = ring_radius(angle[None], row)
@@ -232,13 +240,22 @@ def far(name, where, chart, out, highest):
     lon, lat = where["lon"] + x / where["metresEast"], where["lat"] - z / where["metresNorth"]
     h = Wide().many(lon, lat) - where["height"] - r * r / (2 * EARTH)
     h = np.minimum(h, highest)
+    flooded = np.zeros_like(h, bool)
+    if sea:
+        # Whoever stands on the shore looks over the water, not over the land that the pictures of the heights make of it.
+        coast = Raster(4096, 8.0, -8.0 * 2048)
+        i = np.clip(np.round((np.stack([z, x]) - coast.low) / coast.spacing).astype(int), 0, coast.side - 1)
+        for level, shape in sea:
+            wet = coast.mask([shape.buffer(6)])[i[0], i[1]] & (np.maximum(np.abs(x), np.abs(z)) < 16000)
+            flooded |= wet
+            h = np.where(wet, np.minimum(h, level - 5 - beyond_edge(x, z)), h)
     # The mesh has every fifth row: a summit between two of them counts for both, more so where they lie far apart.
     k = np.exp(-0.5 * (np.arange(-4, 5) / 1.8) ** 2)[:, None]
     soft = 40.0
     top = np.exp((h - h.max()) / soft)
     top = np.log(ndimage.convolve(top, k / k.sum(), mode="nearest")) * soft + h.max()
     share = np.clip((np.gradient(r, axis=0) * MESH_ROWS - 60) / 200, 0, 1)
-    h = h + (top - h) * share
+    h = np.where(flooded, h, h + (top - h) * share)
     grid = Raster(4096, 20.0, -20.0 * 2048)
     wanted = {"forest": "wood", "crop": "crops", "grass": "crops", "urban": "town", "barren": "rock", "snow": "rock", "moss": "rock"}
     shapes = {"wood": [], "crops": [], "town": [], "rock": []}
@@ -262,6 +279,26 @@ def far(name, where, chart, out, highest):
     return h, bytes_[0]
 
 
+def calm_level(land, wet):
+    """Of a water whose heights are no more than noise."""
+    return float(np.percentile(land[wet], 25)) - 0.5
+
+
+def seas(chart, reach, land, grid, square):
+    """[height, shape] of all water past the square's edge, up to `reach` metres from it."""
+    out = []
+    ring = HALF + reach
+    for _, shape in chart.rows("water"):
+        around = shapely.clip_by_rect(shape, -ring, -ring, ring, ring)
+        inside = grid.mask(parts(around.intersection(square)))
+        if inside.sum() < 12:
+            continue
+        rest = around.difference(square).simplify(6)
+        level = calm_level(land, inside)
+        out += [(level, q) for q in parts(rest) if q.area > 200]
+    return out
+
+
 def main():
     name, folder = sys.argv[1], pathlib.Path(sys.argv[2]) / sys.argv[1]
     where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
@@ -283,10 +320,11 @@ def main():
     # Metres of water that a stream shows, where the map has only its line. None by default.
     stream_width = how.get("streams", 0)
     near_houses = how.get("houses", 12)  # metres behind the wall
-    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000))
-
     grid = Raster(SIDE, SPACING, -HALF)
     square = shapely.box(-HALF, -HALF, HALF, HALF)
+    sea = seas(chart, special["sea"], land, grid, square) if "sea" in special else []
+    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea)
+
     axis = np.arange(SIDE) * SPACING - HALF
     gx, gz = np.meshgrid(axis, axis)
 
@@ -458,9 +496,20 @@ def main():
         wet = grid.mask(ponds)
         weight = ndimage.gaussian_filter(wet.astype(float), 12)
         level = ndimage.gaussian_filter(np.where(wet, land, 0), 12) / np.maximum(weight, 1e-6) - 0.5
+        if special.get("calm"):
+            for pond in ponds:
+                if (own := grid.mask([pond])).any():
+                    level[own] = calm_level(land, own)
+            # On land: the level of the nearest water.
+            shore, (near_z, near_x) = ndimage.distance_transform_edt(~wet, return_indices=True)
+            shore = shore * SPACING
+            level = level[near_z, near_x]
+            land = np.where(~wet & (shore < 40) & (past > 0), np.maximum(land, level + np.minimum(shore * 0.22, 1.5)), land)
         inside = ndimage.distance_transform_edt(wet) * SPACING
         land = np.where(wet, np.minimum(land, level - np.clip(inside * 0.25, 0.3, 1.6)), land)
         cover[wet] = COVER.index("stones")
+        if "shore" in special:
+            cover[(ndimage.distance_transform_edt(~wet) * SPACING <= special["shore"]) & (past > 1) & ~paved] = COVER.index("stones")
         for pond in ponds:
             for t in parts(shapely.constrained_delaunay_triangles(shapely.segmentize(pond.simplify(1.5), 40))):
                 c = np.array(t.exterior.coords)[:3]
@@ -469,6 +518,13 @@ def main():
                 y = ndimage.map_coordinates(level, [(c[:, 1] + HALF) / SPACING, (c[:, 0] + HALF) / SPACING], order=1, mode="nearest")
                 for (a, b), v in zip(c, y):
                     points.append((round(a * 10), round(v * 10), round(b * 10)))
+        for height, shape in sea:
+            for t in parts(shapely.constrained_delaunay_triangles(shapely.segmentize(shape, 400))):
+                c = np.array(t.exterior.coords)[:3]
+                if t.exterior.is_ccw:
+                    c = c[::-1]
+                for a, b in c:
+                    points.append((round(a * 10), round((height - beyond_edge(a, b)) * 10), round(b * 10)))
         index = {q: i for i, q in enumerate(dict.fromkeys(points))}
         triangles, points = [index[q] for q in points], [v for q in index for v in q]
 
@@ -591,7 +647,8 @@ def main():
         add(rng.choice(kinds, len(x)), rng.uniform(45, 100, len(x)), x, z)
     if lone_ones:
         b = np.array([s.coords[0] for s in wild.get("tree", []) if s.geom_type == "Point" and square.contains(s)])
-        x, z = b[look(free & ~wood, b[:, 0], b[:, 1])].T
+        nearest = look(middle, b[:, 0], b[:, 1]) < (math.inf if lone_ones is True else lone_ones)
+        x, z = b[look(free & ~wood, b[:, 0], b[:, 1]) & nearest].T
         dice = rng.random(len(x))
         add(np.where(dice < 0.7, S["beech"], S["small"]), rng.uniform(75, 110, len(x)) * np.where(dice < 0.7, grown, 1), x, z)
     borders = [f.exterior for _, f in taken[:239]]
