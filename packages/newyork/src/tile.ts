@@ -117,6 +117,8 @@ export interface Town {
   left?: boolean;
   /** Raised roads get no posts here, somebody races below: x, z and radius in metres from the city's origin, close to each other. */
   free?: readonly (readonly [number, number, number])[];
+  /** A way over the ground with pavement under it where the map has water or no street: as `free`, in the order of driving. */
+  dry?: readonly (readonly [number, number, number])[];
 }
 /** In a town whatever has a mark is drawn by a model. */
 export const MARKED: ReadonlySet<number> = new Set(Array.from({ length: 255 }, (_, i) => i + 1));

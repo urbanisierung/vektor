@@ -759,6 +759,44 @@ describe("real tiles", () => {
   }
 });
 
+/** Between the edges of the way in the next test. */
+const inWay = (x: number, z: number) => x > 104 && x < 176 && z > 96 && z < 104;
+it("lays pavement where a town's dry way runs over water, with a shore along it, or beside the streets", () => {
+  const [column, row] = [20, 20];
+  const [x0, z0] = cornerOf(column, row);
+  const dry = Array.from({ length: 11 }, (_, i) => [x0 + 100 + i * 8, z0 + 100, 8] as const);
+  const street: Ring = [
+    [0, 80],
+    [300, 80],
+  ];
+  const river = tile({
+    areas: [[Area.water, rect(0, 98, 300, 60)]],
+    roads: [[1, 0, 24, street, 0, [0, 0]]],
+  });
+  for (const whole of [true, false]) {
+    const g = buildGround(river, column, row, whole, undefined, { dry });
+    const kinds = Array.from({ length: g.areas.length / 4 }, (_, i) => g.areas[i * 4 + 3]! & 0xff);
+    // Painted last, over the water, ten quads.
+    expect(kinds).toEqual([
+      Area.water,
+      Area.water,
+      ...Array.from({ length: 20 }, () => Area.paved),
+    ]);
+    const all = shores(g.shores);
+    expect(all.some((s) => inWay((s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2))).toBe(
+      false,
+    );
+    expect(all.some((s) => s.from[1] === 108 && s.to[1] === 108)).toBe(true);
+  }
+  // On a street beside the water, and where a bridge interrupts it, nothing changes; beside the street there is pavement, too.
+  const moved = (by: number) => dry.map(([x, z, r]) => [x, z + by, r] as const);
+  expect(
+    buildGround(river, column, row, true, undefined, { dry: moved(-60) }).areas.length / 4,
+  ).toBe(22);
+  for (const way of [moved(-20), [dry[0]!, dry[10]!]])
+    expect(buildGround(river, column, row, true, undefined, { dry: way }).areas).toHaveLength(8);
+});
+
 describe("free places of a town", () => {
   it("take the posts of raised roads only where they would stand in them", () => {
     const [column, row] = [20, 20];

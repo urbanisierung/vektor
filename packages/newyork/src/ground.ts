@@ -218,7 +218,8 @@ function ringArea(points: Int16Array, first: number, size: number): number {
   return Math.abs(sum) / 2;
 }
 
-function paintAreas(tile: Tile, at: Starts, whole: boolean) {
+/** Those from `own` on are not the map's but laid by `dried`: never left out. */
+function paintAreas(tile: Tile, at: Starts, whole: boolean, own: number) {
   const { areas } = tile;
   const words: number[] = [];
   let first = 0;
@@ -236,7 +237,7 @@ function paintAreas(tile: Tile, at: Starts, whole: boolean) {
       size += r > at.ring[p]! ? -a : a;
       point += n;
     }
-    if (!whole && kind !== Area.water && size < 1500) continue;
+    if (!whole && kind !== Area.water && size < 1500 && p < own) continue;
     const made = earcut(areas.points.subarray(from * 2, point * 2), holes);
     if (kind === Area.water) {
       if (after === 0) first = words.length / 4;
@@ -625,14 +626,19 @@ const under = (raster: Uint8Array, x: number, z: number) => {
 
 const onBorder = (a: number, b: number) => a === b && (a === 0 || a === SIDE);
 
-function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<ArrayBuffer> {
+function buildShores(
+  tile: Tile,
+  at: Starts,
+  raster: Uint8Array,
+  own: number,
+): Uint32Array<ArrayBuffer> {
   const words: number[] = [];
   const seen = new Set<string>();
   /** 2.5 m. */
   const beside = 2.5 * UNIT;
   for (let p = 0; p < tile.areas.rings.length; p++) {
     const kind = tile.areas.kind[p]!;
-    if (kind !== Area.water && kind !== Area.pier) continue;
+    if (kind !== Area.water && kind !== Area.pier && p < own) continue;
     edges(tile.areas, at, p, (ax, az, bx, bz) => {
       if (onBorder(ax, bx) || onBorder(az, bz)) return;
       const length = Math.hypot(bx - ax, bz - az);
@@ -1015,6 +1021,79 @@ function buildRoofs(tile: Tile, at: Starts) {
   return { tops, roofs };
 }
 
+/** Metres from one place of `Town.dry` to the next, at most; farther apart the way is interrupted, by a bridge. */
+const STRIDE = 13;
+
+/** The kind of road from which on they are not for cars. */
+const FOOTWAY = 9;
+
+/** With pavement where a town's `dry` way runs over water or beside the map's streets: rivers reach under the streets, and squares have none. */
+function dried(
+  tile: Tile,
+  origin: readonly [number, number],
+  size: number,
+  dry: NonNullable<Town["dry"]>,
+): Tile {
+  const { areas, roads } = tile;
+  const side = size * UNIT;
+  const paved = (x: number, z: number): boolean => {
+    for (let i = 0, k = 0; i < roads.sizes.length; k += roads.sizes[i]!, i++) {
+      if (roads.kind[i]! >= FOOTWAY) continue;
+      // The map has it in quarter metres.
+      const half = (roads.width[i]! / 8) * UNIT;
+      for (let q = k; q < k + roads.sizes[i]! - 1; q++) {
+        if (roads.height[q] !== 0 || roads.height[q + 1] !== 0) continue;
+        const [px, pz] = [roads.points[q * 2]!, roads.points[q * 2 + 1]!];
+        const [dx, dz] = [roads.points[q * 2 + 2]! - px, roads.points[q * 2 + 3]! - pz];
+        const long = dx * dx + dz * dz || 1;
+        const t = Math.min(1, Math.max(0, ((x - px) * dx + (z - pz) * dz) / long));
+        if (Math.hypot(px + dx * t - x, pz + dz * t - z) < half) return true;
+      }
+    }
+    return false;
+  };
+  const at = dry.map(
+    ([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const,
+  );
+  SIDE = side;
+  const raster = rasterise(tile, offsets(areas));
+  const strips: number[][] = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const [ax, az, ar] = at[i]!;
+    const [bx, bz, br] = at[i + 1]!;
+    const n = Math.hypot(bx - ax, bz - az);
+    if (n === 0 || n > STRIDE * UNIT) continue;
+    // A metre into the next one, so that no water shows between them in a bend.
+    const [ux, uz] = [(bx - ax) / n, (bz - az) / n];
+    const [cx, cz] = [bx + ux * UNIT, bz + uz * UNIT];
+    const corners = [
+      [ax - uz * ar, az + ux * ar],
+      [ax + uz * ar, az - ux * ar],
+      [cx + uz * br, cz - ux * br],
+      [cx - uz * br, cz + ux * br],
+    ] as const;
+    const outside = (x: number, z: number) => x < 0 || z < 0 || x > side || z > side;
+    if (corners.every(([x, z]) => outside(x, z))) continue;
+    const wet = [-1, -0.5, 0, 0.5, 1].some((e) => {
+      const [x, z] = [(ax + bx) / 2 - uz * ar * e, (az + bz) / 2 + ux * ar * e];
+      return !outside(x, z) && under(raster, x, z) === Area.water;
+    });
+    if (wet || !paved((ax + bx) / 2, (az + bz) / 2))
+      strips.push(corners.flat().map((v) => Math.round(Math.min(side, Math.max(0, v)))));
+  }
+  if (strips.length === 0) return tile;
+  return {
+    ...tile,
+    areas: {
+      ...areas,
+      rings: Uint16Array.from([...areas.rings, ...strips.map(() => 1)]),
+      sizes: Uint16Array.from([...areas.sizes, ...strips.map(() => 4)]),
+      points: Int16Array.from([...areas.points, ...strips.flat()]),
+      kind: Uint8Array.from([...areas.kind, ...strips.map(() => Area.paved)]),
+    },
+  };
+}
+
 /** `whole` false leaves out what cannot be seen from afar. Places are as in the tile: eighths of a metre. */
 export function buildGround(
   map: Tile,
@@ -1029,7 +1108,13 @@ export function buildGround(
   const size = place?.size ?? TILE;
   const origin = place?.origin ?? cornerOf(column, row);
   SIDE = size * UNIT;
-  const tile = inDrivingOrder(place || city ? map : withBeach(map, column, row));
+  const tile = inDrivingOrder(
+    city?.dry
+      ? dried(map, origin, size, city.dry)
+      : place || city
+        ? map
+        : withBeach(map, column, row),
+  );
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
@@ -1039,7 +1124,7 @@ export function buildGround(
   return {
     origin,
     size,
-    ...paintAreas(tile, areas, whole),
+    ...paintAreas(tile, areas, whole, map.areas.rings.length),
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
@@ -1047,7 +1132,9 @@ export function buildGround(
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
-    shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
+    shores: wet
+      ? buildShores(tile, areas, rasterise(tile, areas), map.areas.rings.length)
+      : new Uint32Array(0),
     decks: buildDecks(
       tile,
       roads,
