@@ -376,6 +376,14 @@ export const MEXICO: Circuit = {
       mortar: [0.4, 0.37, 0.33],
       tank: [0.05, 0.045, 0.04],
     },
+    towers: {
+      windows: [1.5, 1.05, 0.5],
+      glass: [
+        [0.5, 0.56, 0.6],
+        [0.6, 0.5, 0.38],
+      ],
+      streets: [9, 5.4, 2.2],
+    },
     venue: [
       // Pink and leaf green instead of orange, white pits, seats in the city's colours.
       [seats([0.8, 0.2, 0.015]), [0.6, 0.04, 0.2]],

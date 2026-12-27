@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vite-plus/test";
 import { CIRCUITS } from "../circuits";
-import { buildShape, SHAPES, shapeOf } from "./city";
+import { buildShape, dressed, SHAPES, shapeOf } from "./city";
 import { readCountry } from "./read";
 
 const flat = SHAPES.flat();
@@ -38,6 +38,31 @@ test("a building gets a shape of its kind and about its height", () => {
       if (kind === 4 && high > 12) expect(Math.abs(shape.storeys * 2.8 - high)).toBeLessThan(6);
     }
   });
+});
+
+test("towers get their glass and lines of light, houses stay", () => {
+  const all = dressed({
+    glass: [[1, 1, 1]],
+    edges: [
+      [5, 1, 1],
+      [1, 1, 5],
+    ],
+  });
+  expect(all.slice(0, 3)).toEqual(SHAPES.slice(0, 3));
+  const high = all[4]!.filter(({ storeys }) => storeys >= 9);
+  expect(high.length).toBeGreaterThan(5);
+  expect(high.every(({ wall }) => wall === "glass0")).toBe(true);
+  expect(all[3]!.some(({ storeys }) => storeys > 20)).toBe(true);
+  expect(new Set(all.flat().map(({ edge }) => edge))).toEqual(
+    new Set([undefined, "edge0", "edge1"]),
+  );
+  for (const shape of high) {
+    const far = buildShape(shape, 1);
+    expect(far.has("glass0")).toBe(true);
+    expect(far.has("edge0") || far.has("edge1")).toBe(shape.edge !== undefined);
+    const triangles = [...far.values()].reduce((n, m) => n + m.indices.length / 3, 0);
+    expect(triangles).toBeLessThan(61);
+  }
 });
 
 const cities = CIRCUITS.filter(({ look }) => look?.city);
