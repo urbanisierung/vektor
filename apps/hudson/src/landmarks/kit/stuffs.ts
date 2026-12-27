@@ -352,9 +352,9 @@ const table = {
   // San Francisco: the red lead paint of the Golden Gate Bridge, bare and under its lamps; the Palace of Fine Arts.
   steelOrangeRed: { ...plain("lm-steel", 2), baseColor: RED_LEAD },
   lineOrangeRed: { ...LINE, baseColor: RED_LEAD },
-  floodOrangeRed: redLead(0.72, 0.68, 0.55),
-  floodOrangeRedMid: redLead(0.42, 0.39, 0.32),
-  floodOrangeRedDim: redLead(0.24, 0.22, 0.18),
+  floodOrangeRed: redLead(0.5, 0.5, 0.42),
+  floodOrangeRedMid: redLead(0.33, 0.32, 0.27),
+  floodOrangeRedDim: redLead(0.17, 0.16, 0.14),
   floodOchre: {
     ...plain("lm-limestone", 4),
     baseColor: [0.6, 0.36, 0.2],
@@ -395,14 +395,21 @@ const table = {
     baseColor: [0.34, 0.24, 0.15],
     lit: true,
     atNight: true,
-    emissive: [4.2, 2.7, 1.15],
+    emissive: [2.2, 1.24, 0.42],
   },
   lineEiffel: {
     ...LINE,
     baseColor: [0.34, 0.24, 0.15],
     lit: true,
     atNight: true,
-    emissive: [4.2, 2.7, 1.15],
+    emissive: [1.25, 0.66, 0.2],
+  },
+  lineEiffelDeep: {
+    ...LINE,
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.2, 0.055],
   },
   /** Roofs of glass with a lit hall under them. */
   vaultGlass: {

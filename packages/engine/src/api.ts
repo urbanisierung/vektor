@@ -511,7 +511,7 @@ export interface StreetTileDesc {
 }
 /**
  * `white`: every line is white, as outside America. `left`: one drives on the left. Both not with `europe`.
- * `hangs`: a bridge without the engine's posts, the game draws what carries it.
+ * `hangs`: a bridge without the engine's posts, the game draws what carries it; under 3.5 m over the ground without parapets, too.
  */
 export const StreetFlag = {
   oneWay: 1,
