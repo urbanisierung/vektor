@@ -12,7 +12,7 @@ const SECONDS = Number(process.env.SECONDS ?? 70);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".json": "application/json" };
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ? resolve(process.env.PLAYWRIGHT) : "playwright");
 
-function parts(SECONDS, DRY) {
+function parts(SECONDS, DRY, SHADING) {
   const wrapped = (type, name, make) => {
     const p = globalThis[type]?.prototype;
     if (p?.[name]) p[name] = make(p[name]);
@@ -23,6 +23,11 @@ function parts(SECONDS, DRY) {
     "shading: all (flat colour)": (c) => c.replace(FS, `${FS}\n  if g.frame < 4000000000u { return vec4f(0.1); }`),
     "shading: textures and material": (c) => c.replace("var s = surface(in);", "var s = Surface(material.base, material.metallic, normalize(in.normal), material.roughness, mix(vec3f(0.04), material.base, material.metallic), 1.0, 0.05, 0.0);"),
     "shading: bounce light": (c) => c.replace("if day.volume_on == 0.0 {", "if g.frame < 4000000000u {"),
+    "shading: all lamps": (c) => c.replace("i < list.count; i++", "i < min(list.count, u32(g.frame == 4294967295u)); i++"),
+    "shading: shadows of lamps": (c) => c.replace("color += added * shadow_of(index, in.world, side, light.to_light);", "color += added;"),
+    "shading: sun": (c) => c.replace("if day.sun_on > 0.0 {\n    color += sunlight", "if day.sun_on > 1.0e9 {\n    color += sunlight"),
+    "shading: soft edge of the sun's shadow": (c) => c.replace("let turn = shadow_rotation(at);", "let turn = shadow_rotation(at);\n  if g.frame < 4000000000u { return vec3f(textureSampleCompareLevel(sun_maps, shadow_sampler, uv, cascade, base)); }"),
+    "shading: probes": (c) => c.replace("let ambient = environment_irradiance(in.world, n);\n  var around = environment_radiance(in.world, r, s.roughness);", "let ambient = vec3f(0.1);\n  var around = vec3f(0.1);"),
   };
   const twins = new WeakMap(); // module or pipeline -> { patch name: module or pipeline }
   wrapped("GPUDevice", "createShaderModule", (old) => function (d) {
@@ -31,7 +36,8 @@ function parts(SECONDS, DRY) {
       const t = {};
       for (const [name, patch] of Object.entries(patches)) {
         const code = patch(d.code);
-        if (code !== d.code) t[name] = old.call(this, { ...d, code });
+        if (code === d.code) console.error(`${d.label}: nothing to change for ${name}`);
+        else t[name] = old.call(this, { ...d, code });
       }
       twins.set(m, t);
     }
@@ -77,7 +83,7 @@ function parts(SECONDS, DRY) {
   const next = () => {
     // Three frames each way of drawing, the first does not count.
     if (at >= plan.length * 3) {
-      const all = [...new Set([...Object.keys(patches), ...Object.keys(group), ...often])];
+      const all = [...new Set([...Object.keys(patches), ...(SHADING ? ["opaque", "depth + opaque", "nothing drawn at all"] : [...Object.keys(group), ...often])])];
       for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
       plan = all.flatMap((v, i) => (i % 3 === 0 ? ["whole", v] : [v]));
       at = 0;
@@ -179,7 +185,7 @@ for (const run of runs) {
   page.on("console", (m) => { if (m.type() === "error" && says.length < 6) says.push(`${m.type()}: ${m.text().slice(0, 300)}`); });
   page.on("pageerror", (e) => says.push(`page error: ${e.stack}`));
   const mode = new URLSearchParams(path.split("?")[1]).get("mode");
-  await page.addInitScript(mode ? `(${compile})(${mode === "parallel"})` : `(${parts})(${SECONDS}, ${process.env.DRY === "1"})`);
+  await page.addInitScript(mode ? `(${compile})(${mode === "parallel"})` : `(${parts})(${SECONDS}, ${process.env.DRY === "1"}, ${process.env.SHADING === "1"})`);
   let text = `\n######## ${name}  ${path}\n`;
   try {
     const began = Date.now();

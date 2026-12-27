@@ -47,6 +47,8 @@ function probe() {
   wrap("GPUDevice", "createShaderModule", ([d]) => { c.modules++; c.moduleBytes += d.code.length; });
   // Experiments: `&x=flat,surface,aniso,bounce` in the address, to see what a part of the shading costs.
   const x = new Set((new URLSearchParams(location.search).get("x") ?? "").split(","));
+  // Canvases that are read back stay in the processor's memory.
+  if (x.has("cpu")) for (const C of [HTMLCanvasElement, OffscreenCanvas]) { const get = C.prototype.getContext; C.prototype.getContext = function (k, o) { return get.call(this, k, k === "2d" ? { ...o, willReadFrequently: true } : o); }; }
   const FS = "fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {";
   const make = GPUDevice.prototype.createShaderModule;
   GPUDevice.prototype.createShaderModule = function (d) {
