@@ -421,6 +421,43 @@ const table = {
   },
   /** Steep roofs. */
   slate: { ...plain("lm-granite", 2.5), baseColor: [0.105, 0.12, 0.145] },
+  /** Towers in the colours that warn aircraft, under warm floodlights at night. */
+  floodOrange: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.62, 0.17, 0.018],
+    lit: true,
+    atNight: true,
+    emissive: [2.1, 2.1, 1.1],
+  },
+  lineFloodOrange: {
+    ...LINE,
+    baseColor: [0.62, 0.17, 0.018],
+    lit: true,
+    atNight: true,
+    emissive: [2.1, 2.1, 1.1],
+  },
+  lineFloodCream: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [1.5, 0.78, 0.3],
+  },
+  /** White steel under white floodlights. */
+  floodSteelWhite: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
+  lineFloodWhite: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
