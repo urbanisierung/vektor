@@ -51,10 +51,17 @@ export function front(
             [-w, top],
             [-w, foot],
           ] as P2[]);
-      kit.near(chance < (o.lit ?? 0.35) ? "warmWindow" : "glass").facing(
+      kit.near(chance < (o.lit ?? 0.35) ? "leadedAmber" : "glass").facing(
         shape.map(([u, v]) => at(s + u, v, 0.06)),
         [nx, 0, nz],
       );
+      // Wooden bars before the glass.
+      const wood = kit.near("black");
+      wood.bar(at(s, foot, 0.1), at(s, top, 0.1), 0.1, 0.12);
+      for (const t of [0.34, 0.68]) {
+        const h = foot + (top - foot) * t;
+        wood.bar(at(s - w, h, 0.1), at(s + w, h, 0.1), 0.1, 0.12, true);
+      }
       bar(s - w * 1.3, s + w * 1.3, foot - 0.12, 0.24, 0.4);
       if (!round) bar(s - w * 1.3, s + w * 1.3, top + 0.2, 0.34, 0.4);
       else
