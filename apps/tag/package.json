@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@vektor/tag-wasm": "workspace:*",
-    "@vektor/engine": "workspace:vektor-engine@*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

@@ -32,7 +32,7 @@ Set `cut` whenever the camera jumps, or the old picture shines through for a few
 ## Particles
 
 ```ts
-import { ParticleKind } from "vektor-engine";
+import { ParticleKind } from "vektorama";
 
 const { effects } = engine;
 // kind, place, speed, how many
@@ -58,7 +58,7 @@ beams.count = 1;
 `createDevices()` has the keys that are down and the first gamepad, both to be asked every frame.
 
 ```ts
-import { createDevices } from "vektor-engine";
+import { createDevices } from "vektorama";
 
 const devices = createDevices();
 const forward = devices.keys.has("KeyW") ? 1 : (devices.gamepad()?.axes[1] ?? 0) * -1;

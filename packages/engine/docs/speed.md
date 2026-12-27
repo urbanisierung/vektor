@@ -7,7 +7,7 @@ The loop, quality tiers, phones, and how to measure.
 `startLoop` keeps the picture as large as the canvas is on the page, calls your function and draws. A hidden tab makes no long frame.
 
 ```ts
-import { startLoop } from "vektor-engine/loop";
+import { startLoop } from "vektorama/loop";
 
 const loop = startLoop(
   engine,
@@ -29,7 +29,7 @@ Your own loop calls `engine.resize(width, height)` once, and again when the size
 ## Quality
 
 ```ts
-import { createEngine } from "vektor-engine";
+import { createEngine } from "vektorama";
 
 await createEngine({ canvas, quality: { tier: "medium", shadowSize: 1024 } });
 ```
@@ -51,7 +51,7 @@ Without a tier it is `phone` on phones and tablets, else `high`. A tier is chose
 - A phone may take the graphics away at any time. `onLost` tells you: save, and offer to load the page again. The engine cannot go on.
 
 ```ts
-import { createEngine } from "vektor-engine";
+import { createEngine } from "vektorama";
 
 await createEngine({ canvas, onLost: (message, why) => console.warn(message, why) });
 ```

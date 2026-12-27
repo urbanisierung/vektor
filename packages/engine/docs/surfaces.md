@@ -8,9 +8,9 @@ All textures of a scene lie in two arrays, one layer per surface. `paintSurfaces
 write, so nothing has to be downloaded:
 
 ```ts
-import { compose } from "vektor-engine";
-import { box } from "vektor-engine/meshes";
-import { paintSurfaces } from "vektor-engine/surfaces";
+import { compose } from "vektorama";
+import { box } from "vektorama/meshes";
+import { paintSurfaces } from "vektorama/surfaces";
 
 const PLASTER = 0;
 const TILES = 1;

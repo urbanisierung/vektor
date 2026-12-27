@@ -8,10 +8,10 @@ A thing on the screen is a **batch**: one mesh, one material, and a list of matr
 
 A mesh is `{ vertices, indices }`. A vertex has eight floats: position, normal, uv. Front faces are counter-clockwise.
 
-`vektor-engine/meshes` has ready shapes, all around the origin and in metres, and `Mesher` for your own:
+`vektorama/meshes` has ready shapes, all around the origin and in metres, and `Mesher` for your own:
 
 ```ts
-import { Mesher, meshProblem, box, cylinder } from "vektor-engine/meshes";
+import { Mesher, meshProblem, box, cylinder } from "vektorama/meshes";
 
 const crate = engine.addMesh(box(1, 1, 1, 0.02)); // the last number rounds the edges off
 const post = engine.addMesh(cylinder(0.05, 2));
@@ -51,8 +51,8 @@ Colours are linear. A surface that glows does not light others: put a lamp besid
 `createTransforms(capacity)` is an array of matrices on the GPU, `write` replaces it as a whole:
 
 ```ts
-import { compose } from "vektor-engine";
-import { box } from "vektor-engine/meshes";
+import { compose } from "vektorama";
+import { box } from "vektorama/meshes";
 
 const count = 1000;
 const places = engine.createTransforms(count);

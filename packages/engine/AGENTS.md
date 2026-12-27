@@ -1,15 +1,15 @@
-# Vektor engine: for coding agents
+# Vektorama: for coding agents
 
-How to use `vektor-engine` without guessing. The full reference with units and defaults is `src/api.ts` in this package.
+How to use `vektorama` without guessing. The full reference with units and defaults is `src/api.ts` in this package.
 
 ## Entry points
 
-| Import                   | Gives                                                                                               |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| `vektor-engine`          | `createEngine`, all types, `addLight`, `setLight`, `LightKind`, matrices (`compose`, `mat4`), input |
-| `vektor-engine/loop`     | `startLoop`: size, frames, resolution that follows the GPU                                          |
-| `vektor-engine/meshes`   | `box`, `sphere`, `cylinder`, `plane`, `Mesher`, `meshProblem`                                       |
-| `vektor-engine/surfaces` | `createSurfaceTextures`, `paintSurfaces`: material textures from WGSL                               |
+| Import               | Gives                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| `vektorama`          | `createEngine`, all types, `addLight`, `setLight`, `LightKind`, matrices (`compose`, `mat4`), input |
+| `vektorama/loop`     | `startLoop`: size, frames, resolution that follows the GPU                                          |
+| `vektorama/meshes`   | `box`, `sphere`, `cylinder`, `plane`, `Mesher`, `meshProblem`                                       |
+| `vektorama/surfaces` | `createSurfaceTextures`, `paintSurfaces`: material textures from WGSL                               |
 
 ## The order that works
 
@@ -40,7 +40,7 @@ How to use `vektor-engine` without guessing. The full reference with units and d
 
 ## Check your work
 
-- `meshProblem(mesh)` from `vektor-engine/meshes` is null for a sound mesh, else it says what is wrong ("triangle 3 faces inward").
+- `meshProblem(mesh)` from `vektorama/meshes` is null for a sound mesh, else it says what is wrong ("triangle 3 faces inward").
 - `createEngine({ canvas, onError })` hears what the GPU refuses. A refused shader or pipeline makes the whole picture black.
 - `engine.stats` has draw calls, triangles and, where the browser allows it, GPU milliseconds per pass.
 - Take a picture in a headless browser: `docs/testing.md` has the flags, which matter.

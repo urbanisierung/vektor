@@ -23,7 +23,7 @@ it off for a distant backdrop, or the shadows near the camera get coarse.
 ## A night
 
 ```ts
-import { addLight, LightKind } from "vektor-engine";
+import { addLight, LightKind } from "vektorama";
 
 const { environment, lights } = engine;
 environment.sun = { direction: [-0.4, 0.75, 0.53], color: [0.02, 0.025, 0.04] }; // the moon

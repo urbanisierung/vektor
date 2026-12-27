@@ -1,5 +1,5 @@
 {
-  "name": "vektor-engine",
+  "name": "vektorama",
   "version": "0.1.0",
   "private": true,
   "description": "A WebGPU engine for realistic 3D in the browser: physically based light, real shadows, whole landscapes, no dependencies.",

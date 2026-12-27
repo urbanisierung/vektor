@@ -30,7 +30,7 @@ WebGPU is needed; there is no fallback to WebGL. `createEngine` throws `WebGpuUn
 
 - Loaders: no glTF, no images as material textures, no fonts. Turn your models into `{ vertices, indices }` and matrices yourself.
 - A scene graph, physics, sound, animation clips. The engine draws what your code says.
-- Passes and shaders of your own, except textures from `vektor-engine/surfaces`.
+- Passes and shaders of your own, except textures from `vektorama/surfaces`.
 - More than one engine per canvas.
 
 ## What may change
