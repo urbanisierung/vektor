@@ -82,6 +82,11 @@ In `/mnt/project-files/greenwave/tools/` (paths inside point to `/home/claude/ve
 - Moving the first or last waypoint can change the carriageway, and the course then doubles back on itself: run `bend.mts` and the races at all three levels after every change.
 - The slowest car of level 0 needs up to 284 s, the tests allow 290 with the countdown: courses must not get longer.
 
+- With simple graphics and on phones the land ahead was drawn one step coarser from 56 m on, and beside a river's cut it rose over the road like a wall. The engine now keeps the finest step
+  for 16 samples. Look at stills with `tier=low`, too: `tier=medium` did not show it.
+- Rivers of the map reach under the streets beside them, and squares have no street. `Town.dry` lays pavement there along the whole course by itself (`dried` in `packages/newyork/src/ground.ts`).
+- A camera exactly over a point of the course (`shot=at:4300`, any multiple of 4) can show a plain patch on a deck. It is not there while driving: use `at:4301`.
+
 ## State
 
 2026-12-27: all five are built and merged. Each was raced whole in the page, with the link and a race against its ghost. Notes of each: [chicago.md](chicago.md), [hong-kong.md](hong-kong.md),
