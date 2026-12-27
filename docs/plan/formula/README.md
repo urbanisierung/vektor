@@ -564,6 +564,7 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Races of the computer: 3 of 6 laps, no hard touch, nobody off the road, best lap 94.3 s. Emulated phone: 118 MB.
 - Open: never seen on a real graphics card or phone, not driven by hand; no headlights on the freeway (from the road one cannot see it).
   Stills: `/mnt/project-files/formula/lasvegas/`.
+
 ## Notes: portphillip
 
 - Everything of the place is in `circuits/melbourne.ts`; what stands and floats there in `venue/models/portphillip.ts`: dinghies, rowing eights, black swans, a clubhouse with verandas, jetty, cricket ground (its origin is its middle), marquees,
@@ -572,13 +573,13 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
   there was one of 5 m in the park), `gums` (share of large trees that become the kind `larch`). Without the keys nothing changes. `lone` takes the map's 2,500 trees of the park.
 - New in `look`: `edge`, a coping of stone all round still water, made in the page from the water's own triangles (`land/edge.ts`); `gums`, eucalypts in place of larches; `towers.tops`, steps, slopes and crowns on the towers of glass.
   The glass is Las Vegas' (`bec8a02c`, merged here).
-- `look.closed`: where asphalt, gravel and grass meet and none has half, the engine draws nothing, which was a small black patch at the end of gravel beds. The map of grounds (`road/lay.ts`) closes it; on here only,
-  but the fault is in the shared shader, so the other circuits should turn it on, too.
+- Where asphalt, gravel and grass meet and none has half, the engine draws nothing, which was a small black patch at the end of gravel beds. The map of grounds (`layCover` in `road/lay.ts`) closes it for all circuits.
 - What floats must lie 7 m from the shore. A pad of `things` is level around the origin of its model, also under a stand on the other side of the road: a large pad with its origin at the edge buried one.
 - The afternoon sun stands at 297 degrees, 21 high: from 274 the main stand put the whole grid into its shade.
 - Banks need trees behind them (`belts` from 43 m on), or the park looks like a meadow. No boards along the lake: they hide it from the car.
 - Emulated phone 135.5 MB, also at its peak (125 before). Road, walls and sim untouched; three races of the computer: 0.3 hard touches, nobody off the road, best lap 86.9 s.
 - Open: never run on a real graphics card or phone, not driven by hand; the boats stand still; `tier=high` was not looked at.
+
 ## Notes: anahuac
 
 - `circuits/mexico.ts`. The stadium is `venue.bowls`: a line in the world with rounded corners, and `venue/bowl.ts` sweeps two steep tiers, their seats, people, a painted colonnade behind and level ground along it. It rises to the right of who
@@ -591,6 +592,7 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - The road's line is untouched. Walls in the stadium stand closer (15 to 20 m instead of 26, `run` 12), so that the steps do; races of the computer after it (6 of 3 laps, 20 cars): 0.7 hard touches a race, no walls, never off the road, best lap 81.5 s.
 - Emulated phone 142 MB (132 before the work, limit 150). Never seen on a real graphics card or a real phone.
 - One load of a still takes about four minutes in software here: many views in one call.
+
 ## Notes: riviera
 
 - Tunnel: `Circuit.tunnel` in `circuits/monaco.ts`, built by `road/tunnel.ts` along the road: ceiling 5.7 m, lamps, open between pillars from `open` on. No rain on the lens in there (`coverOf`,
@@ -606,3 +608,19 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - `venue/models/riviera.ts`: palace, fountain, lamp, kiosk, scooters, all ours. No stand fits on the left between 1970 and 2700: the water begins behind the wall.
 - Computers: 3 races of 6 laps, 1.3 hard touches a race, nobody off the road, best lap 72.6 s. Emulated phone 135 MB, limit 150.
 - Stills load slowly here: two at once need three minutes before the first picture. Open: never seen on a real graphics card or phone, not driven by hand, no race played in the page.
+
+## Notes: klangvalley
+
+- `circuits/sepang.ts`; models in `venue/models/klang.ts`: `sail` (one pleat of the woven roof, two bays wide, `sailAt` is its surface), `basket-tower`, `hibiscus`, `travellers-palm`, `shade`, `airliner`.
+- New for every circuit in `venue`: `sails` (those roofs over the `main` stands, which are then built without their own; an even number of bays to a level), `runway` (planes that take off, `venue/planes.ts`), `storms` (`venue/storm.ts`:
+  a wall of rain that needs the two minutes of the forecast to arrive and leaves on the other side; steam over a wet road once the rain is over).
+- Oil palms: `oil` in `country` of the json, head of `country.py`. Sixteen in rows are one picture (`grove`, `growGrove` in `land/palm.ts`), single ones (`oil`) near the road. The lattice stands in both files.
+- **Trap:** every mesh of a tree or thing within its `far` takes places in the engine's list, behind the camera too. At 65,536 it is full and models vanish without a word (here a garage). "pieces hidden" in a still tells: 54,000 was
+  too many, now 15,000. Single trees therefore become pictures from 260 m on.
+- The stands of the two straights stand back to back with 1 to 9 m between their roofs up to s 4750; further on there is room only for an open one.
+- Sun: `from` 281, or the pits throw their shadow over the grid. Rain is violet by `hours.rain`.
+- Stills of rain front and steam need `settle=70` (`sky=1&ticks=300`, `sky=3&ticks=7500`): a cloud shows only a second after it was made. Several views in one load are far cheaper than several loads.
+- Emulated phone: 133 MB. Road, walls and sim untouched. Never seen on a real graphics card or phone, not driven by hand.
+- For every circuit: where asphalt, gravel and grass meet, no ground covered half and the page stayed black; `layCover` now gives the least share to the other two. Slivers a hand wide are left along
+  gravel, because the shader's `fringe` pulls both edges back at once. The cure is in the engine, not done here: in `track_ground.wgsl`, before `w /=`, give the largest share weight if all three are near 0.
+- `"plain worship": true` under `country`: no European steeples in a country without them.

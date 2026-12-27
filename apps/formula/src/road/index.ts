@@ -33,7 +33,7 @@ export function createRoad(stage: Stage): Part {
     columns: COLUMNS,
     edges: EDGES,
     facts: layFacts(road),
-    cover: layCover(road, circuit.painted, lean, circuit.look?.verge, circuit.look?.closed),
+    cover: layCover(road, circuit.painted, lean, circuit.look?.verge),
     kerb: KERB,
     line: LINE,
     layers: four((name) => SURFACES[name]!),

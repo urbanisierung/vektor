@@ -107,6 +107,16 @@ export interface Venue {
   bowls?: readonly Bowl[];
   /** Things by their place in the world: model, x, z, yaw. The land lies as it is, or level over `pad`. */
   placed?: readonly (readonly [string, number, number, number, (readonly [number, number])?])[];
+  /** Pleated roofs of woven bands over the main stands, in place of their own: `models/klang.ts`. Give those an even number of bays. */
+  sails?: boolean;
+  /** Where aeroplanes begin to roll (metres x and z), the bearing they fly, and where others are parked: x, z and their bearing. */
+  runway?: {
+    at: readonly [number, number];
+    heading: number;
+    parked: readonly (readonly [number, number, number])[];
+  };
+  /** Rain comes as a wall over the hills, and the wet road steams when the sun is back. */
+  storms?: boolean;
 }
 
 /** Metres. */

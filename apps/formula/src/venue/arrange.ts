@@ -25,9 +25,15 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
 
   for (const group of groupsIn(ground)) {
     const { kind } = group.tribune;
+    const sails = venue.sails && kind === "main";
+    const stand = `tribune-${sails ? "bare" : kind}`;
     for (let b = 0; b < group.bays; b++) {
       const [x, z] = outOf(group, (b + 0.5 - group.bays / 2) * BAY, 0);
-      put(`tribune-${kind}`, { ...group, x, z });
+      put(stand, { ...group, x, z });
+      if (sails && b % 2) {
+        const [px, pz] = outOf(group, (b - group.bays / 2) * BAY, 0);
+        put("sail", { ...group, x: px, z: pz });
+      }
       if (venue.tents && kind !== "open") put(`tent-${kind}`, { ...group, x, z });
     }
     for (const [side, name] of [
@@ -35,7 +41,7 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
       [1, "right"],
     ] as const) {
       const [x, z] = outOf(group, (side * group.bays * BAY) / 2, 0);
-      put(`tribune-${kind}-${name}`, { ...group, x, z });
+      put(`${stand}-${name}`, { ...group, x, z });
     }
   }
 
@@ -72,6 +78,10 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   for (const [model, x, z, yaw] of venue.placed ?? [])
     put(model, { x, z, yaw, y: heightAt(ground, x, z) });
   for (const bowl of bowlsIn(ground)) for (const spot of shellsOf(bowl)) put("shell", spot);
+  const planes = venue.runway ? [[...venue.runway.at, 0] as const, ...venue.runway.parked] : [];
+  // The first one flies, see planes.ts.
+  for (const [x, z, bearing] of planes)
+    put("airliner", { x, y: heightAt(ground, x, z), z, yaw: (-bearing * Math.PI) / 180 });
   venue.posts.forEach(([s, side], i) => {
     const spot = behindWall(road, s, side, 1.2);
     put("marshal-post", spot);

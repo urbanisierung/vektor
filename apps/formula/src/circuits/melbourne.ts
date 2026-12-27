@@ -325,7 +325,6 @@ export const MELBOURNE: Circuit = {
       [0.62, 0.7, 0.5],
       [0.4, 0.52, 0.42],
     ],
-    closed: true,
     gums: [0.68, 0.74, 0.68],
     // Green with gold, and orange with navy.
     crowd: [0.05, 0.36, 0.24, 0.95, 0.74, 0.12, 0.95, 0.5, 0.1, 0.9, 0.9, 0.88],

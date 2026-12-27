@@ -487,7 +487,7 @@ function openShell(kit: Kit, level: "near" | "mid"): void {
 }
 
 /** The far level: the silhouette in mean colours. */
-function farBay(kit: Kit, kind: TribuneKind): void {
+function farBay(kit: Kit, kind: TribuneKind, bare: boolean): void {
   const cast = kit.of(CAST);
   const seat = kit.of(LOOKS[kind].mean);
   const tiers = TIERS[kind];
@@ -500,6 +500,7 @@ function farBay(kit: Kit, kind: TribuneKind): void {
     band(white, -HALF, HALF, [13.4, 7.2], [13.4, 9.9]);
     band(cast, -HALF, HALF, [13.45, 5], [13.45, 7.2]);
     under(cast, -HALF, HALF, [25.2, 0], [25.2, 16.5]);
+    if (bare) return;
     band(white, -HALF, HALF, ROOF.front, ROOF.back);
     under(white, -HALF, HALF, onRoof(6, 0.3), onRoof(26.3, 0.3));
     band(white, -HALF, HALF, [5.9, 20.1], [5.9, 20.6]);
@@ -519,15 +520,16 @@ function farBay(kit: Kit, kind: TribuneKind): void {
   }
 }
 
-function bay(kit: Kit, kind: TribuneKind, level: Level): void {
-  if (level === "far") return farBay(kit, kind);
+/** `bare`: without a roof, for those that bring one of their own. */
+function bay(kit: Kit, kind: TribuneKind, level: Level, bare = false): void {
+  if (level === "far") return farBay(kit, kind, bare);
   const brands = { main: [0, 1, 2], roofed: [3, 4, 5], open: [6, 7, 1] }[kind];
   terrace(kit, kind, level, kind === "open" ? STEEL : DECK);
   front(kit, kind, level === "near", brands);
   if (kind === "main") {
     mainBody(kit, level);
     mainBack(kit, level);
-    mainRoof(kit, level);
+    if (!bare) mainRoof(kit, level);
   } else if (kind === "roofed") roofedShell(kit, level);
   else openShell(kit, level);
 }
@@ -578,7 +580,7 @@ const FLIGHTS: Readonly<Record<"main" | "roofed", readonly (readonly [P2, P2])[]
 };
 
 /** The end of a row, built for the +x end and mirrored for the other. It reaches outwards from x = 0. */
-function end(kit: Kit, kind: TribuneKind, mirror: boolean, level: Level): void {
+function end(kit: Kit, kind: TribuneKind, mirror: boolean, level: Level, bare = false): void {
   const of = (stuff: Stuff): Shape => kit.of(stuff).place([0, 0, 0], 0, mirror);
   const rows = rowsOf(kind);
   const depth = TRIBUNE_DEPTH[kind];
@@ -636,19 +638,20 @@ function end(kit: Kit, kind: TribuneKind, mirror: boolean, level: Level): void {
   cheek.plate(CHEEKS[kind], [], [0.11, 0, 0], [0, 0, 1], [0, 1, 0], 0.2);
   if (kind === "main") {
     // Fascia of the roof and an outer mast face, and glass to the boxes.
-    of(WHITE).plate(
-      [
-        [6, roofY(6) - 0.4],
-        [26.3, roofY(26.3) - 0.4],
-        [26.3, roofY(26.3) + 0.08],
-        [6, roofY(6) + 0.08],
-      ],
-      [],
-      [0.09, 0, 0],
-      [0, 0, 1],
-      [0, 1, 0],
-      0.14,
-    );
+    if (!bare)
+      of(WHITE).plate(
+        [
+          [6, roofY(6) - 0.4],
+          [26.3, roofY(26.3) - 0.4],
+          [26.3, roofY(26.3) + 0.08],
+          [6, roofY(6) + 0.08],
+        ],
+        [],
+        [0.09, 0, 0],
+        [0, 0, 1],
+        [0, 1, 0],
+        0.14,
+      );
     of(glass).face(
       [
         [0.23, 9.9, 21],
@@ -773,10 +776,13 @@ const model = (build: (kit: Kit, level: Level) => void): Model => ({
   ).map(([level, to]) => ({ to, build: (kit: Kit) => build(kit, level) })),
 });
 
-export const TRIBUNES: Readonly<Record<string, Model>> = Object.fromEntries(
-  KINDS.flatMap((kind) => [
+export const TRIBUNES: Readonly<Record<string, Model>> = Object.fromEntries([
+  ["tribune-bare", model((kit, level) => bay(kit, "main", level, true))],
+  ["tribune-bare-left", model((kit, level) => end(kit, "main", true, level, true))],
+  ["tribune-bare-right", model((kit, level) => end(kit, "main", false, level, true))],
+  ...KINDS.flatMap((kind) => [
     [`tribune-${kind}`, model((kit, level) => bay(kit, kind, level))],
     [`tribune-${kind}-left`, model((kit, level) => end(kit, kind, true, level))],
     [`tribune-${kind}-right`, model((kit, level) => end(kit, kind, false, level))],
   ]),
-);
+]);
