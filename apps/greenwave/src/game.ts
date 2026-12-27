@@ -94,7 +94,7 @@ export async function create(
     { tile: nothing },
     passages,
     // The bridge's own road and the tracks beside it: the city lays a wider one over them.
-    course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const),
+    [...course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const), ...(CITY.bare ?? [])],
     {
       base,
       // No posts of other roads on the course.
