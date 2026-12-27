@@ -34,12 +34,16 @@ The first view takes about 100 seconds, each further one 25 to 40. `at:<metre>:<
 - The engine adds a parapet to flat roofs by the last four bits of the kind: 1.4 m for 89. A stall of 3.8 m became one of 5.2 m with a row of windows.
 - A stuff with `atNight` glows with its emissive times its base colour, so `warmWindow` with its near black base is grey by night. The landmarks here use
   `roomWarm` (`apps/hudson/src/landmarks/kit/stuffs.ts`).
+- Memory on phones counts over a whole race, not in a still: the houses' words grew twice on the way, 179 MB at most. Houses more than 150 m from the
+  course (`COURSE` and `SEEN` in `fronts/vienna.ts`) now have flat roofs. After a change of the course write `COURSE` anew.
+- Pieces of raised roads stood in the lanes at 25 places, mostly at the quay: `node src/cities/vienna/make-bare.ts` finds them and writes `bare.json`.
 - WGSL has reserved words that read like names: `crate`.
 - The course keeps away from Schwedenplatz (attack of 2020) and crosses the canal on the Augartenbrücke.
 
 ## State
 
 Built 2026-12-27: all of the table above. The computer drives the course (9,080 m, 68 signals) in 210 to 258 s, depending on the level. A whole race and
-one against its ghost link work in the page. Graphics memory in the dry run on the emulated phone: 147 MB before the museums, 142 MB at the finish.
+one against its ghost link work in the page. Graphics memory on the emulated phone during a whole race:
+148 MB, at most 155 MB (limit 160).
 Never measured: a real graphics card, a real phone, how it feels in the hands. Open: small patches of grass on the road near metre 7,330, and bare
 ground around the Praterstern, whose station the map has only as low halls.

@@ -5,6 +5,7 @@ import { createDeck } from "../../street/deck";
 import { createSignals } from "../../street/signals";
 import { createTrees, type TreeLook } from "../../street/trees";
 import type { City } from "../city";
+import bare from "./bare.json";
 import fronts from "./fronts.wgsl?raw";
 import { MODELS } from "./models";
 import { createPillars, createRopes, createTrams, offTracks, SIGNALS } from "./street";
@@ -25,8 +26,12 @@ export const CITY: City = {
   base: "cities/vienna/",
   course: readCourse(file),
   passages: WAY.passages,
-  // The ramps before the Parliament, which its model draws: all corners of the map's four roads.
+  // What of the map's raised roads stands in the course, and the ramps before the Parliament, which its model draws.
   bare: [
+    ...(bare as [number, number][]),
+    // Climbs from the quay onto the bridge: `make-bare.ts` passes over roads that are on the ground at one end.
+    [1184, -1597],
+    [1256, -1648],
     [545, -581],
     [543, -570],
     [540, -556],

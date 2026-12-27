@@ -59,6 +59,93 @@ const REMOVED = [
 ] as const;
 /** The office tower at the canal: the map has it as low as its hall. */
 const TOWER = [1316.7, -1504.7, 73] as const;
+/** Every 110 m a point of the game's course, x and z. */
+const COURSE: readonly (readonly [number, number])[] = [
+  [-1678, 1965],
+  [-1660, 2074],
+  [-1554, 2106],
+  [-1444, 2083],
+  [-1346, 2030],
+  [-1266, 1953],
+  [-1197, 1865],
+  [-1143, 1766],
+  [-1076, 1678],
+  [-984, 1615],
+  [-875, 1595],
+  [-763, 1585],
+  [-651, 1575],
+  [-540, 1564],
+  [-430, 1543],
+  [-321, 1517],
+  [-213, 1487],
+  [-105, 1459],
+  [-5, 1411],
+  [69, 1327],
+  [122, 1229],
+  [150, 1121],
+  [149, 1009],
+  [150, 898],
+  [200, 799],
+  [284, 725],
+  [386, 679],
+  [493, 646],
+  [600, 613],
+  [703, 570],
+  [793, 505],
+  [882, 437],
+  [969, 366],
+  [1053, 292],
+  [1124, 207],
+  [1164, 102],
+  [1109, 6],
+  [1003, -30],
+  [900, -72],
+  [825, -155],
+  [751, -239],
+  [676, -323],
+  [602, -406],
+  [580, -516],
+  [602, -626],
+  [624, -736],
+  [646, -846],
+  [667, -955],
+  [689, -1065],
+  [719, -1172],
+  [810, -1238],
+  [902, -1301],
+  [994, -1364],
+  [1086, -1428],
+  [1179, -1491],
+  [1189, -1601],
+  [1278, -1668],
+  [1350, -1754],
+  [1429, -1832],
+  [1499, -1919],
+  [1571, -2005],
+  [1643, -2090],
+  [1717, -2174],
+  [1800, -2100],
+  [1877, -2019],
+  [1958, -1943],
+  [2043, -1871],
+  [2123, -1794],
+  [2178, -1890],
+  [2210, -1998],
+  [2241, -2105],
+  [2346, -2069],
+  [2434, -2000],
+  [2529, -1943],
+  [2640, -1957],
+  [2750, -1973],
+  [2824, -1887],
+  [2854, -1781],
+  [2848, -1667],
+  [2917, -1578],
+  [2944, -1562],
+];
+/** Metres: houses farther from all of them have flat roofs and no chimneys, and low ones in courtyards are left out. Every word counts on a phone. */
+const SEEN = 150;
+const COURT = 16;
 /** Gun tower of the war, bare concrete. */
 const BUNKERS = [
   [1579, -2534, 40],
@@ -186,6 +273,11 @@ export const dress: Dress = (tile, column, row) => {
       b.colour[i] = pickOf(PALE, own(2));
       continue;
     }
+    const away = COURSE.every(([x, z]) => Math.hypot(cx - x, cz - z) > SEEN);
+    if (away && b.roof[i]) {
+      b.roof[i] = Shape.flat;
+      b.roofHeight[i] = 0;
+    }
     const wagner = WAGNER.find(([x, z]) => Math.hypot(cx - x, cz - z) < 3);
     const roll = own(3);
     const style = wagner
@@ -220,7 +312,11 @@ export const dress: Dress = (tile, column, row) => {
       if (street > best || (street === best && long > most))
         [front, most, best] = [k, long, street];
     }
-    if (front < 0) continue;
+    if (front < 0) {
+      // Low houses in courtyards: nobody on the street sees them, and all words of all houses are memory on a phone.
+      if (high < COURT && away) b.mark[i] = GONE;
+      continue;
+    }
     edges[from + front]! |= CityWall.front;
     const n = (front + 1) % size;
     const [ax, az] = [outline[front * 2]! / UNIT, outline[front * 2 + 1]! / UNIT];
@@ -243,7 +339,7 @@ export const dress: Dress = (tile, column, row) => {
       b.top[i]! += Math.round(rise * 0.6);
     }
     const plain = b.rings[i] === 1 && size <= 12 && area > 0.72 * deep * wide;
-    if (lone && plain && deep > 6 && deep < 26 && high > 9) {
+    if (lone && plain && !away && deep > 6 && deep < 26 && high > 9) {
       // Its walls keep their height, the roof comes on top.
       const rise = Math.round(10 * Math.min(6.5, 1.6 + deep * 0.24));
       b.kind[i] = style + UNDER_ROOF;
@@ -252,7 +348,7 @@ export const dress: Dress = (tile, column, row) => {
       b.top[i]! += Math.round(rise * 0.6);
       b.roofTurn[i] = bearing(nx, nz);
     }
-    if (high < 11 || own(6) < (best < 2 ? 0.55 : 0.2)) continue;
+    if (away || high < 11 || own(6) < (best < 2 ? 0.55 : 0.2)) continue;
     // A chimney stack on the wall between two houses; every one costs memory.
     const top = b.ground[i]! + b.top[i]!;
     const inward = Math.min(deep * 0.42, 6);
