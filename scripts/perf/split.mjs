@@ -6,7 +6,10 @@ const swap = (from, to) => {
   if (!text.includes(from)) throw new Error(from);
   text = text.replace(from, to);
 };
-swap("const encoder = device.createCommandEncoder();\n      frame", "let encoder = device.createCommandEncoder();\n      frame");
+swap(
+  "const encoder = device.createCommandEncoder();\n      frame",
+  "let encoder = device.createCommandEncoder();\n      frame",
+);
 swap(
   "for (const f of features) f.passes[slot]?.(frame);",
   `for (const f of features) {

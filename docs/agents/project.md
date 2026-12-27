@@ -95,3 +95,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `app.rs`, `voice` for the room's panel, `createVoiceChip`.
 - Keeplight, the learning card game (`apps/keeplight`, no wasm, no server): rules, folders and how to play it in a browser: `docs/plan/keeplight.md`. Trees, grass and ground in
   `packages/plants` are shared with Longshadow: after a change there look at both.
+- Kettle Run, the jump-and-run (`apps/kettlerun`, no wasm, no server): rules, folders, how to prove that a level can be finished and how to play it
+  in a browser: `docs/plan/kettlerun.md`.

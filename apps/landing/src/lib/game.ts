@@ -89,6 +89,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  kettlerun: {
+    name: "Kettle Run",
+    dir: "kettlerun",
+    path: "kettlerun/",
+    page: "kettlerun/",
+    socket: "",
+    soloOnly: true,
+  },
   gallery: {
     name: "After Hours",
     dir: "gallery",
