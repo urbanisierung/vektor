@@ -28,7 +28,7 @@ function house(
   near.walls(rect(0, 0, size + 0.5, size + 0.5), { from: 0, to: 1.1 });
   near.walls(rect(0, 0, size + 0.3, size + 0.3), { from: high * 0.52, to: high * 0.52 + 0.35 });
   near.walls(rect(0, 0, size + 1, size + 1), { from: high - 0.5, to: high, bottom: true });
-  const [glass, stone] = [kit.near("warmWindow").place(at, yaw), near];
+  const [glass, stone] = [kit.near("lampWindow").place(at, yaw), near];
   for (const side of [0, 1, 2, 3]) {
     const [s, c] = [
       [0, -1],
@@ -89,7 +89,7 @@ function house(
     .both("lineLampWarm")
     .place(at, yaw)
     .lamp([0, high + size * 0.42 + 0.3, 0], 0.18);
-  for (const s of ["floodStone", "warmWindow", "lineDark"] as const) kit.near(s).place();
+  for (const s of ["floodStone", "lampWindow", "lineDark"] as const) kit.near(s).place();
   for (const s of ["floodStoneMid", "floodCopperMid", "lineLampWarm"] as const) kit.both(s).place();
 }
 
