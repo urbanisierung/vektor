@@ -376,6 +376,31 @@ const table = {
     emissive: [16, 7.5, 1.8],
   },
   jade: { baseColor: [0.03, 0.2, 0.13], roughness: 0.4 },
+  /** Paris: brown iron that sodium lamps light from inside by night. */
+  eiffelIron: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [4.2, 2.7, 1.15],
+  },
+  lineEiffel: {
+    ...LINE,
+    baseColor: [0.34, 0.24, 0.15],
+    lit: true,
+    atNight: true,
+    emissive: [4.2, 2.7, 1.15],
+  },
+  /** Roofs of glass with a lit hall under them. */
+  vaultGlass: {
+    baseColor: [0.075, 0.066, 0.05],
+    roughness: 0.12,
+    lit: true,
+    atNight: true,
+    emissive: [13, 12, 10],
+  },
+  /** Steep roofs. */
+  slate: { ...plain("lm-granite", 2.5), baseColor: [0.105, 0.12, 0.145] },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

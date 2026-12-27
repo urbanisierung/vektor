@@ -106,6 +106,8 @@ export interface Town {
   white?: boolean;
   /** One drives on the left. */
   left?: boolean;
+  /** Raised roads get no posts here, somebody races below: x, z and radius in metres from the city's origin, close to each other. */
+  free?: readonly (readonly [number, number, number])[];
 }
 /** In a town whatever has a mark is drawn by a model. */
 export const MARKED: ReadonlySet<number> = new Set(Array.from({ length: 255 }, (_, i) => i + 1));

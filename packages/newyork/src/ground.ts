@@ -28,6 +28,7 @@ const EUROPE = 8;
 const WHITE = 32;
 const LEFT = 64;
 const RAISED = 16;
+const HANGS = 128;
 const KERB_STARTS = 256;
 const KERB_ENDS = 512;
 /** Beyond the crossing road's kerb: the round corner, 4 m, and a little more. */
@@ -692,10 +693,20 @@ function buildDecks(
   roads: Road[],
   { widthAt, flagsOf, manhattan }: ReturnType<typeof buildRoads>,
   modelled: ReadonlySet<number>,
+  /** Of a town's `free` what is near the tile, in its steps. */
+  free: readonly (readonly [number, number, number])[],
 ): Uint32Array<ArrayBuffer> {
   const { points, height, bridge } = tile.roads;
   const length = (i: number) =>
     Math.hypot(points[i * 2 + 2]! - points[i * 2]!, points[i * 2 + 3]! - points[i * 2 + 1]!);
+  /** Whether one of its posts could stand in a free place. */
+  const hangs = (ax: number, az: number, bx: number, bz: number, width: number) => {
+    const long = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    return free.some(([x, z, r]) => {
+      const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
+      return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z) < r + width;
+    });
+  };
   const words: number[] = [];
   for (const road of roads) {
     if (modelled.has(bridge[road.index]!)) continue;
@@ -726,7 +737,10 @@ function buildDecks(
               (Math.min(65535, Math.round(total)) << 16)) >>>
               0,
             widthAt(road, town) | (road.kind << 8),
-            (hash(road.index) | (flagsOf(road, town) << 16)) >>> 0,
+            (hash(road.index) |
+              ((flagsOf(road, town) | (hangs(ax, az, bx, bz, widthAt(road, town)) ? HANGS : 0)) <<
+                16)) >>>
+              0,
             (at(from) | (at(to) << 16)) >>> 0,
           );
         },
@@ -1019,7 +1033,15 @@ export function buildGround(
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
     shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
-    decks: buildDecks(tile, roads, built, city ? MARKED : MODELLED),
+    decks: buildDecks(
+      tile,
+      roads,
+      built,
+      city ? MARKED : MODELLED,
+      (city?.free ?? [])
+        .map(([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const)
+        .filter(([x, z, r]) => Math.max(-x, -z, x - SIDE, z - SIDE) < r + 64 * UNIT),
+    ),
     ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
   };

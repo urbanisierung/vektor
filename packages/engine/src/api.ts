@@ -509,7 +509,10 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-/** `white`: every line is white, as outside America. `left`: one drives on the left. Both not with `europe`. */
+/**
+ * `white`: every line is white, as outside America. `left`: one drives on the left. Both not with `europe`.
+ * `hangs`: a bridge without the engine's posts, the game draws what carries it.
+ */
 export const StreetFlag = {
   oneWay: 1,
   pavement: 2,
@@ -518,6 +521,7 @@ export const StreetFlag = {
   raised: 16,
   white: 32,
   left: 64,
+  hangs: 128,
 } as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
