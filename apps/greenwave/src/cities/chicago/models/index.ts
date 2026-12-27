@@ -7,6 +7,9 @@ import { NORTH } from "./north";
 import { RIVER } from "./river";
 import { nameSign } from "./sign";
 
+/** Two seconds at 100 m/s: phones hold the close shapes of so little of the city that a whole race stays under 160 MB. */
+const AHEAD = 200;
+
 export const MODELS: readonly Model[] = [
   ...NORTH,
   ...RIVER,
@@ -14,4 +17,4 @@ export const MODELS: readonly Model[] = [
   ...ELEVATED,
   ...BRIDGES,
   nameSign,
-];
+].map((model) => ({ ahead: AHEAD, ...model }));

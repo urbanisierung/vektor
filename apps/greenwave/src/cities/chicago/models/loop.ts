@@ -58,7 +58,7 @@ export const steppedTower: Model = {
   id: "stepped-tower",
   marks: [8],
   at: [-737.6, 5, 1234.3],
-  far: 1100,
+  far: 600,
   build(kit) {
     TUBES.forEach((row, j) =>
       row.forEach((high, i) => {
@@ -415,7 +415,8 @@ export const waveTower: Model = {
   id: "wave-tower",
   marks: [12],
   at: [568, 1.3, 387],
-  far: 900,
+  far: 450,
+  ahead: 100,
   build(kit) {
     const [x0, x1, z0, z1] = [-24.4, 24.4, -11.6, 11.6];
     kit
@@ -897,7 +898,7 @@ function jet(a: V3, b: V3, high: number): V3[] {
 export const fountain: Model = {
   id: "fountain",
   at: [671, 3.5, 1577],
-  far: 700,
+  far: 400,
   build(kit) {
     const edge = lobed(37.5, 64);
     kit.both("floodFallDim").flat(edge, 0.45);

@@ -108,7 +108,6 @@ function corncob(kit: Kit, x: number, z: number, seed: number): void {
     kit.near("floodStoneMid").walls(edge, { from: y, to: y + 0.42, top: false });
     kit.near("floodStoneDim").flat(edge, y, false, [glassAt]);
     if (k === 40) break;
-    kit.near("steelGrey").walls(edge, { from: y + 1.3, to: y + 1.42, top: false });
     glassAt.forEach((a, i) => {
       const b = glassAt[(i + 1) % glassAt.length]!;
       const luck = chance(i + seed, k + 3);
@@ -134,7 +133,8 @@ const roundTowers: Model = {
   id: "round-towers",
   marks: [5],
   at: [-150, 1.2, 213],
-  far: 900,
+  far: 380,
+  ahead: 100,
   build(kit) {
     corncob(kit, -27.2, 13.8, 1);
     corncob(kit, 26.9, -14, 7);
@@ -226,7 +226,7 @@ const riverTower: Model = {
   id: "river-tower",
   marks: [7],
   at: [45, 1.3, 125],
-  far: 1400,
+  far: 450,
   build(kit) {
     const tiers: readonly { from: number; to: number; o: readonly P2[] }[] = [
       {
@@ -416,7 +416,7 @@ const merchandiseHall: Model = {
   id: "merchandise-hall",
   marks: [13],
   at: [-690, 1.6, 170],
-  far: 900,
+  far: 450,
   build(kit) {
     const block = inHall([
       [-804, 116],
@@ -497,7 +497,7 @@ const domedTower: Model = {
   id: "domed-tower",
   marks: [15],
   at: [17, 6.1, 385.7],
-  far: 1000,
+  far: 600,
   build(kit) {
     const o = local(17, 385.7, [
       [-8.3, 363.8],
@@ -572,7 +572,7 @@ const cupolaTower: Model = {
   id: "cupola-tower",
   marks: [16],
   at: [161, 3.5, 228],
-  far: 1000,
+  far: 600,
   build(kit) {
     const [a, b]: [P2, P2] = [
       [136.5, 235],

@@ -1,4 +1,4 @@
-/** The elevated railway in pieces of 300 m: riveted posts beside the course, cross girders, four girders under two tracks, open ties, stations. */
+/** The elevated railway in pieces of 150 m: riveted posts beside the course, cross girders, four girders under two tracks, open ties, stations. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import type { V3 } from "@vektor/shell";
 import { BAY, isFree, LINE_COUNT, stationAt, type Step, steps, TRACK } from "../street/rail";
@@ -58,13 +58,16 @@ function bay(kit: Kit, a: Step, b: Step, station: { modern: boolean } | null): v
   // Stiffeners on the outer girders, which one sees from the pavement and from afar.
   for (let k = 1; k < 8; k++) {
     const on = (BAY * k) / 8;
-    for (const s of [-1, 1])
-      steel.bar(
-        p(s * (TRACK + 0.89), GIRDER.top - GIRDER.high, on),
-        p(s * (TRACK + 0.89), GIRDER.top, on),
-        0.05,
-        0.06,
+    // Only the outer face: 3 cm of depth do not show.
+    for (const s of [-1, 1]) {
+      const out = s * (TRACK + 0.92);
+      const corner = (up: number, d: number): V3 => p(out, up, on + d);
+      const [low, high] = [GIRDER.top - GIRDER.high, GIRDER.top];
+      steel.facing(
+        [corner(low, -0.03), corner(low, 0.03), corner(high, 0.03), corner(high, -0.03)],
+        [-a.ahead[1] * s, 0, a.ahead[0] * s],
       );
+    }
   }
   // Ties with air between them; every one is seen from below and from the front.
   const wood = kit.near("planks");
@@ -171,6 +174,7 @@ function made(line: number, from: number, all: readonly Step[]): Model {
     id: `elevated-${line}-${from / PIECE}`,
     at,
     far: 240,
+    ahead: 120,
     build(kit) {
       mine.forEach((step, i) => {
         const put = place(here(step));

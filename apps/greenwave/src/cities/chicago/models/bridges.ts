@@ -234,7 +234,7 @@ const arch = (t: number): number => 5.8 - 4.6 * (2 * t - 1) ** 2;
 export const avenueBridge: Model = {
   id: "avenue-bridge",
   at: [217, 0, 128],
-  far: 900,
+  far: 400,
   build(kit) {
     const at = (i: number, right: number, up: number): V3 => {
       const [a, b] = [AXIS[Math.max(0, i - 1)]!, AXIS[Math.min(AXIS.length - 1, i + 1)]!];

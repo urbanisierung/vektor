@@ -147,7 +147,7 @@ const waterTower: Model = {
   marks: [1],
   at: [212.2, 3.5, -796.3],
   bearing: 359,
-  far: 900,
+  far: 400,
   build(kit) {
     const stone: Stuff = "floodStoneMid";
     const bright: Stuff = "floodStone";
@@ -284,7 +284,7 @@ const crossedTower: Model = {
   marks: [2],
   at: [323.6, 3.4, -979.5],
   bearing: 359,
-  far: 1100,
+  far: 600,
   build(kit) {
     const H = 337;
     const hx = (y: number): number => 41.5 - (17 * y) / H;
@@ -368,7 +368,7 @@ const whiteTower: Model = {
   id: "white-tower",
   marks: [3],
   at: [180, 3.7, 30],
-  far: 800,
+  far: 400,
   build(kit) {
     /** A tier of the white front: windows between floodlit piers. */
     const tier = (poly: readonly P2[], from: number, to: number, stone: Stuff): void => {
@@ -535,7 +535,7 @@ const gothicTower: Model = {
   marks: [4],
   at: [273.7, 3.7, -42.6],
   bearing: 359,
-  far: 800,
+  far: 400,
   build(kit) {
     const shaft = rect(0, 0, 29.6, 30.6);
     // Shaft: deep piers from the ground to their pinnacles.
@@ -667,7 +667,7 @@ const beaconTower: Model = {
   marks: [14],
   at: [289.4, 3.5, -1085],
   bearing: 359,
-  far: 800,
+  far: 600,
   build(kit) {
     lobby(kit, "floodStoneMid", rect(0, 0, 69, 31), 7.5, 5.6);
     /** A block with bays between piers, its edge lit at the top. */
@@ -722,7 +722,7 @@ const fourLanterns: Model = {
   marks: [20],
   at: [163, 3.6, -1066],
   bearing: 359,
-  far: 800,
+  far: 600,
   build(kit) {
     // Eight floors of shops on the avenue.
     const front = rect(30.4, -0.5, 49, 65.5);
