@@ -339,6 +339,43 @@ const table = {
   },
   /** The warning paint of an airport's trestles and masts. */
   steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
+  /** Towers in the colours that warn aircraft, under warm floodlights at night. */
+  floodOrange: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.62, 0.13, 0.015],
+    lit: true,
+    atNight: true,
+    emissive: [2.6, 1.7, 0.9],
+  },
+  lineFloodOrange: {
+    ...LINE,
+    baseColor: [0.62, 0.13, 0.015],
+    lit: true,
+    atNight: true,
+    emissive: [2.6, 1.7, 0.9],
+  },
+  lineFloodCream: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [1.5, 0.78, 0.3],
+  },
+  /** White steel under white floodlights. */
+  floodSteelWhite: {
+    ...plain("lm-steel", 2),
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
+  lineFloodWhite: {
+    ...LINE,
+    baseColor: [0.74, 0.74, 0.72],
+    lit: true,
+    atNight: true,
+    emissive: [0.42, 0.47, 0.52],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
