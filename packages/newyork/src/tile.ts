@@ -140,6 +140,8 @@ export interface Tile {
     seed?: Uint16Array;
     /** Per point: `CityWall` bits of the wall that begins there. */
     edges?: Uint8Array;
+    /** Per building, 1: it hangs on the wall of another, which stays open under it. */
+    hangs?: Uint8Array;
     /** Per building: where a pitched roof ends when it reaches out over the walls; as many points as you like. */
     eaves?: readonly (readonly number[] | null)[];
   };

@@ -6,7 +6,9 @@ import { createLandmarks } from "@vektor/hudson/landmarks";
 import { createSky } from "@vektor/hudson/sky";
 import { loadSurfaces } from "@vektor/hudson/surfaces";
 import { createWeather, type Weather } from "@vektor/hudson/weather";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import { type Land, readLand } from "@vektor/newyork/tile";
+import type { GameFrame, GameParts, Session, Sim } from "@vektor/shell";
+import { heightOf } from "./course/land";
 import { createCars } from "./cars";
 import { createTraffic } from "./cars/traffic";
 import { CITIES, cityOf } from "./cities";
@@ -36,6 +38,9 @@ let weather: Weather;
 export function retune(says: string): void {
   Object.assign(weather, weatherOf(says.replaceAll(";", "&")));
 }
+
+/** For stills: lamps and weather of where the picture is taken, not of where the car stands. */
+export let relight = (): void => {};
 
 /** For stills: `?shot=own&s=1500&speed=60&ticks=90`, the computer drives; `rivals`, `level`, `seed`, `camera=cockpit`, `race`: tick by tick from the grid. */
 export function stage(sim: Sim, params: URLSearchParams): void {
@@ -70,6 +75,7 @@ export async function create(
     surfaces,
     town,
   } = CITY;
+  let land: Land | undefined;
   const all: Stage = {
     engine,
     sim,
@@ -79,12 +85,18 @@ export async function create(
     city: number,
     late: openLate(sim, course.signals.length),
     params,
+    weather,
+    ground: (x, z) => (land ? heightOf(land, x, z) : 0),
     still,
     view: { inside: false },
   };
   await Promise.all([
     loadSurfaces(engine, surfaces),
-    createGround(engine, { land: nothing, landmarks: nothing }, base),
+    createGround(
+      engine,
+      { land: (bytes) => void (land = readLand(Uint8Array.from(bytes))), landmarks: nothing },
+      base,
+    ),
   ]);
   if (fronts) engine.setCityFronts(fronts);
   const stream = createStream(
@@ -123,6 +135,13 @@ export async function create(
   ];
   const sky = createSky(engine, weather, params);
   let frames = 0;
+  let last: GameFrame | undefined;
+  relight = () => {
+    if (!last) return;
+    engine.lights.count = 0;
+    for (const part of parts) if (part !== play) part.update(last);
+    sky.update(0, last.time);
+  };
   return {
     controls: play.controls,
     async settle() {
@@ -130,6 +149,7 @@ export async function create(
       await landmarks.settle();
     },
     update(frame) {
+      last = frame;
       // The second frame comes when the first one is drawn: shaders are ready by then.
       if (frames < 2 && ++frames === 2) document.getElementById("loading")?.remove();
       engine.lights.count = 0;

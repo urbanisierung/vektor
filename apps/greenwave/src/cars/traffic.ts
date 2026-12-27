@@ -234,7 +234,7 @@ function bus(): Look {
   return l;
 }
 
-const newYork = (): Vehicles => ({
+export const newYork = (): Vehicles => ({
   looks: [cab(), van(), bus()],
   paints: [
     [0.72, 0.36, 0.008],
