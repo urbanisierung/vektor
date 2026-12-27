@@ -79,6 +79,18 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", (folder, i
     expect(same / all).toBeGreaterThan(0.97);
   });
 
+  test("no ground stays black: one of the three covers half of every spot", () => {
+    for (const coarse of [false, true]) {
+      const { data } = layCover(road, CIRCUITS[index]!.painted, coarse);
+      let least = 255;
+      for (let i = 0; i < data.length; i += 4) {
+        const [hard, loose] = [data[i]! + data[i + 2]! + data[i + 3]!, data[i + 1]!];
+        least = Math.min(least, Math.max(hard, loose, 255 - hard - loose));
+      }
+      expect(least).toBeGreaterThanOrEqual(126);
+    }
+  });
+
   test.runIf(index === 0)("the facts follow the ideal line", () => {
     const facts = layFacts(road);
     const n = facts.length / 8;

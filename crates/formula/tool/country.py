@@ -26,6 +26,7 @@ What is special about the country stands there under "country", all of it option
   oil: {"alone": metres from the road up to which palms stand one by one, "from": metres behind the wall where they begin, "open": true if they also grow
   where the map says nothing, "lawn": metres behind the wall, outside of the lap, from which on they stand in groups on mown grass}: plantations of oil palms in rows, on land that the map calls orchard, and past the edge;
   laterite: how rarely the red earth shows through the grass, in deviations of noise; building sites are all red;
+  plain worship: true where the houses of worship have no steeple like ours: they stand as halls;
   bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
@@ -762,6 +763,8 @@ def main():
                     "apartments": "flats", "chapel": "church", "commercial": "hall"}.get(row["class"])
                 if row["subtype"] == "religious":
                     kind = "church"
+                if kind == "church" and special.get("plain worship"):
+                    kind = "hall"
                 kind = kind or ("shed" if area < 45 else "house" if area < 330 else "farm" if area < 900 and wide < 9 else "hall")
                 if area > 230 and kind != "church" and (row.get("height") or 0) >= special.get("tall", math.inf):
                     kind = "flats"

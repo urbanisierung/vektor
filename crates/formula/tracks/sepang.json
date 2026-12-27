@@ -66,6 +66,7 @@
   "country": {
     "most houses": 1500,
     "laterite": 2.6,
+    "plain worship": true,
     "oil": { "alone": 260, "from": 46, "open": true, "lawn": 58, "groups": -0.35 }
   }
 }

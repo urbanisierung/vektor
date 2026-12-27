@@ -549,3 +549,19 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
 - Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
 - Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.
+
+## Notes: klangvalley
+
+- `circuits/sepang.ts`; models in `venue/models/klang.ts`: `sail` (one pleat of the woven roof, two bays wide, `sailAt` is its surface), `basket-tower`, `hibiscus`, `travellers-palm`, `shade`, `airliner`.
+- New for every circuit in `venue`: `sails` (those roofs over the `main` stands, which are then built without their own; an even number of bays to a level), `runway` (planes that take off, `venue/planes.ts`), `storms` (`venue/storm.ts`:
+  a wall of rain that needs the two minutes of the forecast to arrive and leaves on the other side; steam over a wet road once the rain is over).
+- Oil palms: `oil` in `country` of the json, head of `country.py`. Sixteen in rows are one picture (`grove`, `growGrove` in `land/palm.ts`), single ones (`oil`) near the road. The lattice stands in both files.
+- **Trap:** every mesh of a tree or thing within its `far` takes places in the engine's list, behind the camera too. At 65,536 it is full and models vanish without a word (here a garage). "pieces hidden" in a still tells: 54,000 was
+  too many, now 15,000. Single trees therefore become pictures from 260 m on.
+- The stands of the two straights stand back to back with 1 to 9 m between their roofs up to s 4750; further on there is room only for an open one.
+- Sun: `from` 281, or the pits throw their shadow over the grid. Rain is violet by `hours.rain`.
+- Stills of rain front and steam need `settle=70` (`sky=1&ticks=300`, `sky=3&ticks=7500`): a cloud shows only a second after it was made. Several views in one load are far cheaper than several loads.
+- Emulated phone: 133 MB. Road, walls and sim untouched. Never seen on a real graphics card or phone, not driven by hand.
+- For every circuit: where asphalt, gravel and grass meet, no ground covered half and the page stayed black; `layCover` now gives the least share to the other two. Slivers a hand wide are left along
+  gravel, because the shader's `fringe` pulls both edges back at once. The cure is in the engine, not done here: in `track_ground.wgsl`, before `w /=`, give the largest share weight if all three are near 0.
+- `"plain worship": true` under `country`: no European steeples in a country without them.
