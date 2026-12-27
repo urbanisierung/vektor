@@ -43,9 +43,9 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   // Garages: their origin is the middle of the doors.
   for (let i = 0; i < 10; i++)
     put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
-  if (pits.roof === "wing")
+  if (pits.roof)
     for (let i = 0; i < 10; i++)
-      put("pits-wing", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+      put(`pits-${pits.roof}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   if (venue.tents)
     for (let i = 0; i < 10; i++)
       put("tent-pits", spotAt(road, pits.first + i * pits.bay, out * pits.doors));

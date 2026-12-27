@@ -549,3 +549,18 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
 - Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
 - Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.
+
+## Notes: mojave
+
+- Everything of the place is in `circuits/lasvegas.ts`, its hotels in `venue/models/boulevard.ts`: ten, each with one idea, a name in neon (`venue/models/neon.ts`: letters as strokes) and a hall of glass in front.
+  A new one is a `Build` that starts with `podium(..)`. Their places are `bare` in the json, as is that of the big ball and of the towers one knows; whoever moves a hotel moves its circle, too, and runs `country.py` again.
+- A city at night, for every circuit with `look.city`: `look.towers` with `windows` (light behind all panes), `glass` (skins for all from nine storeys on), `edges` (lines of light on roofs), `streets` (lamps along
+  all roads of the map, and the roads in their light). `bare` and `unbuilt` hold for a `city` now.
+- Lines of light are a stuff with `lines` and `atNight`: a pixel wide at least, so signs and edges stand still kilometres away. Whatever is pale (`TRIM`, `STONE`, `PAVING`) glows a little at night, or everything between the windows is black.
+- What moves is in `venue/boulevard.ts` and writes matrices only: the ring on ORBITA, the great wheel, 33 jets that dance (`dance`), a plane that lands in the south, balls of fire over the pits after the flag.
+- `pits.roof: "club"` puts two floors of glass and a party on the garages, for a `bay` of 15.
+- Lamps: `masts.every: 44`; with stands and bridges that is near the 240 which `masts.test.ts` allows. A stand more needs a mast less.
+- Stills at night take three times as long as by day (a hundred real spots in software): 640x360 to look, 1120x630 to judge.
+- Races of the computer: 3 of 6 laps, no hard touch, nobody off the road, best lap 94.3 s. Emulated phone: 118 MB.
+- Open: never seen on a real graphics card or phone, not driven by hand; no headlights on the freeway (from the road one cannot see it).
+  Stills: `/mnt/project-files/formula/lasvegas/`.

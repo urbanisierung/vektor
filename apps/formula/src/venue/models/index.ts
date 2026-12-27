@@ -1,6 +1,7 @@
 /** All models by name. Those of `Thing.model` in the circuits' files are here, too. */
 import type { Model } from "../kit";
 import { ARDENNES } from "./ardennes";
+import { BOULEVARD } from "./boulevard";
 import { CIRCUIT } from "./circuit";
 import { FUNFAIR } from "./funfair";
 import { GULF } from "./gulf";
@@ -26,4 +27,5 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...NORTHSEA,
   ...HILL_COUNTRY,
   ...RIVER,
+  ...BOULEVARD,
 };

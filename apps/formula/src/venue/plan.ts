@@ -17,8 +17,8 @@ export interface Pits {
   /** Middle of the first garage, and metres from one to the next, along the road. */
   first: number;
   bay: number;
-  /** Another roof over the garages: a silver blade, `models/wing.ts`. */
-  roof?: "wing";
+  /** Another roof over the garages: a silver blade, `models/wing.ts`; or two floors of glass with a party on top, `models/boulevard.ts`. */
+  roof?: "wing" | "club";
 }
 
 export type TribuneKind = "main" | "roofed" | "open";

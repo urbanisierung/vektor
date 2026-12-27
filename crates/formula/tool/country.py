@@ -277,6 +277,8 @@ def crowd(folder, chart, how, beside, around, near_houses, far_heights, rng, emp
             # Measured from above roofs that touch each other: too low, and too much alike.
             high *= rng.uniform(1, 1.75)
         for at, way, long, wide in [longest(shape)] if shape.area < 350 or not within else boxes(shape):
+            if any(math.hypot(at[0] - x, at[1] - z) < r for x, z, r in empty):
+                continue
             if not within and shape.area < 55:
                 continue
             fill = min(1, math.sqrt(shape.area / max(4 * long * wide, 1))) if shape.area < 350 else 1
