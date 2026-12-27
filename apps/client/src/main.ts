@@ -11,6 +11,7 @@ import {
   pixelRatio,
   type Overlay,
   qualityFrom,
+  sizeCanvas,
   readyPhone,
   sayLess,
   socketAddress,
@@ -43,10 +44,12 @@ async function start(): Promise<void> {
   const bench = params.has("bench");
   if (bench && typeof GPUDevice !== "undefined")
     (await import("@vektor/shell/memory")).countMemory();
+  const quality = qualityFrom(params, { tier: () => loadSettings().tier });
+  sizeCanvas(canvas);
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, { tier: () => loadSettings().tier }),
+      quality,
       onLost: onGpuLost(() => keepMatch(ui.playing)),
     }),
     loadSim(fetch(wasmUrl)),
