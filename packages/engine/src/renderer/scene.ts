@@ -486,7 +486,7 @@ export function createScene(
         geometry.update();
         // Without the sub-pixel jitter, which cluster spheres are far too coarse to notice.
         const [width, height] = size as [number, number];
-        lookAt(view, camera.position, camera.target, camera.roll);
+        lookAt(view, camera.position, camera.target, camera.roll, camera.up);
         multiply(viewProj, perspective(proj, camera.fov, width / height, camera.near), view);
         // The view matrix's third row points backwards.
         for (let i = 0; i < 3; i++) forward[i] = -view[i * 4 + 2]!;

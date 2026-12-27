@@ -6,6 +6,7 @@ import {
   createSpace,
   entryOf,
   FINEST,
+  LEVELS,
   markLakes,
   NONE,
   pageSize,
@@ -30,7 +31,7 @@ const settle = (pages: ReturnType<typeof createPages>, view: ReturnType<typeof v
   }
 };
 const covers = (pages: ReturnType<typeof createPages>, x: number, z: number) => {
-  for (let level = 0; level < 10; level++) {
+  for (let level = 0; level < LEVELS; level++) {
     const [px, pz] = [x, z].map((v) => Math.floor((v + HALF) / pageSize(level)));
     const entry = pages.table[(level * TABLE + (pz! % TABLE)) * TABLE + (px! % TABLE)]!;
     if (entry !== NONE && entry === entryOf(entry & 0xff, px!, pz!)) return level;
@@ -58,6 +59,21 @@ describe("the pages of the painted ground", () => {
     expect(pages.bias).toBeLessThan(2.6);
     const slots = [...pages.table].filter((e) => e !== NONE).map((e) => e & 0xff);
     expect(new Set(slots).size).toBe(slots.length);
+  });
+
+  // A phone's 25 slots: with a page's three needless sisters the bias ran to its end, and roads lost their markings.
+  it.each([
+    [1.5, 4096],
+    [1.5, 8192],
+    [1.5, HALF],
+    [40, HALF],
+    [300, HALF],
+  ])("fit into a phone's few slots from %i m up in a world of %i m", (height, half) => {
+    const pages = createPages(25, half, 3);
+    const view = viewFrom([100, height, 50], [3000, 0, 400]);
+    settle(pages, { ...view, pixel: (2 * Math.tan(0.5)) / 540 });
+    expect(pages.missing).toBe(0);
+    expect(pages.bias).toBeLessThan(7);
   });
 
   it("are painted again where something changed, and only there", () => {

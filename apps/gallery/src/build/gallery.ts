@@ -5,7 +5,7 @@ import { standScreens, standSculptures, PARTS } from "../art/stand";
 import { createStream, type Stream } from "../art/stream";
 import { Kit } from "../look/kit";
 import { createTextures } from "../look/textures";
-import { roomIndex, roomOf, ROOMS, type RoomId } from "../plan";
+import { OPENINGS, roomIndex, roomOf, ROOMS, type RoomId } from "../plan";
 import { type Aurora, buildAurora } from "../rooms/aurora";
 import { buildCabinet } from "../rooms/cabinet";
 import { buildEndless, type Endless } from "../rooms/endless";
@@ -27,6 +27,8 @@ export interface Gallery {
   readonly aurora: Aurora | null;
   readonly journey: Journey | null;
   readonly endless: Endless | null;
+  /** Whether one can look through the door of the lift. */
+  door(open: boolean): void;
   /** The copper wave dances. */
   celebrate(): void;
   /** Once per frame, with the visitor's feet. Does not allocate. */
@@ -54,18 +56,22 @@ const HALL = roomIndex("hall");
 const AURORA = roomIndex("aurora");
 const JOURNEY = roomIndex("journey");
 const ENDLESS = roomIndex("endless");
+const SHAFT = OPENINGS.findIndex(({ between }) => between.includes("lift"));
 
 /** `texels`: side of the painted textures; below 1024 the scans stay plain. `only`: the
  * rooms to build. For quick stills. */
 export async function createGallery(
   engine: Engine,
   { texels, only }: { texels?: number; only?: readonly string[] } = {},
+  /** Builds the lift. */
+  lift?: (kit: Kit) => void,
 ): Promise<Gallery> {
   const wanted = (id: RoomId): boolean => !only || only.includes(id);
   const textures = createTextures(engine, PARTS.length, texels);
   const kit = new Kit(engine);
   const stream = createStream(engine);
   buildOutside(kit);
+  lift?.(kit);
   const wave = wanted("foyer") ? buildFoyer(kit) : null;
   for (const id of ["hall", "long", "cabinet", "gold"] as const) if (wanted(id)) PLAIN[id](kit);
   const aurora = wanted("aurora") ? buildAurora(kit) : null;
@@ -114,6 +120,9 @@ export async function createGallery(
     aurora,
     journey: way?.journey ?? null,
     endless,
+    door(open) {
+      rooms.open[SHAFT] = +open;
+    },
     celebrate: () => wave?.celebrate(),
     update(dt, x, z, room) {
       if (room >= 0) here = room;

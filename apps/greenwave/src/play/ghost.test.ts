@@ -6,7 +6,7 @@ const drive = (seconds: number) => {
   recorder.begin();
   for (let t = 0; t <= seconds; t += 1 / 60)
     recorder.add(t, 60 + 45 * t + 20 * Math.sin(t), 4 * Math.sin(t / 3), 0.4 * Math.sin(t));
-  return recorder.done(seconds, 41, "Adam");
+  return recorder.done(3, seconds, 41, "Adam");
 };
 
 test("a drive of three and a half minutes fits into a link and comes back as it was", () => {
@@ -14,7 +14,7 @@ test("a drive of three and a half minutes fits into a link and comes back as it 
   const text = packGhost(ghost);
   expect(text.length).toBeLessThan(4000);
   const back = readGhost(text)!;
-  expect(back).toMatchObject({ time: 210, greens: 41, name: "Adam" });
+  expect(back).toMatchObject({ city: 3, time: 210, greens: 41, name: "Adam" });
   expect(back.path.length).toBe(ghost.path.length);
   back.path.forEach((v, i) => expect(Math.abs(v - ghost.path[i]!)).toBeLessThan(0.16));
 });

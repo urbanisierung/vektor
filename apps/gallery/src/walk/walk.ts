@@ -49,11 +49,17 @@ export interface Pose {
   yaw: number;
 }
 
-export interface WalkSim extends Sim {
+export interface WalkSim extends Omit<Sim, "solids" | "solidCount"> {
+  solids: Sim["solids"];
+  solidCount: number;
   /** Puts the player somewhere, standing still. The look is the controls' business. */
   place(pose: Pose): void;
+  /** Into another world, with nothing `passable`. */
+  enter(solids: Float32Array<ArrayBuffer>, pose: Pose): void;
+  /** Metres after which the world comes back to where it began, along z around 0: a floor bent into a ring. 0: never. */
+  loop: number;
   /** 1 for each solid that lets the player through. May change at any time. */
-  readonly passable: Uint8Array;
+  passable: Uint8Array;
   /** Things that come and go, such as the cluster's machines. Moves `at` (x, feet, z) out of them. */
   obstacles: { push(at: Float64Array, height: number, radius: number): void } | null;
 }
@@ -64,7 +70,7 @@ export function createWalk(
   spawn: Pose,
   passable: Uint8Array = new Uint8Array(solids.length / SOLID_STRIDE),
 ): WalkSim {
-  const collider = createCollider(solids, passable);
+  let collider = createCollider(solids, passable);
   const at = new Float64Array(3);
   const before = new Float64Array(4);
   const input: Controls = { x: 0, y: 0, buttons: 0, yaw: spawn.yaw, pitch: 0 };
@@ -90,10 +96,12 @@ export function createWalk(
     input.yaw = pose.yaw;
   };
   place(spawn);
+  let start = spawn;
 
   const step = (): void => {
     // Out of the world through a hole in somebody's floor.
-    if (at[1]! < -30) place(spawn);
+    if (at[1]! < -30) place(start);
+    if (sim.loop > 0 && Math.abs(at[2]!) > sim.loop / 2) at[2]! -= Math.sign(at[2]!) * sim.loop;
     before.set(at);
     before[3] = eye;
     const { buttons } = input;
@@ -169,9 +177,18 @@ export function createWalk(
     status: 0,
     timeScale: 1,
     place,
+    loop: 0,
+    enter(next, pose) {
+      sim.passable = new Uint8Array(next.length / SOLID_STRIDE);
+      sim.solids = next;
+      sim.solidCount = sim.passable.length;
+      collider = createCollider(next, sim.passable);
+      start = pose;
+      place(pose);
+    },
     passable,
     obstacles: null,
-    solo: () => place(spawn),
+    solo: () => place(start),
     setControls(controls) {
       input.x = controls.x;
       input.y = controls.y;

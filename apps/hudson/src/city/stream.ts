@@ -10,6 +10,7 @@ import {
   type Skyline,
   TILE,
   type TallOrder,
+  type Town,
   WHOLE,
 } from "@vektor/newyork";
 
@@ -52,6 +53,8 @@ export function createStream(
   gone: Order["gone"] = [],
   /** Raised roads left out, see `Order`. */
   under: Order["bare"] = [],
+  /** Another city than New York: where its files are, and which tiles there are. */
+  { base = "", town, reach: most = Infinity }: { base?: string; town?: Town; reach?: number } = {},
 ) {
   const held = Array.from({ length: COLUMNS * COLUMNS }, (): Held => ({
     ring: -1,
@@ -132,7 +135,11 @@ export function createStream(
     }
   };
   for (const w of workers) w.addEventListener("message", receive);
-  const tall: TallOrder = { gone, tall: new URL("tall.bin", document.baseURI).href };
+  const tall: TallOrder = {
+    gone,
+    ...(town && { town }),
+    tall: new URL(`${base}tall.bin`, document.baseURI).href,
+  };
   workers[0]!.postMessage(tall, []);
 
   /** Orders the nearest tile that is missing. False: none. */
@@ -148,6 +155,7 @@ export function createStream(
       const dx = (column + 0.5) * TILE - HALF - x;
       const dz = (row + 0.5) * TILE - HALF - z;
       const distance = Math.hypot(dx, dz);
+      if (Math.max(Math.abs(dx + x), Math.abs(dz + z)) > most) continue;
       const ring = distance > reach ? -1 : ringOf(rings, distance, tile.ring);
       const solid = Math.max(Math.abs(dx), Math.abs(dz)) < (SOLID + 0.5) * TILE;
       if (!solid) tile.solid = false;
@@ -171,12 +179,13 @@ export function createStream(
     const row = (best - column) / COLUMNS;
     const order: Order = {
       id: best,
-      url: new URL(`tiles/${column}_${row}.bin`, document.baseURI).href,
+      url: new URL(`${base}tiles/${column}_${row}.bin`, document.baseURI).href,
       column,
       row,
       level: wanted as Order["level"],
       gone,
       bare: under,
+      ...(town && { town }),
       raw: nearest < (SOLID + 1) * TILE * 1.5,
     };
     held[best]!.ordered = true;

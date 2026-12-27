@@ -1,0 +1,52 @@
+{
+  "origin": [2.3222, 48.8617],
+  "reach": 6144,
+  "smooth": 9,
+  "heights": [],
+  "towers": [],
+  "notBuilt": [],
+  "landmarks": [
+    { "id": 1, "name": "Eiffel Tower", "buildings": [[-2029, 382.5, 70]] },
+    { "id": 2, "name": "Arc de Triomphe", "buildings": [[-1989, -1341, 32]] },
+    { "id": 3, "name": "Obelisk of Luxor", "buildings": [[-78.3, -419.4, 4]] },
+    { "id": 4, "name": "Louvre Pyramid", "buildings": [[999.9, 76.4, 4]] },
+    {
+      "id": 5,
+      "name": "Grand Palais, its glass",
+      "buildings": [
+        [-712.6, -496.1, 1],
+        [-707.9, -496.7, 1],
+        [-757.4, -499.3, 1]
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Dome of the Invalides",
+      "buildings": [
+        [-707.6, 741, 1.2],
+        [-707.6, 740.8, 24]
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Pylons of the Pont Alexandre III",
+      "buildings": [
+        [-654, -282, 4],
+        [-605, -283, 4],
+        [-664, -151, 4],
+        [-615, -152, 4]
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Notre-Dame",
+      "buildings": [
+        [1978, 941.7, 27],
+        [2005, 954.3, 28],
+        [2032.5, 967, 29],
+        [2060, 979.6, 28],
+        [2084, 988, 25]
+      ]
+    }
+  ]
+}

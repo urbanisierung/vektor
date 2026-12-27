@@ -74,18 +74,19 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Wayleave, the city builder (`crates/wayleave`, `packages/wayleave-wasm`, `apps/wayleave`): plan, commands and contracts in `docs/plan/wayleave/README.md`. Every command has a preview through the same code
   (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
-  `scripts/assets/works.txt`, only with a CC0 record.
+  `scripts/assets/works.txt`, only with a CC0 record. The five places that its lift goes to: `src/places/`, stills with `place=reef&shot=reef`.
 - Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No wasm, no server.
 - Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.
-- Purple Sector, the formula game (`formula`), five circuits (`?track=0..4`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
+- Purple Sector, the formula game (`formula`), ten circuits (`?track=0..9`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
   and no names in them. In CI its tests run in `.github/workflows/formula.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FORMULA` is set, too.
   Played whole by keys or thumbs, about a minute a part: `[THUMBS=1] PICTURES=0 pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage]`.
 - Green Wave, the street race through New York (`greenwave`): plan and commands in `docs/plan/greenwave/README.md`. Whole races of the computer:
   `cargo run --release -p greenwave --example races`. In the real page, with link and ghost, about 3 min: `node scripts/play.mjs out/` in
-  `apps/greenwave`, `... out/ fingers` by thumbs on the emulated phone. In CI its tests run in `.github/workflows/greenwave.yml`: with `CI` set they are skipped unless `GREENWAVE` is set, too.
+  `apps/greenwave`, `... out/ fingers` by thumbs on the emulated phone. `?city=` or `CITY=`: `new-york`, `san-francisco`, `paris`, `london`, `tokyo`;
+  how to add one: `docs/plan/greenwave/cities.md`, maps in `packages/cities`. In CI its tests run in `.github/workflows/greenwave.yml`: with `CI` set they are skipped unless `GREENWAVE` is set, too.
 - Voice in Parkour Tag's private rooms: `crates/server/src/voice.rs`, `packages/shell/src/voice.ts`, `voice-chip.ts`. Two browsers hear each
   other, with a page in Cloudflare's place, about 1 min: `node packages/shell/voice.mjs out/`. Another game: `Kind::has_voice`, the route in
   `app.rs`, `voice` for the room's panel, `createVoiceChip`.

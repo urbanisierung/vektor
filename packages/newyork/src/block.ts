@@ -25,7 +25,7 @@ import {
   Shape,
 } from "./pitch";
 import { furnish, type Site, type Thing } from "./things";
-import { cornerOf, type Place, type Tile, UNIT } from "./tile";
+import { cornerOf, type Place, OPEN, type Tile, UNIT } from "./tile";
 
 /** Metres: up to here buildings are drawn as the map has them. */
 export const WHOLE = 2200;
@@ -57,6 +57,10 @@ const HAS_SHOPS = [false, true, true, true, true, true, false, true, false];
 
 /** Kinds from here on are those of made up towns: what stands on and around them comes with the tile. */
 const TOWN = 64;
+/** And from here on those whose fronts the game brings (`setCityFronts`): with shops where the street has them. */
+const OWN = 78;
+/** Share of such a house's height under which a neighbour is no more than a lean-to. */
+const LEAN = 0.4;
 /** Things with holes in them. */
 const CUT: ReadonlySet<number> = new Set([CityThing.fence, CityThing.railing, CityThing.steel]);
 
@@ -466,6 +470,8 @@ export function buildBlock(
     return odd;
   }
   const drop = new Int32Array(all);
+  /** How far the walls of `b` reach up over the foot of `own`. */
+  const wallOf = (b: number, own: number): number => high[b]! - drop[b]! - low[own]!;
   /** 0: no neighbour there. 1: a lower or floating one. 2: one that covers the whole height. */
   function neighbour(own: number, x: number, z: number): number {
     const c = near.at(x, z);
@@ -473,10 +479,12 @@ export function buildBlock(
     let found = 0;
     for (let i = near.first[c]!; i < near.first[c + 1]!; i++) {
       const b = near.items[i]!;
-      if (b === own || !inside(b, x, z)) continue;
+      if (b === own || source.hangs?.[b] || !inside(b, x, z)) continue;
       // In a town what a part stands on is no neighbour of it.
       if (kind[own]! >= TOWN && high[b]! <= low[own]! + 5) continue;
       if (high[b]! - drop[b]! >= high[own]! - drop[own]! - 3 && low[b]! <= low[own]! + 10) return 2;
+      // A lean-to does not make a blank wall of a whole front.
+      if (kind[own]! >= OWN && wallOf(b, own) < LEAN * wallOf(own, own)) continue;
       found = 1;
     }
     return found;
@@ -557,8 +565,10 @@ export function buildBlock(
         const two = neighbour(b, ax + dx * 0.5 + nx, az + dz * 0.5 + nz);
         const three = one || two ? neighbour(b, ax + dx * 0.85 + nx, az + dz * 0.85 + nz) : 0;
         if (one === 2 && two === 2 && three === 2) continue;
-        let bits = extra | (shape === whole ? (source.edges?.[s + k] ?? 0) : 0);
-        if (+(one > 0) + +(two > 0) + +(three > 0) >= 2) bits |= CityWall.party;
+        // Points of simple shapes are others, but those stand far away.
+        const edge = shape === whole ? (source.edges?.[s + k] ?? 0) : 0;
+        let bits = extra | (edge & ~OPEN);
+        if (!(edge & OPEN) && +(one > 0) + +(two > 0) + +(three > 0) >= 2) bits |= CityWall.party;
         else if (shops && shop!(ax + dx * 0.5 + nx, az + dz * 0.5 + nz)) bits |= CityWall.shops;
         putWall(out, ax, az, bx, bz, b, before, bits);
       }
@@ -650,7 +660,7 @@ export function buildBlock(
     // Far away a small pitched roof is a lid half way up.
     const lid = made && drop[b]! < LID;
     if (level === 0) {
-      addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? false);
+      addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? kind[b]! >= OWN);
       if (made) addRoof(roofItems[0]!, b, open(b, made), b);
       else addFlat(roofItems[0]!, whole, b);
     }

@@ -1,5 +1,5 @@
 /** Country roads, water and bales. */
-import { type Engine, isLean, type MaterialId, type MeshData } from "@vektor/engine";
+import { type Engine, isLean, type MaterialId, type MeshData, type Rgb } from "@vektor/engine";
 import { GROUND } from "../road/surfaces";
 import { SURFACES } from "../surfaces";
 import { type Country, FIELDS, FIRST_FIELD, type Land } from "./read";
@@ -36,7 +36,7 @@ export function dense(line: readonly number[], step: number): [number, number][]
 type HeightAt = (x: number, z: number) => number;
 
 /** Collects bands along lines into one mesh for every square of the land. */
-class Bands {
+export class Bands {
   private readonly tiles = new Map<
     string,
     { at: [number, number]; vertices: number[]; indices: number[] }
@@ -165,7 +165,14 @@ export function createRoads(
   lines.build(engine, engine.addMaterial({ baseColor: [0.6, 0.6, 0.58], roughness: 0.6 }), 500);
 }
 
-export function createWater(engine: Engine, { points, triangles }: Country["water"]): void {
+export function createWater(
+  engine: Engine,
+  { points, triangles }: Country["water"],
+  /** Phones, too, draw waves and what it mirrors. */
+  always = false,
+  /** What a metre of it lets through. */
+  clarity: Rgb = [0.5, 0.66, 0.55],
+): void {
   if (!triangles.length) return;
   const vertices = new Float32Array((points.length / 3) * 8);
   for (let i = 0; i < points.length / 3; i++) {
@@ -175,7 +182,7 @@ export function createWater(engine: Engine, { points, triangles }: Country["wate
     );
   }
   const mesh: MeshData = { vertices, indices: new Uint32Array(triangles) };
-  if (isLean(engine.context.quality.tier)) {
+  if (isLean(engine.context.quality.tier) && !always) {
     // Real water keeps a copy of the picture and its waves, 8 MB of a phone, for a stream seen from afar.
     const transforms = engine.createTransforms(1);
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
@@ -191,7 +198,7 @@ export function createWater(engine: Engine, { points, triangles }: Country["wate
   engine.addWater({
     mesh,
     kind: "still",
-    clarity: [0.5, 0.66, 0.55],
+    clarity,
   });
 }
 

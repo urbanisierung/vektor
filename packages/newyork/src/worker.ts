@@ -1,11 +1,12 @@
 /** Loads tiles off the main thread: `new Worker(new URL("@vektor/newyork/worker"...))`. */
 import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
+import { FRONTS } from "./fronts";
 import { buildGround } from "./ground";
 import { unpackTall } from "./tall";
 import { strip } from "./bare";
 import { MODELLED } from "./modelled";
-import { COLUMNS, cornerOf, readTile, type Tile, UNIT, unpack } from "./tile";
+import { COLUMNS, cornerOf, MARKED, readTile, type Tile, type Town, UNIT, unpack } from "./tile";
 
 export interface Order {
   id: number;
@@ -18,6 +19,8 @@ export interface Order {
   gone: readonly (readonly [number, number])[];
   /** The middle of a way, x and z, metres: raised roads and rails that run along it, less than 7 m away, are left out. */
   bare?: readonly (readonly [number, number])[];
+  /** Not New York. */
+  town?: Town;
   /** Send the unpacked file back too, for the sim. */
   raw: boolean;
 }
@@ -25,6 +28,7 @@ export interface Order {
 export interface TallOrder {
   tall: string;
   gone: Order["gone"];
+  town?: Town;
 }
 /** The tallest buildings of all tiles, at level 3. */
 export interface Skyline {
@@ -54,16 +58,26 @@ function clear(tile: Tile, column: number, row: number, gone: Order["gone"]): Ti
   return tile;
 }
 
+/** A tile as the city wants it. */
+const dressed = (tile: Tile, column: number, row: number, town?: Town): Tile =>
+  town?.front ? FRONTS[town.front](tile, column, row) : tile;
+
 const scope = self as unknown as {
   addEventListener(kind: "message", listen: (event: MessageEvent<Order | TallOrder>) => void): void;
   postMessage(message: Delivery | Skyline, transfer: Transferable[]): void;
 };
-const deliverTall = async ({ tall, gone }: TallOrder): Promise<void> => {
+const deliverTall = async ({ tall, gone, town }: TallOrder): Promise<void> => {
   const skyline: Skyline["skyline"] = [];
   try {
     for (const [id, tile] of unpackTall(await unpack(await fetch(tall)))) {
       const [column, row] = [id % COLUMNS, Math.floor(id / COLUMNS)];
-      const block = buildBlock(clear(readTile(tile), column, row, gone), column, row, 3);
+      const block = buildBlock(
+        dressed(clear(readTile(tile), column, row, gone), column, row, town),
+        column,
+        row,
+        3,
+        town && MARKED,
+      );
       if (block) skyline.push({ id, block });
     }
     scope.postMessage(
@@ -82,13 +96,15 @@ const deliver = async ({
   level,
   gone,
   bare = [],
+  town,
   raw,
 }: Order): Promise<void> => {
   try {
     const bytes = await unpack(await fetch(url));
-    const tile = strip(clear(readTile(bytes), column, row, gone), cornerOf(column, row), bare);
-    const block = buildBlock(tile, column, row, level);
-    const ground = level < 3 ? buildGround(tile, column, row, level === 0) : null;
+    const own = dressed(clear(readTile(bytes), column, row, gone), column, row, town);
+    const tile = strip(own, cornerOf(column, row), bare);
+    const block = buildBlock(tile, column, row, level, town && MARKED);
+    const ground = level < 3 ? buildGround(tile, column, row, level === 0, undefined, town) : null;
     const transfer: Transferable[] = block ? [block.data.buffer] : [];
     if (ground) {
       const { areas, roads, roadCells, fields, walls, wallCells, shores, decks, tops, roofs } =

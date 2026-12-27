@@ -461,7 +461,109 @@ fn limestone(uv: vec2f, px: f32) -> Surf {
   return Surf(colour, 0.6, relief, rough, 1.0 - 0.4 * joint - 0.3 * pit);
 }
 
-fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
+/** Sea sand: ripples of a hand's width, grains, bits of shell. */
+fn sand(uv: vec2f, px: f32) -> Surf {
+  let w = warp2(uv, 4, 500u);
+  let q = uv + vec2f(0.05, 0.035) * w;
+  let phase = q.y * 17.0 + 0.35 * noise(uv, vec2i(7, 5), 501u);
+  let t = abs(fract(phase) - 0.5) * 2.0;
+  let crest = smoothstep(0.0, 1.0, t) * (0.7 + 0.3 * noise(uv, vec2i(9, 9), 502u));
+  let grain = noise(uv, vec2i(420, 420), 503u);
+  let cloud = fbm(uv, vec2i(5, 5), 5u, 504u);
+  let bits = worley(uv, vec2i(130, 130), 505u);
+  let shell = smoothstep(0.3, 0.2, bits.f1) * step(bits.rand.z, 0.05);
+  let dark = smoothstep(0.26, 0.18, bits.f1) * step(0.95, bits.rand.z);
+  var tone = 0.8 + 0.1 * crest + 0.12 * cloud + 0.08 * grain;
+  tone = mix(tone, 1.12, shell * 0.8) * (1.0 - 0.55 * dark);
+  let relief = 9.0 * crest + 2.5 * cloud + 0.35 * grain + 0.8 * (shell + dark);
+  return Surf(vec3f(tone) * mix(vec3f(1.0, 0.97, 0.92), vec3f(1.02, 1.0, 0.98), crest), 0.5, relief, 0.9, 0.72 + 0.28 * crest);
+}
+
+/** Rough rock, layered and cracked, with what grows on it in its hollows. */
+fn rock(uv: vec2f, px: f32) -> Surf {
+  let w = warp2(uv, 5, 510u);
+  let q = uv + 0.05 * w;
+  let big = fbm(q, vec2i(4, 5), 6u, 511u);
+  let ridge = 1.0 - abs(fbm(q + 0.03 * w, vec2i(6, 9), 5u, 512u)) * 2.0;
+  let plate = worley(q, vec2i(7, 9), 513u);
+  let crack = 1.0 - smoothstep(0.0, 0.07, plate.f2 - plate.f1);
+  let fine = fbm(uv, vec2i(60, 60), 4u, 514u);
+  let growth = smoothstep(0.05, 0.4, fbm(uv, vec2i(9, 9), 5u, 515u) - 0.3 * big);
+  let tone = 0.74 + 0.34 * big + 0.14 * ridge + 0.16 * fine + 0.1 * (plate.rand.x - 0.5) - 0.35 * crack;
+  let colour = mix(vec3f(1.0, 0.98, 0.95), vec3f(0.78, 0.95, 0.72), growth * 0.7);
+  let relief = 55.0 * big + 18.0 * ridge + 9.0 * fine + 14.0 * (plate.rand.y - 0.5) - 26.0 * crack;
+  return Surf(vec3f(max(tone, 0.1)) * colour, 0.5, relief, 0.82 + 0.12 * fine, sat(0.85 + 0.4 * big - 0.5 * crack));
+}
+
+/** Pale stone as the saw and the pick left it: courses of a metre, slanting strokes, seams of ochre. */
+fn hewn(uv: vec2f, px: f32) -> Surf {
+  let row = floor(uv.y * 5.0);
+  let r = rand4(vec2i(i32(row), 3), 520u);
+  let up = fract(uv.y * 5.0) * 1000.0; // mm
+  let w = warp2(uv, 6, 521u);
+  // Strokes lean the other way in every second course.
+  let lean = select(-1.0, 1.0, (i32(row) & 1) == 0);
+  let s = uv.x * 90.0 + lean * uv.y * 60.0 + 0.6 * w.x;
+  let stroke = noise(vec2f(fract(s / 90.0), uv.y), vec2i(90, 14), 522u);
+  let groove = smoothstep(0.1, 0.7, abs(fract(s) - 0.5) * 2.0);
+  let cloud = fbm(uv + 0.05 * w, vec2i(4, 6), 6u, 523u);
+  let grain = noise(uv, vec2i(430, 430), 524u);
+  let ochre = smoothstep(0.1, 0.5, fbm(uv + 0.08 * w, vec2i(3, 11), 5u, 525u));
+  let ledge = cover(min(up, 1000.0 - up) - 7.0 - 5.0 * cloud, px);
+  let tone = 0.84 + 0.12 * cloud + 0.05 * stroke + 0.04 * groove + 0.05 * grain + 0.08 * (r.x - 0.5) - 0.3 * ledge;
+  let colour = mix(vec3f(1.0, 0.985, 0.95), vec3f(1.05, 0.87, 0.62), ochre * 0.45);
+  let relief = 2.6 * groove + 3.0 * stroke + 7.0 * cloud + 0.4 * grain + 4.0 * (r.y - 0.5) - 12.0 * ledge;
+  return Surf(vec3f(tone) * colour, 0.5, relief, 0.8 + 0.08 * grain, 1.0 - 0.5 * ledge - 0.06 * (1.0 - groove));
+}
+
+/** Panels of a station: 1.2 x 0.6 m, rounded, with a row of screws and here and there a hatch. */
+fn hull(uv: vec2f, px: f32) -> Surf {
+  let g = uv * vec2f(2.0, 4.0);
+  let cell = wrap(vec2i(floor(g)), vec2i(2, 4));
+  let r = rand4(cell, 530u);
+  let m = fract(g) * vec2f(1200.0, 600.0);
+  let c = abs(m - vec2f(600.0, 300.0)) - vec2f(600.0, 300.0) + 24.0;
+  let edge = -(length(max(c, vec2f(0.0))) + min(max(c.x, c.y), 0.0) - 24.0);
+  let gap = cover(edge - 3.0, px);
+  let round_off = 1.0 - smoothstep(3.0, 9.0, edge);
+  let along = vec2f(m.x - 100.0 * floor(m.x / 100.0) - 50.0, min(m.y, 600.0 - m.y) - 22.0);
+  let screw = cover(length(along) - 4.0, px);
+  let slot = cover(abs(along.x + along.y) - 0.8, px) * screw;
+  // A smaller lid in one of three.
+  let k = abs(m - vec2f(600.0, 300.0)) - vec2f(230.0, 130.0);
+  let lid = length(max(k, vec2f(0.0))) + min(max(k.x, k.y), 0.0) - 30.0;
+  let line = cover(abs(lid) - 1.4, px) * step(r.z, 0.34);
+  let grain = noise(uv, vec2i(450, 450), 531u);
+  let wear = fbm(uv, vec2i(7, 7), 5u, 532u);
+  let tone = 0.9 + 0.05 * (r.x - 0.5) + 0.025 * wear - 0.55 * gap - 0.25 * screw - 0.3 * slot - 0.45 * line;
+  let relief = -4.0 * gap - 1.5 * round_off + 0.8 * screw - 1.0 * slot - 1.6 * line + 0.05 * grain;
+  return Surf(vec3f(tone), 0.5, relief, 0.42 + 0.06 * wear + 0.05 * grain + 0.3 * gap, 1.0 - 0.6 * gap - 0.3 * line);
+}
+
+/** Full-grain leather, a little worn. */
+fn leather(uv: vec2f, px: f32) -> Surf {
+  let q = uv + 0.004 * warp2(uv, 30, 540u);
+  let a = worley(q, vec2i(120, 120), 541u);
+  let b = worley(q, vec2i(230, 230), 542u);
+  let crease = 1.0 - smoothstep(0.02, 0.22, a.f2 - a.f1);
+  let fine = 1.0 - smoothstep(0.02, 0.25, b.f2 - b.f1);
+  let cloud = fbm(uv, vec2i(4, 4), 5u, 543u);
+  let tone = 0.86 + 0.16 * cloud - 0.16 * crease - 0.07 * fine + 0.05 * (a.rand.x - 0.5);
+  let relief = -0.22 * crease - 0.08 * fine + 0.1 * cloud;
+  return Surf(vec3f(tone), 0.5, relief, 0.5 + 0.12 * crease - 0.14 * cloud, 1.0 - 0.3 * crease);
+}
+
+/** The surface of the sea from below: its height is 0 along a net of bright lines, where the sun comes through. */
+fn ripples(uv: vec2f, px: f32) -> Surf {
+  let q = uv + 0.05 * warp2(uv, 4, 550u);
+  let a = worley(q, vec2i(7, 7), 551u);
+  let b = worley(q + 0.03 * warp2(uv, 9, 552u), vec2i(11, 11), 553u);
+  let net = min((a.f2 - a.f1) * 1.25, (b.f2 - b.f1) * 1.5 + 0.05);
+  let shade = smoothstep(0.02, 0.62, net);
+  return Surf(vec3f(0.6 + 0.4 * (1.0 - shade)), shade, 30.0 * shade, 0.2, 1.0);
+}
+
+fn paint_surface(layer: u32, uv: vec2f, px: f32) -> Surf {
   switch layer {
     case 0u: { return polished(uv, px); }
     case 1u: { return oak(uv, px); }
@@ -475,6 +577,12 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
     case 9u: { return gilt(uv, px); }
     case 10u: { return canvas(uv, px); }
     case 11u: { return damask(uv, px); }
-    default: { return limestone(uv, px); }
+    case 12u: { return limestone(uv, px); }
+    case 13u: { return sand(uv, px); }
+    case 14u: { return rock(uv, px); }
+    case 15u: { return hewn(uv, px); }
+    case 16u: { return hull(uv, px); }
+    case 17u: { return leather(uv, px); }
+    default: { return ripples(uv, px); }
   }
 }
