@@ -7,7 +7,7 @@ import {
   type Quality,
   type Tier,
 } from "@vektor/engine";
-import { loadsLess, onGpuLost, pixelRatio, sayLess } from "./comeback";
+import { askForLess, loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
@@ -98,7 +98,10 @@ export interface GameOptions {
   views: Readonly<Record<string, Pose>>;
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
-  /** What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. */
+  /**
+   * What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. `lean` for a game
+   * that takes more than 300 MB in Safari otherwise: `docs/plan/phones/engine.md`.
+   */
   phone?: Partial<Quality>;
   picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
@@ -117,8 +120,10 @@ export function qualityFrom(
   setup: Pick<GameOptions, "tier" | "phone">,
 ): Partial<Quality> {
   const tier = (params.get("tier") as Tier | null) ?? setup.tier();
-  const quality: Partial<Quality> =
-    isPhone() && (tier ?? "phone") === "phone" ? { ...setup.phone } : {};
+  const small = isPhone() && (tier ?? "phone") === "phone";
+  const quality: Partial<Quality> = small ? { ...setup.phone } : {};
+  if (small && setup.phone?.lean) askForLess();
+  delete quality.lean;
   if (tier) quality.tier = tier;
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
@@ -231,6 +236,16 @@ export function hideMenu(): void {
 export const frameTime = (now: number, last: number): number =>
   Math.min(Math.max(now - last, 0) / 1000, MAX_FRAME);
 
+/**
+ * Pixels for the picture before anything is compiled: a canvas that changes its size while Safari's GPU process is
+ * busy can lose its textures. After `qualityFrom`, which decides how much a phone gets.
+ */
+export function sizeCanvas(canvas: HTMLCanvasElement): void {
+  const scale = pixelRatio();
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
+}
+
 async function start(setup: GameSetup): Promise<void> {
   const canvas = document.getElementById("view");
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error("#view is missing");
@@ -244,10 +259,12 @@ async function start(setup: GameSetup): Promise<void> {
   });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
+  const quality = qualityFrom(params, setup);
+  sizeCanvas(canvas);
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, setup),
+      quality,
       onLost: onGpuLost(() => parts?.save?.()),
       onError: trouble.add,
       ...(setup.picturePages && { picturePages: setup.picturePages }),
@@ -294,7 +311,7 @@ async function start(setup: GameSetup): Promise<void> {
   if (tour) hideMenu();
   const phone = isPhone();
   readyPhone();
-  if (loadsLess()) sayLess();
+  if (lostBefore()) sayLess();
   const online =
     params.has("offline") || socket === undefined
       ? null
