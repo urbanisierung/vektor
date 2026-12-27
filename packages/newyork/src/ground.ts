@@ -687,6 +687,19 @@ function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<Ar
 
 // --- bridges ---
 
+/** Whether a place is near a tile's roads: a town's come whole and reach far over its edges. */
+function near(points: ArrayLike<number>): (place: readonly [number, number, number]) => boolean {
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < points.length; i += 2) {
+    x0 = Math.min(x0, points[i]!);
+    x1 = Math.max(x1, points[i]!);
+    z0 = Math.min(z0, points[i + 1]!);
+    z1 = Math.max(z1, points[i + 1]!);
+  }
+  // The widest road is not half as wide.
+  return ([x, z, r]) => Math.max(x0 - x, z0 - z, x - x1, z - z1) < r + 64 * UNIT;
+}
+
 /** What does not lie on the ground, at the heights of the map. */
 function buildDecks(
   tile: Tile,
@@ -1040,7 +1053,7 @@ export function buildGround(
       city ? MARKED : MODELLED,
       (city?.free ?? [])
         .map(([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const)
-        .filter(([x, z, r]) => Math.max(-x, -z, x - SIDE, z - SIDE) < r + 64 * UNIT),
+        .filter(near(tile.roads.points)),
     ),
     ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
