@@ -91,9 +91,13 @@ function flats(): { ground: MeshData; walls: MeshData } {
   file.flats.forEach((list, n) => {
     // A few millimetres apart where they cross.
     const all = triples(list).map((p) => up(p, (n % 7) * 0.006));
-    for (let r = 3; r < all.length; r += 3)
-      for (let c = 0; c < 2; c++)
-        ground.quad(all[r - 3 + c]!, all[r - 2 + c]!, all[r + 1 + c]!, all[r + c]!);
+    for (let r = 3; r < all.length; r += 3) {
+      const [a, b, c, d] = [all[r - 3]!, all[r - 1]!, all[r + 2]!, all[r]!];
+      const [m, o] = [all[r - 2]!, all[r + 1]!];
+      ground.quad(a, m, o, d);
+      ground.quad(m, b, c, o);
+      walls.quad(up(b, -1.2), up(a, -1.2), up(d, -1.2), up(c, -1.2));
+    }
   });
   for (const rail of file.rails) {
     const all = triples(rail);

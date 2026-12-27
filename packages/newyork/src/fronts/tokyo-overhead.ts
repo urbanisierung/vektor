@@ -8,6 +8,15 @@ export const OVERHEAD: readonly { reach: number; line: readonly (readonly [numbe
     // The expressway from Shibuya to Roppongi and beyond.
     // prettier-ignore
     { reach: 40, line: [[-2560, 270], [-2300, 165], [-1800, 125], [-1200, 65], [-640, 10], [-330, -45], [0, -215], [380, -430], [560, -540]] },
+    // The one that crosses at Shiba.
+    {
+      reach: 14,
+      line: [
+        [1890, 716],
+        [1944, 689],
+        [1975, 672],
+      ],
+    },
     // The one along the canal, and both storeys that lead to the bridge.
     // prettier-ignore
     { reach: 45, line: [[2700, 1200], [2620, 1400], [2440, 1830], [2380, 1960]] },
@@ -39,13 +48,17 @@ const FLAT: readonly (readonly [number, number, number])[] = [
   [2590, 1325, 130], // Shibaura
   [2520, 1617, 45],
   [2455, 1830, 45],
+  [2592, 2333, 6], // The other way's ramp high over the course, whose posts would stand on the lanes
 ];
 export const isFlat = (kind: number, height: number, x: number, z: number): boolean =>
   kind >= 1 &&
   kind <= 6 &&
   height !== 0 &&
   !isOverhead(kind, height, x, z) &&
-  FLAT.some(([a, b, d]) => Math.hypot(x - a, z - b) < d);
+  // The expressway high over Shiba stays, three short pieces of motorway below it do not.
+  (kind === 1 ? [[1929, 673, 14] as const] : FLAT).some(
+    ([a, b, d]) => Math.hypot(x - a, z - b) < d,
+  );
 
 /** What hangs too low over the course, or stands in it, is left out: kind of road, a point of it, how near. */
 const LEFT_OUT: readonly (readonly [number, number, number, number])[] = [

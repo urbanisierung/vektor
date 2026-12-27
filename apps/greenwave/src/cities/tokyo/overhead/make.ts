@@ -150,6 +150,25 @@ interface Pier {
 const EVERY = 4;
 const LEG = 1.9;
 const piers: Pier[] = [];
+/** One leg below the beam where the course leaves room, else two beside the course and a longer beam. */
+function legsAt(
+  x: number,
+  z: number,
+  side: readonly [number, number],
+  [from, to]: [number, number],
+): Pick<Pier, "beam" | "legs"> | null {
+  const room = (off: number): number => free(x + side[0] * off, z + side[1] * off);
+  const middle = (from + to) / 2;
+  for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4].map((d) => middle + d))
+    if (room(off) > LEG && off > from + 1 && off < to - 1) return { beam: [from, to], legs: [off] };
+  const seek = (way: number): number | null => {
+    for (let d = 0; d < 26; d += 0.5) if (room(middle + way * d) > LEG) return middle + way * d;
+    return null;
+  };
+  const [left, right] = [seek(-1), seek(1)];
+  if (left === null || right === null) return null;
+  return { beam: [Math.min(from, left - 1), Math.max(to, right + 1)], legs: [left, right] };
+}
 const served = even.map((l) => new Uint8Array(l.points.length));
 const missing: string[] = [];
 even.forEach((line, l) => {
@@ -172,28 +191,12 @@ even.forEach((line, l) => {
           beam = [Math.min(beam[0], off - other.wide / 2), Math.max(beam[1], off + other.wide / 2)];
       });
     });
-    const room = (off: number): number => free(x + side[0] * off, z + side[1] * off);
-    const middle = (beam[0] + beam[1]) / 2;
-    let legs: number[] | null = null;
-    for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4].map((d) => middle + d))
-      if (room(off) > LEG && off > beam[0] + 1 && off < beam[1] - 1) {
-        legs = [off];
-        break;
-      }
-    if (!legs) {
-      const seek = (way: number): number | null => {
-        for (let d = 0; d < 26; d += 0.5) if (room(middle + way * d) > LEG) return middle + way * d;
-        return null;
-      };
-      const [left, right] = [seek(-1), seek(1)];
-      if (left === null || right === null) {
-        missing.push(`${x.toFixed(0)}, ${z.toFixed(0)}`);
-        continue;
-      }
-      legs = [left, right];
-      beam = [Math.min(beam[0], left - 1), Math.max(beam[1], right + 1)];
+    const found = legsAt(x, z, side, beam);
+    if (!found) {
+      missing.push(`${x.toFixed(0)}, ${z.toFixed(0)}`);
+      continue;
     }
-    piers.push({ at: [x, y, z], side, beam, legs });
+    piers.push({ at: [x, y, z], side, ...found });
   }
 });
 
@@ -263,6 +266,19 @@ for (const row of rows)
       run = [];
     }
   }
+
+// The high ones stand on piers, too; their underside is higher than an expressway's.
+for (const { wide, points, out } of rows) {
+  if (Math.min(...points.map((p) => p[1])) < 15) continue;
+  for (let k = 3; k < out.length - 1; k += 7) {
+    const {
+      edges: [, [x, y, z]],
+      ahead: [dx, dz],
+    } = out[k]!;
+    const found = legsAt(x, z, [-dz, dx], [-wide / 2, wide / 2]);
+    if (found) piers.push({ at: [x, y + 0.5, z], side: [-dz, dx], ...found });
+  }
+}
 
 const round = (v: number, by = 10): number => Math.round(v * by) / by;
 const file = {
