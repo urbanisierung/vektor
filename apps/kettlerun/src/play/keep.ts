@@ -15,7 +15,16 @@ export interface Kept {
   best: Partial<Record<Level["id"], Best>>;
 }
 const KEY = "kettle-run";
-const IDS: readonly Level["id"][] = ["garden", "cellar", "roof"];
+const IDS: readonly Level["id"][] = [
+  "garden",
+  "cellar",
+  "roof",
+  "glass",
+  "clock",
+  "harbour",
+  "frost",
+  "train",
+];
 
 /** Takes over only what fits. */
 export function parse(text: string | null): Kept {

@@ -1,4 +1,5 @@
 /** The three tunes and the kettle's own, as data, and what hands their notes out in time. */
+import type { Level } from "../core/level";
 
 export type Voice = "whistle" | "pizz" | "bass" | "marimba" | "reed" | "pad";
 export interface Track {
@@ -179,7 +180,16 @@ const roof: Tune = {
   ],
 };
 
-export const TUNES = { garden, cellar, roof } as const;
+export const TUNES: Readonly<Record<Level["id"], Tune>> = {
+  garden,
+  cellar,
+  roof,
+  glass: garden,
+  clock: cellar,
+  harbour: roof,
+  frost: cellar,
+  train: roof,
+};
 
 /** What the kettle hums to itself, played at the goal: note, start and length in seconds. */
 export const KETTLE_TUNE: readonly (readonly [number, number, number])[] = (

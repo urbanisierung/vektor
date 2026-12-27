@@ -4,6 +4,7 @@
  */
 import { resumeSound } from "@vektor/shell";
 
+import type { Level } from "../core/level";
 import type { EventKind } from "../core/world";
 import { KETTLE_TUNE, Sequencer, TUNES } from "./tunes";
 
@@ -48,7 +49,7 @@ let shared: AudioContext | null = null;
 /** Silences the sound made before. */
 let stopLast: (() => void) | null = null;
 
-export function createSound(level: "garden" | "cellar" | "roof"): Sound {
+export function createSound(level: Level["id"]): Sound {
   stopLast?.();
   const sequencer = new Sequencer(TUNES[level]);
   const effects: Voices = { live: 0, most: 32 };

@@ -7,14 +7,28 @@ import { candles, stove } from "./things/fire";
 import { gates } from "./things/gates";
 import { pads, thorns } from "./things/green";
 import { pots } from "./things/pots";
+import { springs } from "./things/springs";
+import type { Make } from "./things/types";
+import type { PartName, Theme } from "./types";
 
 export interface Things {
   show(event: Event): void;
   update(dt: number, time: number): void;
 }
 
-export function createThings(kit: Kit, world: World): Things {
-  const parts = [drops, sugar, candles, stove, pots, gates, pads, thorns, drafts].map((make) =>
+const USUAL: Readonly<Record<PartName, Make>> = {
+  candles,
+  stove,
+  pots,
+  gates,
+  pads,
+  springs,
+  thorns,
+  drafts,
+};
+
+export function createThings(kit: Kit, world: World, own: Theme["parts"] = {}): Things {
+  const parts = [drops, sugar, ...Object.values({ ...USUAL, ...own })].map((make) =>
     make(kit, world),
   );
   return {

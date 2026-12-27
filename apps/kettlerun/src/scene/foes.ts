@@ -1,6 +1,6 @@
 /** Woodlice, bristles, wasps, spiders, jackdaws: who they are and how they go. Their bodies are in `foes/`. */
 import type { FoeKind } from "../core/level";
-import { type Event, F, FOE, GONE, S, type World } from "../core/world";
+import { AWAY, type Event, F, FOE, GONE, S, type World } from "../core/world";
 import type { Kit } from "../look/kit";
 import { bristle } from "./foes/bristle";
 import { jackdaw } from "./foes/jackdaw";
@@ -10,13 +10,37 @@ import { Rig } from "./foes/rig";
 import { spider } from "./foes/spider";
 import type { Act, Breed, Herd } from "./foes/types";
 import { wasp } from "./foes/wasp";
+import { chameleon } from "./foes/chameleon";
+import { mouse } from "./foes/mouse";
+import { pendulum } from "./foes/pendulum";
+import { gull } from "./foes/gull";
+import { crab } from "./foes/crab";
+import { icicle } from "./foes/icicle";
+import { snowball } from "./foes/snowball";
+import { ember } from "./foes/ember";
+import { signal } from "./foes/signal";
 
 export interface Foes {
   show(event: Event): void;
   update(dt: number, time: number): void;
 }
 
-const BREEDS: Readonly<Record<FoeKind, Breed>> = { louse, bristle, wasp, spider, jackdaw };
+const BREEDS: Readonly<Record<FoeKind, Breed>> = {
+  louse,
+  bristle,
+  wasp,
+  spider,
+  jackdaw,
+  chameleon,
+  mouse,
+  pendulum,
+  gull,
+  crab,
+  icicle,
+  snowball,
+  ember,
+  signal,
+};
 /** Turned this much to who looks on, out of the side view. */
 const TURN = Math.PI / 2 - 0.62;
 /** Whoever is further from the kettle than this is not in the picture. */
@@ -57,6 +81,8 @@ export function createFoes(kit: Kit, world: World): Foes {
     since: 0,
     gone: false,
     climb: 0,
+    low: 0,
+    turn: 0,
     kx: 0,
     ky: 0,
     seed: 0,
@@ -87,7 +113,7 @@ export function createFoes(kit: Kit, world: World): Foes {
         const t = gone ? (s[S.tick]! - s[o + F.time]!) / 60 : 0;
         const [px, py] = [lastX[i]!, lastY[i]!];
         [lastX[i], lastY[i]] = [x, y];
-        if (Math.abs(x - kx) > SEEN || t > FALL) {
+        if (Math.abs(x - kx) > SEEN || t > FALL || (s[o + F.mood] === AWAY && kind !== "icicle")) {
           herd.hide(index);
           continue;
         }
@@ -115,7 +141,9 @@ export function createFoes(kit: Kit, world: World): Foes {
         act.mood = s[o + F.mood]!;
         act.since = s[o + F.time]!;
         act.gone = gone;
-        act.climb = kind === "jackdaw" && act.mood === 2 ? climb[i]! : 0;
+        act.low = s[o + F.low]!;
+        act.turn = s[o + F.way]!;
+        act.climb = (kind === "jackdaw" || kind === "gull") && act.mood === 2 ? climb[i]! : 0;
         [act.kx, act.ky] = [kx - act.x, ky - act.y];
         act.seed = i * 1.7;
         act.dt = dt;

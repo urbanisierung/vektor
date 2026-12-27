@@ -18,7 +18,35 @@ export type Stuff =
   | "line"
   | "gutter"
   | "coal"
-  | "sill";
+  | "sill"
+  // The glasshouse.
+  | "bed"
+  | "iron"
+  | "frond"
+  | "basket"
+  // The clock tower.
+  | "beam"
+  | "brass"
+  | "cog"
+  // The harbour.
+  | "quay"
+  | "cargo"
+  | "boat"
+  | "jetty"
+  | "net"
+  | "hook"
+  | "buoy"
+  // The frost: `ice` is slippery, whatever its shape.
+  | "snow"
+  | "ice"
+  | "stall"
+  | "log"
+  | "sled"
+  // The night train.
+  | "wagon"
+  | "coach"
+  | "engine"
+  | "rack";
 
 /** Left, bottom, width, height. */
 export interface Box {
@@ -46,11 +74,27 @@ export interface Ramp {
   base: number;
   stuff: Stuff;
 }
-/** A ledge that goes from its place by `dx`, `dy` and back in `period` seconds. */
+/**
+ * A ledge that goes from its place by `dx`, `dy` and back in `period` seconds. With `turn` it goes round its place instead,
+ * `dx` and `dy` away from it, and `turn` says where on the circle it starts, 0..1.
+ */
 export interface Mover extends Ledge {
   dx: number;
   dy: number;
   period: number;
+  turn?: number;
+}
+/** Throws whoever lands on it, with the speed `up`. */
+export interface Spring {
+  x: number;
+  y: number;
+  w: number;
+  up: number;
+}
+/** Hurts. With `beat` only for that many seconds, then as long not; `lead` shifts the time. */
+export interface Thorn extends Box {
+  beat?: number;
+  lead?: number;
 }
 /** Breaks under a slam or a burst of steam. */
 export interface Pot extends Box {
@@ -69,8 +113,27 @@ export interface Draft extends Box {
   push: number;
   beat: number;
 }
-export type FoeKind = "louse" | "bristle" | "wasp" | "spider" | "jackdaw";
-/** Walkers go from `x` to `x + reach`; wasps sway `reach` to both sides; spiders come down by `reach`; jackdaws swoop `reach` far. */
+export type FoeKind =
+  | "louse"
+  | "bristle"
+  | "wasp"
+  | "spider"
+  | "jackdaw"
+  | "chameleon"
+  | "mouse"
+  | "pendulum"
+  | "gull"
+  | "crab"
+  | "icicle"
+  | "snowball"
+  | "ember"
+  | "signal";
+/**
+ * Walkers (louse, bristle, mouse, crab) go from `x` to `x + reach`; wasps and embers sway `reach` to both sides; spiders come
+ * down by `reach`; jackdaws and gulls swoop `reach` far. A chameleon sits, its tongue is `reach` long. A pendulum hangs from
+ * `x`, `y`, `reach` long. The tip of an icicle hangs at `y` and falls by `reach`. A snowball rolls by `reach`, to the left if
+ * that is less than 0. A signal comes past from `x + reach` to `x`.
+ */
 export interface Foe {
   kind: FoeKind;
   x: number;
@@ -80,7 +143,7 @@ export interface Foe {
 export type Spot = readonly [number, number];
 
 export interface Level {
-  id: "garden" | "cellar" | "roof";
+  id: "garden" | "cellar" | "roof" | "glass" | "clock" | "harbour" | "frost" | "train";
   name: string;
   start: Spot;
   goal: Spot;
@@ -98,7 +161,10 @@ export interface Level {
   pots: Pot[];
   gates: Gate[];
   drafts: Draft[];
-  thorns: Box[];
+  thorns: Thorn[];
+  springs?: Spring[];
+  /** Portions up to which the tank fills by itself, if not as everywhere: rain. */
+  dew?: number;
   foes: Foe[];
   drops: Spot[];
   sugar: readonly [Spot, Spot, Spot];
@@ -138,6 +204,27 @@ export const mover = (
   dy: number,
   period: number,
 ): Mover => ({ stuff, x, y, w, dx, dy, period });
+/** `n` places on a wheel that turns around `x`, `y`, `r` away from the middle; `w` wide. */
+export const wheel = (
+  stuff: Stuff,
+  x: number,
+  y: number,
+  r: number,
+  w: number,
+  n: number,
+  period: number,
+): Mover[] =>
+  Array.from({ length: n }, (_, i) => ({
+    stuff,
+    x: x - w / 2,
+    y,
+    w,
+    dx: r,
+    dy: r,
+    period,
+    turn: i / n,
+  }));
+export const spring = (x: number, y: number, w: number, up: number): Spring => ({ x, y, w, up });
 export const pot = (x: number, y: number, w: number, h: number, drops: number): Pot => ({
   x,
   y,

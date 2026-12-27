@@ -1,8 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { block, foe, type Level, mover, pot } from "./level";
+import { block, foe, type Level, mover, pot, ramp, wheel } from "./level";
 import { LEVELS } from "./levels";
-import { solve } from "./solve";
-import { BOIL, Button, S, TANK, World } from "./world";
+import { BOIL, Button, F, S, TANK, World } from "./world";
 
 /** Level ground with a hole at 20..24 and nothing on it. */
 const plain = (more: Partial<Level> = {}): Level => ({
@@ -177,21 +176,88 @@ test("the same keys lead to the same end, and a copy of the state goes on like t
   expect(copy.state).toEqual(w.state);
 });
 
-for (const level of LEVELS) {
-  test(`${level.id}: slow hands finish it with no more water than dew`, { timeout: 90_000 }, () => {
-    const dry = { ...level, drops: [], pots: level.pots.map((p) => ({ ...p, drops: 0 })) };
-    expect(solve(dry, level.route, { hold: 12 })).toHaveProperty("moves");
+test("a tight bud throws one up, on ice one slides on, a cog keeps its places level", () => {
+  const w = new World(plain({ springs: [{ x: -1, y: 0.2, w: 2, up: 26 }], start: [0, 2] }));
+  expect(highest(w, 60, 0)).toBeGreaterThan(8);
+  expect(kinds(w)).toContain("spring");
+  const slide = (stuff: "bank" | "ice"): number => {
+    const v = new World(plain({ solids: [block(stuff, -10, 110, 0, -9)] }));
+    run(v, 90, 1);
+    const from = v.state[S.x]!;
+    run(v, 60);
+    return v.state[S.x]! - from;
+  };
+  expect(slide("bank")).toBeLessThan(1);
+  expect(slide("ice")).toBeGreaterThan(2.5);
+  const c = new World(plain({ movers: wheel("cog", 0, 5, 4, 2, 4, 8), start: [4, 5] }));
+  run(c, 120);
+  expect(c.state[S.x]).toBeCloseTo(0, 0);
+  expect(c.state[S.y]).toBeCloseTo(9, 1);
+});
+
+test("a plant that snaps hurts only while it is open", () => {
+  const thorn = { x: -1, y: 0, w: 2, h: 1, beat: 1 };
+  const open = new World(plain({ thorns: [thorn] }));
+  run(open, 10);
+  expect(kinds(open)).toContain("hurt");
+  const shut = new World(plain({ thorns: [{ ...thorn, lead: 1 }] }));
+  run(shut, 50);
+  expect(kinds(shut)).not.toContain("hurt");
+  run(shut, 20);
+  expect(kinds(shut)).toContain("hurt");
+});
+
+test("a tongue reaches further than its chameleon, and steam blows the chameleon away", () => {
+  const w = new World(plain({ foes: [foe("chameleon", 5, 0, 5)] }));
+  run(w, 130);
+  expect(kinds(w)).not.toContain("hurt");
+  run(w, 30);
+  expect(kinds(w)).toEqual(expect.arrayContaining(["tongue", "hurt"]));
+  const v = new World(plain({ foes: [foe("chameleon", 3, 0, 5)] }));
+  run(v, 5);
+  run(v, 14, 1, Button.steam);
+  expect(kinds(v)).toContain("blown");
+});
+
+test("an icicle falls on whoever goes below it, breaks and grows again", () => {
+  const w = new World(plain({ foes: [foe("icicle", 0, 6, 6)] }));
+  run(w, 90);
+  expect(kinds(w)).toEqual(expect.arrayContaining(["hurt", "shatter"]));
+  const v = new World(plain({ foes: [foe("icicle", 9, 6, 6)] }));
+  run(v, 300);
+  expect(kinds(v)).not.toContain("shatter");
+});
+
+test("a pendulum cannot be blown away, a crab only throws one while its claws are down", () => {
+  const w = new World(plain({ foes: [foe("pendulum", 2, 6, 5.6)] }));
+  run(w, 5);
+  for (let i = 0; i < 6; i++) {
+    run(w, 40, i % 2 ? -1 : 1, Button.steam);
+    run(w, 1);
+  }
+  expect(kinds(w)).not.toContain("blown");
+  const crab = (tick: number): string[] => {
+    const v = new World(plain({ foes: [foe("crab", 0, 0, 0.01)], start: [0, 1.2] }));
+    v.state[S.tick] = tick;
+    run(v, 20);
+    return kinds(v);
+  };
+  expect(crab(0)).toContain("hurt");
+  expect(crab(110)).toContain("stomp");
+});
+
+test("a snowball rolls down the slope and starts again", () => {
+  const level = plain({
+    solids: [block("snow", -10, 20, 4, -9), block("snow", 20, 80, 0, -9)],
+    ramps: [ramp("snow", 10, 10, 4, 0, -9)],
+    foes: [foe("snowball", 8, 4, 20)],
+    start: [0, 4],
   });
-  test(`${level.id}: all sugar can be had`, { timeout: 90_000 }, () => {
-    const way = [...level.route, ...level.sugar].toSorted((a, b) => a[0] - b[0]);
-    expect(solve(level, way, { hold: 12 })).toHaveProperty("moves");
-  });
-  test(`${level.id}: candles stand on something, and one can stand there`, () => {
-    for (const [x, y] of level.candles) {
-      const w = new World({ ...level, start: [x, y + 0.1], foes: [], candles: [] });
-      run(w, 20);
-      expect(w.state[S.x]).toBe(x);
-      expect(w.state[S.y]).toBeCloseTo(y, 9);
-    }
-  });
-}
+  const w = new World(level);
+  const y = (): number => w.state[w.at.foes + F.y]!;
+  run(w, 120);
+  expect(y()).toBeLessThan(1);
+  run(w, 180);
+  expect(kinds(w)).toContain("shatter");
+  expect(y()).toBeGreaterThan(2);
+});

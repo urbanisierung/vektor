@@ -1,6 +1,6 @@
 /** Doors that a pinwheel draws up. */
 import type { V3 } from "@vektor/shell";
-import type { Gate } from "../../core/level";
+import type { Gate, Level } from "../../core/level";
 import { S } from "../../core/world";
 import { ball, sheet, turned } from "../../look/forms";
 import { type Kit, Model } from "../../look/kit";
@@ -12,6 +12,9 @@ const TAU = Math.PI * 2;
 /** Half the depth of a gate, and where its wheel stands. */
 const DEEP = 0.75;
 const BACK = -0.62;
+
+/** A level with a door of its own brings it in `Theme.parts`. */
+const LOOK: Partial<Record<Level["id"], "garden" | "roof">> = { garden: "garden", roof: "roof" };
 
 /** Its origin is the middle of its foot. */
 function door(kit: Kit, { w, h }: Gate, look: "garden" | "cellar" | "roof"): Model {
@@ -190,7 +193,7 @@ export const gates: Make = (kit, world) => {
       ],
       [0.034, 0.034, 0.034],
     );
-    return { g, slot: kit.mover(door(kit, g, level.id)), angle: 0, speed: 0 };
+    return { g, slot: kit.mover(door(kit, g, LOOK[level.id] ?? "cellar")), angle: 0, speed: 0 };
   });
   if (each.length > 0) kit.place(still);
   const wheels = each.length > 0 ? kit.mover(pinwheel(kit), each.length) : 0;

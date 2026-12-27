@@ -27,6 +27,11 @@ const SAYS: Readonly<Record<Level["id"], string>> = {
   garden: "Morning in the garden",
   cellar: "Candles and barrels",
   roof: "Evening wind",
+  glass: "Leaves and snapping plants",
+  clock: "Cogs and pendulums",
+  harbour: "A rainy night",
+  frost: "Ice and snowballs",
+  train: "Home over the wagons",
 };
 
 const sugar = (bits: number): HTMLElement =>
