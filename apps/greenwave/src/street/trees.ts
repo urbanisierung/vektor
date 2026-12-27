@@ -11,7 +11,7 @@ export interface Planted {
 }
 export interface TreeLook {
   kind: TreeKind;
-  /** Grown so instead of as `kind`. */
+  /** A shape of its own instead of `kind`: as `growTree`, the first of its levels is not used. */
   grow?: (shape: number) => Tree;
   /** Times the size it is grown in. */
   size: number;
@@ -67,8 +67,7 @@ export function createTrees({ engine }: Stage, { count, places }: Planted, look:
     const instances = Uint32Array.from(which);
     const parts: { mesh: BatchDesc["mesh"]; material: MaterialId }[] = [];
     // The finest level has 8,000 triangles: nobody walks up to one.
-    const tree = look.grow?.(shape) ?? growTree(look.kind, shape);
-    tree.levels.slice(1).forEach((level, l) => {
+    (look.grow?.(shape) ?? growTree(look.kind, shape)).levels.slice(1).forEach((level, l) => {
       const far = ends[l];
       if (far === undefined) return;
       for (const [data, material] of [

@@ -37,5 +37,20 @@ export const WAY: Way = {
     ],
   ],
   centred: true,
+  axes: [
+    // Through the middle of Admiralty Arch, over Westminster Bridge, and between the towers of Tower Bridge.
+    [
+      [-1183.6, 103.9],
+      [-1115.8, 59.8],
+    ],
+    [
+      [-835, 728.9],
+      [-525, 744.5],
+    ],
+    [
+      [2475.3, 369.6],
+      [2601.4, 71.1],
+    ],
+  ],
   passages: [],
 };
