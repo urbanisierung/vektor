@@ -55,6 +55,7 @@ const LEFT_OUT: readonly (readonly [number, number, number, number])[] = [
   [9, 1930, 700, 30], // A footbridge at Shiba
   [9, 3560, 2718, 60], // The bridge's footpath, where the course leaves it
   [10, 2655, 2303, 2], // Tracks that run into the course at both ends of the bridge
+  [10, 2647, 2303, 3], // The one over the ramp, with its posts on the lanes
   [10, 2503, 2331, 4],
   [10, 3632, 2735, 3],
 ];
