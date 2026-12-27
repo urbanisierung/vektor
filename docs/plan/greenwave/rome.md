@@ -3,16 +3,16 @@
 What is where, how to change it, what to look out for. The plan of the second five cities: [cities-2.md](cities-2.md), rules for all: [cities.md](cities.md).
 An evening after sunset: what is old stands under warm floodlights, houses in ochre, sienna and faded rose, roofs of clay tiles, umbrella pines, cobbles of basalt.
 
-| Piece                                                 | Where                                                                                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Houses: which front, roof, height, shops              | `packages/newyork/src/fronts/rome.ts`: `PALACES` under floodlights, `RUINS` as polygons, `MODERN` (the thirties), `CHURCHES` (heights under the domes)   |
-| The fronts themselves                                 | `apps/greenwave/src/cities/rome/fronts.wgsl`: palazzo, plastered with shutters, travertine, palace, ruin, church                                        |
-| Colosseum, arches, forums, Palatine, Marcellus        | `models/centre.ts` lists them: `colosseum.ts`, `arches.ts`, `forum.ts`, `marcellus.ts`, `temples.ts`, `vittoriano.ts`                                   |
-| St Peter's, its square, Castel, passetto, bridges     | `models/tiber.ts` lists them: `basilica.ts`, `square.ts`, `castel.ts`, `passetto.ts`, `bridges.ts` (with the walls along the river)                     |
-| Domes of ten churches                                 | `models/domes.ts`, on the map's own church walls; heights must match `CHURCHES`                                                                         |
-| Setts, obelisks with lanterns, lamps, signals, buses  | `street.ts`, the picture of the setts in `setts.wgsl`                                                                                                   |
-| Plane trees by the Tiber, umbrella pines further on   | `planes.json`, `pines.json`, written by `node src/cities/rome/make-trees.ts` in `apps/greenwave`: the map's, and rows of pines at the forums and the Circus |
-| What the map leaves out for models                    | `landmarks` in `packages/cities/places/rome.json`, then `CITY=rome python mark.py <id>` and `node tall.ts` in `packages/newyork/tool`                   |
+| Piece                                                | Where                                                                                                                                                       |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Houses: which front, roof, height, shops             | `packages/newyork/src/fronts/rome.ts`: `PALACES` under floodlights, `RUINS` as polygons, `MODERN` (the thirties), `CHURCHES` (heights under the domes)      |
+| The fronts themselves                                | `apps/greenwave/src/cities/rome/fronts.wgsl`: palazzo, plastered with shutters, travertine, palace, ruin, church                                            |
+| Colosseum, arches, forums, Palatine, Marcellus       | `models/centre.ts` lists them: `colosseum.ts`, `arches.ts`, `forum.ts`, `marcellus.ts`, `temples.ts`, `vittoriano.ts`                                       |
+| St Peter's, its square, Castel, passetto, bridges    | `models/tiber.ts` lists them: `basilica.ts`, `square.ts`, `castel.ts`, `passetto.ts`, `bridges.ts` (with the walls along the river)                         |
+| Domes of ten churches                                | `models/domes.ts`, on the map's own church walls; heights must match `CHURCHES`                                                                             |
+| Setts, obelisks with lanterns, lamps, signals, buses | `street.ts`, the picture of the setts in `setts.wgsl`                                                                                                       |
+| Plane trees by the Tiber, umbrella pines further on  | `planes.json`, `pines.json`, written by `node src/cities/rome/make-trees.ts` in `apps/greenwave`: the map's, and rows of pines at the forums and the Circus |
+| What the map leaves out for models                   | `landmarks` in `packages/cities/places/rome.json`, then `CITY=rome python mark.py <id>` and `node tall.ts` in `packages/newyork/tool`                       |
 
 ## How to see it
 
@@ -30,4 +30,3 @@ An evening after sunset: what is old stands under warm floodlights, houses in oc
 - No figures or signs of the church beyond the buildings, nobody on foot, no real names on shops.
 
 ## State
-

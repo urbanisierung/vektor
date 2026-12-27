@@ -267,8 +267,8 @@ const vittorio: Model = {
         for (const [k, high] of [3.4, 4.6, 3.2].entries())
           figure(kit, [p[0] + ux * (k - 1) * 0.85, p[1], p[2] + uz * (k - 1) * 0.85], {
             high,
-            light: "floodCream",
-            dark: "floodStoneMid",
+            light: "floodStoneMid",
+            dark: "floodStoneDim",
             turn: turn + (k - 1) * 0.5,
             pose: k === 1 ? 1 : 0.35 * k,
           });

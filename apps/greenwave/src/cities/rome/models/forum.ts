@@ -169,13 +169,13 @@ const venusRoma: Model = {
         for (const z of i % 3 ? [30] : [30, 25.5]) {
           shaft(
             kit,
-            "floodLead",
+            "floodStoneMid",
             [x, 2.4, side * z],
             high,
             0.7,
-            whole ? "floodStone" : "floodLead",
+            whole ? "floodStone" : "floodStoneMid",
           );
-          kit.far("floodLead").box([x, 2.4 + high / 2, side * z], [1.3, high, 1.3], false);
+          kit.far("floodStoneMid").box([x, 2.4 + high / 2, side * z], [1.3, high, 1.3], false);
         }
       }
     // The two cellas back to back, each with its apse and the coffered half dome: one looks to the Colosseum, one to the Forum.
@@ -341,13 +341,13 @@ const ulpia: Model = {
         const high = k < 3 ? 9 : 2.5 + k * 0.6;
         shaft(
           kit,
-          k % 2 ? "floodLead" : "floodStoneMid",
+          k % 2 ? "floodMarbleDim" : "floodStoneMid",
           [x, 1.2, z],
           high,
           0.65,
-          high === 9 ? "floodCream" : "floodLead",
+          high === 9 ? "floodCream" : "floodStoneMid",
         );
-        kit.far("floodLead").box([x, 1.2 + high / 2, z], [1.2, high, 1.2], false);
+        kit.far("floodStoneMid").box([x, 1.2 + high / 2, z], [1.2, high, 1.2], false);
       }
   },
 };

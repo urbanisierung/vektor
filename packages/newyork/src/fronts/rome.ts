@@ -333,7 +333,7 @@ export const dress: Dress = (tile, column, row) => {
       area < 25 ||
       (area < 400 && (kind === Building.shed || kind === Building.garage))
     ) {
-      b.colour[i] = pickOf(PLASTERS, own(2));
+      b.colour[i] = pickOf(TRAVERTINE, own(2));
       continue;
     }
     // Towers and the like: brick without much on it.
