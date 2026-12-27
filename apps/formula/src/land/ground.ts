@@ -143,6 +143,8 @@ export function createGround(
   rows?: Rows,
   /** What the far land is where nothing else is said. */
   low = "meadow",
+  // The last snow lies in the gullies over 2300 m.
+  snow = 1780,
 ): void {
   const stuffOf = (name: string): Stuff => ({ ...STUFF[name]!, ...dress[name] });
   const { side, spacing, heights } = land;
@@ -182,8 +184,7 @@ export function createGround(
     beyond: {
       reach: far.reach,
       peaks: [1700],
-      // The last snow lies in the gullies over 2300 m.
-      snow: 1780,
+      snow,
       layers: {
         low: layerOf(low),
         wood: layerOf("crowns"),

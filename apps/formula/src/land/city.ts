@@ -25,12 +25,14 @@ const PLASTER = {
 /** By their place in `Towers`: a skin of glass, a line of light. */
 type Glass = `glass${number}`;
 type Edge = `edge${number}`;
+export type Town = Partial<Record<keyof typeof PLASTER | "tank", Rgb>> & { flat?: boolean };
 type Paint = keyof typeof PLASTER | "brick" | Glass;
 type Stuff = Paint | Edge | "tiles" | "slab" | "tin" | "rust" | "tank" | "dark" | "metal";
 
 function materials(
   surfaces: Readonly<Record<string, number>>,
   { windows = [1.5, 1.1, 0.6], glass = [], edges = [] }: Towers,
+  town: Town,
 ): Record<Stuff, Material> {
   const wall = (layer: string, baseColor: Rgb): Material => ({
     baseColor,
@@ -48,7 +50,10 @@ function materials(
   });
   return {
     ...(Object.fromEntries(
-      Object.entries(PLASTER).map(([name, colour]) => [name, wall("facade", [...colour])]),
+      (Object.keys(PLASTER) as (keyof typeof PLASTER)[]).map((name) => [
+        name,
+        wall("facade", [...(town[name] ?? PLASTER[name])]),
+      ]),
     ) as Record<keyof typeof PLASTER, Material>),
     ...Object.fromEntries(
       glass.map((colour, i): [Glass, Material] => [
@@ -67,7 +72,7 @@ function materials(
     slab: plain("concrete", [0.72, 0.68, 0.62], { tiling: 1 / 3 }),
     tin: plain("sheet", [0.5, 0.5, 0.49], { metallic: 0.2 }),
     rust: plain("sheet", [0.36, 0.25, 0.18]),
-    tank: { baseColor: [0.03, 0.16, 0.42], roughness: 0.55 },
+    tank: { baseColor: town.tank ?? [0.03, 0.16, 0.42], roughness: 0.55 },
     dark: { baseColor: [0.05, 0.055, 0.06], roughness: 0.5 },
     metal: plain("sheet", [0.62, 0.63, 0.62], { metallic: 0.3 }),
   };
@@ -582,8 +587,12 @@ export function createCity(
   free: (x: number, z: number, reach: number) => boolean,
   surfaces: Readonly<Record<string, number>>,
   towers: Towers = {},
+  town: Town = {},
 ): void {
-  const all = towers.glass || towers.edges ? dressed(towers) : SHAPES;
+  const styles = towers.glass || towers.edges ? dressed(towers) : SHAPES;
+  const all = town.flat
+    ? styles.map((list) => list.filter(({ roof }) => roof !== "tiles"))
+    : styles;
   const first = firsts(all);
   const lean = isLean(engine.context.quality.tier);
   const flat = all.flat();
@@ -598,7 +607,7 @@ export function createCity(
   const standing = groups.reduce((n, g) => n + g.length, 0);
   const transforms = engine.createTransforms(standing);
   const matrices = new Float32Array(standing * 16);
-  const stuffs = materials(surfaces, towers);
+  const stuffs = materials(surfaces, towers, town);
   const ids = new Map<Stuff, MaterialId>();
   const idOf = (stuff: Stuff): MaterialId => {
     let id = ids.get(stuff);

@@ -5,6 +5,7 @@ import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
 import { bankingIn, piecesOf } from "./banking";
 import { createBoulevard } from "./boulevard";
+import { bowlsIn, piecesOfBowl } from "./bowl";
 import { createField } from "./field";
 import { createFlares } from "./flares";
 import { createFloodlights } from "./floodlights";
@@ -70,6 +71,8 @@ export async function createVenue(stage: Stage): Promise<Part> {
   for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
   const banking = bankingIn(ground);
   if (banking) for (const piece of piecesOf(banking, ground, lean)) add(piece, once);
+  for (const bowl of bowlsIn(ground))
+    for (const piece of piecesOfBowl(bowl, lean)) add(piece, once);
   const places = arrange(road, ground, venue);
   const seated = seatPeople(road, ground, venue);
   const people = createPeople(stage, seated);

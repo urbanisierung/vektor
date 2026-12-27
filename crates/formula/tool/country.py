@@ -15,7 +15,7 @@ What is special about the country stands there under "country", all of it option
   far.bin is bare as rock; beach: metres of it; tall: metres from which on a large building is a block of flats; dunes: hills of sand where the map has scrub, sand or nothing, see `dunes`; `spare`: kinds of land use they leave alone.
   city: {"most": buildings, "towers": of them high ones far away (fetch.py .. tower)}: all buildings in the list below instead of `houses`,
     yards and red earth between them, trees in the yards;
-  spikes: metres over all that lies around, from which on a height far away is a mistake;
+  spikes: metres over all that lies around, from which on a height within 40 km is a mistake;
   lakes: true where the far land has no bare rock but water (fetch.py .. lake): it goes where rock is in far.bin, and `rock` of the page looks like water.
   unbuilt: circles [x, z, metres] without houses, where the venue puts something of its own;
   low trees: broad low ones of so many times the usual size take the place of tall ones with leaves, as live oaks do; savanna: [metres from tree to tree, how
@@ -27,7 +27,11 @@ What is special about the country stands there under "country", all of it option
   edge: how steep the ground crosses a calm water's outline, metres a metre: the land meets it on the line, for a coping of stone (`look.edge` of the page);
   flat: [metres from the road, metres]: up to there nothing stands more than so much above or below the ground around it, where the heights
     were measured over the crowns of trees;
-  gums: share of the large trees within 700 m of the road that are eucalypts (`look.gums` of the page): the kind `larch`.
+  gums: share of the large trees within 700 m of the road that are eucalypts (`look.gums` of the page): the kind `larch`;
+  level: metres over which the heights of the square are evened out, where a plain has hills that are only roofs and trees;
+  raised: [metres, times] from which distance on summits are drawn so many times higher, as a long lens shows them;
+  reach: metres to which the far land goes instead of 40 km, for summits behind that; timber: [from, to] metres above the start line between which
+  its slopes are wood where nobody ploughs or builds, bare rock above that.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -347,7 +351,7 @@ def beyond_edge(x, z):
     return past * (past + 2 * HALF) / (2 * EARTH)
 
 
-def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None, tide=0.0):
+def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None, tide=0.0, timber=None, raised=None):
     angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
     row = np.arange(ROWS)[:, None]
     r = ring_radius(angle[None], row)
@@ -357,7 +361,11 @@ def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None
     h = np.minimum(h, highest)
     if spikes:
         around = ndimage.median_filter(h, 31, mode="nearest")
-        h = np.where(h > around + spikes, around, h)
+        # Not where a volcano may stand.
+        h = np.where((h > around + spikes) & (r < 40000), around, h)
+    if raised:
+        t = np.clip((r - raised[0]) / 6000, 0, 1)
+        h = np.where(h > 0, h * (1 + (raised[1] - 1) * t), h)
     flooded = np.zeros_like(h, bool)
     if sea:
         # Whoever stands on the shore looks over the water, not over the land that the pictures of the heights make of it.
@@ -400,6 +408,13 @@ def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None
         t = np.clip((r - 6000) / 14000, 0, 1)
         v = ndimage.map_coordinates(near, at, order=1) * (1 - t) + ndimage.map_coordinates(wide, at, order=1) * t
         bytes_.append(np.round(np.clip(v, 0, 1) * 255).astype(np.uint8))
+    if timber:
+        # The map of what grows ends before the mountains do.
+        true = h + r * r / (2 * EARTH) + 60 * noise(h.shape, 3, np.random.default_rng(5))
+        slope = np.clip((true - timber[0]) / 250, 0, 1) * (1 - np.maximum(bytes_[1], bytes_[2]) / 255.0)
+        over = np.clip((true - timber[1]) / 200, 0, 1)
+        bytes_[0] = np.round(np.maximum(bytes_[0], slope * 255) * (1 - over)).astype(np.uint8)
+        bytes_[3] = np.maximum(bytes_[3], np.round(over * 255).astype(np.uint8))
     if wet is not None:
         dry = [np.round(b * (1 - sand)).astype(np.uint8) for b in bytes_[:3]]
         bytes_ = [*dry, np.maximum(bytes_[3], np.round(sand * 255).astype(np.uint8))]
@@ -431,6 +446,7 @@ def seas(chart, reach, land, grid, square):
 
 
 def main():
+    global REACH
     name, folder = sys.argv[1], pathlib.Path(sys.argv[2]) / sys.argv[1]
     where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
     how = json.loads((HERE / "tracks" / f"{name}.json").read_text())
@@ -455,10 +471,11 @@ def main():
     # One sheet of water at the height of the sea, out to the horizon.
     ocean = open_sea(chart, special["ocean"]) if "ocean" in special else None
     tide = -where["height"]
+    REACH = special.get("reach", REACH)
     grid = Raster(SIDE, SPACING, -HALF)
     square = shapely.box(-HALF, -HALF, HALF, HALF)
     sea = seas(chart, special["sea"], land, grid, square) if "sea" in special else []
-    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea, special.get("lakes", False), special.get("spikes", 0), ocean, tide)
+    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea, special.get("lakes", False), special.get("spikes", 0), ocean, tide, special.get("timber"), special.get("raised"))
 
     axis = np.arange(SIDE) * SPACING - HALF
     gx, gz = np.meshgrid(axis, axis)

@@ -47,7 +47,17 @@ export async function createLand(stage: Stage): Promise<Part> {
   stage.growth = { trees: all.trees, free };
 
   const { look } = circuit;
-  createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows, look?.far);
+  createGround(
+    engine,
+    ground,
+    all,
+    readFar(far!),
+    taken,
+    look?.ground,
+    look?.rows,
+    look?.far,
+    look?.snow,
+  );
   // For stills: `without=trees,houses` finds out what costs or hides something.
   const without = stage.params.get("without")?.split(",") ?? [];
   const make = (name: string, by: () => void): void => {
@@ -59,7 +69,10 @@ export async function createLand(stage: Stage): Promise<Part> {
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
   );
   const { city } = all;
-  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES, look?.towers));
+  if (city)
+    make("houses", () =>
+      createCity(engine, city, height, free, SURFACES, look?.towers, look?.town),
+    );
   make("roads", () => createRoads(engine, all.roads, height, free, look?.towers?.streets));
   make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
   if (look?.edge) make("water", () => createEdge(engine, all.water, look.edge!));

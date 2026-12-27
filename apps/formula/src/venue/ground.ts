@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
 import { bed } from "./banking";
+import { bedBowls } from "./bowl";
 import { TRIBUNE_DEPTH } from "./places";
 import {
   BAY,
@@ -177,6 +178,11 @@ export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<Ar
     const [w, d] = pad ?? [4, 4];
     if (pad) level(spot, [-w / 2, w / 2, -d / 2, d / 2], heightAt(ground, spot.x, spot.z));
     else around(ground, spot, [-2, 2, -2, 2], 3, (i) => (taken[i] = Taken.built));
+  }
+  if (venue.bowls) bedBowls(venue.bowls, ground, taken, free);
+  for (const [, x, z, yaw, wide] of venue.placed ?? []) {
+    const spot = { x, z, yaw, y: heightAt(ground, x, z) };
+    if (wide) level(spot, [-wide[0] / 2, wide[0] / 2, -wide[1] / 2, wide[1] / 2], spot.y);
   }
   const pad = behindWall(road, venue.helipad.s, venue.helipad.side, venue.helipad.behind);
   level(pad, [-14, 14, -14, 14], heightAt(ground, pad.x, pad.z));

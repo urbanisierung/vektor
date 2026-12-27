@@ -9,6 +9,7 @@ import type { Dress, Rows } from "../land/ground";
 import type { LeafTints } from "../land/trees";
 import type { WallColours } from "../land/houses";
 import type { Stuff as Mould } from "../venue/kit";
+import type { Town } from "../land/city";
 import type { Venue } from "../venue/plan";
 
 export interface Circuit {
@@ -87,6 +88,12 @@ export interface Look {
   readonly edge?: Colour;
   /** Trees of the kind larch are eucalypts here: pale trunks, these leaves. Its json has "gums", too. */
   readonly gums?: Colour;
+  /** Times the colour of concrete: the three of `Circuit.marks`. Default red, white, blue. */
+  readonly arrows?: readonly [Colour, Colour, Colour];
+  /** Metres above the start line from which snow lies far away. Default Styria's. */
+  readonly snow?: number;
+  /** Colours of a city's walls and tanks, linear, and whether all its roofs are flat. */
+  readonly town?: Town;
   /** How the high buildings of its `city` look, by day and at night. Without it: plaster, and warm lamps behind the windows. */
   readonly towers?: Towers;
 }
