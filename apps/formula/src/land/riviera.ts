@@ -25,6 +25,7 @@ type Wall = keyof typeof STUCCO | keyof typeof FLATS;
 const TRIMS = ["trim", "iron", "tiles", "slab", "cloth", "sail", "leaf", "pane", "dark"] as const;
 type Stuff = Wall | (typeof TRIMS)[number];
 
+const plain = (baseColor: Rgb, roughness = 0.9): Material => ({ baseColor, roughness });
 function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Material> {
   const wall = (layer: string, baseColor: Rgb): Material => ({
     baseColor,
@@ -36,7 +37,6 @@ function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Ma
   });
   const walls = (layer: string, set: Record<string, Rgb>) =>
     Object.fromEntries(Object.entries(set).map(([name, colour]) => [name, wall(layer, colour)]));
-  const plain = (baseColor: Rgb, roughness = 0.9): Material => ({ baseColor, roughness });
   return {
     ...(walls("facade", { ...STUCCO }) as Record<keyof typeof STUCCO, Material>),
     ...(walls("boards", { ...FLATS }) as Record<keyof typeof FLATS, Material>),
@@ -69,6 +69,9 @@ interface Shape {
   /** Awnings over shops. */
   shops?: boolean;
 }
+/** From p to q outwards, on the side `s` of a house. */
+const span = (s: number, p: number, q: number): readonly [number, number] =>
+  s > 0 ? [p, q] : [-q, -p];
 /** Deep into the ground: on a slope the lower side has some storeys more. */
 const ROOT = 15;
 
@@ -277,12 +280,10 @@ export function buildRiviera(shape: Shape, level: 0 | 1): Map<string, Mesher> {
         const rail = (k: number, half: number): void => {
           const y = k * FLOOR;
           const [z0, z1] = [w, w + 0.85];
-          const span = (p: number, q: number): readonly [number, number] =>
-            s > 0 ? [p, q] : [-q, -p];
-          box("trim", [-half, half], [y - 0.12, y + 0.04], span(z0, z1));
-          box("iron", [-half, half], [y + 0.98, y + 1.03], span(z1 - 0.08, z1 - 0.02));
+          box("trim", [-half, half], [y - 0.12, y + 0.04], span(s, z0, z1));
+          box("iron", [-half, half], [y + 0.98, y + 1.03], span(s, z1 - 0.08, z1 - 0.02));
           for (const x of [-half, half - 0.05])
-            box("iron", [x, x + 0.05], [y + 0.98, y + 1.03], span(z0, z1), null);
+            box("iron", [x, x + 0.05], [y + 0.98, y + 1.03], span(s, z0, z1), null);
           const n = Math.round(half * 2 * 3.2);
           for (let i = 0; i <= n; i++) {
             const x = -half + (2 * half * i) / n;

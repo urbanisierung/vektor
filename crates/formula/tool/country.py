@@ -726,6 +726,9 @@ def main():
                 if piece.length < 12 or far_off or (kind == "service" and around.contains(piece)):
                     continue
                 c = np.array(shapely.segmentize(piece.simplify(0.4), 12).coords)
+                if "crags" in special and cliff[np.round((c[:, 1] + HALF) / SPACING).astype(int), np.round((c[:, 0] + HALF) / SPACING).astype(int)].any():
+                    # In truth it goes through the rock or over a bridge.
+                    continue
                 roads.append([list(ROADS).index(kind), round(ROADS[kind] * 10), *np.round(c * 10).astype(int).ravel().tolist()])
         if kind != "track":
             paved |= grid.mask([w for w in ways if not around.contains(w)], ROADS[kind])
@@ -746,6 +749,8 @@ def main():
         c = np.array(shapely.segmentize(strip, 12).coords)
         roads.append([list(ROADS).index("concrete"), width * 10, *np.round(c * 10).astype(int).ravel().tolist()])
         paved |= grid.mask([strip], width)
+    if "crags" in special:
+        paved &= ~ndimage.binary_dilation(cliff)
     cover[paved & (past > 1) & ~pits] = COVER.index("asphalt")
 
     # Water lies level across and falls with the valley; the ground goes down under it.

@@ -35,25 +35,29 @@ const venue: Venue = {
   pits: { side: "right", from: -151, to: 4, lane: 17, doors: 27, back: 44, first: -140, bay: 15 },
   tribunes: [
     { kind: "main", s: -70, side: "left", behind: 5, bays: 9 },
-    { kind: "roofed", s: 150, side: "left", behind: 4, bays: 4 },
+    { kind: "roofed", s: 146, side: "left", behind: 4.5, bays: 6 },
     // Before the gardens.
     { kind: "open", s: 892, side: "left", behind: 5, bays: 5, level: 1 },
     // Scaffolds around the basin.
     { kind: "open", s: 2563, side: "right", behind: 5, bays: 4 },
-    { kind: "roofed", s: 2618, side: "right", behind: 3, bays: 5 },
-    { kind: "roofed", s: 2742, side: "right", behind: 3, bays: 7 },
-    { kind: "roofed", s: 2770, side: "left", behind: 3, bays: 6 },
+    { kind: "roofed", s: 2618, side: "right", behind: 3.4, bays: 5 },
+    { kind: "roofed", s: 2764, side: "right", behind: 4, bays: 4 },
+    { kind: "roofed", s: 2770, side: "left", behind: 3.6, bays: 6 },
     { kind: "open", s: 2944, side: "left", behind: 4, bays: 5, level: 1 },
   ],
   banks: [],
   things: [
     { model: "riviera-palace", s: 930, side: "right", behind: 15, pad: [66, 16] },
     { model: "riviera-fountain", s: 958, side: "left", behind: 16, pad: [16, 16] },
-    ...row("riviera-lamp", "left", 1.6, [...every(20, 180, 32), ...every(832, 1040, 26)]),
-    ...row("riviera-lamp", "right", 1.6, [...every(850, 1030, 26), ...every(1972, 2420, 32)]),
+    ...row("riviera-lamp", "left", 2.4, [...every(20, 180, 32), ...every(832, 1040, 26)]),
+    ...row("riviera-lamp", "right", 2.4, [...every(850, 1030, 26), ...every(1972, 2420, 32)]),
+    // The promenade over the harbour.
+    ...row("palm", "right", 5.5, every(326, 566, 16)),
+    ...row("riviera-lamp", "right", 2.4, every(334, 574, 32)),
+    ...row("riviera-kiosk", "right", 6, [446]),
     ...row("riviera-kiosk", "left", 3, [1012, 236]),
-    ...row("riviera-scooters", "left", 2.4, [262, 1030]),
-    ...row("riviera-scooters", "right", 2.4, [1118]),
+    ...row("riviera-scooters", "left", 2.6, [262, 1030]),
+    ...row("riviera-scooters", "right", 2.6, [1118]),
     { model: "screen", s: 214, side: "left", behind: 12, pad: [14, 6] },
     { model: "screen", s: 2690, side: "right", behind: 8, pad: [14, 6] },
     { model: "screen", s: 2860, side: "right", behind: 8, pad: [14, 6] },
@@ -82,7 +86,10 @@ const span = (kind: "fenced" | "rail" | "concrete" | "none", from: number, to: n
 const left: BarrierSide = {
   base: [
     span("concrete", 3057, 110),
-    span("fenced", 110, 1470),
+    span("fenced", 110, 1282),
+    // Back to back with the road above: one fence is enough.
+    span("rail", 1282, 1316),
+    span("fenced", 1316, 1470),
     // In the gallery nothing can fly over it.
     span("rail", 1470, 1786),
     span("rail", 1786, 1970),
@@ -168,7 +175,7 @@ export const MONACO: Circuit = {
       dusk: { up: 2, from: 292, sun: [2.9, 1.05, 0.5], clouds: 0.3, haze: 0.00005 },
     },
     ground: {
-      turf: { layer: "concrete", color: [0.6, 0.53, 0.44], size: 1, grass: undefined, dense: 0 },
+      turf: { layer: "concrete", color: [0.44, 0.4, 0.35], size: 1, grass: undefined, dense: 0 },
       // Garrigue: dry grass, thyme and stones.
       meadow: {
         color: [1.35, 1.12, 0.85],
@@ -180,7 +187,7 @@ export const MONACO: Circuit = {
         grass: { height: 0.2, color: [0.11, 0.12, 0.04], dry: 0.6 },
       },
       // Paving between the houses, lawns in the gardens, the narrow beach.
-      mown: { layer: "concrete", color: [0.6, 0.53, 0.44], size: 1, grass: undefined, dense: 0 },
+      mown: { layer: "concrete", color: [0.44, 0.4, 0.35], size: 1, grass: undefined, dense: 0 },
       hay: {
         layer: "turf",
         color: [1.05, 1.05, 0.8],

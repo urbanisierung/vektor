@@ -105,6 +105,9 @@ export function carveTunnel({ rows, at, sea, hill }: Gallery, ground: Ground): v
   }
 }
 
+const minus = (v: V3): V3 => [-v[0], 0, -v[2]];
+const up = (): V3 => [0, 1, 0];
+const down = (): V3 => [0, -1, 0];
 export function buildTunnel(gallery: Gallery, lean: boolean): Piece[] {
   const kit = new Kit(lean);
   const { tunnel, rows, at, sea, hill } = gallery;
@@ -115,7 +118,6 @@ export function buildTunnel(gallery: Gallery, lean: boolean): Piece[] {
     const [a, b] = [at([s, 0], 0), at([s, toSea], 0)];
     return [b[0] - a[0], 0, b[2] - a[2]];
   };
-  const minus = (v: V3): V3 => [-v[0], 0, -v[2]];
   /** A strip between two lines over the rows from a to b. */
   const strip = (
     stuff: Stuff,
@@ -135,8 +137,6 @@ export function buildTunnel(gallery: Gallery, lean: boolean): Piece[] {
     rows.findIndex((_, i) => open(i)),
   );
   const all = [0, last] as const;
-  const up = (): V3 => [0, 1, 0];
-  const down = (): V3 => [0, -1, 0];
   const outer = (s: number): number => sea(s) + toSea * THICK;
   const terrace = (s: number): number => -toSea * Math.max(TERRACE, Math.abs(hill(s)) + 4);
 

@@ -397,7 +397,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
   copy("blockWhite", "hole", shape.drains(), 90, 0, false);
   // The fence stands on the blocks.
   const under = ["block", "blockWhite", "netting"].flatMap((name) => copies.get(name) ?? []);
-  matrices.set("fence", new Float32Array(under));
+  if (under.length) matrices.set("fence", new Float32Array(under));
   copy("fence", "steelDull", shape.fencePost(), 350);
   copy("fence", "cable", shape.cables(), lean ? 120 : 220, 0, false);
   if (!lean) copy("fence", "wire", shape.netting(), 55, 0, false);

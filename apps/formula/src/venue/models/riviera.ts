@@ -48,10 +48,10 @@ function arch(kit: Kit, x: number, y: number, z: number, half: number, high: num
     frame.box([x + half * 2 * k * 0.5, y, z - 0.06], [0.07, high + half * 0.75, 0.05]);
   for (const k of [0.35, 0.7, 1]) frame.box([x, y + high * k, z - 0.06], [half * 2, 0.07, 0.05]);
 }
+const up = (p: V3, y: number): V3 => [p[0], p[1] + y, p[2]];
 /** A balustrade from a to b. */
 function balusters(kit: Kit, a: V3, b: V3): void {
   const trim = kit.of(TRIM);
-  const up = (p: V3, y: number): V3 => [p[0], p[1] + y, p[2]];
   trim.bar(up(a, 1.05), up(b, 1.05), 0.42, 0.18, true);
   trim.bar(up(a, 0.08), up(b, 0.08), 0.42, 0.16, true);
   const long = Math.hypot(b[0] - a[0], b[2] - a[2]);

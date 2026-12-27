@@ -49,6 +49,12 @@ const INSIDE: Stuff = {
   emissive: [2.6, 1.8, 0.95],
   atNight: true,
 };
+/** Bougainvillea among the green. */
+const IVY = [
+  paint([0.05, 0.1, 0.025], 0.9),
+  paint([0.075, 0.13, 0.035], 0.9),
+  paint([0.42, 0.03, 0.17], 0.8),
+];
 const AWNINGS = [
   [0.6, 0.03, 0.025],
   [0.72, 0.69, 0.6],
@@ -74,6 +80,8 @@ export interface LaidTerrace {
     readonly top: number;
     /** Metres from the lower face to the end of the paving on top: another road may be close behind. */
     readonly deep: number;
+    /** Where a slope from there meets the land: metres from the lower face, and its height. */
+    skirt: readonly [number, number];
   }[];
   at(row: number, back: number, y: number): V3;
 }
@@ -106,7 +114,7 @@ export function layTerraces(
       ...row,
       top: ((rows[i - 1] ?? row).top + 2 * row.top + (rows[i + 1] ?? row).top) / 4,
     }));
-    const two = inSteps(smooth.map((row) => ({ ...row, deep: 0 })));
+    const two = inSteps(smooth);
     const deep = smooth.map(({ s }) => {
       const wanted = (two ? STEP : 0) + (terrace.deep ?? TOP);
       let free = 0.6;
@@ -117,7 +125,11 @@ export function layTerraces(
       }
       return Math.min(free, wanted);
     });
-    const full = smooth.map((row, i) => ({ ...row, deep: deep[i]! }));
+    const full = smooth.map((row, i) => ({
+      ...row,
+      deep: deep[i]!,
+      skirt: [deep[i]!, row.top] as readonly [number, number],
+    }));
     return {
       terrace,
       rows: full,
@@ -190,12 +202,24 @@ export function layTerraces(
           }
         }
     }
+  // Only now the land has its last shape.
+  for (const { rows, at } of laid)
+    for (const [i, row] of rows.entries()) {
+      let out = row.deep;
+      while (out < row.deep + 6) {
+        const [x, , z] = at(i, out + 1, 0);
+        if (clearOf(road, x, z) < 0.4) break;
+        out += 1;
+      }
+      const [x, , z] = at(i, out, 0);
+      row.skirt = [out, Math.min(row.top, heightAt(ground, x, z) - 0.15)];
+    }
   return laid;
 }
 const lowOf = ({ foot, top }: { foot: number; top: number }): number =>
   Math.min(foot + LOWER, top - 2);
 /** One or two steps for the whole wall, or it would jump. */
-const inSteps = (rows: LaidTerrace["rows"]): boolean =>
+const inSteps = (rows: readonly { readonly foot: number; readonly top: number }[]): boolean =>
   rows.filter(({ foot, top }) => stepped(foot, top)).length > rows.length / 2;
 const stepped = (foot: number, top: number): boolean => top - foot > LOWER + 5;
 
@@ -362,6 +386,61 @@ export function buildTerraces(laid: readonly LaidTerrace[], lean: boolean): Piec
       if (two) {
         flat(low[i]!, low[i + 1]!, 0, STEP + 0.1);
         quad(RUBBLE, i, STEP, [0, 1], [low[i]! - 0.3, low[i + 1]! - 0.3, b.top, a.top]);
+        // Courses every few metres, tall windows of the vaults behind, plants that hang over the edge.
+        const tall = Math.min(a.top - low[i]!, b.top - low[i + 1]!);
+        const base = Math.max(low[i]!, low[i + 1]!);
+        const storeys = Math.floor((tall - 1.2) / 5.4);
+        for (let k = 0; k < storeys; k++) {
+          const y = base + 1.3 + k * 5.4;
+          if (k)
+            kit
+              .of(COPING)
+              .bar(at(i, STEP - 0.1, y - 0.9), at(i + 1, STEP - 0.1, y - 0.9), 0.3, 0.26);
+          const [w0, w1] = [0.36, 0.64];
+          const arc: V3[] = Array.from({ length: lean ? 4 : 9 }, (_, j, n = lean ? 3 : 8) => {
+            const angle = (Math.PI * j) / n;
+            return between(
+              i,
+              0.5 + 0.14 * Math.cos(angle),
+              STEP - 0.06,
+              y + 2.4 + 0.95 * Math.sin(angle),
+            );
+          });
+          const hole = [between(i, w0, STEP - 0.06, y), between(i, w1, STEP - 0.06, y), ...arc];
+          kit.of(roll() < 0.3 ? INSIDE : SHADE).facing(hole, out(i));
+          if (lean) continue;
+          kit
+            .of(COPING)
+            .bars([between(i, w1, STEP - 0.1, y), ...arc, between(i, w0, STEP - 0.1, y)], 0.3, 0.3);
+          kit
+            .of(COPING)
+            .bar(
+              between(i, w0 - 0.04, STEP - 0.2, y - 0.1),
+              between(i, w1 + 0.04, STEP - 0.2, y - 0.1),
+              0.5,
+              0.22,
+              true,
+            );
+          for (const t of [0.43, 0.5, 0.57])
+            kit
+              .of(FRAME)
+              .bar(between(i, t, STEP - 0.1, y), between(i, t, STEP - 0.1, y + 3.1), 0.07);
+        }
+        for (let k = 0; k < (lean ? 3 : 14); k++) {
+          const t = roll();
+          const clump = 0.5 + 0.5 * Math.sin((i + t) * 0.8);
+          if (roll() > clump) continue;
+          const y = a.top + (b.top - a.top) * t;
+          const [hang, broad] = [0.8 + 5 * roll() ** 2 * clump, 0.05 + 0.05 * roll()];
+          const leaves = [
+            between(i, t - broad, STEP - 0.34, y + 0.15),
+            between(i, t + broad, STEP - 0.34, y + 0.15),
+            between(i, t + broad * 0.7, STEP - 0.2, y - hang * 0.7),
+            between(i, t + broad * 0.1, STEP - 0.12, y - hang),
+            between(i, t - broad * 0.8, STEP - 0.2, y - hang * 0.6),
+          ];
+          kit.of(IVY[k % 3]!).facing(leaves, out(i));
+        }
       }
       kit
         .of(FLAGS)
@@ -374,6 +453,18 @@ export function buildTerraces(laid: readonly LaidTerrace[], lean: boolean): Piec
           ],
           [0, 1, 0],
         );
+      if (a.skirt[0] > a.deep && b.skirt[0] > b.deep)
+        kit
+          .of(FLAGS)
+          .facing(
+            [
+              at(i, a.deep, a.top),
+              at(i + 1, b.deep, b.top),
+              at(i + 1, ...b.skirt),
+              at(i, ...a.skirt),
+            ],
+            [0, 1, 0],
+          );
       const rails: [number, number, number][] = two
         ? [
             [low[i]!, low[i + 1]!, 0],
