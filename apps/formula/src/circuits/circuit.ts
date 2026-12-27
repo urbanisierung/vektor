@@ -2,6 +2,8 @@
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Crossing } from "../road/bridge";
 import type { Painted } from "../road/lay";
+import type { Marked } from "../road/marks";
+import type { MoodName } from "../part";
 import type { Hours } from "../sky";
 import type { Dress, Rows } from "../land/ground";
 import type { LeafTints } from "../land/trees";
@@ -30,8 +32,12 @@ export interface Circuit {
   readonly colours?: Partial<Colours>;
   /** What its country looks like, where that is not Styria's. */
   readonly look?: Look;
+  /** Rows of large arrows painted on the asphalt outside of the bends, `road/marks.ts`. */
+  readonly marks?: readonly Marked[];
 }
 export interface Look {
+  /** The hour at which its races are driven; evening unless it says so. */
+  readonly first?: MoodName;
   /** Light and haze by hour. */
   readonly hours?: Hours;
   /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */
@@ -50,6 +56,31 @@ export interface Look {
   readonly leaves?: readonly Colour[];
   /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
   readonly crowd?: readonly number[];
+  /** What the grass between the walls is drawn as. Only seen: for the sim it stays grass. */
+  readonly verge?: "gravel";
+  /** The country lies in sand: the crops of `STUFF` are drawn as sand, see land/sand.wgsl. */
+  readonly sand?: boolean;
+  /** What a metre of water in ponds and rivers lets through. Default a clear stream. */
+  readonly ponds?: Colour;
+  /** Metres per second along x and z. */
+  readonly wind?: readonly [number, number];
+  /** Where country.bin has a sea. */
+  readonly offshore?: {
+    /** What a metre of it lets through, and its colour on phones. */
+    readonly clarity?: Colour;
+    readonly colour?: Colour;
+    /** x and z of wind turbines; of ships also their yaw. Metres. */
+    readonly mills?: readonly (readonly [number, number])[];
+    readonly ships?: readonly (readonly [number, number, number])[];
+  };
+  /** It lies in a city: walls and roofs of land/city.ts instead of a village's. Its json has "city", too. */
+  readonly city?: boolean;
+  /** What covers the far land where neither wood nor rock is: a name of `STUFF` in land/ground.ts. Meadow unless it says so. */
+  readonly far?: string;
+  /** How much broader the crowns of its trees are; 1.3 makes umbrellas. */
+  readonly crowns?: number;
+  /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
+  readonly water?: boolean;
 }
 export interface Medals {
   readonly gold: number;

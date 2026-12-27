@@ -76,6 +76,21 @@
 /formula/play/spa/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/formula/play/saopaulo/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/montreal/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/zandvoort/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/sakhir/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/austin/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /greenwave/play/tiles/*
   ! Cache-Control
   Cache-Control: public, max-age=86400

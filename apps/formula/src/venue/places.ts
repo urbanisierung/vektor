@@ -34,6 +34,8 @@ export const stepsOf = (kind: TribuneKind): Step[] =>
   TIERS[kind].flatMap(({ rows, y, z, rise }) =>
     Array.from({ length: rows }, (_, i) => ({ y: y + i * rise, z: z + i * TREAD })),
   );
+/** Floodlight masts, metres: from the foot to the lamps, and how far these lean out over the wall. */
+export const MAST = { height: 18, over: 1.6 } as const;
 /** Middles of the seats in a row of one bay, metres to the right of the bay's middle. */
 export const SEATS: readonly number[] = (() => {
   const half = Math.floor((BAY / 2 - AISLE / 2 - 0.15) / SEAT);

@@ -3,8 +3,10 @@ import { openRoad } from "@vektor/formula-wasm";
 import { describe, expect, test } from "vite-plus/test";
 import { CIRCUITS } from "../circuits";
 import { readLand } from "../land/read";
+import { arrange } from "./arrange";
 import { lampsOf } from "./floodlights";
 import { clearOf, groupsIn, heightAt, prepare, Taken } from "./ground";
+import { PADDOCK_LAYOUT } from "./models/paddock-layout";
 import { TRIBUNE_DEPTH } from "./places";
 import { BAY, outOf, sign, spotAt, wallAt } from "./plan";
 
@@ -55,13 +57,21 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", async (fol
     }
     const { pits } = venue;
     for (let s = pits.from + 5; s < pits.to; s += 15)
-      for (const d of [18, 40, 80, pits.back - 5]) {
+      for (const d of [18, 40, 80, pits.back - 5].filter((far) => far <= pits.back - 5)) {
         const paved = spotAt(road, s, sign(pits.side) * 13);
         const { x, z } = spotAt(road, s, sign(pits.side) * d);
         const under = paved.y - heightAt(file, x, z);
         expect(under, `${s} ${d}`).toBeGreaterThan(0.1);
         expect(under, `${s} ${d}`).toBeLessThan(0.8);
       }
+  });
+
+  test.runIf(venue.pits.back < 90)("nothing in a narrow paddock floats", () => {
+    const models = new Set(PADDOCK_LAYOUT.map(({ model }) => model));
+    for (const [model, spots] of arrange(road, file, venue))
+      if (models.has(model))
+        for (const { x, y, z } of spots)
+          expect(Math.abs(y - heightAt(file, x, z)), `${model} at ${x} ${z}`).toBeLessThan(1.2);
   });
 
   test("camp sites and car parks keep away from road and stands", () => {

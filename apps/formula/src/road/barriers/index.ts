@@ -19,6 +19,13 @@ const materials = (): Record<Look, Material> => ({
     tiling: 1 / GROUND.layers["concrete"]!,
     porosity: 0.6,
   },
+  limewash: {
+    baseColor: [2.9, 2.88, 2.8],
+    roughness: 1,
+    layer: SURFACES["concrete"]!,
+    tiling: 1 / GROUND.layers["concrete"]!,
+    porosity: 0.3,
+  },
   hole: { baseColor: [0.012, 0.011, 0.01], roughness: 1 },
   rubber: { baseColor: [0.03, 0.03, 0.032], roughness: 0.6, porosity: 0.1 },
   tyre: { baseColor: [0.02, 0.02, 0.021], roughness: 0.72 },

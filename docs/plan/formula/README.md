@@ -215,6 +215,67 @@ Bends below: metres `s`, L or R.
 - Phones: the circuit nearest to the limit (231 MB: `transforms` 14, `scattered instances` 10.5 are its trees). First bring it to 220 without losing the wood's face.
 - Bends: hairpin R296-372, L964, R1036-1152, L1200, R2312, L2400, R2536, R2900-3092, L3168-3280, L3676-4072, R4348, L4512, R4804, R4996, L5708, L6028, chicane R6616-L6732.
 
+## Five more circuits (2026-12-27)
+
+Adam's wish: five more. Paulista (São Paulo), Saint Lawrence (Montreal), North Sea (Zandvoort), Gulf (Sakhir), Hill Country (Austin), one pull request for all five. Roads, heights, rules, pits (left at Paulista and Hill Country),
+races, a first country, menus, ten rounds, medals and credits are done on `claude/project-thread-cpxqa1`; what is missing is each place's face. **One session per circuit**, Opus 5.6, on its own branch from there; the thread "Design Formula 1 game
+with real tracks" merges, plays and opens the pull request. "How a circuit is made", "Whose file is what", "A real place without its owner" and "Done" of the chapter above hold word for word, with these changes:
+
+- Numbers `n`: 5 Paulista, 6 Saint Lawrence, 7 North Sea, 8 Gulf, 9 Hill Country. The `circuits/<name>.ts` are sketches: a main stand, six stands, posts, walls, braking boards; no banks, things, boards, fields. Finished ones to learn from: `suzuka.ts`, `silverstone.ts`, `monza.ts`, `spa.ts`. Build the page (`npx vp build`) before a still, or it shows the old one.
+- Emulated phone: **at most 205 MB**. Now 178, 180, 188, 168, 182.
+- `Look.first` is the hour at which a circuit's races start (evening without it); `look.hours` changes what an hour looks like there.
+- `country.highest` in the json cuts single wrong heights far away. The far land keeps the bed of the sea (the heights are below zero there), so a sheet of water at sea level covers it: `water` in `country.bin` ends at the edge of the 4 km square now, and past it the sea is green land in the pictures. North Sea and Gulf need it.
+  Whoever is first adds it to `country.py` as an option (`"sea": <metres>`, how far the ocean's polygons are kept) and pushes it early; the others take it from there.
+- **Not the engine:** another thread is making it a package (PR 24). Whatever seems to need a change there: another way, or ask the thread above.
+- More than one session will add options to `circuit.ts`, `country.py`, `land/`, `venue/`: add at the end of lists, never reorder or reformat, so that branches merge.
+
+Bends below: metres `s`, L or R; height above the lowest point in brackets.
+
+### paulista: a bowl in the middle of a city (`saopaulo`, n = 5)
+
+- The road falls 43 m from the start (38) through an S of two bends to a lake and a long lower straight (0), climbs, turns back on itself in a tight infield that one sees whole from the stands, and climbs again flat out along the left bank of stands to the line. That bowl is the picture: from the top one looks over all of it, at the towers of the city behind.
+- Red earth, coarse deep green grass, palms and umbrella-shaped trees (tint and `lone` first; one palm of our own in a file of its own if it stays cheap, North Sea and others will not need it, Gulf will: agree with that session), two reservoirs, thousands of small houses close together on the hills with bare brick and pale plaster and tin or tile roofs, white and grey
+  blocks of flats of 10 to 25 floors on the ridges: the map has them, `flats` in the houses may need to be taller. No green meadow between houses in a city: `country` needs a ground of streets, yards and dust for `residential`, near and in `far.bin` (its `town`).
+- Weather that turns: towering clouds, warm heavy light, rain that comes fast. Crowds loud in yellow, green and blue of our own kind, on long uncovered concrete steps along the climb and the main straight (left side has the pits, stands on the right and at the last bends).
+- Behind the pits the ground falls steeply (`back` is 56 for that): the paddock is narrow.
+- Bends: L272-400 (38), R412-488, L496-756 (23), L1356-1468 (7), L1512, L1600, R1973-2221 (16), R2269-2385, L2389-2545 (19), R2597, R2697-2792 (27), L2853-3053 (12), L3193-3293 (11), L3337, L3573-3717, L3961: the climb.
+
+### saintlawrence: an island in a river (`montreal`, n = 6)
+
+- A narrow park island: water on both sides, close. A long rowing basin inside the circuit along the return straight, the river and its rapids outside, the skyline of a big city across the water as a silhouette (our own towers, no landmark one to one), a harbour, a great steel truss bridge far off (our own). The map puts all water there: it must look like water, from the car: level, reflecting sky, with stone banks.
+  `Engine` water costs phones 8 MB; see `createWater` in `land/things.ts` for what is used now.
+- Concrete walls right beside the road with fences on top, short braking zones, high yellow kerbs at chicanes (humps), little grass. The wall outside the last chicane (R3882, L3938) is the picture that everyone knows: bare, white, close; no words on it.
+- Broad maples, poplars and willows (28,000 trees one by one in the map: `lone`), fresh June green, mown park grass, footpaths. A great round lattice dome stands on the neighbouring island in reality: build something else of our own as the landmark, a pavilion of a world's fair that never was. White and steel stands, some on scaffolding, at the hairpin (R2678-2798) on three sides.
+- Light clear and cool with northern blue, high clouds; evening late and pink over the river.
+- Bends: L268-328, R332-472, R728, L799, R999, L1251-1327, R1331-1455, R2015, L2067-2155, hairpin R2678-2798, chicane R3882-L3938.
+
+### northsea: banked bends in the dunes (`zandvoort`, n = 7)
+
+- Dunes: pale sand, marram grass in tufts, dark buckthorn and pine, paths; the road rises and falls with them (8 m, blind crests). The map has sand, scrub and wood: `sand` needs a ground of its own (`COVER` has none) with soft edges to grass; the banks beside the road are dunes, too, not lawns.
+- The sea 600 m west behind the last dunes, with a beach, surf, a resort's flats and hotels along the edge, wind turbines on the horizon standing in the water. From the crests and from the stands one sees it.
+- Two banked bends: L728-872 (slope 0.2) and the last one R3588-3876 (0.18), which one takes flat out. They must read as steep, from the car and from outside: retaining bank behind the wall, stands high above.
+- The whole crowd is orange: shirts, flags, smoke perhaps; stands steep and close, the first bend (R236-380) a full arena around the end of the straight. Pits short and narrow (bays of 15 m, `back` 56), because the second hairpin lies behind them.
+- Light: wind, fast clouds, low sun over the sea in the evening, glare; milky haze at noon; rain from the side.
+- Bends: R236-380, R584-680, L728-872 banked, R1340-1452, R1556-1784 fast, R1964-2056, R2072-2320, L2384-2560, R3036, L3088-3208, R3416-3540, R3588-3876 banked.
+
+### gulf: a race at night (`sakhir`, n = 8)
+
+- **Night.** `look.first: "dusk"` and `hours` that make it night: deep blue sky with a last band of light in the west, stars if the sky has them, and the road as bright as day under floodlights. `venue/floodlights.ts` has the lamps under the stands' roofs and the engine a limit of lamps (find it), so the light along five kilometres has to be mostly a trick that costs little: masts of our own every 60 to 80 m
+  with glowing heads, real lamps only around the camera (a moving set, no flicker as they change), a high soft key light from above for the road between. The land beyond the walls stays dark. Cars show several short shadows or one soft one, the wet road mirrors the heads. All other hours stay choosable; day is white and hot, dust in the air.
+- Desert: pale stones and sand, low scrub, no grass except a painted green strip and irrigated lawns with palms at the entrance; rocky ground (`stones`, a sand like North Sea's: agree). Wide asphalt run-off with stripes of our own colours. Pipelines, flares and a refinery's lights on the horizon, a town's lights at the coast.
+- One landmark tower of our own beside the first bends: a round tower with a sail-like roof and lit floors, not theirs. White pits with tents' roofs, stands with fabric roofs; crowd in white robes and bright shirts, mixed.
+- `far.bin` and the map have no trees; `trees` few and near the lawns.
+- Bends: R444-524, L548-612, R1232-1335 (16), R1579-1679, L1703-1795, R1947-2047 (1), L2307-2487, L3107-3367, R3431-3602, R3722-3902 (15), R4586-4654.
+
+### hillcountry: a wall of a hill and a red tower (`austin`, n = 9)
+
+- The start runs at a wall: 28 m up at 14 % into a wide blind left (L372-500), then down a chain of fast bends through open ground. From the grid the hill must stand over the cars, with people on all of it; from the top one sees the whole circuit and the city's towers small and blue 15 km away.
+- Low rolling land of pale limestone, dry yellow-green grass, live oaks and junipers in clumps (dark, round, low), mesquite, cattle fences, big sky with tall white clouds; ranches, sheds, a few wide roads. Not Styria's green: `grass`, `ground`, `trees`, `country.open`, `sown` first.
+- Run-off is wide asphalt with stripes and stars: use bars and chevrons of our own in red, white and blue. Terraces of grass for people, tall stands at the hairpin's end of the long straight (L3484-3564), a stadium of stands around the slow part (R3700 to L4060).
+- One landmark: an observation tower of our own behind the fast bends, a tall lattice with a sweeping red skin of tubes is theirs, so not that: ours is a slender timber and steel lookout with a lit crown, and an open-air stage beside it.
+- Pits on the left with a long roof. Crowd in caps and plain bright shirts.
+- Bends: L372-500 (28), R604-756 (11), esses L908 to L1460-1600, R1604-1720, L1724-1788 (23), hairpin L2284-2392 (16), straight to L3484-3564 (6), R3700-3780, R3800, L3928-4060, long R4176-4568, L4716-4816, L5016-5092.
+
 ## Notes: sound
 
 - Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
@@ -368,3 +429,64 @@ Bends below: metres `s`, L or R.
   `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
 - New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
 - Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits. Ise Bay: 225 MB, 238 at its peak.
+
+### Notes: gulf (2026-12-27)
+
+- Night is the first hour (`look.first: "dusk"`): `Hour.night` in `sky.ts` brings the stars. The blue is the day's sky at `sky: 0.5` under a black sun at 4 degrees; lower than 3 the clouds and the sky turn red.
+- `venue.masts` puts a mast with a real spot every 42 m by turns left and right (`venue/masts.ts`); the four nearest to the camera throw moving shadows, on phones one. Roof lamps, fill lights under roofs, before garages and under bridges are in `floodlights.ts`, all only where `masts` is set. The engine takes 256 lights: `masts.test.ts` keeps them under 240 and lets no 50 m of road lie dark.
+- `look.verge: "gravel"` draws the grass between the walls as sand; the sim still brakes on it like grass.
+- Ground: `look.sand` and `dunes` from North Sea, with `spare` for land use that stays flat. The coast lies past the square, so the sea is seen from high up only, and `country.py` leaves the land's heights alone then.
+- `venue/models/gulf.ts`: masts, tents (`venue.tents`), lookout tower, refinery, town, pipeline. `venue/models/palm.ts` is a palm for `venue.places`; São Paulo has another one among the land's trees.
+- Evening burns the masts at 0.12 only, or the road glows against the sun.
+- Measured: 77 to 213 draws and 0.1 to 0.75 million triangles a view at `medium`; emulated iPhone 155 MB, peak 164. Never run on a real graphics card or phone.
+- Open: the frame time of a hundred spots on a real phone; the far town and the refinery are small.
+
+## Notes: northsea
+
+- Land: `country` in `tracks/zandvoort.json` takes `ocean` (how far the open sea goes), `beach` (its width), `dunes` (`high`, `front`, `at`: length of
+  a wave, `from`: metres from the road) and `tall` (from this height on a large building is a flat-roofed block). `country.py zandvoort /tmp/map` again after a change, then delete `__pycache__`.
+- `land/sea.ts`: the engine's sea with swell from tier `medium` on, a flat sheet and ribbons of surf on phones; wind turbines and freighters by `look.offshore`.
+- Sand has no texture of its own. The terrain has 16 layers at most, so `look.sand` replaces the painter of crops (`land/sand.wgsl`), and
+  covers 10, 11, 12 become beach, open dune and marram through `look.ground`. A circuit can have crops or sand, not both.
+- Optional for every circuit: `look.sand`, `look.ponds` (colour of still water), `look.wind`, `look.offshore`, `venue.flares`.
+- `venue/flares.ts`: orange smoke in front of the lights, 25 s into the race and from the flag on, not in rain, thinner on phones.
+- The banked bends got `apron` 8 and `far` asphalt, so `zandvoort.bin` differs in its surface columns from 831b4728; the line and the heights do not.
+- `arrange.ts` is Paulista's, for the narrow paddock. No stand fits at 3110 (road below) and no bank on the right from 1090 to 1240 (crest); the tests say so.
+- Phone, emulated: 176 MB, at the peak 182 (limit 205). Eight races of the computer: nobody off the road, best lap 75.5 s.
+- Stills: a second view needs `at@s:side:height:ahead:aside:over`; `eye=&at=` never ended here. Smoke shows only after about 50 drawn frames.
+- Open: never on a real graphics card or phone, not driven by hand; the smoke never seen at full length.
+
+## Notes: paulista
+
+- Everything of the place is in `circuits/saopaulo.ts`; its city is `land/city.ts` (`look.city`): every building of the map an instance of 40 shapes, stretched to its size, 24,000 of them, on phones the 13,000 that show most.
+  Tools: `fetch.py saopaulo /tmp/map`, then once more with `tower lake`; `"city"` in the json (`crowd` in `country.py`). A city has no `houses`; `land/city.wgsl` takes the places of the village's three surfaces, so no layer more.
+- `YARDS` and `RED_SOIL` in `country.py` are the layers `mown` and `hay` of the page, dressed by `look.ground` as yards and red earth: a city has no fields. `look.far` says what lies far away.
+- `lakes` puts far water where far rock is in `far.bin`, and `look.ground.rock` looks like water. `spikes` takes wrong single summits out of the far heights.
+- Palms: `land/palm.ts`, kind `palm`, no texture and no picture; groups by `palms` in the json. `look.crowns` makes umbrellas of beeches.
+- Pits with `back` under 90: `arrange.ts` places only what fits on the paved ground, or the paddock floats over the falling hill. On five other circuits single things at the paddock's ends stand 1.7 to 8 m off the land (left as it was).
+- South of the equator the noon sun stands in the north: `look.hours`.
+- Emulated phone: 194 MB, peak 199. Never run on a real graphics card or phone.
+
+## Notes: hillcountry
+
+- `circuits/austin.ts`: 21 stands, 15 banks with people, pits under the silver blade, straw-coloured land, the evening sun behind the grid so that hill and cars are lit. Stills: `/mnt/project-files/formula/austin/`.
+- Models in `venue/models/hillcountry.ts`: lookout, stage, water tower, windpump, cattle fence, and `skyline`, the city in its true size 18 km away. It is an ordinary thing with `behind: 17850`:
+  any circuit can have a skyline so, at the `s` where the road's side looks at the city.
+- New for every circuit: `marks`, rows of large arrows on the asphalt outside of bends in red, white and blue (`road/marks.ts`); `painted` has only two colours for the whole circuit. They want 12 m of asphalt, a test looks.
+- `country` in the json: `low trees` (live oaks instead of tall trees), `savanna` (loose clumps on open land; from 600 m on six trees share a picture), `unbuilt` (circles without houses). The map had the real tower as a house 57 m high: look for such.
+  `country.py` now keeps the pits free on the side where they are (Paulista should run it once more).
+- The colours of turf and meadow in `look.ground` are times a texture with hardly any blue: dry grass needs two to three times the blue, or it is mustard.
+- The hill's stand has `turn: 0.4`, so it looks down the straight at the grid. The region within the long right (4176 to 4568) is outside of the lap: `infield` does not count there.
+- Emulated phone: 183 MB, 189 at its peak (182 before). Road, walls and sim untouched. Never seen on a real graphics card or phone.
+
+## Notes: saintlawrence
+
+- Water: `country` in `tracks/montreal.json` has `sea` (metres past the 4 km square up to which rivers, lakes and the ocean go on; the far land sinks under them), `calm` (one level a
+  water, the shore above it), `shore` (metres of stones along it), `bare` (places without buildings, for landmarks that are not ours to show). `lone` may be metres from the road.
+- `look.water: true` draws real water on phones, too: 6 MB. Without it their water is a flat dark sheet.
+- `venue/models/river.ts`: a pavilion, the steel bridge, the skyline, silos, cranes, a freighter, sailing boats, buoys. What floats stands on the bed, `DEEP` under the surface, so put it
+  where the water is deeper than 7 m from the shore. The skyline is one model 3 km long; its place is the middle of its front.
+- The white wall: `white` in a side of `barriers` paints concrete. It stands 2.4 m from the road there, 4 m elsewhere (`room`); races are as before: walls 0.2 a race.
+- After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
+- Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
+- Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.

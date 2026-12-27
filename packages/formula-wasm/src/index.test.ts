@@ -116,7 +116,7 @@ test("the pit lane lies between its wall and the doors", async () => {
   const { facts, at, length } = openRoad(await load(), 0);
   const { pit, grid } = facts;
   expect(grid).toEqual({ first: 9, side: -1, step: 8, d: expect.closeTo(2.9, 3) });
-  expect(pit.wallD).toBeLessThan(pit.laneD);
+  expect(Math.abs(pit.wallD)).toBeLessThan(Math.abs(pit.laneD));
   for (let i = 0; i < 10; i++) {
     const s = (pit.first + i * pit.step) % length;
     const answers = at([s, pit.boxD, s, pit.laneD]);

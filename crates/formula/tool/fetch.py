@@ -2,6 +2,7 @@
 
     /tmp/fv/bin/pip install pyarrow scipy shapely
     /tmp/fv/bin/python crates/formula/tool/fetch.py spielberg /tmp/map      # half a minute, 25 MB
+    ... fetch.py saopaulo /tmp/map tower lake   # only where a json has "city" or "lakes": high buildings up to 14 km away, all water
 
 `RELEASE`: Overture keeps only the newest two.
 """
@@ -28,6 +29,10 @@ KINDS = {
     "segment": ("transportation", ["subclass"], NEAR),
     "land_cover": ("base", ["cartography"], FAR),
 }
+# Not fetched unless asked for.
+EXTRA = {"tower": ("buildings", ["height", "num_floors"], 14000), "lake": ("base", [], FAR)}
+TYPES = {"tower": "building", "lake": "water"}
+HIGH = 27  # metres of a tower
 
 
 def main():
@@ -43,7 +48,7 @@ def main():
     )
 
     def get(kind):
-        theme, more, reach = KINDS[kind]
+        theme, more, reach = {**KINDS, **EXTRA}[kind]
         east, north = reach / where["metresEast"], reach / where["metresNorth"]
         box = {
             "xmin": where["lon"] - east,
@@ -51,7 +56,7 @@ def main():
             "ymin": where["lat"] - north,
             "ymax": where["lat"] + north,
         }
-        base = f"overturemaps-us-west-2/release/{RELEASE}/theme={theme}/type={kind}"
+        base = f"overturemaps-us-west-2/release/{RELEASE}/theme={theme}/type={TYPES.get(kind, kind)}"
         files = [f.path for f in s3.get_file_info(fs.FileSelector(base)) if f.path.endswith("parquet")]
 
         def one(path):
@@ -69,7 +74,8 @@ def main():
                 b = lambda k: pc.struct_field(t["bbox"].combine_chunks(), k)
                 x = pc.and_(pc.less(b("xmin"), box["xmax"]), pc.greater(b("xmax"), box["xmin"]))
                 y = pc.and_(pc.less(b("ymin"), box["ymax"]), pc.greater(b("ymax"), box["ymin"]))
-                yield t.filter(pc.and_(x, y))
+                t = t.filter(pc.and_(x, y))
+                yield t.filter(pc.greater(t["height"], HIGH)) if kind == "tower" else t
 
         with ThreadPoolExecutor(12) as pool:
             found = [t for ts in pool.map(lambda p: list(one(p)), files) for t in ts]

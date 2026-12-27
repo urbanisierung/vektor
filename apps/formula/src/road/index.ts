@@ -16,6 +16,7 @@ import { createBarriers } from "./barriers";
 import { planBridge } from "./bridge";
 import { COLUMNS, EDGES, KERB, layCover, layFacts, layPoints, LINE } from "./lay";
 import { createHumps } from "./humps";
+import { createMarks } from "./marks";
 import { GROUND } from "./surfaces";
 
 export function createRoad(stage: Stage): Part {
@@ -32,7 +33,7 @@ export function createRoad(stage: Stage): Part {
     columns: COLUMNS,
     edges: EDGES,
     facts: layFacts(road),
-    cover: layCover(road, circuit.painted, lean),
+    cover: layCover(road, circuit.painted, lean, circuit.look?.verge),
     kerb: KERB,
     line: LINE,
     layers: four((name) => SURFACES[name]!),
@@ -52,6 +53,7 @@ export function createRoad(stage: Stage): Part {
   });
   createBarriers(stage, circuit.barriers);
   createHumps(stage, circuit.humps);
+  if (circuit.marks) createMarks(stage, circuit.marks);
 
   // TRACK_STATES is a multiple of the sim's pieces: between two of them the water rises evenly.
   const fine = TRACK_STATES / CELLS;
