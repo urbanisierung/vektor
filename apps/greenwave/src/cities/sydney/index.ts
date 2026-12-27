@@ -8,7 +8,8 @@ import { createTrees } from "../../street/trees";
 import type { Material } from "@vektor/engine";
 import type { City } from "../city";
 import bare from "./bare.json";
-import { createFloodlights } from "./floodlights";
+import { createFloodlights } from "../../street/floodlights";
+import { FLOODS } from "./floodlights";
 import { MODELS } from "./models";
 import { createFerries, LAMPS, SIGNALS, traffic } from "./street";
 import trees from "./trees.json";
@@ -45,7 +46,7 @@ export const CITY: City = {
       createSignals(stage, SIGNALS),
       createLamps(stage, LAMPS),
       createFerries(stage),
-      createFloodlights(stage),
+      createFloodlights(stage, FLOODS),
     ];
   },
 };

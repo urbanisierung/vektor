@@ -220,6 +220,22 @@ export function createRopes({ engine, course }: Stage): Part {
   };
 }
 
+/** Chestnuts beyond the finish: the first of the long avenue into the Prater, in four rows, and some around the square. */
+function avenue(to: number[]): void {
+  const put = (x: number, z: number): void => {
+    to.push(Math.round(x * 4), Math.round(4.1 * 4), Math.round(z * 4));
+  };
+  const [ux, uz] = [0.79, 0.613];
+  for (let k = 0; k < 30; k++)
+    for (const side of [-17, -9, 9, 17]) {
+      const s = k * 9 + (Math.abs(side) > 9 ? 4 : 0);
+      put(3020 + ux * s - uz * side, -1532 + uz * s + ux * side);
+    }
+  // Around the station and on the far side of the square.
+  for (let k = 0; k < 13; k++) put(3036 + k * 2.2, -1690 + k * 9.5);
+  for (let k = 0; k < 9; k++) put(2948 + k * 7.5, -1518 - Math.sin(k) * 1.5);
+}
+
 /** The great wheel, and from where to where on the course nothing may hide it: x, z and the wheel's radius. */
 const WHEEL = [3256.6, -1515.4, 34] as const;
 const SEEN = 8900;
@@ -243,12 +259,13 @@ export function offTracks({ places }: Planted, { points }: Course): Planted {
     if (near.every((p) => Math.hypot(p.x - x, p.z - z) > p.half + TRACK + 2.2) && !hides(x, z))
       left.push(at[i]!, at[i + 1]!, at[i + 2]!);
   }
+  avenue(left);
   const bytes = new Uint8Array(Int16Array.from(left).buffer);
   return { count: left.length / 3, places: btoa(String.fromCharCode(...bytes)) };
 }
 
 /** Two cars on one joint, red below and white above, as they have run around the Ring since the seventies. Its front looks to -z. */
-function tram(): readonly (readonly [Mesher, Material])[] {
+export function tram(): readonly (readonly [Mesher, Material])[] {
   const [red, white, glass, lit, dark, lamp, tail] = Array.from(
     { length: 7 },
     () => new Mesher(),

@@ -1,7 +1,7 @@
 import { CityThing, CityWall } from "@vektor/engine";
 import { areaOf, bearing, chance, Shape } from "../pitch";
 import type { Thing } from "../things";
-import { Building, cornerOf, UNIT } from "../tile";
+import { Area, Building, cornerOf, UNIT } from "../tile";
 import type { Dress } from "./index";
 import { box, streets } from "./paris";
 
@@ -55,7 +55,7 @@ const REMOVED = [
   [1911.6, -1990.8, 8, 99],
   [-1208, 1956, 12, 5],
   [2965, -1584, 24, 8],
-  [3004, -1638, 24, 8],
+  [2980, -1614, 24, 8],
 ] as const;
 /** The office tower at the canal: the map has it as low as its hall. */
 const TOWER = [1316.7, -1504.7, 73] as const;
@@ -146,6 +146,27 @@ const COURSE: readonly (readonly [number, number])[] = [
 /** Metres: houses farther from all of them have flat roofs and no chimneys, and low ones in courtyards are left out. Every word counts on a phone. */
 const SEEN = 150;
 const COURT = 16;
+/** Islands of grass of the crossings by the canal, by their first corner: the course goes over them. */
+const ISLANDS: readonly (readonly [number, number])[] = [
+  [1735.5, -2173],
+  [1752.1, -2176.3],
+  [1798.4, -2104.8],
+  [1849.8, -2048],
+  [1971.4, -1942.3],
+  [1975.3, -1932],
+];
+/** Streets by the canal under the course, by their first corner. Small streets have a strip of grass, which would lie in the lanes. */
+const QUAY: readonly (readonly [number, number])[] = [
+  [1793, -2104],
+  [1857, -2034],
+  [1898, -1993],
+];
+/** The halls of the station at the finish, glass and metal of today: `models/praterstern.ts` has its front. */
+const STATION: readonly (readonly [number, number, number])[] = [
+  [2985, -1725, 8],
+  [2945, -1687, 8],
+  [3033, -1730, 8],
+];
 /** Gun tower of the war, bare concrete. */
 const BUNKERS = [
   [1579, -2534, 40],
@@ -221,6 +242,12 @@ export const dress: Dress = (tile, column, row) => {
     const area = areaOf(outline as unknown as number[]) / 2 / UNIT / UNIT;
     const lone = b.roof[i] === Shape.flat && b.base[i] === 0;
     b.roofColour[i] = pickOf(ROOFS, own(1));
+    if (within(STATION, cx, cz)) {
+      b.kind[i] = OFFICE;
+      b.material[i] = CLADDING;
+      b.colour[i] = GREY;
+      continue;
+    }
     if (within(BUNKERS, cx, cz)) {
       b.colour[i] = b.roofColour[i] = GREY;
       b.kind[i] = Building.stone;
@@ -356,6 +383,21 @@ export const dress: Dress = (tile, column, row) => {
     box(things, CityThing.wall, [x, z], [ux, uz], 0.6, 2, top - 30, top + 9, WHITE);
     if (best === 2)
       box(things, CityThing.wall, [x, z], [ux, uz], 0.3, 1.6, top + 9, top + 13, CLAY);
+  }
+  const { areas, roads } = tile;
+  let first = 0;
+  roads.sizes.forEach((size, i) => {
+    const [x, z] = [x0 + roads.points[first * 2]! / UNIT, z0 + roads.points[first * 2 + 1]! / UNIT];
+    if (roads.kind[i] === 6 && QUAY.some(([a, c]) => Math.hypot(a - x, c - z) < 1.5))
+      roads.kind[i] = 5;
+    first += size;
+  });
+  [ring, at] = [0, 0];
+  for (let i = 0; i < areas.rings.length; i++) {
+    const [x, z] = [x0 + areas.points[at * 2]! / UNIT, z0 + areas.points[at * 2 + 1]! / UNIT];
+    if (areas.kind[i] === Area.grass && ISLANDS.some(([a, c]) => Math.hypot(a - x, c - z) < 0.5))
+      areas.kind[i] = Area.paved;
+    for (let r = areas.rings[i]!; r > 0; r--) at += areas.sizes[ring++]!;
   }
   return { ...tile, buildings: { ...b, edges }, things };
 };

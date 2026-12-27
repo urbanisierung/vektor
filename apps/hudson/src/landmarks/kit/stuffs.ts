@@ -53,6 +53,14 @@ const sandstone = (r: number, g: number, b: number) =>
     atNight: true,
     emissive: [r, g, b],
   }) as const;
+const stucco = (base: readonly [number, number, number], r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-limestone", 4),
+    baseColor: base,
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
 const tile = (r: number, g: number, b: number) =>
   ({
     baseColor: [0.76, 0.74, 0.69],
@@ -526,6 +534,11 @@ const table = {
     atNight: true,
     emissive: [3.4, 2.2, 1.15],
   },
+  /** Vienna: pale stone that glows only a little, real floodlights do the rest. */
+  floodRing: stucco([0.56, 0.51, 0.43], 0.24, 0.19, 0.13),
+  floodRingDim: stucco([0.5, 0.45, 0.37], 0.14, 0.11, 0.075),
+  floodRingPale: stucco([0.7, 0.65, 0.54], 0.24, 0.2, 0.14),
+  floodRingMarble: stucco([0.72, 0.71, 0.67], 0.24, 0.23, 0.21),
   /** Sydney: yellow sandstone in the glow of its street, brighter where floodlights reach it; the white tiles of the shells. */
   floodSandstoneDim: sandstone(0.16, 0.13, 0.1),
   floodSandstone: sandstone(0.36, 0.3, 0.23),
