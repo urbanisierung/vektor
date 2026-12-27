@@ -1,4 +1,1 @@
-'rugrailway=/rugrailway/play/?bench=100&tier=high&size=1920x1080'
-'heist=/heist/play/?bench=100&tier=high&size=1920x1080'
-'crashloop=/crashloop/play/?bench=100&tier=high&size=1920x1080'
-'longshadow=/longshadow/play/?bench=100&tier=high&size=1920x1080'
+formula=/formula/play/ greenwave=/greenwave/play/ football=/football/play/ gallery=/gallery/play/

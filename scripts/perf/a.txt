@@ -1,4 +1,1 @@
-'tag=/tag/play/?bench=100&tier=high&size=1920x1080'
-'deck9=/play/?bench=100&tier=high&size=1920x1080'
-'gallery=/gallery/play/?bench=100&tier=high&size=1920x1080'
-'football=/football/play/?bench=100&tier=high&size=1920x1080'
+tag=/tag/play/ deck9=/play/ hudson=/hudson/play/ longshadow=/longshadow/play/
