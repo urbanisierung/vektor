@@ -1,0 +1,294 @@
+---
+import { Code } from "astro:components";
+import { Picture as Still } from "astro:assets";
+import { qualityFor, type Tier } from "@vektor/engine";
+import { Copy } from "../../components/engine/copy";
+import { Stage } from "../../components/engine/stage";
+import EngineBar from "../../components/engine/EngineBar.astro";
+import EnginePage from "../../layouts/EnginePage.astro";
+import { markdownOf, pageOf } from "../../lib/docs";
+import { LIGHTS, PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
+import { type Game, GAMES, pageUrl, root } from "../../lib/game";
+import { full, pictures } from "../../lib/pictures";
+import { source } from "../../lib/scene-source";
+import evening from "../../stills/engine-evening.webp";
+import night from "../../stills/engine-night.webp";
+import noon from "../../stills/engine-noon.webp";
+import crashloop from "../../stills/crashloop-hero.webp";
+import deck9 from "../../stills/hero.webp";
+import football from "../../stills/football-hero.webp";
+import formula from "../../stills/formula-hero.webp";
+import gallery from "../../stills/gallery-hero.webp";
+import greenwave from "../../stills/greenwave-hero.webp";
+import heist from "../../stills/heist-hero.webp";
+import hudson from "../../stills/hudson-hero.webp";
+import keeplight from "../../stills/keeplight-hero.webp";
+import longshadow from "../../stills/longshadow-haverley.webp";
+import rugrailway from "../../stills/rugrailway-hero.webp";
+import tag from "../../stills/tag-hero.webp";
+import wayleave from "../../stills/wayleave-hero.webp";
+
+const base = root(import.meta.env.BASE_URL);
+const stills = { noon, evening, night };
+const alt =
+  "A gimbal of three nested rings, red, steel and white, around a brass rotor. It stands on a round plinth in a ring of pillars, on a polished floor under an open sky";
+
+const prompt = `Use the Vektor engine (TypeScript, WebGPU) for the 3D view of this project.
+
+1. Read ${SITE}${markdownOf("agents")} first. ${SITE}/engine/llms.txt lists the rest.
+2. Start with the smallest scene in the docs. Render it in headless Chromium, take a screenshot and look at it.
+3. Then build what I asked for in small steps, and look at a screenshot after each one.
+
+Use only calls that the docs or the type declarations name.`;
+
+/** What, the call that does it, a game that shows it, and whether it may still change. */
+const effects: readonly [string, string, Game, boolean?][] = [
+  ["Sun, sky, clouds and stars for any hour", "environment.sun, .sky, .clouds, .night", "longshadow"],
+  ["Daylight that bounces off walls into the shade", "setLightVolume", "tag"],
+  ["Up to 256 lamps: points, spots and tubes, with shadows", "addLight", "deck9"],
+  ["Polished floors that mirror the room", "setMirror", "heist"],
+  ["Car paint, metal, glass, leaves, oil paint and gold leaf", "addMaterial", "gallery"],
+  ["Rain, wet ground and puddles", "environment.rain, .wetness", "deck9"],
+  ["Smoke, sparks, splashes and tyre marks", "effects.emit, effects.skid", "deck9"],
+  ["Rooms: what is behind a closed door is not drawn", "setRooms", "crashloop"],
+  ["Screens and notes that you paint like a canvas", "createPicture", "crashloop"],
+  ["Focus, film grade and motion blur", "lens", "football"],
+  ["Open land with grass, wind and water", "setTerrain, setGrass, addWater", "longshadow"],
+  ["Whole cities, building by building", "addCityBlock, addStreetTile", "hudson", true],
+  ["Traffic and crowds by the ten thousand", "addCrowd, addFans", "wayleave", true],
+];
+
+const tiers = (["phone", "low", "medium", "high", "ultra"] satisfies Tier[]).map(qualityFor);
+const yes = (on: boolean): string => (on ? "yes" : "–");
+
+const shelf: readonly [Game, ImageMetadata][] = [
+  ["deck9", deck9],
+  ["longshadow", longshadow],
+  ["hudson", hudson],
+  ["gallery", gallery],
+  ["formula", formula],
+  ["football", football],
+  ["heist", heist],
+  ["crashloop", crashloop],
+  ["wayleave", wayleave],
+  ["greenwave", greenwave],
+  ["tag", tag],
+  ["keeplight", keeplight],
+  ["rugrailway", rugrailway],
+];
+---
+
+<EnginePage
+  title="Vektor: a WebGPU engine for the browser"
+  description="Vektor is a 3D engine in raw WebGPU and TypeScript, without dependencies. Sun, sky, shadows and reflections behind one typed interface, with docs for agents and for people."
+  light="evening"
+>
+  <header class="stage">
+    {
+      LIGHTS.map(({ name }) => (
+        <Still
+          src={stills[name]}
+          alt={name === "evening" ? alt : ""}
+          pictureAttributes={{ class: name }}
+          loading={name === "evening" ? "eager" : "lazy"}
+          fetchpriority={name === "evening" ? "high" : "low"}
+          {...full}
+        />
+      ))
+    }
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <EngineBar />
+    <div class="words">
+      <h1>Real light in a browser tab</h1>
+      <p class="lead">
+        Vektor is a 3D engine in raw WebGPU. You give it meshes, materials and a sun. It works out the sky, the
+        shadows and the reflections. Move the sun and see.
+      </p>
+      <Stage client:load hour={17.3} />
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="part side-by-side">
+      <div class="copy">
+        <h2>The picture above is this file</h2>
+        <p>
+          All of it: the rings, the pillars, the floor, the lamps that come on at night. There is no model to load and no
+          editor behind it.
+        </p>
+        <p>
+          You make an engine for a canvas, add meshes and materials, and call <code>render</code> once a frame. The
+          light follows from where the sun stands.
+        </p>
+        <p>
+          {
+            PUBLISHED
+              ? "The first page of the docs installs the package and builds a smaller scene, step by step."
+              : "The package is not on npm yet. The docs are ready, and the source is open to read."
+          }
+        </p>
+        <p class="links">
+          <a href={pageOf("start")}>Start with the docs</a>
+          <a href={REPOSITORY}>Source on GitHub</a>
+        </p>
+      </div>
+      <div class="panel tall">
+        <header>
+          scene.ts
+          <Copy client:visible text={source} what="scene.ts" />
+        </header>
+        <Code code={source} lang="ts" theme="css-variables" />
+      </div>
+    </section>
+
+    <section class="part side-by-side" id="agents">
+      <div class="copy">
+        <h2>Hand it to your agent</h2>
+        <p>
+          <b>One interface to read.</b> Every call is in the type declarations, with its units, limits and defaults
+          beside it.
+        </p>
+        <p>
+          <b>Plain data.</b> Meshes, matrices and lamps are typed arrays. An agent can write them, test them and compare
+          them without opening a window.
+        </p>
+        <p>
+          <b>It can look at its work.</b> The engine also draws in headless Chromium without a graphics card. That takes
+          seconds a frame, which is enough for a screenshot.
+        </p>
+        <p class="links">
+          <a href={pageOf("agents")}>Guide for agents</a>
+          <a href={`${base}engine/llms.txt`}>llms.txt</a>
+          <a href={`${base}engine/llms-full.txt`}>All docs in one file</a>
+        </p>
+      </div>
+      <div class="panel">
+        <header>
+          Prompt
+          <Copy client:visible text={prompt} what="prompt" />
+        </header>
+        <p class="prompt">{prompt}</p>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="copy">
+        <h2>What it draws, and the call for it</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="effects">
+          <thead>
+            <tr><th scope="col">On screen</th><th scope="col">In code</th><th scope="col">See it in</th></tr>
+          </thead>
+          <tbody>
+            {
+              effects.map(([what, call, game, fresh]) => (
+                <tr data-new={fresh}>
+                  <th scope="row">{what}</th>
+                  <td>
+                    <code>{call}</code>
+                  </td>
+                  <td>
+                    <a href={pageUrl(base, game)}>{GAMES[game].name}</a>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="part side-by-side">
+      <div class="copy">
+        <h2>One scene for a phone and a workstation</h2>
+        <p>
+          You write the scene once. The engine picks a tier: <code>phone</code> on phones and tablets, <code>high</code>
+          elsewhere, or the one you name.
+        </p>
+        <p>
+          The GPU itself sorts out what is hidden or outside the picture before it draws. The engine and all its shaders are
+          about 390 kB compressed, and it brings no other packages.
+        </p>
+        <p>
+          We print no frame rates here, because we have not measured enough graphics cards. <code>engine.stats</code>
+          gives you the GPU time of every pass on yours.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Tier</th><th scope="col">Pixels drawn per side</th><th scope="col">Shadow map</th><th scope="col">Reflections on screen</th><th scope="col">Light in fog</th><th scope="col">Particles</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              tiers.map((q) => (
+                <tr>
+                  <th scope="row">{q.tier}</th>
+                  <td>{Math.round(q.renderScale * 100)}%</td>
+                  <td>{q.shadowSize}</td>
+                  <td>{yes(q.reflections)}</td>
+                  <td>{yes(q.volumetrics)}</td>
+                  <td>{q.maxParticles.toLocaleString("en")}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="copy">
+        <h2>Is it the right one for you?</h2>
+      </div>
+      <div class="choice">
+        <div>
+          <h3>Take Vektor when</h3>
+          <ul>
+            <li>Light and weather should carry the picture, indoors or out.</li>
+            <li>You build shapes in code, or have an agent build them.</li>
+            <li>You want one small interface and no dependencies.</li>
+            <li>Your players have a current browser with WebGPU.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Take something else when</h3>
+          <ul>
+            <li>You need WebGL for older browsers. Vektor has no fallback.</li>
+            <li>You start from glTF or other model files. There is no loader.</li>
+            <li>You want physics, sound, an editor or a scene graph in the box.</li>
+            <li>You need render passes of your own. They are not open to the outside.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="copy">
+        <h2>Made with it</h2>
+        <p>Twelve games and a museum run on Vektor. All of them open in the browser.</p>
+      </div>
+      <ul class="shelf">
+        {
+          shelf.map(([game, still]) => (
+            <li>
+              <a href={pageUrl(base, game)}>
+                <Still src={still} alt="" {...pictures} widths={[400, 800]} sizes="(min-width: 60rem) 24vw, 100vw" loading="lazy" />
+                {GAMES[game].name}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  </main>
+
+  <footer class="end">
+    The city in Hudson and Green Wave is from <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap
+    contributors, Overture Maps Foundation</a>. The art in After Hours is from
+    <a href="https://www.si.edu/openaccess">Smithsonian Open Access</a> (CC0).
+  </footer>
+</EnginePage>

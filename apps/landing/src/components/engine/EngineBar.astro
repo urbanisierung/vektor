@@ -1,0 +1,17 @@
+---
+import { root } from "../../lib/game";
+
+interface Props {
+  /** Which link is this page. */
+  here?: "docs" | "agents";
+}
+const { here } = Astro.props;
+const base = root(import.meta.env.BASE_URL);
+---
+
+<nav class="bar" aria-label="Vektor">
+  <a class="name" href={`${base}engine/`}>Vektor</a>
+  <a href={`${base}engine/docs/start/`} aria-current={here === "docs" ? "page" : undefined}>Docs</a>
+  <a href={`${base}engine/docs/agents/`} aria-current={here === "agents" ? "page" : undefined}>For agents</a>
+  <a href={base}>Games</a>
+</nav>

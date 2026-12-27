@@ -1,0 +1,63 @@
+---
+import { CopyMarkdown } from "../../../components/engine/copy";
+import EnginePage from "../../../layouts/EnginePage.astro";
+import { docs, type DocPage, markdownOf, pageOf } from "../../../lib/docs";
+
+export async function getStaticPaths() {
+  const pages = await docs();
+  return pages.map((page) => ({ params: { slug: page.slug }, props: { page, pages } }));
+}
+
+interface Props {
+  page: DocPage;
+  pages: readonly DocPage[];
+}
+const { page, pages } = Astro.props;
+const at = pages.indexOf(page);
+const next = pages[at + 1];
+const sections = page.headings.filter(({ depth }) => depth === 2);
+---
+
+<EnginePage
+  title={`${page.title} · Vektor`}
+  description={page.summary}
+  here={page.slug === "agents" ? "agents" : "docs"}
+  markdown={markdownOf(page.slug)}
+>
+  <div class="docs">
+    <nav class="pages" aria-label="Docs">
+      {
+        pages.map(({ slug, title }) => (
+          <a href={pageOf(slug)} aria-current={slug === page.slug ? "page" : undefined}>
+            {slug === "start" ? "Start here" : title}
+          </a>
+        ))
+      }
+    </nav>
+    <main id="main">
+      <div class="page-tools">
+        <CopyMarkdown client:idle href={markdownOf(page.slug)} />
+        <a href={markdownOf(page.slug)}>Open as Markdown</a>
+      </div>
+      <article class="prose" set:html={page.html} />
+      {
+        next && (
+          <a class="next" href={pageOf(next.slug)}>
+            <span>Next</span>
+            <b>{next.title}</b>
+            {next.summary}
+          </a>
+        )
+      }
+    </main>
+    {
+      sections.length > 1 && (
+        <nav class="contents" aria-label="On this page">
+          {sections.map(({ slug, text }) => (
+            <a href={`#${slug}`}>{text}</a>
+          ))}
+        </nav>
+      )
+    }
+  </div>
+</EnginePage>
