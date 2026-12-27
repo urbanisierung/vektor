@@ -85,6 +85,17 @@ function hull(
         ],
         out,
       );
+      // The bulwark from inside, or its rail would float.
+      const low = Math.min(0.75, high * 0.22) + 0.05;
+      shape.facing(
+        [
+          [a.x, a.y - low, s * a.z],
+          [b.x, b.y - low, s * b.z],
+          [b.x, b.y, s * b.z],
+          [a.x, a.y, s * a.z],
+        ],
+        [0, 0.1, -s],
+      );
       cap.bar([a.x, a.y, s * a.z], [b.x, b.y, s * b.z], Math.max(0.07, wide * 0.018), 0.07);
     }
     const drop = Math.min(0.75, high * 0.22);
@@ -148,6 +159,7 @@ const rails = (
   from: number,
   to: number,
   y: (t: number) => number,
+  full = 2.4,
 ): void => {
   if (kit.lean) return;
   const steel = kit.of(STEEL);
@@ -158,7 +170,7 @@ const rails = (
       const at = (t: number, up: number): V3 => [
         (t - 0.5) * long,
         y(t) + up,
-        (s * beam(t, 2.4) * wide * 0.96) / 2,
+        (s * beam(t, full) * wide * 0.96) / 2,
       ];
       steel.bar(at(a, 0.75), at(b, 0.75), 0.04);
       steel.bar(at(a, 0), at(a, 0.75), 0.035);
@@ -217,7 +229,7 @@ function sloop(kit: Kit): void {
     steel.bar([mast[0], 20, 0], [mast[0], 13.4, s * 1.25], 0.03);
     steel.bar([mast[0], 13.4, s * 1.25], [mast[0], 1.4, s * 1.85], 0.03);
   }
-  rails(kit, l, w, 0.1, 0.97, y);
+  rails(kit, l, w, 0.1, 0.97, y, 1.8);
   fenders(kit, l, w, 0.7);
 }
 function yacht(kit: Kit): void {
@@ -284,7 +296,7 @@ function ship(skin: Stuff) {
             [-22 + i * 3.1, 2.7, (s * beam(Math.min(0.72, 0.15 + i * 0.05), 2.9) * w * 0.955) / 2],
             [1.5, 0.7, 0.3],
           );
-    rails(kit, l, w, 0.62, 0.99, y);
+    rails(kit, l, w, 0.62, 0.99, y, 2.9);
     rails(kit, l, w * 0.86, 0.02, 0.3, () => 7.35);
     fenders(kit, l, w, 2);
   };
