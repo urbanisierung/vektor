@@ -35,6 +35,16 @@ const plain = (surface: string, size: number) => ({
   roughness: 1,
 });
 
+const RED_LEAD = [0.55, 0.12, 0.042] as const;
+const redLead = (r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-steel", 2),
+    baseColor: RED_LEAD,
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+
 const table = {
   // Small lamps, only for `Shape.lamp`: a pixel at least, so that they are seen from far away.
   lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
@@ -339,6 +349,33 @@ const table = {
   },
   /** The warning paint of an airport's trestles and masts. */
   steelOrange: { ...plain("lm-steel", 2), baseColor: [0.6, 0.16, 0.02] },
+  // San Francisco: the red lead paint of the Golden Gate Bridge, bare and under its lamps; the Palace of Fine Arts.
+  steelOrangeRed: { ...plain("lm-steel", 2), baseColor: RED_LEAD },
+  lineOrangeRed: { ...LINE, baseColor: RED_LEAD },
+  floodOrangeRed: redLead(0.72, 0.68, 0.55),
+  floodOrangeRedMid: redLead(0.42, 0.39, 0.32),
+  floodOrangeRedDim: redLead(0.24, 0.22, 0.18),
+  floodOchre: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.36, 0.2],
+    lit: true,
+    atNight: true,
+    emissive: [1.3, 0.95, 0.6],
+  },
+  floodOchreDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.36, 0.2],
+    lit: true,
+    atNight: true,
+    emissive: [0.45, 0.32, 0.2],
+  },
+  lampAmber: {
+    baseColor: [0.6, 0.45, 0.25],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [16, 7.5, 1.8],
+  },
+  jade: { baseColor: [0.03, 0.2, 0.13], roughness: 0.4 },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
