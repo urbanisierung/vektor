@@ -1,1 +1,0 @@
-formula=/formula/play/ greenwave=/greenwave/play/ football=/football/play/ gallery=/gallery/play/
