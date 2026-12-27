@@ -127,7 +127,7 @@ export interface OccludedList {
 }
 
 /** What differs between the entry points of cull.wgsl. */
-interface Phase {
+export interface Phase {
   pipeline: GPUComputePipeline;
   layout: GPUBindGroupLayout;
   bindings: readonly number[];

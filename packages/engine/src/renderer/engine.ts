@@ -12,6 +12,7 @@ import {
   type Tier,
 } from "../api";
 import { requestDevice } from "../gpu/device";
+import { createSurface } from "../gpu/surface";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
@@ -85,14 +86,17 @@ export async function createEngine({
     console.warn(`WebGPU device lost: ${reason} ${message}`);
     onLost(LOST, `${reason} ${message}`.trim());
   });
+  const outputFormat = navigator.gpu.getPreferredCanvasFormat();
+  // Before all pipelines: they keep Safari's GPU process busy.
+  const surface = createSurface(canvas, device, outputFormat, (why) => {
+    if (closed || lost) return;
+    lost = true;
+    onLost(LOST, `canvas: ${why}`);
+  });
   device.addEventListener("uncapturederror", (e) => {
     console.error(e.error.message);
-    onError?.(e.error.message);
+    if (!surface.heard(e.error.message)) onError?.(e.error.message);
   });
-  const surface = canvas.getContext("webgpu");
-  if (!surface) throw new Error("The canvas has no WebGPU context.");
-  const outputFormat = navigator.gpu.getPreferredCanvasFormat();
-  surface.configure({ device, format: outputFormat });
 
   const quality = { ...qualityFor(wanted?.tier ?? (isPhone() ? "phone" : "high")), ...wanted };
   const environment: Environment = {
@@ -100,10 +104,10 @@ export async function createEngine({
     sky: 0,
     ambient: [0.02, 0.024, 0.03],
     fogColor: [0.02, 0.025, 0.035],
-    fogDensity: 0.01,
+    fogDensity: 0,
     exposure: 1,
-    wetness: 1,
-    rain: 1,
+    wetness: 0,
+    rain: 0,
     night: 0,
     lamps: 0,
     clouds: 0.35,
@@ -292,8 +296,8 @@ export async function createEngine({
     addCharacter: outdoor.addCharacter,
     removeSkin: outdoor.removeSkin,
     resize(width, height) {
-      canvas.width = Math.max(1, Math.min(width, device.limits.maxTextureDimension2D));
-      canvas.height = Math.max(1, Math.min(height, device.limits.maxTextureDimension2D));
+      const most = device.limits.maxTextureDimension2D;
+      surface.resize(Math.max(1, Math.min(width, most)), Math.max(1, Math.min(height, most)));
       rebuild();
     },
     setRenderScale(scale) {
@@ -304,6 +308,8 @@ export async function createEngine({
     },
     render(dt) {
       if (!targets || lost) return;
+      const output = surface.view();
+      if (!output) return;
       time += dt;
       stats.drawCalls = 0;
       sun.prepare();
@@ -312,7 +318,6 @@ export async function createEngine({
       sight.update(targets.width, targets.height, scene.upcomingProbe());
       globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa, sight);
       const encoder = device.createCommandEncoder();
-      const output = surface.getCurrentTexture().createView();
       frame ??= {
         encoder,
         globals: globals.group,

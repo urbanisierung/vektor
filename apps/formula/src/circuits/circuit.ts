@@ -2,6 +2,7 @@
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Crossing } from "../road/bridge";
 import type { Painted } from "../road/lay";
+import type { Marked } from "../road/marks";
 import type { MoodName } from "../part";
 import type { Hours } from "../sky";
 import type { Dress, Rows } from "../land/ground";
@@ -31,6 +32,8 @@ export interface Circuit {
   readonly colours?: Partial<Colours>;
   /** What its country looks like, where that is not Styria's. */
   readonly look?: Look;
+  /** Rows of large arrows painted on the asphalt outside of the bends, `road/marks.ts`. */
+  readonly marks?: readonly Marked[];
 }
 export interface Look {
   /** The hour at which its races are driven; evening unless it says so. */
@@ -68,6 +71,14 @@ export interface Look {
     readonly mills?: readonly (readonly [number, number])[];
     readonly ships?: readonly (readonly [number, number, number])[];
   };
+  /** It lies in a city: walls and roofs of land/city.ts instead of a village's. Its json has "city", too. */
+  readonly city?: boolean;
+  /** What covers the far land where neither wood nor rock is: a name of `STUFF` in land/ground.ts. Meadow unless it says so. */
+  readonly far?: string;
+  /** How much broader the crowns of its trees are; 1.3 makes umbrellas. */
+  readonly crowns?: number;
+  /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
+  readonly water?: boolean;
 }
 export interface Medals {
   readonly gold: number;

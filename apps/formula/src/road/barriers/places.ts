@@ -12,6 +12,8 @@ export interface BarrierSide {
   readonly tyres: readonly (Span & { readonly rows: number })[];
   /** Start of a marshals' opening in a guard rail. */
   readonly openings: readonly number[];
+  /** Where the concrete is painted white. */
+  readonly white?: readonly Span[];
 }
 export interface BarrierPlaces {
   readonly left: BarrierSide;

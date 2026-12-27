@@ -5,6 +5,8 @@ export default defineConfig({
   // Relative, so the landing page can serve the game from /keeplight/play/.
   base: "./",
   plugins: [wgsl()],
+  // The sea test computes for 1.5 s alone, and for 9 s when all packages are tested at once in CI.
+  test: { testTimeout: 30_000 },
   build: {
     target: "es2023",
     assetsInlineLimit: 0,

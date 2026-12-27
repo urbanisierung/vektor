@@ -5,6 +5,8 @@
 import { type Engine, isLean } from "@vektor/engine";
 import { indexLayers, loadLayers, SIZE, type SurfaceSet } from "@vektor/shell/surfaces";
 import { CAR_SURFACES } from "./cars/surfaces";
+import type { Look } from "./circuits/circuit";
+import { CITY_SURFACES } from "./land/city";
 import { HOUSES } from "./land/houses/surfaces";
 import { LAND, SANDY, TREES } from "./land/surfaces";
 import { GROUND } from "./road/surfaces";
@@ -16,9 +18,11 @@ export const SETS: readonly SurfaceSet[] = [GROUND, LAND, TREES, HOUSES, CAR_SUR
 export const SURFACES = indexLayers(SETS);
 
 /** Half the pixels on `low` and phones. `?texels=128` for quick stills. */
-export const loadSurfaces = (engine: Engine, wanted = 0, sand = false) =>
+export const loadSurfaces = (engine: Engine, wanted = 0, { sand, city }: Look = {}) =>
   loadLayers(
     engine,
-    sand ? SETS.map((it) => (it === LAND ? SANDY : it)) : SETS,
+    SETS.map((set) =>
+      sand && set === LAND ? SANDY : city && set === HOUSES ? CITY_SURFACES : set,
+    ),
     wanted || (isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE),
   );

@@ -3,7 +3,6 @@ import { testedDepth } from "../gpu/depth";
 import type { OutdoorEffects, EngineContext, Feature, Frame, Targets } from "../api";
 import compositeShader from "./composite.wgsl?raw";
 import { createEmitQueue, createNoise, createSkids, SEGMENT_FLOATS, SKID_SEGMENTS } from "./cpu";
-import { createDemo } from "./demo";
 import { createPlumes } from "./plumes";
 import drawShader from "./draw.wgsl?raw";
 import simShader from "./sim.wgsl?raw";
@@ -25,9 +24,6 @@ const DRAW_RAIN_SPLASH = 64;
 const DROPLETS = 24;
 /** Vertices of one rain splash: its ring, then six crown droplets. */
 const SPLASH_VERTICES = 6 * 7;
-/** `?fx=demo` runs this much ahead of the first frame, so a still shows developed smoke. */
-const PREWARM_SECONDS = 2.5;
-const PREWARM_DT = 1 / 30;
 
 /** Seconds, for drops of rain that a fast camera flies through. */
 const SHUTTER = 1 / 60;
@@ -72,10 +68,6 @@ export function createParticles(
       plumes?.emit(look, x, y, z, vx, vy, vz, amount, floor, thick);
     },
   };
-  const demo =
-    new URLSearchParams(globalThis.location?.search).get("fx") === "demo"
-      ? createDemo(effects)
-      : null;
 
   const owned: (GPUBuffer | GPUTexture)[] = [];
   const buffer = (label: string, size: number, usage: number): GPUBuffer => {
@@ -366,21 +358,19 @@ export function createParticles(
     skids.uploaded();
   };
 
-  let prewarmed = false;
   /** Spawns what was emitted and advances everything by `dt`. */
   function step(
     encoder: GPUCommandEncoder,
     globals: GPUBindGroup,
     time: number,
     dt: number,
-    rain: boolean,
-    frame?: Frame,
+    frame: Frame,
   ): void {
     if (!sized) return;
     queue.flush(time);
     puffsLive = queue.highWater > 0;
     // A flight and a stadium have their own rain (outdoor/fall.ts).
-    rainOn = rain && ctx.environment.rain > 0 && !ctx.environment.air && !stadium();
+    rainOn = ctx.environment.rain > 0 && !ctx.environment.air && !stadium();
     if (!puffsLive && !rainOn) return;
 
     if (queue.count > 0) {
@@ -400,7 +390,7 @@ export function createParticles(
     device.queue.writeBuffer(args, 0, resetArgs);
 
     encoder.clearBuffer(cloud);
-    if (frame) stamp(frame, sized.simPass);
+    stamp(frame, sized.simPass);
     const pass = encoder.beginComputePass(sized.simPass);
     pass.setBindGroup(0, globals);
     pass.setBindGroup(1, sized.simGroup);
@@ -434,21 +424,8 @@ export function createParticles(
         if (!sized) return;
         now = frame.time;
         const dt = Math.min(frame.dt, 0.1);
-        if (demo && !prewarmed) {
-          prewarmed = true;
-          // One submit per step: buffer writes all land before the next submit.
-          for (let t = frame.time - PREWARM_SECONDS; t < frame.time - dt; t += PREWARM_DT) {
-            const encoder = device.createCommandEncoder({ label: "particle prewarm" });
-            now = t;
-            demo(t, PREWARM_DT);
-            step(encoder, frame.globals, t, PREWARM_DT, false);
-            device.queue.submit([encoder.finish()]);
-          }
-          now = frame.time;
-        }
-        demo?.(frame.time, dt);
         uploadSkids();
-        step(frame.encoder, frame.globals, frame.time, dt, true, frame);
+        step(frame.encoder, frame.globals, frame.time, dt, frame);
         plumes?.step(frame, dt);
       },
 

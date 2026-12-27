@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { noteLoss, startsLean } from "./comeback";
+import { noteLoss, startsLean, wantsLess } from "./comeback";
 
 const store = () => {
   const kept = new Map<string, string>();
@@ -37,4 +37,11 @@ test("a store that refuses is no reason to fail", () => {
     throw new Error("full");
   };
   expect(() => noteLoss(s)).not.toThrow();
+});
+
+test("a large game starts with less unless the address says otherwise", () => {
+  expect(wantsLess(null, false)).toBe(false);
+  expect(wantsLess(null, true)).toBe(true);
+  expect(wantsLess("0", true)).toBe(false);
+  expect(wantsLess("", false)).toBe(true);
 });

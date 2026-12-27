@@ -24,6 +24,7 @@ const GROWN: Readonly<Record<(typeof TREES)[number], readonly [number, number, n
   spruces: [11, 30, 9],
   mixed: [11, 30, 9],
   beeches: [11, 27, 9],
+  palm: [3, 12, 2.5],
 };
 const STAND = { main: 21.5, roofed: 15, open: 10.5 } as const;
 /** Things that stand alone: width, depth, height; their front is at the origin. */
@@ -32,6 +33,10 @@ const THINGS: Readonly<Record<string, readonly [number, number, number]>> = {
   recovery: [9, 5, 4],
   ambulance: [8, 5, 3.5],
   "camera-tower": [3, 3, 8],
+  lookout: [16, 16, 39],
+  stage: [36, 18, 14],
+  "water-tower": [18, 16, 44],
+  windpump: [4, 3, 13],
 };
 /** Of the barriers over the road's edge. */
 const RAIL = 1.35;
