@@ -37,11 +37,17 @@ describe.each(MODELS.map((m) => [m.id, m] as const))("%s", (_, model) => {
             const [x, y, z] = [0, 1, 2].map(
               (k) => (c[0]![k]! * a + c[1]![k]! * b + c[2]![k]! * (8 - a - b)) / 8,
             ) as [number, number, number];
-            for (const p of way)
-              if (y > p.y + 0.12 && y < p.y + 4.5 && Math.hypot(p.x - x, p.z - z) < p.half) {
-                const key = `${stuff} at ${points.indexOf(p) * 4 - 0} m`;
-                hits.set(key, Math.max(hits.get(key) ?? 0, y - p.y));
-              }
+            const over = way.filter(
+              (p) => y > p.y + 0.12 && y < p.y + 4.5 && Math.hypot(p.x - x, p.z - z) < p.half,
+            );
+            if (!over.length) continue;
+            // On a slope only the place beside it tells the road's height.
+            const p = way.reduce((m, q) =>
+              Math.hypot(q.x - x, q.z - z) < Math.hypot(m.x - x, m.z - z) ? q : m,
+            );
+            if (!over.includes(p)) continue;
+            const key = `${stuff} at ${points.indexOf(p) * 4} m`;
+            hits.set(key, Math.max(hits.get(key) ?? 0, y - p.y));
           }
       }
     expect([...hits].slice(0, 12)).toEqual([]);
