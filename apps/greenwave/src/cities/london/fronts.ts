@@ -12,6 +12,14 @@ fn own_pane(kind: u32) -> vec4f {
   }
   return vec4f(0.46, 0.62, 0.72, 0.24);
 }
+// No ivy in these streets: town_front grows it for some seeds.
+fn plain_seed(seed: u32) -> u32 {
+  if city_hash(seed, 22u, 7u) <= 0.78 {
+    return seed;
+  }
+  let other = seed ^ 0x155u;
+  return select(seed ^ 0x2a3u, other, city_hash(other, 22u, 7u) <= 0.78);
+}
 fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   var v = in;
   let y = in.object.y;
@@ -27,7 +35,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       v.wall = vec4f(cream * (1.0 - 0.3 * lines(y, 0.45, 0.03, w.y)), in.wall.w);
       v.key = plaster;
     }
-    return town_front(v, TERRACE, seed, w);
+    return town_front(v, TERRACE, plain_seed(seed), w);
   }
   let above = y - in.grid.z;
   if stuff == BRICK && !bald {

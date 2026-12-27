@@ -1,6 +1,6 @@
 # London
 
-A dusk in late November, 16:45, wet streets. The course is in [cities.md](cities.md), the way in `cities/london/way.ts`; along it the street names were checked
+A dusk in early April, 19:39 on the great clock too, wet streets, the planes still without leaves. The course is in [cities.md](cities.md), the way in `cities/london/way.ts`; along it the street names were checked
 against the map: the Mall, Whitehall, Parliament Street, Bridge Street, Westminster Bridge, York Road, Stamford Street, Southwark Street, Duke Street Hill,
 Tooley Street, Tower Bridge, Tower Hill, Great Tower Street, Eastcheap, Cannon Street, Queen Victoria Street, Victoria Embankment.
 
@@ -13,6 +13,8 @@ Tooley Street, Tower Bridge, Tower Hill, Great Tower Street, Eastcheap, Cannon S
 | 13 landmarks                                                         | `cities/london/models/`; walls, pinnacles, columns they share: `kit.ts`             |
 | Signals, lamps, cab, van, bus                                        | `signals.ts`, `lamps.ts`, `vehicles.ts` there                                       |
 | Telephone boxes, pillar boxes, bollards                              | `furniture.ts`, behind the walls of the course after junctions                      |
+| Roadway on the bridges, on ramps as far as they are above the ground | `deck.ts`                                                                           |
+| Trees where the map has them, bare                                   | `trees.ts` (shape), `trees.json` (`node tool/plant.ts london`)                      |
 | Heights of both bridges, buildings with a model of their own         | `packages/cities/places/london.json`                                                |
 
 The mark in the JSON is the `marks` of the model. The deck heights stand twice, there and in the bridge's model (`HEIGHTS`, `crown`): change both, then make
@@ -29,3 +31,10 @@ the map and the course anew (`packages/cities/README.md`).
   City and Southwark. A colour or stone that the map knows wins. Churches and castles keep the map's parts.
 - The bus has two decks and is higher than the sim's (`VEHICLES_HALF`), which only looks at its outline on the ground.
 
+## State
+
+Finished 2026-12-27. The computer drives the whole race in the page in 4:09, with a link to its ghost; on the emulated phone (`DRY=1 DPR=2`) the graphics card holds
+146 MB at most. Every kilometre was looked at with `reach=1200`; the pictures are in `/mnt/project-files/greenwave/london/`.
+
+- Stills: with the camera exactly over a row of a deck's vertices (`at:5880`, `at:6000`) software rendering paints a pale patch at the lower edge; three metres on it is gone.
+- Open: the ministries in Whitehall have shops on the ground floor, as every large house at a street has; never seen on a real graphics card or phone.

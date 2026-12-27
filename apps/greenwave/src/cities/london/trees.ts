@@ -1,90 +1,70 @@
-/** Bare plane trees along the Mall and the river, as London has them in November: trunks that fork, twigs as thin lines. Grown by a rule, three kinds. */
+/** Plane trees in early April: trunks that fork, twigs without leaves. Grown by a rule, as `TreeLook.grow` wants them. */
 import { Mesher, type V3 } from "@vektor/shell";
-import { placeAt } from "../../course/course";
-import type { Stage } from "../../part";
-import { wide } from "../../street/along";
+import type { TreeLook } from "../../street/trees";
 
-/** From where to where trees stand, which sides, metres behind the wall. */
-const ROWS = [
-  [12, 640, [-1, 1], 2.6],
-  [650, 700, [1], 3],
-  [2080, 2240, [-1], 2.8],
-  [8680, 9880, [-1, 1], 2.3],
-] as const;
-const EVERY = 13;
-const KINDS = 3;
+type Tree = ReturnType<NonNullable<TreeLook["grow"]>>;
+/** Into how many a branch forks, by how often it has forked before. */
+const FORKS = [4, 3, 2, 2, 3] as const;
 
 const random = (seed: number): number => {
   const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return v - Math.floor(v);
 };
 
-/** One tree: its wood, and its twigs for a material with `lines`. */
-function grow(kind: number): readonly [Mesher, Mesher] {
-  const [wood, twigs] = [new Mesher(), new Mesher()];
-  let drawn = kind * 1000;
-  const next = (a: number, b: number): number => a + (b - a) * random(drawn++);
-  const branch = (from: V3, way: V3, long: number, thick: number, depth: number): void => {
+/** `most`: how often it forks; `thick` makes up for the twigs that are missing. */
+function wood(shape: number, most: number, thick: number): Mesher {
+  const m = new Mesher();
+  const branch = (from: V3, way: V3, long: number, radius: number, path: number): void => {
+    // By its place in the tree, so that the coarse tree is the fine one without its ends.
+    const next = (n: number, a: number, b: number): number =>
+      a + (b - a) * random(path * 17.3 + n + shape * 1000);
+    const depth = Math.floor(Math.log(path) / Math.log(5) + 1e-6);
     const [dx, dy, dz] = way;
     const mid: V3 = [
-      from[0] + dx * long * 0.5 + next(-0.06, 0.06) * long,
+      from[0] + dx * long * 0.5 + next(0, -0.07, 0.07) * long,
       from[1] + dy * long * 0.5,
-      from[2] + dz * long * 0.5 + next(-0.06, 0.06) * long,
+      from[2] + dz * long * 0.5 + next(1, -0.07, 0.07) * long,
     ];
-    // Branches bend up towards the light.
-    const to: V3 = [
-      from[0] + dx * long,
-      from[1] + dy * long + long * 0.08,
-      from[2] + dz * long,
-    ];
-    if (depth >= 3) {
-      twigs.pipe([from, mid, to], depth === 3 ? 0.022 : 0.011, 3);
-    } else wood.pipe([from, mid, to], thick, depth === 0 ? 9 : 5);
-    if (depth === 5) return;
-    const forks = depth === 0 ? 4 : 3;
-    const turn = next(0, 6.28);
+    // They bend up towards the light.
+    const to: V3 = [from[0] + dx * long, from[1] + dy * long + long * 0.08, from[2] + dz * long];
+    const last = depth === FORKS.length;
+    m.pipe(last ? [from, to] : [from, mid, to], radius * thick, [8, 5, 4, 3, 3, 3][depth]!);
+    if (depth >= most) return;
+    const forks = FORKS[depth]!;
+    const turn = next(2, 0, 6.28);
     for (let i = 0; i < forks; i++) {
-      const a = turn + (i / forks) * Math.PI * 2 + next(-0.4, 0.4);
-      const open = next(0.45, 0.8) * (depth === 0 ? 0.85 : 1);
-      const side: V3 = [Math.cos(a), 0, Math.sin(a)];
+      const a = turn + (i / forks) * Math.PI * 2 + next(3 + i, -0.4, 0.4);
+      const open = next(8 + i, 0.4, 0.78);
       const raw: V3 = [
-        dx * Math.cos(open) + side[0] * Math.sin(open),
+        dx * Math.cos(open) + Math.cos(a) * Math.sin(open),
         dy * Math.cos(open) + 0.12,
-        dz * Math.cos(open) + side[2] * Math.sin(open),
+        dz * Math.cos(open) + Math.sin(a) * Math.sin(open),
       ];
       const size = Math.hypot(...raw);
-      const begin: V3 = i === 0 ? to : [mid[0] + (to[0] - mid[0]) * next(0.3, 1), mid[1] + (to[1] - mid[1]) * next(0.3, 1), mid[2] + (to[2] - mid[2]) * next(0.3, 1)];
-      branch(depth < 3 ? to : begin, [raw[0] / size, raw[1] / size, raw[2] / size], long * next(0.58, 0.76), thick * 0.55, depth + 1);
+      branch(
+        to,
+        [raw[0] / size, raw[1] / size, raw[2] / size],
+        long * next(13 + i, 0.6, 0.78),
+        radius * (depth ? 0.5 : 0.55),
+        path * 5 + i,
+      );
     }
   };
-  branch([0, -0.3, 0], [next(-0.05, 0.05), 1, next(-0.05, 0.05)], 4.6, 0.3, 0);
-  return [wood, twigs];
+  branch([0, -0.3, 0], [0, 1, 0], 4.4, 0.27, 1);
+  return m;
 }
 
-export function createTrees({ engine, course }: Stage): void {
-  const spots: number[][] = Array.from({ length: KINDS }, () => []);
-  for (const [from, to, sides, out] of ROWS)
-    for (let s = from; s < Math.min(to, course.length - 5); s += EVERY)
-      for (const side of sides) {
-        const crossing = course.signals.some((q) => Math.abs(q.s - s) < 14);
-        if (crossing || course.points[Math.round(s / 4)]?.deck) continue;
-        const [x, y, z, way] = placeAt(course, s, [0, 0, 0, 0]);
-        const far = (wide(course, s) + out) * side;
-        const seed = s * 2 + side;
-        const turn = random(seed) * 6.28;
-        const tall = 1.05 + random(seed + 0.5) * 0.35;
-        const [c, n] = [Math.cos(turn) * tall, Math.sin(turn) * tall];
-        const at: V3 = [x - Math.cos(way) * far, y, z + Math.sin(way) * far];
-        spots[Math.floor(random(seed + 0.7) * KINDS)]!.push(c, 0, -n, 0, 0, tall, 0, 0, n, 0, c, 0, ...at, 1);
-      }
-  const bark = engine.addMaterial({ baseColor: [0.115, 0.1, 0.078], roughness: 0.9 });
-  spots.forEach((matrices, kind) => {
-    const count = matrices.length / 16;
-    if (!count) return;
-    const transforms = engine.createTransforms(count);
-    transforms.write(Float32Array.from(matrices));
-    const instances = Uint32Array.from({ length: count }, (_, i) => i);
-    for (const mesh of grow(kind))
-      engine.addBatch({ mesh: engine.addMesh(mesh.build(50)), material: bark, transforms, instances, castsShadow: false });
-  });
-}
+export const PLANES: TreeLook = {
+  kind: 2,
+  grow: (shape): Tree => ({
+    levels: [
+      { wood: null, leaves: null },
+      { wood: wood(shape, 5, 1).build(50), leaves: null },
+      { wood: wood(shape, 3, 1.35).build(50), leaves: null },
+    ],
+  }),
+  size: 1.15,
+  leaves: [1, 1, 1],
+  bark: [0.62, 0.56, 0.46],
+  glow: [0, 0, 0],
+};

@@ -8,7 +8,7 @@ const HALF = 6.1;
 const DIAL = 55;
 const RADIUS = 3.45;
 /** What the clocks say. */
-const [HOUR, MINUTE] = [4, 45];
+const [HOUR, MINUTE] = [7, 39];
 
 export const ELIZABETH_TOWER: Model = {
   id: "elizabeth-tower",

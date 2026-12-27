@@ -24,8 +24,8 @@ const TOLD = [
 const rgb = (hex: number): number =>
   ((hex >> 8) & 0xf800) | ((hex >> 5) & 0x07e0) | ((hex >> 3) & 0x001f);
 /** Yellow stock bricks, blackened ones, and the red of the Victorians. */
-const STOCK = [0xb59a6e, 0xa88b60, 0x9c8564, 0x8a7355, 0x77654e].map(rgb);
-const RED = [0x9c4f38, 0x8c4433, 0xa65c42, 0x7d4236].map(rgb);
+const STOCK = [0xcbb896, 0xbda984, 0xb09c7e, 0x9d8b72, 0x877968].map(rgb);
+const RED = [0xb0705a, 0xa1604e, 0xb87a62, 0x8f5a4c].map(rgb);
 const STUCCO = [0xefe9da, 0xe6dec9, 0xf2eee4, 0xddd4bf].map(rgb);
 const PORTLAND = [0xd9d3c4, 0xcdc6b5, 0xe0dacb, 0xbfb8a8].map(rgb);
 const CLAD = [0x8a8f92, 0xb9b4a8, 0x5c5450, 0x9b8a72, 0x3f474c].map(rgb);
@@ -116,7 +116,11 @@ export const dress: Dress = (tile, column, row) => {
     const was = kind[i]!;
 
     // Churches, castles and whatever the map has in parts keep their shape; most are of stone.
-    const civic = was === Building.civic || was === Building.stone;
+    const west = x < -560 && z < 1100;
+    const south = !west && z > -40 && x < 2700;
+    // The ministries along Whitehall are houses like the others there.
+    const office = west && was === Building.civic && !base[i] && !roof[i] && area > 900;
+    const civic = (was === Building.civic && !office) || was === Building.stone;
     if (civic || base[i]! > 0) {
       if (!material[i] && civic) material[i] = 2;
       if (!colour[i] && was !== Building.glass) colour[i] = pick(PORTLAND, roll(1));
@@ -124,8 +128,6 @@ export const dress: Dress = (tile, column, row) => {
     }
     if (was === Building.garage) continue;
 
-    const west = x < -560 && z < 1100;
-    const south = !west && z > -40 && x < 2700;
     let look: number = Kind.terrace;
     let wall: number = Wall.brick;
     let paint: number;
@@ -140,18 +142,18 @@ export const dress: Dress = (tile, column, row) => {
       paint = look === Kind.glass ? pick(PANES, roll(4)) : pick(CLAD, roll(4));
     } else if (was === Building.glass) {
       [look, wall, paint] = [Kind.glass, Wall.cladding, pick(PANES, roll(4))];
-    } else if (was === Building.shed || (south && area > 260 && high < 22 && roll(2) < 0.3)) {
+    } else if (south && (was === Building.shed || (area > 260 && high < 22 && roll(2) < 0.3))) {
       [look, paint] = [Kind.works, pick(roll(5) < 0.65 ? STOCK : RED, roll(4))];
     } else if (area < 330 && high < 24) {
       const white = roll(5) < (west ? 0.5 : south ? 0.06 : 0.16);
       const red = roll(6) < 0.24;
       wall = white ? Wall.plaster : Wall.brick;
       paint = pick(white ? STUCCO : red ? RED : STOCK, roll(4));
-    } else if (roll(2) < (west ? 0.1 : 0.36) && high > 11) {
+    } else if (roll(2) < (west ? (area > 1500 ? 0 : 0.1) : 0.36) && high > 11) {
       [look, wall, paint] = [Kind.office, Wall.cladding, pick(CLAD, roll(4))];
     } else {
       look = Kind.grand;
-      const stone = roll(5) < (west ? 0.86 : south ? 0.3 : 0.7);
+      const stone = (west && area > 1500) || roll(5) < (west ? 0.86 : south ? 0.3 : 0.7);
       wall = stone ? Wall.stone : Wall.brick;
       paint = pick(stone ? PORTLAND : roll(6) < 0.6 ? RED : STOCK, roll(4));
     }
@@ -265,19 +267,19 @@ function stacks(
     });
   };
   const middle = (b0 + b1) / 2 + (b1 - b0) * 0.12;
-  const deep = Math.min(2.6, (b1 - b0) / UNIT / 4) * UNIT;
+  const deep = Math.min(2, (b1 - b0) / UNIT / 5) * UNIT;
   for (const a of look.both ? [a0 + 0.55 * UNIT, a1 - 0.55 * UNIT] : [a0 + 0.55 * UNIT]) {
     if (!inside(a * ux - middle * uz, a * uz + middle * ux)) continue;
-    box(CityThing.wall, a, middle, 0.8 * UNIT, deep, roof - 10, roof + 19, look.colour);
-    for (const t of deep > 1.6 * UNIT ? [-0.32, 0, 0.32] : [-0.25, 0.25])
+    box(CityThing.wall, a, middle, 0.62 * UNIT, deep, roof - 10, roof + 13, look.colour);
+    for (const t of deep > 1.3 * UNIT ? [-0.32, 0, 0.32] : [-0.25, 0.25])
       box(
         CityThing.plain,
         a,
         middle + t * deep,
-        0.3 * UNIT,
-        0.3 * UNIT,
-        roof + 19,
-        roof + 26,
+        0.26 * UNIT,
+        0.26 * UNIT,
+        roof + 13,
+        roof + 18,
         look.pot,
       );
   }
