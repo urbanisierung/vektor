@@ -16,21 +16,33 @@ const LUX = 1.1;
 /** At night the lamps that light the people under a roof, and the front of the garages: at one metre. */
 const FILL = { every: 3, up: 11.5, before: 2.5, power: 260, range: 34 } as const;
 
-/** Where they hang: one for so many bays, and one for every two garages. */
-export function fillsOf(road: Road, ground: Ground, { pits, masts }: Venue): Rgb[] {
+/** Under a bridge, where no mast reaches. */
+const UNDER = { up: 4.7, power: 70 } as const;
+
+/** Where they hang: one for so many bays, one for every two garages, one under every bridge. */
+export function fillsOf(
+  road: Road,
+  ground: Ground,
+  { pits, masts, bridges }: Venue,
+): { at: Rgb; power: number }[] {
   if (!masts) return [];
-  const out: Rgb[] = [];
+  const { power } = FILL;
+  const out: { at: Rgb; power: number }[] = [];
   for (const group of groupsIn(ground)) {
     const count = Math.max(1, Math.round(group.bays / FILL.every));
     for (let i = 0; i < count; i++) {
       const [x, z] = outOf(group, ((i + 0.5) / count - 0.5) * group.bays * BAY, -FILL.before);
-      out.push([x, group.y + FILL.up, z]);
+      out.push({ at: [x, group.y + FILL.up, z], power });
     }
   }
   for (let i = 0; i < 5; i++) {
     const s = pits.first + (i * 2 + 0.5) * pits.bay;
     const { x, y, z } = spotAt(road, s, sign(pits.side) * (pits.doors - 9));
-    out.push([x, y + 9, z]);
+    out.push({ at: [x, y + 9, z], power });
+  }
+  for (const { s } of bridges) {
+    const { x, y, z } = spotAt(road, s, 0.01);
+    out.push({ at: [x, y + UNDER.up, z], power: UNDER.power });
   }
   return out;
 }
@@ -52,7 +64,7 @@ export function createFloodlights({ engine, mood, road, circuit }: Stage, ground
     });
     power.push(LUX * far * far * (circuit.venue.masts?.roofs ?? 1));
   }
-  for (const position of fillsOf(road, ground, circuit.venue)) {
+  for (const { at: position, power: strong } of fillsOf(road, ground, circuit.venue)) {
     addLight(lights, {
       kind: LightKind.point,
       position,
@@ -61,7 +73,7 @@ export function createFloodlights({ engine, mood, road, circuit }: Stage, ground
       range: FILL.range,
       noAir: true,
     });
-    power.push(FILL.power);
+    power.push(strong);
   }
   let burns = 0;
   return {

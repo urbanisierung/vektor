@@ -11,7 +11,7 @@ const shone = (stuff: Stuff, emissive: Rgb): Stuff => ({
   emissive,
 });
 const LEAF = shone(paint([0.075, 0.115, 0.035], 0.75), [1.2, 1.15, 0.95]);
-const TRUNK = shone(paint([0.19, 0.135, 0.085], 0.95), [0.9, 0.85, 0.65]);
+const TRUNK = shone(paint([0.16, 0.13, 0.1], 0.95), [0.6, 0.62, 0.56]);
 const DRY = paint([0.24, 0.17, 0.08], 0.9);
 /** Metres to the heart of the crown, and of a leaf. */
 const HIGH = 8.4;

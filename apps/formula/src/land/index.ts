@@ -7,7 +7,8 @@ import { heightAt, prepare, Taken } from "../venue/ground";
 import { createGround } from "./ground";
 import { createHouses } from "./houses";
 import { fetchFile, readCountry, readFar, readLand } from "./read";
-import { createBales, createRoads, createWater } from "./things";
+import { createSea } from "./sea";
+import { Bands, createBales, createRoads, createWater } from "./things";
 import { createTrees } from "./trees";
 
 export async function createLand(stage: Stage): Promise<Part> {
@@ -57,6 +58,11 @@ export async function createLand(stage: Stage): Promise<Part> {
   );
   make("roads", () => createRoads(engine, all.roads, height, free));
   make("water", () => createWater(engine, all.water));
+  let sea: Part | null = null;
+  make("sea", () => {
+    if (all.sea !== undefined)
+      sea = createSea(engine, all.sea, all.surf ?? [], Bands, look?.offshore ?? {});
+  });
   make("bales", () => createBales(engine, { ...ground, cover: all.cover }, all.fields, height));
-  return { update() {} };
+  return sea ?? { update() {} };
 }

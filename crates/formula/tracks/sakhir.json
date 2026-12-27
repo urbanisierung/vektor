@@ -40,5 +40,11 @@
     { "from": 3764, "to": 3952, "side": "left", "near": "asphalt", "apron": 18, "far": "gravel", "wall": 32 },
     { "from": 4588, "to": 4704, "side": "left", "near": "asphalt", "apron": 18, "far": "gravel", "wall": 32 }
   ],
-  "country": { "highest": 150 }
+  "grown": 0.7,
+  "country": {
+    "highest": 150,
+    "ocean": 40000,
+    "dunes": { "high": 1.6, "front": 0, "at": 60, "from": 8, "spare": ["farmland", "grass", "park", "golf_course"] },
+    "sown": { "farmland": [0.06, 0, 0.04, 0.3, 0, 0, 0.6], "open": [0, 0, 0, 0.5, 0.5, 0, 0] }
+  }
 }

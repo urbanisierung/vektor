@@ -429,3 +429,14 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
   `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
 - New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
 - Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits. Ise Bay: 225 MB, 238 at its peak.
+
+### Notes: gulf (2026-12-27)
+
+- Night is the first hour (`look.first: "dusk"`): `Hour.night` in `sky.ts` brings the stars. The blue is the day's sky at `sky: 0.5` under a black sun at 4 degrees; lower than 3 the clouds and the sky turn red.
+- `venue.masts` puts a mast with a real spot every 42 m by turns left and right (`venue/masts.ts`); the four nearest to the camera throw moving shadows, on phones one. Roof lamps, fill lights under roofs, before garages and under bridges are in `floodlights.ts`, all only where `masts` is set. The engine takes 256 lights: `masts.test.ts` keeps them under 240 and lets no 50 m of road lie dark.
+- `look.verge: "gravel"` draws the grass between the walls as sand; the sim still brakes on it like grass.
+- Ground: `look.sand` and `dunes` from North Sea, with `spare` for land use that stays flat. The coast lies past the square, so the sea is seen from high up only, and `country.py` leaves the land's heights alone then.
+- `venue/models/gulf.ts`: masts, tents (`venue.tents`), lookout tower, refinery, town, pipeline. `venue/models/palm.ts` is a palm for `venue.places`; São Paulo has another one among the land's trees.
+- Evening burns the masts at 0.12 only, or the road glows against the sun.
+- Measured: 77 to 213 draws and 0.1 to 0.75 million triangles a view at `medium`; emulated iPhone 155 MB, peak 164. Never run on a real graphics card or phone.
+- Open: the frame time of a hundred spots on a real phone; the far town and the refinery are small.

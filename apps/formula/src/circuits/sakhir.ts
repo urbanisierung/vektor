@@ -141,7 +141,7 @@ const venue: Venue = {
   ],
   posts: POSTS,
   tents: true,
-  masts: { every: 42, behind: 3, roofs: 5 },
+  masts: { every: 42, behind: 3, roofs: 7 },
   fields: [{ kind: "parking", at: [-560, 60], size: [170, 150], yaw: 0.05 }],
   helipad: { s: -205, side: "right", behind: 95 },
 };
@@ -149,14 +149,14 @@ const venue: Venue = {
 const HOURS: Hours = {
   // An hour after sunset: a last band of light in the west, stars.
   dusk: {
-    up: 6.5,
+    up: 4,
     from: 285,
     sun: [0, 0, 0],
     sky: 0.5,
     clouds: 0,
     haze: 0.00004,
     mist: { density: 0, height: 0, depth: 40 },
-    exposure: 1.6,
+    exposure: 1.85,
     lamps: 1,
     night: 0.12,
   },
@@ -168,15 +168,15 @@ const HOURS: Hours = {
     clouds: 0.16,
     haze: 0.00011,
     mist: { density: 0.0004, height: 10, depth: 60 },
-    lamps: 0.35,
+    lamps: 0.12,
   },
   // White, hot, and dust in the air.
   noon: {
     up: 62,
     from: 185,
     sun: [4, 3.75, 3.35],
-    clouds: 0.08,
-    haze: 0.00015,
+    clouds: 0,
+    haze: 0.0002,
     mist: { density: 0.0004, height: 10, depth: 80 },
   },
   mist: { from: 96, mist: { density: 0.0028, height: 4, depth: 40 } },
@@ -185,8 +185,26 @@ const HOURS: Hours = {
 
 const bare = { grass: undefined, dense: 0 };
 const SAND: Dress = {
-  turf: { layer: "soil", color: [3.6, 4.6, 5.4], ...bare },
-  meadow: { layer: "soil", color: [3.4, 4.4, 5.2], size: 2, ...bare },
+  turf: { layer: "crop", color: [0.8, 0.66, 0.46], ...bare },
+  // Stony plain, bare sand, tufts on sand, low scrub: `dunes` in country.py.
+  meadow: { layer: "gravel", color: [1.05, 0.88, 0.66], size: 2.4, ...bare },
+  wheat: { color: [0.86, 0.71, 0.5], ...bare },
+  barley: {
+    color: [0.74, 0.61, 0.43],
+    size: 1.7,
+    grass: { height: 0.22, color: [0.27, 0.25, 0.13], dry: 0.9 },
+    dense: 14,
+  },
+  maize: {
+    color: [0.62, 0.52, 0.36],
+    grass: { height: 0.42, color: [0.17, 0.18, 0.1], dry: 0.5 },
+    dense: 70,
+  },
+  wood: { layer: "soil", color: [2.6, 3.2, 3.4], ...bare },
+  gravel: { color: [0.95, 0.82, 0.62] },
+  soil: { color: [2.2, 2.6, 2.7] },
+  crowns: { color: [0.05, 0.062, 0.034] },
+  rock: { color: [0.52, 0.43, 0.3] },
 };
 
 export const SAKHIR: Circuit = {
@@ -264,6 +282,15 @@ export const SAKHIR: Circuit = {
     verge: "gravel",
     hours: HOURS,
     ground: SAND,
+    sand: true,
+    offshore: {
+      clarity: [0.55, 0.8, 0.78],
+      colour: [0.03, 0.09, 0.1],
+      ships: [
+        [-9000, 3000, 0.4],
+        [-7500, -3500, 1.2],
+      ],
+    },
     // White robes, and red; white, and the bright shirts of the guests.
     crowd: [0.93, 0.91, 0.87, 0.72, 0.09, 0.12, 0.88, 0.87, 0.84, 0.1, 0.45, 0.62],
     leaves: [

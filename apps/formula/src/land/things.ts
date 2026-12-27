@@ -36,7 +36,7 @@ export function dense(line: readonly number[], step: number): [number, number][]
 type HeightAt = (x: number, z: number) => number;
 
 /** Collects bands along lines into one mesh for every square of the land. */
-class Bands {
+export class Bands {
   private readonly tiles = new Map<
     string,
     { at: [number, number]; vertices: number[]; indices: number[] }

@@ -148,7 +148,7 @@ export function createSky({ engine, sim, params, mood, still, circuit }: Stage):
   };
   environment.sun.racing = true;
   environment.fogColor = [0, 0, 0];
-  environment.wind = [2.2, 0.9];
+  environment.wind = [...(circuit.look?.wind ?? ([2.2, 0.9] as const))];
 
   return {
     update(dt) {

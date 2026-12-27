@@ -55,6 +55,19 @@ export interface Look {
   readonly crowd?: readonly number[];
   /** What the grass between the walls is drawn as. Only seen: for the sim it stays grass. */
   readonly verge?: "gravel";
+  /** The country lies in sand: the crops of `STUFF` are drawn as sand, see land/sand.wgsl. */
+  readonly sand?: boolean;
+  /** Metres per second along x and z. */
+  readonly wind?: readonly [number, number];
+  /** Where country.bin has a sea. */
+  readonly offshore?: {
+    /** What a metre of it lets through, and its colour on phones. */
+    readonly clarity?: Colour;
+    readonly colour?: Colour;
+    /** x and z of wind turbines; of ships also their yaw. Metres. */
+    readonly mills?: readonly (readonly [number, number])[];
+    readonly ships?: readonly (readonly [number, number, number])[];
+  };
 }
 export interface Medals {
   readonly gold: number;
