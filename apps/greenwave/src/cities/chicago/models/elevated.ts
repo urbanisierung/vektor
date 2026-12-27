@@ -210,7 +210,7 @@ function made(line: number, from: number, all: readonly Step[]): Model {
   };
 }
 
-export const ELEVATED: readonly Model[] = Array.from({ length: LINE_COUNT }, (_, line) => {
+export const ELEVATED: readonly Model[] = Array.from({ length: LINE_COUNT }, (_0, line) => {
   const all = steps(line, BAY);
   return Array.from({ length: Math.ceil((all.length - 1) / PIECE) }, (_, i) =>
     made(line, i * PIECE, all),

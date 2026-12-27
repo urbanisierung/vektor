@@ -89,13 +89,13 @@ function clear(roads: Tile["roads"], x0: number, z0: number): void {
       z0 + points[k * 2 + 1]! / UNIT,
       height[k]! / 10,
     ];
-    let [modelled, over] = [false, false];
-    for (let k = from; k < from + size; k++) {
+    const modelled = Array.from({ length: size }, (_, i) => from + i).some((k) => {
       const [x, z] = at(k);
-      modelled ||= isModelled(kind[r]!, height[k]!, x, z);
-    }
+      return isModelled(kind[r]!, height[k]!, x, z);
+    });
+    let over = modelled;
     const half = width[r]! / 8;
-    for (let k = from; k < from + size - 1 && !modelled && !over; k++) {
+    for (let k = from; k < from + size - 1 && !over; k++) {
       if (!height[k] && !height[k + 1]) continue;
       const [[ax, az, ay], [bx, bz, by]] = [at(k), at(k + 1)];
       const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
@@ -105,7 +105,7 @@ function clear(roads: Tile["roads"], x0: number, z0: number): void {
         if (deck && deck.off < half + 0.8 && up > STEP && up < FREE) over = true;
       }
     }
-    if (modelled || over) bridge[r] = 255;
+    if (over) bridge[r] = 255;
     else
       for (let k = from; k < from + size; k++) {
         if (!height[k]) continue;
@@ -117,6 +117,13 @@ function clear(roads: Tile["roads"], x0: number, z0: number): void {
     from += size;
   });
 }
+
+const rect = (u: number, v: number, w: number, d: number): [number, number][] => [
+  [u - w / 2, v - d / 2],
+  [u + w / 2, v - d / 2],
+  [u + w / 2, v + d / 2],
+  [u - w / 2, v + d / 2],
+];
 
 /** Machines, stair heads, and on old roofs a tank of wood on iron legs. */
 function roofed(
@@ -149,12 +156,6 @@ function roofed(
       ...more,
     });
   };
-  const rect = (u: number, v: number, w: number, d: number): [number, number][] => [
-    [u - w / 2, v - d / 2],
-    [u + w / 2, v - d / 2],
-    [u + w / 2, v + d / 2],
-    [u - w / 2, v + d / 2],
-  ];
   const side = seed(20) > 0.5 ? 1 : -1;
   const [w, d] = [Math.min(12, long! * 0.3), Math.min(9, deep! * 0.4)];
   const u = side * long! * 0.16;

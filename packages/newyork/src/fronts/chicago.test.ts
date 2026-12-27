@@ -24,15 +24,15 @@ describe("houses of Chicago", async () => {
   });
   it("leave the tracks over the streets to the model", () => {
     const [x0, z0] = cornerOf(column, row);
-    let [at, hidden] = [0, 0];
+    let [from, hidden] = [0, 0];
     roads.sizes.forEach((size, r) => {
-      for (let k = at; k < at + size; k++) {
+      for (let k = from; k < from + size; k++) {
         const [x, z] = [x0 + roads.points[k * 2]! / UNIT, z0 + roads.points[k * 2 + 1]! / UNIT];
         if (!isModelled(roads.kind[r]!, roads.height[k]!, x, z)) continue;
         expect(roads.bridge[r]).toBe(255);
         hidden++;
       }
-      at += size;
+      from += size;
     });
     expect(hidden).toBeGreaterThan(0);
   });

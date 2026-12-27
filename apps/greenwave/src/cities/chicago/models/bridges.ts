@@ -156,12 +156,12 @@ const span = ({ id, a, b, wide, y = 6.3, railway }: Span): Model => {
     up,
     a[1] - at[2] + az * on + ax * right,
   ];
+  const low = (t: number): number => y - 0.8 - 3.4 * (2 * t - 1) ** 2;
   return {
     id,
     at,
     far: 420,
     build(kit) {
-      const low = (t: number): number => y - 0.8 - 3.4 * (2 * t - 1) ** 2;
       const top = railway
         ? (t: number): number => y + 9 - 1.2 * (2 * t - 1) ** 4
         : (t: number): number => y + 1.5 + 3 * Math.sin(Math.PI * Math.abs(2 * t - 1) ** 1.4) ** 2;
@@ -228,6 +228,8 @@ const AXIS: readonly P2[] = BENDS.flatMap((a, i) => {
 const near = (z: number): number =>
   AXIS.reduce((m, p, i) => (Math.abs(p[1] - z) < Math.abs(AXIS[m]![1] - z) ? i : m), 0);
 const HALF = 14.6;
+/** The lower edge of its trusses, from quay to quay. */
+const arch = (t: number): number => 5.8 - 4.6 * (2 * t - 1) ** 2;
 
 export const avenueBridge: Model = {
   id: "avenue-bridge",
@@ -290,13 +292,12 @@ export const avenueBridge: Model = {
       return [a[0] + (b[0] - a[0]) * t - 217 + right, up, z - 128];
     };
     const top = (t: number): number => heightAt(line[0]![1] + t * long) - 0.9;
-    const low = (t: number): number => 5.8 - 4.6 * (2 * t - 1) ** 2;
-    for (const s of [-1, 0, 1]) truss(kit, put, s * (HALF - 0.6), long, [low, top], 24, 0.5);
+    for (const s of [-1, 0, 1]) truss(kit, put, s * (HALF - 0.6), long, [arch, top], 24, 0.5);
     for (const s of [-1, 1])
       for (let k = 1; k < 12; k++)
         kit
           .both("lineLampWarm")
-          .lamp(put(s * (HALF + 0.1), low(k / 12) + 0.3, (long * k) / 12), 0.16, 8);
+          .lamp(put(s * (HALF + 0.1), arch(k / 12) + 0.3, (long * k) / 12), 0.16, 8);
     for (const [i, s] of [
       [near(79), -1],
       [near(79), 1],
