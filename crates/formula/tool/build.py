@@ -126,6 +126,23 @@ def grade(up, stiff, pins, hidden):
     return y
 
 
+def through(c, width):
+    """A round line through a circuit's degrees, a point every 5 m or so, and half its `width` to each side."""
+    lon0, lat0 = c.mean(0)
+    p = (c - [lon0, lat0]) * [111_320 * math.cos(math.radians(lat0)), 111_130]
+    p = p[:-1] if np.hypot(*(p[0] - p[-1])) < 1 else p
+    made = []
+    for i in range(len(p)):
+        a, b, c, d = (p[(i + k) % len(p)] for k in (-1, 0, 1, 2))
+        # Centripetal: it does not swing out where a short piece follows a long one.
+        t = np.cumsum([0] + [max(np.hypot(*(v - u)), 0.1) ** 0.5 for u, v in ((a, b), (b, c), (c, d))])
+        for x in np.linspace(t[1], t[2], max(2, round(np.hypot(*(c - b)) / 5) + 1))[:-1]:
+            mix = lambda u, v, i, j: ((t[j] - x) * u + (x - t[i]) * v) / (t[j] - t[i])
+            ab, bc, cd = mix(a, b, 0, 1), mix(b, c, 1, 2), mix(c, d, 2, 3)
+            made.append(mix(mix(ab, bc, 0, 2), mix(bc, cd, 1, 3), 1, 2))
+    return np.c_[made, np.full((len(made), 2), width / 2)]
+
+
 def place(line, circuit):
     """Moves the line (metres, no place on earth) onto the circuit's degrees: returns the shift and the origin."""
     c = np.array(circuit["geometry"]["coordinates"])[:, :2]
@@ -152,10 +169,14 @@ def place(line, circuit):
 def main():
     tum, circuits, name = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
     how = json.loads((HERE / "tracks" / f"{name}.json").read_text())
-    raw = np.loadtxt(tum / "tracks" / how["layout"], delimiter=",")
     features = json.loads((circuits / "f1-circuits.geojson").read_text())["features"]
     circuit = next(f for f in features if f["properties"]["id"] == how["circuit"])
     print(name)
+    if "layout" in how:
+        raw = np.loadtxt(tum / "tracks" / how["layout"], delimiter=",")
+    else:
+        # Streets that the database lacks: the line of the map itself, in curves through its points, and one width.
+        raw = through(np.array(circuit["geometry"]["coordinates"])[:, :2], how["width"])
     line, (lon0, lat0, east) = place(raw[:, :2], circuit)
     line, width = resample(line, raw[:, 2:4], STEP)
     for rule in how.get("soften", []):
@@ -165,8 +186,16 @@ def main():
         share = np.clip((rule["reach"] - far) / (0.5 * rule["reach"]), 0, 1)[:, None]
         share = share * share * (3 - 2 * share)
         line = line + (blur(line, rule["sigma"] / STEP) - line) * share
+    for rule in how.get("widen", []):
+        # A hairpin tighter than a race of ours can take: pushed `out` metres from its centre.
+        at = lengths(line)[:-1]
+        far = np.abs((at - rule["s"] + lengths(line)[-1] / 2) % lengths(line)[-1] - lengths(line)[-1] / 2)
+        share = np.clip((rule["reach"] - far) / (0.6 * rule["reach"]), 0, 1)[:, None]
+        way = blur(np.roll(line, -1, 0) - np.roll(line, 1, 0), 1.5)
+        way /= np.hypot(*way.T)[:, None]
+        line = line + np.stack([way[:, 1], -way[:, 0]], 1) * (-1 if rule["bend"] == "right" else 1) * rule["out"] * share * share * (3 - 2 * share)
     line, width = resample(line, width, STEP)
-    # `soften` counts from the line in the source, all the rest from ours.
+    # `soften` and `widen` count from the line in the source, all the rest from ours.
     line, width = (np.roll(v, -round(how.get("start", 0) / STEP), 0) for v in (line, width))
     n = len(line)
     s = np.arange(n) * lengths(line)[-1] / n
@@ -227,7 +256,7 @@ def main():
         # Room: much on the outside of a bend, seen from where one would fly off.
         room = np.full(n, how["room"])
         for back in range(0, int(110 / STEP)):
-            room = np.maximum(room, how["room"] + np.clip(np.roll(outside, back) * 2400, 0, 34))
+            room = np.maximum(room, how["room"] + np.clip(np.roll(outside, back) * 2400, 0, how.get("run", 34)))
         e["wall"] = w + room
         sides[side] = e
 

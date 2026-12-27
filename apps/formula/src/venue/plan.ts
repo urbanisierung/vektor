@@ -1,6 +1,7 @@
 /** What a circuit's venue is made of, placed by `s` and `d` (metres along the road, and right of its centre). One file per circuit. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Banking } from "./banking";
+import type { Bowl } from "./bowl";
 
 export type Side = "left" | "right";
 
@@ -17,8 +18,8 @@ export interface Pits {
   /** Middle of the first garage, and metres from one to the next, along the road. */
   first: number;
   bay: number;
-  /** Another roof over the garages: a silver blade, `models/wing.ts`. */
-  roof?: "wing";
+  /** Another roof over the garages: a silver blade, `models/wing.ts`; or two floors of glass with a party on top, `models/boulevard.ts`. */
+  roof?: "wing" | "club";
 }
 
 export type TribuneKind = "main" | "roofed" | "open";
@@ -102,6 +103,20 @@ export interface Venue {
   tents?: boolean;
   /** Light for races at night, see masts.ts. */
   masts?: Masts;
+  /** Stands of a stadium that go round corners, see bowl.ts. */
+  bowls?: readonly Bowl[];
+  /** Things by their place in the world: model, x, z, yaw. The land lies as it is, or level over `pad`. */
+  placed?: readonly (readonly [string, number, number, number, (readonly [number, number])?])[];
+  /** Pleated roofs of woven bands over the main stands, in place of their own: `models/klang.ts`. Give those an even number of bays. */
+  sails?: boolean;
+  /** Where aeroplanes begin to roll (metres x and z), the bearing they fly, and where others are parked: x, z and their bearing. */
+  runway?: {
+    at: readonly [number, number];
+    heading: number;
+    parked: readonly (readonly [number, number, number])[];
+  };
+  /** Rain comes as a wall over the hills, and the wet road steams when the sun is back. */
+  storms?: boolean;
 }
 
 /** Metres. */

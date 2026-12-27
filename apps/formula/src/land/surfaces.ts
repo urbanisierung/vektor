@@ -1,5 +1,6 @@
 import { PLANTS } from "@vektor/plants";
 import type { SurfaceSet } from "@vektor/shell/surfaces";
+import ashlar from "./ashlar.wgsl?raw";
 import sand from "./sand.wgsl?raw";
 import wgsl from "./surfaces.wgsl?raw";
 
@@ -13,6 +14,12 @@ export const LAND: SurfaceSet = {
 export const SANDY: SurfaceSet = {
   ...LAND,
   wgsl: wgsl.replace("fn paint_crop(", "fn paint_corn(") + sand,
+};
+
+/** The same with cut stone in its place. */
+export const WALLED: SurfaceSet = {
+  ...LAND,
+  wgsl: wgsl.replace("fn paint_crop(", "fn paint_corn(") + ashlar,
 };
 
 const { beechbark: _, ...layers } = PLANTS.layers;

@@ -1,5 +1,6 @@
 //! What happens to the cars after each tick: tyres, clocks, limits, damage, flags, places.
 
+use crate::draw::CELLS;
 use crate::track::Track;
 use crate::{Phase, Pit, Racer, Session, World, dice};
 use netplay::DT;
@@ -42,6 +43,9 @@ impl World {
         }
         if self.phase != Phase::Lights {
             self.sky.step(self.time);
+        }
+        for cell in (0..CELLS).filter(|c| track.roofed(*c)) {
+            (self.sky.water[cell], self.sky.line[cell]) = (0.0, 0.0);
         }
         self.places(track);
         if self.session == Session::Race && self.tick.is_multiple_of(15) {

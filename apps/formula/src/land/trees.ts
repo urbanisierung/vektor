@@ -1,7 +1,7 @@
 /** Woods, hedges and single trees: real meshes near the road, six trees to a picture further out. */
 import { type BatchDesc, type Engine, isLean, type MaterialId, type Rgb } from "@vektor/engine";
 import { growBush, growConifer, growGroup, growTree, type Level } from "@vektor/plants";
-import { growPalm } from "./palm";
+import { growGrove, growOilPalm, growPalm } from "./palm";
 import type { Look } from "../circuits/circuit";
 import { SURFACES } from "../surfaces";
 import { type Country, TREES, type TreeName, type Trees } from "./read";
@@ -14,7 +14,9 @@ interface Kind {
   picture: boolean;
   /** Times the size in the file. */
   size: number;
-  leaves: "needles" | "larch" | "leaves" | "bush" | "palm";
+  leaves: "needles" | "larch" | "leaves" | "bush" | "palm" | "oil";
+  /** Stands as the file says, not turned: planted in rows. */
+  rows?: boolean;
 }
 const CONIFER = [32, 90, 210];
 
@@ -22,7 +24,7 @@ const inGroup = (name: "spruces" | "mixed" | "beeches") => (): (readonly Level[]
   [growGroup(name)],
 ];
 
-const KINDS = (lean: boolean): Record<TreeName, Kind> => {
+const KINDS = (lean: boolean, gums = false): Record<TreeName, Kind> => {
   const shapes = (n: number, few: number, make: (i: number) => readonly Level[]) => () =>
     Array.from({ length: lean ? few : n }, (_, i) => make(i));
   /** A phone starts with the second level: its screen shows no more. */
@@ -36,13 +38,22 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
       size: 1,
       leaves: "needles",
     },
-    larch: {
-      shapes: shapes(2, 1, (i) => from(growConifer("larch", i).levels)),
-      ends: ends(CONIFER),
-      picture: true,
-      size: 1,
-      leaves: "larch",
-    },
+    larch: gums
+      ? {
+          // Eucalypts: tall and open.
+          shapes: shapes(2, 1, (i) => growTree(0, i + 4).levels.slice(1)),
+          ends: ends([40, 190]),
+          picture: true,
+          size: 1.5,
+          leaves: "larch",
+        }
+      : {
+          shapes: shapes(2, 1, (i) => from(growConifer("larch", i).levels)),
+          ends: ends(CONIFER),
+          picture: true,
+          size: 1,
+          leaves: "larch",
+        },
     beech: {
       // The finest level of these has 8,000 triangles: nobody walks up to one.
       shapes: shapes(2, 1, (i) => growTree(0, i).levels.slice(1)),
@@ -75,17 +86,34 @@ const KINDS = (lean: boolean): Record<TreeName, Kind> => {
       size: 1,
       leaves: "palm",
     },
+    oil: {
+      shapes: shapes(2, 1, (i) => from(growOilPalm(i))),
+      // Not further: every mesh within its distance takes a place in the engine's list, also behind the camera, and that is full at 65,536.
+      ends: ends([40, 130, 260]),
+      picture: true,
+      size: 1,
+      leaves: "oil",
+    },
+    grove: {
+      shapes: () => [[growGrove()]],
+      ends: [1],
+      picture: true,
+      size: 1,
+      leaves: "oil",
+      rows: true,
+    },
   };
 };
 
 export type LeafTints = Partial<Record<Kind["leaves"], Rgb>>;
 
 /** `trees`: times the usual colours. `leaves`: colours of the beeches' leaves by shape. */
-type Tints = Pick<Look, "trees" | "leaves" | "crowns">;
+type Tints = Pick<Look, "trees" | "leaves" | "crowns" | "gums">;
 
 const LEAF = [0.66, 0.74, 0.74] as const;
 const PALM = [0.07, 0.12, 0.025] as const;
-function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: Tints) {
+const OIL = [0.034, 0.066, 0.014] as const;
+function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [], gums }: Tints) {
   const bark = (r: number, g: number, b: number): MaterialId =>
     engine.addMaterial({
       baseColor: [r, g, b],
@@ -108,6 +136,19 @@ function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: 
       translucency,
       sway,
     });
+  /** Of no texture; cut out only so that both sides are seen. */
+  const plain = (
+    name: "palm" | "oil",
+    base: readonly [number, number, number],
+    sway: number,
+  ): MaterialId =>
+    engine.addMaterial({
+      baseColor: base.map((v, c) => v * (tints[name]?.[c] ?? 1)) as [number, number, number],
+      roughness: 0.6,
+      cutout: 0.5,
+      translucency: 0.5,
+      sway,
+    });
   const beech = { wood: bark(0.85, 0.95, 1.05), leaves: leaf("leaves", "twigs", LEAF, 0.7, 0.16) };
   return {
     /** Of a beech, by its shape. */
@@ -119,29 +160,26 @@ function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: 
       wood: bark(0.9, 0.85, 0.8),
       leaves: leaf("needles", "twigs", [1.4, 1.55, 1.35], 0.55, 0.08),
     },
-    larch: {
-      wood: bark(1, 0.95, 0.9),
-      leaves: leaf("larch", "twigs", [1.45, 1.6, 1.05], 0.8, 0.12),
-    },
+    larch: gums
+      ? {
+          wood: bark(2.6, 2.7, 2.75),
+          leaves: leaf("larch", "twigs", gums, 0.6, 0.2),
+        }
+      : {
+          wood: bark(1, 0.95, 0.9),
+          leaves: leaf("larch", "twigs", [1.45, 1.6, 1.05], 0.8, 0.12),
+        },
     leaves: beech,
     bush: { wood: bark(0.75, 0.72, 0.7), leaves: leaf("bush", "brush", [0.8, 0.95, 0.9], 0.6, 2) },
-    palm: {
-      wood: bark(1.5, 1.35, 1.2),
-      leaves: engine.addMaterial({
-        baseColor: PALM.map((v, c) => v * (tints.palm?.[c] ?? 1)) as [number, number, number],
-        roughness: 0.6,
-        // Of no texture: only so that both sides are seen.
-        cutout: 0.5,
-        translucency: 0.5,
-        sway: 0.2,
-      }),
-    },
+    palm: { wood: bark(1.5, 1.35, 1.2), leaves: plain("palm", PALM, 0.2) },
+    oil: { wood: bark(0.62, 0.5, 0.4), leaves: plain("oil", OIL, 0.1) },
   };
 }
 
 /** Six trees in one, of which there is nothing but a picture. */
 const isGroup = (k: number): boolean =>
-  k >= TREES.indexOf("spruces") && k <= TREES.indexOf("beeches");
+  (k >= TREES.indexOf("spruces") && k <= TREES.indexOf("beeches")) || k === GROVE;
+const GROVE = TREES.indexOf("grove");
 
 /** Which of `trees` stand, by kind and shape. */
 export function groupTrees(
@@ -172,11 +210,12 @@ export function createTrees(
   tints: Tints = {},
 ): void {
   const lean = isLean(engine.context.quality.tier);
-  const kinds = KINDS(lean);
+  const kinds = KINDS(lean, !!tints.gums);
   const made = materials(engine, tints);
   const grown = TREES.map((name) => kinds[name].shapes());
   /** On a phone two of five groups are left out, and their neighbours are larger; of single trees every fourth. */
-  const sparse = (k: number, i: number): boolean => lean && (isGroup(k) ? i % 5 < 2 : i % 4 === 0);
+  const sparse = (k: number, i: number): boolean =>
+    lean && k !== GROVE && (isGroup(k) ? i % 5 < 2 : i % 4 === 0);
 
   const all: Country["outer"] = {
     count: trees.count + outer.count,
@@ -201,18 +240,19 @@ export function createTrees(
   let next = 0;
   for (const [key, which] of groups) {
     const k = key >> 4;
-    const { ends: usual, picture, size, leaves } = kinds[TREES[k]!];
+    const { ends: usual, picture, size, leaves, rows } = kinds[TREES[k]!];
     const ends =
       only === null ? usual : usual.map((_, l) => (l < only ? 0.01 * (l + 1) : 5000 + l));
     const instances = new Uint32Array(which.length);
     which.forEach((i, n) => {
       const [x, z] = [all.x[i]!, all.z[i]!];
       const y = i < trees.count ? heightAt(x, z) - 0.15 : all.y[i]!;
-      const s = all.size[i]! * size * (lean && isGroup(k) ? 1.22 : 1);
+      const s = all.size[i]! * size * (lean && isGroup(k) && !rows ? 1.22 : 1);
       // By where it stands, so that it stays when the file changes elsewhere.
-      const yaw = (((x * 12.9898 + z * 78.233) % 1) + 1) * Math.PI * 2;
+      const yaw = rows ? 0 : (((x * 12.9898 + z * 78.233) % 1) + 1) * Math.PI * 2;
       // Crowns like umbrellas: broader by as much as they are lower.
-      const broad = leaves === "leaves" ? (tints.crowns ?? 1) : 1;
+      const broad =
+        leaves === "leaves" ? (tints.crowns ?? 1) : tints.gums && leaves === "larch" ? 0.78 : 1;
       const [sin, cos] = [Math.sin(yaw) * s * broad, Math.cos(yaw) * s * broad];
       matrices.set(
         [cos, 0, -sin, 0, 0, s / broad ** 0.6, 0, 0, sin, 0, cos, 0, x, y, z, 1],

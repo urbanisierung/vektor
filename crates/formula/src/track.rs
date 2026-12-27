@@ -50,7 +50,7 @@ pub struct Facts {
     file: &'static [u8],
 }
 
-pub const FACTS: [Facts; 10] = [
+pub const FACTS: [Facts; 15] = [
     Facts {
         name: "Styria",
         country: "Austria",
@@ -311,7 +311,140 @@ pub const FACTS: [Facts; 10] = [
         air: 0.96,
         file: include_bytes!("../tracks/austin.bin"),
     },
+    Facts {
+        name: "Riviera",
+        country: "Monaco",
+        sectors: [1130.0, 2130.0],
+        detection: 3018.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 3089.0,
+            exit: 95.0,
+            slow: [3134.0, 20.0],
+            limit: 80.0 / 3.6,
+            wall: [3153.0, 45.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 3154.0,
+            step: 15.0,
+        },
+        posts: [
+            60.0, 340.0, 480.0, 622.0, 806.0, 1054.0, 1189.0, 1357.0, 1569.0, 1790.0, 2017.0,
+            2296.0, 2448.0, 2612.0, 2816.0, 3020.0,
+        ],
+        air: 1.0,
+        file: include_bytes!("../tracks/monaco.bin"),
+    },
+    Facts {
+        name: "Mojave",
+        country: "United States",
+        sectors: [2060.0, 4100.0],
+        detection: 5956.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 6098.0,
+            exit: 175.0,
+            slow: [6143.0, 100.0],
+            limit: 80.0 / 3.6,
+            wall: [6162.0, 125.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 6163.0,
+            step: 15.0,
+        },
+        posts: [
+            60.0, 382.0, 910.0, 1442.0, 1698.0, 1906.0, 2102.0, 2562.0, 2854.0, 3090.0, 3580.0,
+            4070.0, 4560.0, 5046.0, 5510.0, 5966.0,
+        ],
+        air: 0.93,
+        file: include_bytes!("../tracks/lasvegas.bin"),
+    },
+    Facts {
+        name: "Anahuac",
+        country: "Mexico",
+        sectors: [1420.0, 2920.0],
+        detection: 3918.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 4104.0,
+            exit: 300.0,
+            slow: [4149.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [4168.0, 250.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 4157.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 490.0, 710.0, 922.0, 1066.0, 1410.0, 1753.0, 1953.0, 2305.0, 2477.0, 2669.0,
+            3000.0, 3341.0, 3525.0, 3692.0, 3950.0,
+        ],
+        air: 0.78,
+        file: include_bytes!("../tracks/mexico.bin"),
+    },
+    Facts {
+        name: "Port Phillip",
+        country: "Australia",
+        sectors: [1700.0, 3480.0],
+        detection: 4659.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5105.0,
+            exit: 250.0,
+            slow: [5150.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [5169.0, 200.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5158.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 286.0, 640.0, 1002.0, 1146.0, 1374.0, 1790.0, 2105.0, 2385.0, 2525.0, 3209.0,
+            3349.0, 4029.0, 4269.0, 4545.0, 4669.0,
+        ],
+        air: 1.0,
+        file: include_bytes!("../tracks/melbourne.bin"),
+    },
+    Facts {
+        name: "Klang Valley",
+        country: "Malaysia",
+        sectors: [1760.0, 3760.0],
+        detection: 5029.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5351.0,
+            exit: 400.0,
+            slow: [5396.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [5415.0, 350.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5404.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 562.0, 718.0, 974.0, 1514.0, 1794.0, 2074.0, 2506.0, 2790.0, 3083.0, 3206.0,
+            3490.0, 3771.0, 3931.0, 4480.0, 5039.0,
+        ],
+        air: 0.96,
+        file: include_bytes!("../tracks/sepang.bin"),
+    },
 ];
+
+/// Circuits whose road runs under a roof, and there from where to where.
+const ROOFS: [(&str, [f32; 2]); 1] = [("Riviera", [1478.0, 1962.0])];
 
 /// All circuits, each made when it is first asked for: a page drives on one of them.
 #[derive(Default)]
@@ -369,6 +502,15 @@ impl Track {
     pub fn cell(&self, s: f32) -> usize {
         ((s / self.road.length() * CELLS as f32) as usize).min(CELLS - 1)
     }
+    /// Whether this piece lies in a gallery all the way, so that no rain falls on it: the same metres as `tunnel` in the page's circuit.
+    pub fn roofed(&self, cell: usize) -> bool {
+        let long = self.road.length() / CELLS as f32;
+        ROOFS.iter().any(|(name, [from, to])| {
+            *name == self.facts.name
+                && cell as f32 * long >= *from
+                && (cell + 1) as f32 * long <= *to
+        })
+    }
     /// The post whose flags hold here.
     pub fn post(&self, s: f32) -> usize {
         let past = self.facts.posts.iter().take_while(|p| **p <= s).count();
@@ -400,11 +542,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_the_gallery_has_a_roof() {
+        let roofed = |i: usize| {
+            let track = Track::load(i);
+            (0..CELLS).filter(|c| track.roofed(*c)).count()
+        };
+        assert_eq!(FACTS[10].name, "Riviera");
+        assert!((7..=9).contains(&roofed(10)), "{}", roofed(10));
+        assert_eq!(roofed(0) + roofed(6), 0);
+    }
+
+    #[test]
     fn every_circuit_can_be_driven() {
         for i in 0..FACTS.len() {
             let track = Track::load(i);
             let (road, line) = (&track.road, &track.line);
-            assert!(road.length() > 4000.0 && road.length() < 7100.0);
+            assert!(road.length() > 3000.0 && road.length() < 7100.0);
             assert!(
                 (60.0..100.0).contains(&line.lap_time()),
                 "{}",

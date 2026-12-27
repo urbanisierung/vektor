@@ -4,6 +4,11 @@ import { MONTREAL } from "./montreal";
 import { ZANDVOORT } from "./zandvoort";
 import { SAKHIR } from "./sakhir";
 import { AUSTIN } from "./austin";
+import { MONACO } from "./monaco";
+import { LASVEGAS } from "./lasvegas";
+import { MEXICO } from "./mexico";
+import { MELBOURNE } from "./melbourne";
+import { SEPANG } from "./sepang";
 import { MONZA } from "./monza";
 import { SILVERSTONE } from "./silverstone";
 import { SPA } from "./spa";
@@ -24,4 +29,9 @@ export const CIRCUITS: readonly [Circuit, ...Circuit[]] = [
   ZANDVOORT,
   SAKHIR,
   AUSTIN,
+  MONACO,
+  LASVEGAS,
+  MEXICO,
+  MELBOURNE,
+  SEPANG,
 ];
