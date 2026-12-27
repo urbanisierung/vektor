@@ -1,6 +1,7 @@
 /** Where a camera can be and what it sees from there: the land with all that stands on it, as heights every two metres. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground, Growth } from "../part";
+import { builtIn } from "../land/walks";
 import { TREES } from "../land/read";
 import { bankingIn, lift, OVER, WIDE } from "../venue/banking";
 import { type Crossing, planBridge, shadeOf } from "../road/bridge";
@@ -37,6 +38,8 @@ const THINGS: Readonly<Record<string, readonly [number, number, number]>> = {
   stage: [36, 18, 14],
   "water-tower": [18, 16, 44],
   windpump: [4, 3, 13],
+  "riviera-palace": [66, 44, 24],
+  "riviera-fountain": [10, 10, 5],
 };
 /** Of the barriers over the road's edge. */
 const RAIL = 1.35;
@@ -148,6 +151,7 @@ export function createAir(
     spot.y = land(spot.x, spot.z);
     box(spot, [-size[0] / 2, size[0] / 2, -0.5, size[1]], size[2]);
   }
+  for (const [x, z, y] of builtIn(ground).solid) raise(x, z, 0.5, y);
   // The marshals' hut, and the light panel on its pole.
   for (const [s, side] of venue.posts) box(behindWall(road, s, side, 1), [-4, 5, -1, 3], 5);
   const { pits } = venue;

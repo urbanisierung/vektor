@@ -98,7 +98,7 @@ const TOPS = ["steps", "blade", "crown"] as const;
 type Top = (typeof TOPS)[number];
 
 type Meshes = Map<Stuff, Mesher>;
-const FLOOR = 2.8;
+export const FLOOR = 2.8;
 /** Metres that walls reach into the ground: on a slope one side of a house has a storey more. */
 const ROOT = 5;
 
@@ -167,27 +167,15 @@ function crowned(
   }
 }
 
-/** A shape by its stuffs, in metres, standing on y = 0. */
-export function buildShape(
-  { wall, roof, storeys, long, wide, balconies, hall, edge, top }: Shape,
-  level: 0 | 1,
-): Meshes {
-  const meshes: Meshes = new Map();
-  const of = (stuff: Stuff): Mesher => {
-    let mesh = meshes.get(stuff);
-    if (!mesh) meshes.set(stuff, (mesh = new Mesher()));
-    return mesh;
-  };
-  const high = storeys * FLOOR;
-  const [l, w] = [long / 2, wide / 2];
-  const skin = wall.startsWith("glass");
-  /** Four walls and a lid, in metres. */
-  const box = (
-    stuff: Stuff,
+/** Four walls and a lid, in metres. `windows`: u and v count bays and storeys, those of a `skin` of glass or of a wall. */
+export const boxes =
+  <Name extends string>(of: (stuff: Name) => Mesher, skin = false) =>
+  (
+    stuff: Name,
     [x0, x1]: readonly [number, number],
     [y0, y1]: readonly [number, number],
     [z0, z1]: readonly [number, number],
-    lid: Stuff | null = stuff,
+    lid: Name | null = stuff,
     windows = false,
   ): void => {
     const mesh = of(stuff);
@@ -256,6 +244,22 @@ export function buildShape(
         [0, 1, 0],
       );
   };
+
+/** A shape by its stuffs, in metres, standing on y = 0. */
+export function buildShape(
+  { wall, roof, storeys, long, wide, balconies, hall, edge, top }: Shape,
+  level: 0 | 1,
+): Meshes {
+  const meshes: Meshes = new Map();
+  const of = (stuff: Stuff): Mesher => {
+    let mesh = meshes.get(stuff);
+    if (!mesh) meshes.set(stuff, (mesh = new Mesher()));
+    return mesh;
+  };
+  const high = storeys * FLOOR;
+  const [l, w] = [long / 2, wide / 2];
+  const skin = wall.startsWith("glass");
+  const box = boxes(of, skin);
 
   if (top) {
     crowned(top, l, w, high, (a, b, from, to, lid = "slab", stuff = wall) =>
@@ -556,7 +560,7 @@ const firsts = (all: Shapes): number[] =>
 const FIRST = firsts(SHAPES);
 
 /** 0..1, by where it stands, so that it stays when the list changes. */
-const chance = (x: number, z: number): number => {
+export const chance = (x: number, z: number): number => {
   const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
@@ -575,6 +579,34 @@ export function shapeOf(
   return first[kind]! + fits[Math.floor(chance(x, z) * fits.length)]!;
 }
 
+/** What a city is built of; `kinds` in the order of `CITY` of country.py. */
+export interface CityStyle {
+  readonly shapes: readonly {
+    readonly storeys: number;
+    readonly long: number;
+    readonly wide: number;
+    readonly hall?: boolean;
+  }[];
+  shapeOf(kind: number, high: number, x: number, z: number, long: number): number;
+  build(shape: number, level: 0 | 1): Map<string, Mesher>;
+  materials(surfaces: Readonly<Record<string, number>>): Readonly<Record<string, Material>>;
+}
+/** São Paulo's houses, with what a circuit's `Look` says about its towers and its colours. */
+export function cityOf(towers: Towers = {}, town: Town = {}): CityStyle {
+  const styles = towers.glass || towers.edges ? dressed(towers) : SHAPES;
+  const all = town.flat
+    ? styles.map((list) => list.filter(({ roof }) => roof !== "tiles"))
+    : styles;
+  const first = firsts(all);
+  const shapes = all.flat();
+  return {
+    shapes,
+    shapeOf: (kind, high, x, z) => shapeOf(kind, high, x, z, all, first),
+    build: (shape, level) => buildShape(shapes[shape]!, level),
+    materials: (surfaces) => materials(surfaces, towers, town),
+  };
+}
+
 /** Metres where the plain shape takes over from the detailed one. Towers keep theirs longer. */
 const NEAR = { house: 230, tower: 700 } as const;
 /** How far off small houses are drawn. On a phone they end sooner. */
@@ -586,30 +618,24 @@ export function createCity(
   heightAt: (x: number, z: number) => number,
   free: (x: number, z: number, reach: number) => boolean,
   surfaces: Readonly<Record<string, number>>,
-  towers: Towers = {},
-  town: Town = {},
+  style: CityStyle = cityOf(),
 ): void {
-  const styles = towers.glass || towers.edges ? dressed(towers) : SHAPES;
-  const all = town.flat
-    ? styles.map((list) => list.filter(({ roof }) => roof !== "tiles"))
-    : styles;
-  const first = firsts(all);
   const lean = isLean(engine.context.quality.tier);
-  const flat = all.flat();
+  const flat = style.shapes;
   const groups = flat.map((): number[] => []);
   // The list begins with what shows most.
   const count = lean ? Math.min(city.count, 13000) : city.count;
   for (let i = 0; i < count; i++) {
     const [x, z] = [city.x[i]!, city.z[i]!];
     if (Number.isNaN(city.y[i]!) && !free(x, z, Math.min(city.long[i]!, 9) + 3)) continue;
-    groups[shapeOf(city.kind[i]!, city.high[i]!, x, z, all, first)]!.push(i);
+    groups[style.shapeOf(city.kind[i]!, city.high[i]!, x, z, 2 * city.long[i]!)]!.push(i);
   }
   const standing = groups.reduce((n, g) => n + g.length, 0);
   const transforms = engine.createTransforms(standing);
   const matrices = new Float32Array(standing * 16);
-  const stuffs = materials(surfaces, towers, town);
-  const ids = new Map<Stuff, MaterialId>();
-  const idOf = (stuff: Stuff): MaterialId => {
+  const stuffs = style.materials(surfaces);
+  const ids = new Map<string, MaterialId>();
+  const idOf = (stuff: string): MaterialId => {
     let id = ids.get(stuff);
     if (id === undefined) ids.set(stuff, (id = engine.addMaterial(stuffs[stuff]!)));
     return id;
@@ -643,7 +669,7 @@ export function createCity(
     const near = (isTower ? NEAR.tower : NEAR.house) * (lean ? 0.5 : 1);
     const far = isTower || shape.hall ? undefined : lean ? FAR.lean : FAR.house;
     for (const level of [0, 1] as const)
-      for (const [stuff, mesher] of buildShape(shape, level))
+      for (const [stuff, mesher] of style.build(k, level))
         engine.addBatch({
           mesh: engine.addMesh(mesher.build([0, 0, 0])),
           material: idOf(stuff),

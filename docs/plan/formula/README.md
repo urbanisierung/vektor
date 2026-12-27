@@ -591,3 +591,18 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - The road's line is untouched. Walls in the stadium stand closer (15 to 20 m instead of 26, `run` 12), so that the steps do; races of the computer after it (6 of 3 laps, 20 cars): 0.7 hard touches a race, no walls, never off the road, best lap 81.5 s.
 - Emulated phone 142 MB (132 before the work, limit 150). Never seen on a real graphics card or a real phone.
 - One load of a still takes about four minutes in software here: many views in one call.
+## Notes: riviera
+
+- Tunnel: `Circuit.tunnel` in `circuits/monaco.ts`, built by `road/tunnel.ts` along the road: ceiling 5.7 m, lamps, open between pillars from `open` on. No rain on the lens in there (`coverOf`,
+  `sky.ts`) and a dry road for the sim: the same metres stand in `ROOFS` in `crates/formula/src/track.rs`. Change both.
+- `Circuit.terraces` (`land/terraces.ts`): walls that hold a hill, one or two steps, arches with shops. The land's grid of 4 m cannot be steep, so it is lowered behind the face and paved over;
+  another road close behind ends the paving. Height comes from the land 12 to 17 m behind the face.
+- Harbour: `harbour`, `tide` and `quay` in `country` of `tracks/monaco.json` make walls of the coast ("quays" in country.bin); `land/harbour.ts` draws them and berths the boats of
+  `land/boats.ts` by itself wherever there is room (`look.boats`). They move a little; guests stand on the large ones.
+- Town: `look.city: "riviera"` takes `land/riviera.ts` and `riviera.wgsl` in place of São Paulo's houses, no texture layer more; the crop's layer holds cut stone (`ashlar.wgsl`).
+  `city.streets` keeps houses up to `houses` metres from the wall, `storeys` guesses heights by area, `crags` turns steep slopes into bare rock, near and far.
+- `land/walks.ts`: whatever land/ builds can say where people stand on it and what blocks a camera; `venue/people.ts` and `show/air.ts` read it.
+- Barriers: kind `fenced`, a rail with the fence of the concrete. Where two roads lie back to back (1282 to 1316, left) only one has the fence.
+- `venue/models/riviera.ts`: palace, fountain, lamp, kiosk, scooters, all ours. No stand fits on the left between 1970 and 2700: the water begins behind the wall.
+- Computers: 3 races of 6 laps, 1.3 hard touches a race, nobody off the road, best lap 72.6 s. Emulated phone 135 MB, limit 150.
+- Stills load slowly here: two at once need three minutes before the first picture. Open: never seen on a real graphics card or phone, not driven by hand, no race played in the page.

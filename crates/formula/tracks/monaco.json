@@ -27,9 +27,10 @@
   ],
   "rules": [
     { "from": 3068, "to": 80, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 10, "to": 5, "side": "both", "far": "concrete" },
     { "from": 3108, "to": 86, "side": "right", "to wall": 27, "near": "asphalt" },
     { "from": 3080, "to": 126, "side": "right", "near": "asphalt", "verge": -0.008 },
-    { "from": 3116, "to": 80, "side": "left", "wall": 4, "far": "grass" },
+    { "from": 3116, "to": 80, "side": "left", "wall": 4, "far": "asphalt" },
     { "from": 180, "to": 280, "side": "left", "near": "asphalt", "apron": 3, "far": "asphalt", "wall": 3.2 },
     { "from": 696, "to": 880, "side": "right", "near": "asphalt", "apron": 3, "far": "asphalt", "wall": 3.2 },
     { "from": 848, "to": 984, "side": "left", "near": "asphalt", "apron": 3, "far": "asphalt", "wall": 3.2 },
@@ -65,11 +66,33 @@
   "hidden": [
     { "from": 1320, "to": 2160 }
   ],
+  "bare": [[216, -287, 38]],
+  "houses": 1.6,
+  "lone": 700,
+  "palms": [
+    [300, 570, "right", 2.5, 6, 13],
+    [2120, 2330, "left", 1.6, 1.4, 26],
+    [2736, 2850, "left", 3, 8, 16],
+    [20, 175, "left", 2.4, 1.5, 14],
+    [830, 960, "left", 6, 24, 22],
+    [690, 800, "right", 4, 16, 12],
+    [1215, 1300, "right", 3, 14, 14],
+    [1080, 1140, "left", 4, 12, 10],
+    [2880, 3060, "right", 4, 10, 14]
+  ],
   "country": {
-    "city": { "most": 14000, "trees": 14 },
+    "city": {
+      "most": 14000,
+      "trees": 14,
+      "streets": true,
+      "storeys": [[45, 1, 1.6], [90, 2, 3.4], [200, 3, 5.4], [420, 4, 7.4], [100000, 5, 9]]
+    },
     "ocean": 40000,
     "beach": 4,
-    "quay": 34,
+    "quay": 13.5,
+    "tide": -1.6,
+    "harbour": [40, 240, 760, 1.9],
+    "crags": 0.52,
     "tall": 14,
     "spikes": 120
   },

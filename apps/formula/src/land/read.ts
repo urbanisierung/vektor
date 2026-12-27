@@ -60,6 +60,8 @@ export interface Country {
   /** The height of the sea, where there is one, and where its waves break: width, x, z, x, z .. in decimetres. */
   sea?: number;
   surf?: number[][];
+  /** Walls of a harbour: x, z, height of the edge, metres of paving behind it .. in decimetres, the water on their right. */
+  quays?: number[][];
   cover: Uint8Array<ArrayBuffer>;
   trees: Trees;
   /** Past the edge of the land; `y` is where they stand. */

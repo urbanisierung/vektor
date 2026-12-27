@@ -12,6 +12,7 @@ import { PADDOCK } from "./paddock";
 import { PALM } from "./palm";
 import { PORT_PHILLIP } from "./portphillip";
 import { PITS } from "./pits";
+import { RIVIERA } from "./riviera";
 import { RIVER } from "./river";
 import { TRIBUNES } from "./tribunes";
 import { WING } from "./wing";
@@ -32,4 +33,5 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...BOULEVARD,
   ...PORT_PHILLIP,
   ...ANAHUAC,
+  ...RIVIERA,
 };
