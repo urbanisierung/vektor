@@ -5,11 +5,12 @@ const WHITE = paint([0.7, 0.69, 0.65], 0.7);
 const RED = paint([0.46, 0.05, 0.03], 0.7);
 const LAMP = glow([6, 5, 3]);
 
+const radius = (y: number): number => 3.9 - y * 0.055;
+
 /** 34 m, white with two red bands. */
 const lighthouse =
   (sides: number) =>
   (kit: Kit): void => {
-    const radius = (y: number): number => 3.9 - y * 0.055;
     const bands = [-2, 6, 12, 18, 24, 28.4];
     for (let i = 0; i + 1 < bands.length; i++) {
       const [a, b] = [bands[i]!, bands[i + 1]!];
@@ -70,7 +71,7 @@ const lighthouse =
         [13, 3.9, -2],
         [13, 7, 2],
         [3, 7, 2],
-      ].reverse() as [number, number, number][],
+      ].toReversed() as [number, number, number][],
     );
     kit.of(RED).face(
       [
@@ -78,7 +79,7 @@ const lighthouse =
         [3, 3.9, 6],
         [3, 7, 2],
         [13, 7, 2],
-      ].reverse() as [number, number, number][],
+      ].toReversed() as [number, number, number][],
     );
   };
 

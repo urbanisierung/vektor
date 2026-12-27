@@ -83,10 +83,14 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   put("helicopter", { ...waiting, y: waiting.y + 0.04, yaw: pad.yaw + 0.6 });
   put("helicopter", waiting);
   const middle = spotAt(road, pits.first + 4.5 * pits.bay, out * pits.doors);
+  const narrow = pits.back < 90;
   for (const { model, right, back, turn } of PADDOCK_LAYOUT) {
-    const [x, z] = outOf(middle, right, back);
     // The paved ground has the road's slope along it and none across: outOf's right runs with s or against it.
     const s = pits.first + 4.5 * pits.bay + out * right;
+    // Where the hill falls behind the pits there is room only for what the teams fetch by hand.
+    if (narrow && (back + 6 > pits.back - pits.doors || s < pits.from + 8 || s > pits.to - 8))
+      continue;
+    const [x, z] = outOf(middle, right, back);
     const y = spotAt(road, s, out * (pits.lane - 4)).y;
     put(model, { x, y, z, yaw: middle.yaw + turn });
   }

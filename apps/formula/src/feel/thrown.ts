@@ -153,10 +153,24 @@ export const LOOKS = {
     carry: 0,
     spread: 0,
   },
+  /** Smoke of the crowd's torches, see venue/flares.ts. */
+  flare: {
+    form: cloud,
+    color: [0.95, 0.26, 0.02],
+    thick: 0.42,
+    size: 0.7,
+    grows: 7,
+    life: 7,
+    rise: 1.1,
+    drag: 0.35,
+    carry: 1,
+    spread: 0.7,
+  },
 } as const satisfies Record<string, Plume>;
 type Name = keyof typeof LOOKS;
 const NAMES = Object.keys(LOOKS) as Name[];
-const L = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, number>;
+/** Index of each look, for `plume`. */
+export const L = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<Name, number>;
 
 /** A lap and a half: who comes round again finds the marks. */
 const FRONT: SkidMark = { width: 0.27, step: 2.2, hold: 110 };

@@ -14,7 +14,7 @@ What is special about the country stands there under "country", all of it option
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
   the land beside it stands above that; shore: metres of stones along the water;
   ocean: metres from the circuit up to which the open sea counts: its bed sinks, dry land rises over it, "sea" in country.bin is its height, its coast in
-  far.bin is bare as rock; beach: metres of it; dunes: hills of sand where the map has scrub, sand or nothing, see `dunes`.
+  far.bin is bare as rock; beach: metres of it; tall: metres from which on a large building is a block of flats; dunes: hills of sand where the map has scrub, sand or nothing, see `dunes`.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -631,9 +631,11 @@ def main():
                 if row["subtype"] == "religious":
                     kind = "church"
                 kind = kind or ("shed" if area < 45 else "house" if area < 330 else "farm" if area < 900 and wide < 9 else "hall")
+                if area > 230 and kind != "church" and (row.get("height") or 0) >= special.get("tall", math.inf):
+                    kind = "flats"
                 eaves = {"house": 5.6, "farm": 5.2, "shed": 2.5, "hall": 7, "flats": 11, "church": 7, "hangar": 8}[kind]
                 if row.get("height"):
-                    eaves = max(2.4, row["height"] * (0.95 if kind == "hall" else 0.7))
+                    eaves = max(2.4, row["height"] * (0.95 if kind == "hall" or kind == "flats" and "tall" in special else 0.7))
                 eaves *= rng.uniform(0.92, 1.1)
                 angle = round(math.degrees(math.atan2(way[1], way[0])) % 180)
                 houses.append([HOUSES.index(kind), *(round(v * 10) for v in (*at, long, wide)), angle, round(eaves * 10)])

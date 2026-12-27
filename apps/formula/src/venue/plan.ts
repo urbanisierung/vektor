@@ -85,6 +85,8 @@ export interface Venue {
   fields: readonly Field[];
   /** Where the helicopter's pad is. */
   helipad: { s: number; side: Side; behind: number };
+  /** Where the crowd burns orange smoke before the start and after the flag. */
+  flares?: readonly { s: number; side: Side; behind: number }[];
   /** An old banked oval in the woods. */
   banking?: Banking;
 }

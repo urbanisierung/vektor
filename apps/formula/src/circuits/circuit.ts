@@ -55,6 +55,8 @@ export interface Look {
   readonly crowd?: readonly number[];
   /** The country lies in sand: the crops of `STUFF` are drawn as sand, see land/sand.wgsl. */
   readonly sand?: boolean;
+  /** What a metre of water in ponds and rivers lets through. Default a clear stream. */
+  readonly ponds?: Colour;
   /** Metres per second along x and z. */
   readonly wind?: readonly [number, number];
   /** Where country.bin has a sea. */

@@ -47,10 +47,10 @@ const venue: Venue = {
     { kind: "main", s: 8, side: "left", behind: 5, bays: 22 },
     { kind: "open", s: -175, side: "left", behind: 5, bays: 7, level: 4 },
     // The arena around the end of the straight.
-    { kind: "roofed", s: 186, side: "left", behind: 5, bays: 5 },
-    { kind: "roofed", s: 262, side: "left", behind: 5, bays: 4 },
-    { kind: "open", s: 300, side: "left", behind: 5, bays: 3 },
-    { kind: "roofed", s: 336, side: "left", behind: 5, bays: 3 },
+    { kind: "roofed", s: 181, side: "left", behind: 5, bays: 6 },
+    { kind: "roofed", s: 262, side: "left", behind: 5, bays: 5 },
+    { kind: "open", s: 304, side: "left", behind: 5, bays: 4 },
+    { kind: "roofed", s: 342, side: "left", behind: 5, bays: 4 },
     { kind: "roofed", s: 384, side: "left", behind: 5, bays: 5 },
     { kind: "open", s: 470, side: "left", behind: 6, bays: 6, level: 2 },
     { kind: "roofed", s: 590, side: "left", behind: 6, bays: 6 },
@@ -142,6 +142,16 @@ const venue: Venue = {
     { kind: "parking", at: [0, 510], size: [110, 70], yaw: 0.6 },
     { kind: "camping", at: [470, 380], size: [90, 60], yaw: 0.5 },
   ],
+  flares: [
+    { s: 262, side: "left", behind: 21 },
+    { s: 384, side: "left", behind: 21 },
+    { s: 640, side: "left", behind: 4 },
+    { s: 948, side: "right", behind: 16 },
+    { s: 1250, side: "left", behind: 20 },
+    { s: 1740, side: "left", behind: 24 },
+    { s: 3740, side: "left", behind: 22 },
+    { s: 3900, side: "left", behind: 16 },
+  ],
   helipad: { s: 420, side: "left", behind: 90 },
 };
 
@@ -220,6 +230,8 @@ export const ZANDVOORT: Circuit = {
   },
   look: {
     sand: true,
+    // Brown from the peat.
+    ponds: [0.4, 0.44, 0.3],
     // From the sea, as nearly always.
     wind: [5.4, 1.5],
     offshore: {
@@ -259,8 +271,8 @@ export const ZANDVOORT: Circuit = {
     },
     ground: {
       turf: {
-        color: [1.35, 1.12, 0.95],
-        grass: { height: 0.09, color: [0.165, 0.175, 0.062], dry: 0.4 },
+        color: [1.95, 1.1, 1.35],
+        grass: { height: 0.1, color: [0.19, 0.18, 0.075], dry: 0.55 },
       },
       // Moss and thin grass in the hollows.
       meadow: {
