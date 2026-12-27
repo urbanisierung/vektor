@@ -36,6 +36,9 @@ About 40 seconds a view. `at:<metre>:<height>:<degrees to the right>`.
   No test sees such a thing: look at stills with `reach=1200`.
 - The engine never draws a line thinner than a pixel, so a tower of many thin lines looks solid. The Eiffel Tower has few of them, in two brightnesses.
 - Every chimney costs memory on a phone, most of it the houses' words.
+- Blank walls: a wall that a lower house touches has no windows. In `fronts/paris.ts` one that looks at a street gets `OPEN`, which forbids that, and for
+  all cities with fronts of their own a lean-to under 40% of the height does not count (`LEAN` in `block.ts`). Kinds under 64 get no front at all: what the
+  map calls a shed can be a whole block.
 
 ## State
 
