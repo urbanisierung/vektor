@@ -70,7 +70,7 @@ jobs:
       - name: Measure
         env:
           PLAYWRIGHT: ../tools/node_modules/playwright/index.js
-        run: xargs node scripts/perf/perf.mjs site out < scripts/perf/${{ matrix.part }}.txt
+        run: xargs node scripts/perf/parts.mjs site out < scripts/perf/${{ matrix.part }}.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
