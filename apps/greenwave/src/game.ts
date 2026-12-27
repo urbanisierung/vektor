@@ -59,7 +59,17 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = weatherOf(location.search);
   if (!still) stage(sim, params);
-  const { base, course, fronts, landmarks: models, passages, reach, surfaces, town } = CITY;
+  const {
+    base,
+    course,
+    fronts,
+    landmarks: models,
+    ownBridges,
+    passages,
+    reach,
+    surfaces,
+    town,
+  } = CITY;
   const all: Stage = {
     engine,
     sim,
@@ -85,12 +95,12 @@ export async function create(
     course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const),
     {
       base,
-      // No posts of other roads on the course.
+      // No posts of other roads on the course, no parapets across it.
       ...(town && {
         town: {
           ...town,
           free: course.points
-            .filter((p, i) => !p.deck && i % 2 === 0)
+            .filter((p, i) => (!p.deck || ownBridges) && i % 2 === 0)
             .map(({ x, z, half }) => [x, z, half + 1] as const),
         },
       }),

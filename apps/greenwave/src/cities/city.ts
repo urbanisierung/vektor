@@ -33,6 +33,8 @@ export interface City {
   landmarks?: LandmarkSet;
   /** As the query of hudson's weather. */
   weather: string;
+  /** Its models carry the bridges that the course runs over: the map's get no posts there. */
+  ownBridges?: boolean;
   /** WGSL of its own house fronts, see `Engine.setCityFronts`. */
   fronts?: string;
   /** Layers of the surface array beside those that all cities have: `[PLANTS]` for `createTrees`. */

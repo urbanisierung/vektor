@@ -22,9 +22,10 @@ export const arc: Model = {
   bearing: 115,
   far: 1100,
   build(kit) {
-    const stone = kit.both("floodStone");
-    const pale = kit.near("floodCream");
-    const mid = kit.both("floodStoneMid");
+    // The walls are darker than what stands out from them, or one sees no figures from afar.
+    const stone = kit.both("floodStoneMid");
+    const pale = kit.near("floodStone");
+    const mid = kit.both("floodStone");
     // The great vault goes straight through; its ends are the front and the back.
     stone.plate(front, [opening(0, 0.01, 14.6, 29.2, 16)], [0, 0, 0], [1, 0, 0], [0, 1, 0], DEEP);
     // Both ends, each with the smaller arch in it.
@@ -67,7 +68,7 @@ export const arc: Model = {
         pale.box([x, 21.4, z * (DEEP / 2 + 0.2)], [WIDE / 2 - 7.6, 0.9, 0.7]);
         // The four groups on their pedestals, a relief over each.
         pale.box([x, 4.2, z * (DEEP / 2 + 1.1)], [9.4, 4.4, 2.4]);
-        group(kit, [x, 6.3, z * (DEEP / 2 + 1.2)], [7.6, 11.6, 1.9], 5, "floodStone");
+        group(kit, [x, 6.3, z * (DEEP / 2 + 1.2)], [7.6, 11.6, 1.9], 5, "floodCream");
         pale.box([x, 26.2, z * (DEEP / 2 + 0.15)], [10.6, 5.6, 0.5]);
         for (let i = 0; i < 9; i++)
           group(
@@ -75,7 +76,7 @@ export const arc: Model = {
             [x - 4.4 + i * 1.1, 23.8, z * (DEEP / 2 + 0.5)],
             [1, 3.6 + (i % 3) * 0.4, 0.5],
             1,
-            "floodStoneMid",
+            "floodCream",
           );
       }
       // Winged figures over the great arch.
@@ -114,7 +115,7 @@ export const arc: Model = {
         const x = (i - 5) * 4;
         pale.box([x, 41.6, z * (DEEP / 2 - 0.35)], [1, 8.6, 0.5]);
         if (i < 10)
-          kit.near("floodStoneMid").plate(
+          kit.near("floodCream").plate(
             Array.from({ length: 10 }, (_, k): P2 => [
               x + 2 + Math.cos((k / 10) * Math.PI * 2) * 1.15,
               42 + Math.sin((k / 10) * Math.PI * 2) * 1.5,

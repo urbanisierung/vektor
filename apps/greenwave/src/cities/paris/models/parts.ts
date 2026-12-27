@@ -77,7 +77,13 @@ export function group(
   [x, y, z]: V3,
   [w, high, d]: V3,
   count: number,
-  stuff: "floodStone" | "floodStoneMid" | "floodCopper" | "floodCopperDim" | "floodGold",
+  stuff:
+    | "floodStone"
+    | "floodStoneMid"
+    | "floodCream"
+    | "floodCopper"
+    | "floodCopperDim"
+    | "floodGold",
 ): void {
   const shape = kit.near(stuff);
   for (let i = 0; i < count; i++) {

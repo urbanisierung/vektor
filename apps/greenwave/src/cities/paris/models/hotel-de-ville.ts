@@ -34,8 +34,6 @@ export const hotelDeVille: Model = {
     kit.near("black").bar([0, 28.7, -4.32], [0.1, 30.1, -4.32], 0.12, 0.05, true);
     kit.near("black").bar([0, 28.7, -4.32], [-0.9, 28.2, -4.32], 0.16, 0.05, true);
     for (const x of [-6.4, 6.4]) group(kit, [x, 26.8, -2.8], [3, 3.4, 1.6], 2, "floodStone");
-    // Knights of bronze on the roof, the belfry of two open storeys between them.
-    for (const x of [-9, 9]) group(kit, [x, 33.5, 0], [1, 3, 0.8], 1, "floodGold");
     stone.walls(rect(0, 0.6, 6, 5), { from: 30, to: 38 });
     const storey = (y: number, r: number, high: number): void => {
       const feet = Array.from({ length: 8 }, (_, i): V3 => {

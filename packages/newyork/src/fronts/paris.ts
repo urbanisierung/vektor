@@ -41,6 +41,11 @@ const PALACES: readonly (readonly [number, number, number, how?: 1 | 2 | 3])[] =
   [1420, 235, 60],
   [688, -1140, 90], // Opéra
 ];
+/** Restaurants on barges below the quay: the map gave them the height of the houses around. */
+const PONTOONS = [
+  [-745, -165],
+  [-708, -167],
+] as const;
 const rgb = (hex: number): number =>
   ((hex >> 19) << 11) | (((hex >> 10) & 63) << 5) | ((hex >> 3) & 31);
 /** Limestone, fresh, grey and yellow. */
@@ -131,7 +136,7 @@ export const dress: Dress = (tile, column, row) => {
     // The same in every tile and on every load.
     const seed = (Math.imul(outline[0]!, 40503) ^ Math.imul(outline[1]!, 7919) ^ size) >>> 0;
     const own = (n: number): number => chance(seed, n + 80);
-    const high = b.top[i]! / 10;
+    let high = b.top[i]! / 10;
     const kind = b.kind[i]!;
     let [cx, cz] = [0, 0];
     for (let k = 0; k < size; k++) {
@@ -145,6 +150,10 @@ export const dress: Dress = (tile, column, row) => {
       continue;
     }
     b.roofColour[i] = pickOf(ZINC, own(1));
+    if (PONTOONS.some(([x, z]) => Math.hypot(x0 + cx - x, z0 + cz - z) < 12)) {
+      b.top[i] = 42;
+      high = 4.2;
+    }
     const palace = PALACES.find(([x, z, reach]) => Math.hypot(x0 + cx - x, z0 + cz - z) < reach);
     if (palace && high > 9) {
       // The map has the wings of the Louvre by their ground floor.

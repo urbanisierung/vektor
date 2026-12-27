@@ -32,6 +32,7 @@ export const CITY: City = {
     worker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
   },
   fronts,
+  ownBridges: true,
   surfaces: [PLANTS],
   traffic: parisian,
   weather: "hour=21.5&sky=scattered&wetness=0.6",

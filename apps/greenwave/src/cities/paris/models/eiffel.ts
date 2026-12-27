@@ -61,18 +61,9 @@ function bay(line: Shape, a: V3, b: V3, c: V3, d: V3, r: number, fine: boolean):
       line.line([p, q], r, 0);
       continue;
     }
-    // Two bars side by side with rungs between them.
-    line.line([up(p, r * 2.6), up(q, r * 2.6)], r * 0.6, 0);
-    line.line([up(p, -r * 2.6), up(q, -r * 2.6)], r * 0.6, 0);
-    for (let k = 0; k < 6; k++)
-      line.line(
-        [
-          up(mix(p, q, (k + (k % 2 ? 1 : 0)) / 6), r * 2.6),
-          up(mix(p, q, (k + (k % 2 ? 0 : 1)) / 6), -r * 2.6),
-        ],
-        r * 0.35,
-        2,
-      );
+    // Two bars side by side. No rungs between them: a line is never thinner than a pixel, and from the quay they filled the tower up.
+    line.line([up(p, r * 2.2), up(q, r * 2.2)], r * 0.55, 0);
+    line.line([up(p, -r * 2.2), up(q, -r * 2.2)], r * 0.55, 0);
   }
 }
 
@@ -99,7 +90,15 @@ export const eiffel: Model = {
           for (let c = 0; c < 4; c++) {
             const n = (c + 1) % 4;
             iron.bar(low[c]!, high[c]!, k < 7 ? 1.05 : 0.75);
-            bay(line, low[c]!, low[n]!, high[c]!, high[n]!, k < 7 ? 0.26 : 0.2, true);
+            bay(
+              line,
+              low[c]!,
+              low[n]!,
+              high[c]!,
+              high[n]!,
+              k < 7 ? 0.24 : 0.18,
+              c === 0 || c === 3,
+            );
             if (k % 2 === 0) thin.line([legAt(FLOORS[k - 2]!, sx, sz)[c]!, high[n]!], 0.5, 0);
           }
           // The lifts and stairs inside: darker lines up the middle.
