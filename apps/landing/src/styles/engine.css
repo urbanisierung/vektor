@@ -1,3 +1,7 @@
+/* Linked by the layout, not bundled: the build would put it on all pages. It can come before cascivo's own styles, so it names the order of
+   the layers, as astro.config.mjs does. */
+@layer vendor, cascivo.reset, cascivo.base, cascivo.tokens, cascivo.component, cascivo.platform, cascivo.theme, cascivo.blocks, cascivo.vektor, cascivo.override;
+
 /* The engine's pages. The light of the scene is the light of the page: noon, evening, night. */
 @layer cascivo.vektor {
   html {
@@ -407,7 +411,7 @@
 
   .shelf {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(9rem, 22vw, 17rem), 1fr));
     gap: 1.5rem;
     margin: 0;
     padding: 0;

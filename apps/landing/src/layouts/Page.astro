@@ -3,7 +3,7 @@ import "@fontsource/barlow/400.css";
 import "@fontsource/barlow/600.css";
 import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
-import "../styles/page.css";
+import styles from "../styles/page.css?url";
 import { type Game, GAMES, pageUrl, root } from "../lib/game";
 
 /** The shell of every page: head, the links between the games, and the footer slot. */
@@ -29,6 +29,7 @@ const base = import.meta.env.BASE_URL;
     <meta name="theme-color" content={color} />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <link rel="stylesheet" href={styles} />
     <link rel="icon" href={`${root(base)}icon.svg`} type="image/svg+xml" />
   </head>
   <body>
