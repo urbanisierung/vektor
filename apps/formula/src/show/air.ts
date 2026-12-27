@@ -33,6 +33,10 @@ const THINGS: Readonly<Record<string, readonly [number, number, number]>> = {
   recovery: [9, 5, 4],
   ambulance: [8, 5, 3.5],
   "camera-tower": [3, 3, 8],
+  lookout: [16, 16, 39],
+  stage: [36, 18, 14],
+  "water-tower": [18, 16, 44],
+  windpump: [4, 3, 13],
 };
 /** Of the barriers over the road's edge. */
 const RAIL = 1.35;
