@@ -314,7 +314,12 @@ function straighten(xs: number[], zs: number[], axes: NonNullable<Way["axes"]>):
 }
 
 /** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
-function heights(raw: readonly { y: number; deck: number }[], above = false): number[] {
+function heights(
+  raw: readonly { y: number; deck: number }[],
+  above = false,
+  /** Of ramps, which lie level across: the highest land under them. */
+  floor?: readonly number[],
+): number[] {
   const y = raw.map((p) => p.y);
   const [near, soft] = [smooth(y, 1, LEVEL), smooth(y, 1, RAMP_LEVEL)];
   // 1 on ramps, going over within some 20 m.
@@ -325,7 +330,9 @@ function heights(raw: readonly { y: number; deck: number }[], above = false): nu
   );
   const mixed = near.map((v, i) => v + (soft[i]! - v) * share[i]!);
   const under = raw.map(({ deck }, i) =>
-    deck || above ? Math.max(0, y[i]! + (deck ? LIFT : 0) - mixed[i]!) : 0,
+    deck || above
+      ? Math.max(0, Math.max(y[i]!, floor?.[i] ?? -Infinity) + (deck ? LIFT : 0) - mixed[i]!)
+      : 0,
   );
   const wide = under.map((_, i) => Math.max(...under.slice(Math.max(0, i - 20), i + 21)));
   return smooth(wide, 1, 12).map((lift, i) => mixed[i]! + lift);
@@ -468,7 +475,16 @@ export function courseFrom(
       raw.map(({ deck }) => deck > 0),
     );
   if (axes) straighten(xs, zs, axes);
-  const ys = heights(raw, above);
+  const floor = xs.map((x, i) => {
+    if (!above || !raw[i]!.deck) return -Infinity;
+    const [j, k] = [Math.max(0, i - 1), Math.min(xs.length - 1, i + 1)];
+    const long = Math.hypot(xs[k]! - xs[j]!, zs[k]! - zs[j]!) || 1;
+    const [rx, rz] = [-(zs[k]! - zs[j]!) / long, (xs[k]! - xs[j]!) / long];
+    return Math.max(
+      ...[-9, -6, -3, 0, 3, 6, 9].map((d) => heightOf(land, x + rx * d, zs[i]! + rz * d)),
+    );
+  });
+  const ys = heights(raw, above, floor);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
   for (let i = 1; i < xs.length; i++)

@@ -97,13 +97,11 @@ export const graceCathedral: Model = {
         [13, 26, 1.9],
         [26, 40, 1.2],
       ] as const)
-        kit
-          .near(stone)
-          .walls(rect(x, front - 5.4 - deep / 2, 1.7, deep + 0.6), {
-            from,
-            to,
-            into: rect(x, front - 5.4 - deep / 2 + 0.3, 1.7, deep),
-          });
+        kit.near(stone).walls(rect(x, front - 5.4 - deep / 2, 1.7, deep + 0.6), {
+          from,
+          to,
+          into: rect(x, front - 5.4 - deep / 2 + 0.3, 1.7, deep),
+        });
     for (const [y, high] of [
       [12.6, 0.8],
       [26.4, 0.9],

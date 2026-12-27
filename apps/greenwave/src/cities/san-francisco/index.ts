@@ -37,14 +37,14 @@ export const CITY: City = {
       size: 0.72,
       leaves: [0.5, 0.62, 0.42],
       bark: [0.8, 0.76, 0.7],
-      glow: [0.05, 0.042, 0.018],
+      glow: [0.5, 0.4, 0.17],
     });
     createTrees(stage, pines, {
       kind: 1,
       size: 1.15,
       leaves: [0.42, 0.52, 0.4],
       bark: [0.5, 0.42, 0.36],
-      glow: [0.006, 0.006, 0.004],
+      glow: [0.05, 0.055, 0.045],
     });
     return [
       createSignals(stage, SIGNALS),

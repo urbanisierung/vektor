@@ -386,7 +386,7 @@ const table = {
     baseColor: [0.04, 0.07, 0.2],
     roughness: 0.4,
     atNight: true,
-    emissive: [0.3, 0.6, 2.4],
+    emissive: [0.35, 0.5, 1.15],
   },
   jade: { baseColor: [0.03, 0.2, 0.13], roughness: 0.4 },
   /** Paris: brown iron that sodium lamps light from inside by night. */
