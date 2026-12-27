@@ -1,0 +1,6 @@
+'heist=/heist/play/?bench=20&tier=high&size=1920x1080'
+'crashloop=/crashloop/play/?bench=20&tier=high&size=1920x1080'
+'hudson=/hudson/play/?bench=20&tier=high&size=1920x1080'
+'wayleave=/wayleave/play/?bench=20&tier=high&size=1920x1080'
+'greenwave=/greenwave/play/?bench=20&tier=high&size=1920x1080'
+'keeplight=/keeplight/play/?bench=20&tier=high&size=1920x1080'

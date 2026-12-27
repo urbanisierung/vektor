@@ -1,0 +1,7 @@
+'deck9=/play/?bench=20&tier=high&size=1920x1080'
+'tag=/tag/play/?bench=20&tier=high&size=1920x1080'
+'longshadow=/longshadow/play/?bench=20&tier=high&size=1920x1080'
+'football=/football/play/?bench=20&tier=high&size=1920x1080'
+'formula=/formula/play/?bench=20&tier=high&size=1920x1080'
+'gallery=/gallery/play/?bench=20&tier=high&size=1920x1080'
+'rugrailway=/rugrailway/play/?bench=20&tier=high&size=1920x1080'
