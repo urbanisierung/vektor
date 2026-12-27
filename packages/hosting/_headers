@@ -29,6 +29,9 @@
 /wayleave/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/keeplight/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /happypath/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

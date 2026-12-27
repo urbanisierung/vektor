@@ -86,3 +86,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Voice in Parkour Tag's private rooms: `crates/server/src/voice.rs`, `packages/shell/src/voice.ts`, `voice-chip.ts`. Two browsers hear each
   other, with a page in Cloudflare's place, about 1 min: `node packages/shell/voice.mjs out/`. Another game: `Kind::has_voice`, the route in
   `app.rs`, `voice` for the room's panel, `createVoiceChip`.
+- Keeplight, the learning card game (`apps/keeplight`, no wasm, no server): rules, folders and how to play it in a browser: `docs/plan/keeplight.md`. Trees, grass and ground in
+  `packages/plants` are shared with Longshadow: after a change there look at both.

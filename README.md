@@ -1,6 +1,6 @@
 # Vektor
 
-A small WebGPU engine and twelve games and a museum made for it:
+A small WebGPU engine and thirteen games and a museum made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
@@ -19,6 +19,8 @@ A small WebGPU engine and twelve games and a museum made for it:
   A finished drive goes to a friend as a link, no server needed.
 - **Rug Railway**: a toy railway for children from about four to seven. Draw a line on the rug and it becomes wooden track; one tap gets in. Nothing to read, nothing to lose.
 - **Happy Path**: a puzzle game made for the phone. You are the token in a BPMN diagram, and redraw the process while you stand in it. Every level is a BPMN file.
+- **Keeplight**: learning cards as a night flight. Every card is a lamp on an island and burns as brightly as you know it. Paste your own words, sums
+  and dates, share a set as a link; no accounts, no server.
 - **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
   Open Access (CC0). Walk, look closely, step into one of the frames.
 
@@ -37,13 +39,14 @@ A small WebGPU engine and twelve games and a museum made for it:
   drivers come from `crates/racing` and `packages/racing`, the city from `packages/newyork` and `apps/hudson`
 - `apps/rugrailway`: Rug Railway, rules and picture in TypeScript, no server
 - `apps/happypath`: Happy Path; rules, solver and cases need no engine, the picture is drawn on a flat canvas
+- `apps/keeplight`: Keeplight; `packages/plants` has the trees, grass and ground that it shares with Longshadow
 - `apps/gallery`: After Hours; `scripts/assets` there prepares the works
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
 - `packages/arena`: the same incidents as a benchmark for AI agents, over MCP; [how to play](packages/arena/README.md)
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
-  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/rugrailway/play/`, `/happypath/play/`
+  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/rugrailway/play/`, `/happypath/play/`, `/keeplight/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -51,7 +54,7 @@ A small WebGPU engine and twelve games and a museum made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath, @vektor/keeplight
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
