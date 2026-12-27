@@ -260,7 +260,7 @@ export const avenueBridge: Model = {
       }
       if (i === AXIS.length - 2) continue;
       for (const s of [-1, 1]) {
-        // An iron railing between posts, a lamp with three globes on every second one.
+        // An iron railing between posts; the lamps are those of the street.
         steel.bar(at(i, s * HALF, 0), at(i + 1, s * HALF, 0), 0.4, 0.9);
         steel.bar(at(i, s * HALF, 1.25), at(i + 1, s * HALF, 1.25), 0.16, 0.12);
         const [a, b] = [at(i, s * HALF, 0.45), at(i + 1, s * HALF, 0.45)];
@@ -272,29 +272,7 @@ export const avenueBridge: Model = {
         ];
         for (let k = 0; k < n; k++)
           kit.near("lineRed").line([mix(k / n, 0), mix(k / n, 0.8)], 0.025, k % 2 ? 0.6 : 2.4);
-        for (const t of [0.05, 0.55]) {
-          steel.bar(mix(t, -0.5), mix(t, 1.1), 0.5);
-          kit.near("lineDark").line([mix(t, 1), mix(t, 4.6)], 0.09);
-          for (const [d, h] of [
-            [0, 4.9],
-            [-0.55, 4.3],
-            [0.55, 4.3],
-          ] as const) {
-            const [x, y, z] = mix(t, h);
-            kit.near("lampWarm").lathe(
-              [x, y - 0.24, z + d],
-              [
-                [0, 0.02],
-                [0.08, 0.17],
-                [0.24, 0.24],
-                [0.4, 0.17],
-                [0.48, 0.02],
-              ],
-              8,
-            );
-          }
-          kit.both("lineLampWarm").lamp(mix(t, 4.9), 0.2);
-        }
+        if (i % 5 === 0) steel.bar(mix(0, -0.5), mix(0, 1.1), 0.5);
       }
     }
     // Arched trusses under both edges, from quay to quay; a red wash of light on them.

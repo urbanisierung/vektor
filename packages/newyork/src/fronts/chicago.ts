@@ -2,6 +2,7 @@ import { CityThing, CityWall } from "@vektor/engine";
 import { areaOf, Shape } from "../pitch";
 import type { Thing } from "../things";
 import { Building, cornerOf, type Tile, UNIT } from "../tile";
+import { DECKS } from "./chicago-decks";
 import type { Dress } from "./index";
 import { chance, facing } from "./tokyo";
 
@@ -45,6 +46,77 @@ const RAIL = 10;
 export const isModelled = (kind: number, height: number, x: number, z: number): boolean =>
   height !== 0 &&
   (kind === RAIL ? TRACKS.some((b) => inside(b, x, z)) : kind >= 2 && inside(BRIDGE, x, z));
+
+/** Metres that a road of the map keeps below the course's own. */
+const BELOW = 0.4;
+/** What hangs so low over the course, or stands so high on it, is left out; what is lower is pressed under it. Metres over the course. */
+const [STEP, FREE] = [1.6, 5.7];
+interface Near {
+  /** From the course's middle, less the room there, metres; negative: on it. */
+  off: number;
+  /** The course's height there, metres. */
+  y: number;
+}
+/** The course beside a place, where it runs on raised roads. */
+function deckAt(x: number, z: number): Near | null {
+  let best: Near | null = null;
+  for (const run of DECKS)
+    for (let i = 0; i + 7 < run.length; i += 4) {
+      const [ax, az, ay, half, bx, bz, by] = run.slice(i, i + 7) as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      if (Math.abs(ax - x) > 40 || Math.abs(az - z) > 40) continue;
+      const [dx, dz] = [bx - ax, bz - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      const off = Math.hypot(ax + dx * t - x, az + dz * t - z) - half / 10;
+      if (!best || off < best.off) best = { off, y: (ay + (by - ay) * t) / 10 };
+    }
+  return best;
+}
+/** Leaves out the roads that models have, and those that would stand in the course on Wacker Drive and Lake Shore Drive. */
+function clear(roads: Tile["roads"], x0: number, z0: number): void {
+  const { points, height, kind, width, bridge } = roads;
+  let from = 0;
+  roads.sizes.forEach((size, r) => {
+    const at = (k: number): [number, number, number] => [
+      x0 + points[k * 2]! / UNIT,
+      z0 + points[k * 2 + 1]! / UNIT,
+      height[k]! / 10,
+    ];
+    let [modelled, over] = [false, false];
+    for (let k = from; k < from + size; k++) {
+      const [x, z] = at(k);
+      modelled ||= isModelled(kind[r]!, height[k]!, x, z);
+    }
+    const half = width[r]! / 8;
+    for (let k = from; k < from + size - 1 && !modelled && !over; k++) {
+      if (!height[k] && !height[k + 1]) continue;
+      const [[ax, az, ay], [bx, bz, by]] = [at(k), at(k + 1)];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+      for (let i = 0; i <= n; i++) {
+        const deck = deckAt(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n);
+        const up = ay + ((by - ay) * i) / n - (deck?.y ?? 0);
+        if (deck && deck.off < half + 0.8 && up > STEP && up < FREE) over = true;
+      }
+    }
+    if (modelled || over) bridge[r] = 255;
+    else
+      for (let k = from; k < from + size; k++) {
+        if (!height[k]) continue;
+        const [x, z, y] = at(k);
+        const deck = deckAt(x, z);
+        if (deck && deck.off < half + 12 && y > deck.y - BELOW && y < deck.y + STEP)
+          height[k] = Math.round((deck.y - BELOW) * 10);
+      }
+    from += size;
+  });
+}
 
 /** Machines, stair heads, and on old roofs a tank of wood on iron legs. */
 function roofed(
@@ -203,13 +275,6 @@ export const dress: Dress = (tile, column, row): Tile => {
         seed,
       );
   }
-  let p = 0;
-  roads.sizes.forEach((size, r) => {
-    for (let k = p; k < p + size; k++) {
-      const [x, z] = [x0 + roads.points[k * 2]! / UNIT, z0 + roads.points[k * 2 + 1]! / UNIT];
-      if (isModelled(roads.kind[r]!, roads.height[k]!, x, z)) roads.bridge[r] = 255;
-    }
-    p += size;
-  });
+  clear(roads, x0, z0);
   return { ...tile, buildings: { ...b, edges }, things };
 };

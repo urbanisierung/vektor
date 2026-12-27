@@ -5,5 +5,13 @@ import { ELEVATED } from "./elevated";
 import { LOOP } from "./loop";
 import { NORTH } from "./north";
 import { RIVER } from "./river";
+import { nameSign } from "./sign";
 
-export const MODELS: readonly Model[] = [...NORTH, ...RIVER, ...LOOP, ...ELEVATED, ...BRIDGES];
+export const MODELS: readonly Model[] = [
+  ...NORTH,
+  ...RIVER,
+  ...LOOP,
+  ...ELEVATED,
+  ...BRIDGES,
+  nameSign,
+];

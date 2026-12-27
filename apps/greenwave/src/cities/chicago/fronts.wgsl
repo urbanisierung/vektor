@@ -43,7 +43,8 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let key = in.key & 0x7ffu;
   let bits = in.key >> 16u;
   let brick = (bits & 7u) == CHI_BRICK;
-  let bald = in.pane.x == 0.0 || length < 2.0;
+  // A tower beside something low has windows on that side, too.
+  let bald = (in.pane.x == 0.0 && height < 45.0) || length < 2.0;
   let street = (in.look & SHOPS) != 0u;
   let night = g.lamps * LAMP_LIGHT;
   let d = normalize(in.world - g.camera);
@@ -237,13 +238,13 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let shut = step(0.88, own);
   var light: vec3f;
   if on_ground {
-    let white = mix(vec3f(1.0, 0.72, 0.42), vec3f(1.0, 0.92, 0.80), step(0.5, city_hash(seed, u32(cell.x / 2), 32u)));
-    light = white * select(select(0.35, 1.25, street), 1.0, steel || flats) * (1.0 - shut * select(1.0, 0.0, steel || flats));
+    let white = mix(vec3f(1.0, 0.62, 0.32), vec3f(1.0, 0.86, 0.68), step(0.6, city_hash(seed, u32(cell.x / 2), 32u)));
+    light = white * select(select(0.3, 0.8, street), 0.75, steel || flats) * (1.0 - shut * select(1.0, 0.0, steel || flats));
   } else if home {
     let lit = lamp_in(HOUSE, seed, key, cell);
     light = lit.colour * lit.on * 0.8;
   } else {
-    light = chi_office(seed, key, cell, select(0.36, 0.5, steel) + 0.12 * taste) * select(0.62, 0.8, steel);
+    light = chi_office(seed, key, cell, select(0.33, 0.36, steel) + 0.14 * taste) * select(0.6, 0.62, steel);
   }
   // Finer than a pixel: the mean of its neighbours.
   let mean = select(lamps_far(TOWER, seed, key, vec2f(q, y / storey), w / vec2f(bay, storey)) * 1.5, lamps_far(HOUSE, seed, key, vec2f(q, y / storey), w / vec2f(bay, storey)) * 0.8, home);
