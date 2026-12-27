@@ -50,7 +50,7 @@ function build() {
   const part = createMuseum(kit, sim);
   kit.flush();
   const fixed = engine.lights.count;
-  const frame: GameFrame = { engine, sim, dt: 0.05, time: 1, cues: 0 };
+  const frame: GameFrame = { engine, sim, dt: 0.05, time: 1, cues: 0, drawn: true };
   const run = (frames: number): void => {
     for (let i = 0; i < frames; i++) {
       kit.begin();
