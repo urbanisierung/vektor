@@ -53,6 +53,8 @@ export interface Look {
   readonly leaves?: readonly Colour[];
   /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
   readonly crowd?: readonly number[];
+  /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
+  readonly water?: boolean;
 }
 export interface Medals {
   readonly gold: number;

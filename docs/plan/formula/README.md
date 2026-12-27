@@ -429,3 +429,15 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
   `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
 - New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
 - Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits. Ise Bay: 225 MB, 238 at its peak.
+
+## Notes: saintlawrence
+
+- Water: `country` in `tracks/montreal.json` has `sea` (metres past the 4 km square up to which rivers, lakes and the ocean go on; the far land sinks under them), `calm` (one level a
+  water, the shore above it), `shore` (metres of stones along it), `bare` (places without buildings, for landmarks that are not ours to show). `lone` may be metres from the road.
+- `look.water: true` draws real water on phones, too: 6 MB. Without it their water is a flat dark sheet.
+- `venue/models/river.ts`: a pavilion, the steel bridge, the skyline, silos, cranes, a freighter, sailing boats, buoys. What floats stands on the bed, `DEEP` under the surface, so put it
+  where the water is deeper than 7 m from the shore. The skyline is one model 3 km long; its place is the middle of its front.
+- The white wall: `white` in a side of `barriers` paints concrete. It stands 2.4 m from the road there, 4 m elsewhere (`room`); races are as before: walls 0.2 a race.
+- After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
+- Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
+- Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.

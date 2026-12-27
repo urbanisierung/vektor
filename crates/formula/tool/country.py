@@ -12,7 +12,8 @@ What is special about the country stands there under "country", all of it option
   meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
   circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres;
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
-  the land beside it stands above that; shore: metres of stones along the water.
+  the land beside it stands above that; shore: metres of stones along the water;
+  bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -537,6 +538,8 @@ def main():
     for row, shape in [buildings[i] for i in np.sort(np.argsort(away, kind="stable")[:MOST_HOUSES])]:
         c = shape.centroid
         if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
+            continue
+        if any(math.hypot(c.x - x, c.y - z) < r for x, z, r in special.get("bare", [])):
             continue
         away, pit, _ = beside(np.array(c.x), np.array(c.y))
         if pit or away < 90 and (shape.area > 500 or away < near_houses) or around.contains(c) and away < special.get("infield", math.inf):

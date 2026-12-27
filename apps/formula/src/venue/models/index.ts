@@ -5,6 +5,7 @@ import { CIRCUIT } from "./circuit";
 import { FUNFAIR } from "./funfair";
 import { PADDOCK } from "./paddock";
 import { PITS } from "./pits";
+import { RIVER } from "./river";
 import { TRIBUNES } from "./tribunes";
 import { WING } from "./wing";
 
@@ -16,4 +17,5 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...WING,
   ...ARDENNES,
   ...FUNFAIR,
+  ...RIVER,
 };
