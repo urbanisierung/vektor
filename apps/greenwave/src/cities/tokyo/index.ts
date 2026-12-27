@@ -37,9 +37,9 @@ export const CITY: City = {
     createTrees(stage, trees, {
       kind: 0,
       size: 0.68,
-      leaves: [0.8, 0.95, 0.6],
+      leaves: [1.3, 1.45, 0.9],
       bark: [0.7, 0.68, 0.64],
-      glow: [0.02, 0.025, 0.012],
+      glow: [0.1, 0.11, 0.05],
     });
     return [
       createSignals(stage, SIGNALS),

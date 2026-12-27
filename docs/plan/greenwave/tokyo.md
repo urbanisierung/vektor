@@ -24,3 +24,9 @@ After a new map or course: `overhead/make.ts`, then `street/make-signs.ts`, `mak
 - Four of five buildings have no height in the map: along the avenues `dress` gives them 17 to 42 m.
 - Words on signs are trades and common words, no names. The screens show the pictures of Hudson's Times Square with a line in Japanese.
 - The tower's feet stand on 76 m instead of 84, so that none reaches the course.
+
+## State
+
+2026-12-27: whole. Driven from start to finish in the page with the computers, the ghost and the link; stills of every kilometre looked at. Trees: the map's along the course as
+zelkovas (`trees.json`), nothing of them above the lanes. Graphics memory on the emulated phone 151 MB (New York 143).
+Never measured: a real graphics card, a real phone, how it feels in the hands. Tested as New York is: `CITY=tokyo node scripts/play.mjs out/` in `apps/greenwave`.

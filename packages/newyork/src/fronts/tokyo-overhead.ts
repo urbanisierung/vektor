@@ -29,12 +29,34 @@ const beside = (x: number, z: number): boolean =>
 export const isOverhead = (kind: number, height: number, x: number, z: number): boolean =>
   kind === 1 && height !== 0 && beside(x, z);
 
+/**
+ * Low bridges over the canals where several of the map's roads meet on the course: their walls would stand across it. The game lays
+ * them as flat ground (`flats` in overhead.json). x, z, how near.
+ */
+const FLAT: readonly (readonly [number, number, number])[] = [
+  [1545, 470, 75], // Akabanebashi
+  [1920, 690, 110], // Shiba
+  [2590, 1325, 130], // Shibaura
+  [2520, 1617, 45],
+  [2455, 1830, 45],
+];
+export const isFlat = (kind: number, height: number, x: number, z: number): boolean =>
+  kind >= 1 &&
+  kind <= 6 &&
+  height !== 0 &&
+  !isOverhead(kind, height, x, z) &&
+  FLAT.some(([a, b, d]) => Math.hypot(x - a, z - b) < d);
+
 /** What hangs too low over the course, or stands in it, is left out: kind of road, a point of it, how near. */
 const LEFT_OUT: readonly (readonly [number, number, number, number])[] = [
   [4, -495, -20, 150], // The flyover at Nishi-Azabu
   [9, 2650, 1960, 30], // Footbridges at the foot of the loop
   [9, 2596, 1450, 40],
-  [10, 2655, 2303, 2], // A track that crosses the end of the bridge
+  [9, 1930, 700, 30], // A footbridge at Shiba
+  [9, 3560, 2718, 60], // The bridge's footpath, where the course leaves it
+  [10, 2655, 2303, 2], // Tracks that run into the course at both ends of the bridge
+  [10, 2503, 2331, 4],
+  [10, 3632, 2735, 3],
 ];
 export const isLeftOut = (kind: number, height: number, x: number, z: number): boolean =>
   height !== 0 && LEFT_OUT.some(([k, a, b, d]) => k === kind && Math.hypot(x - a, z - b) < d);

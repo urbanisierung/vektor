@@ -5,11 +5,13 @@ import places from "../../../../../packages/cities/places/tokyo.json";
 import { readCourse } from "../../course/course";
 import { MODELS } from "./models";
 import { deckAt } from "./models/bridge";
+import { decksOf, piersOf } from "./street/deck";
 import overhead from "./overhead/overhead.json";
 import { strokes, WORDS } from "./street/script";
 import signs from "./street/signs.json";
 
-const { points } = readCourse(file);
+const course = readCourse(file);
+const { points } = course;
 /** Metres beside the course's edge; under 0: in it. */
 const beside = (x: number, z: number): number => {
   let [best, room] = [Infinity, 0];
@@ -36,6 +38,30 @@ describe("Tokyo", () => {
       expect(beside(x, z)).toBeGreaterThan(0);
       expect(y - near.y).toBeGreaterThan(3.2);
     }
+  });
+  it("lays a deck wherever the course leaves the ground, on piers beside its lower turns", () => {
+    const decks = decksOf(course);
+    points.forEach((p, i) => {
+      if (p.deck) expect(decks.some((d) => i * 4 >= d.from && i * 4 <= d.to)).toBe(true);
+    });
+    const legs = decks.flatMap((d) => piersOf(course, d));
+    expect(legs.length).toBeGreaterThan(20);
+    for (const i of legs)
+      for (const [j, q] of points.entries())
+        if (Math.abs(i - j) > 12 && q.y < points[i]!.y)
+          expect(Math.hypot(q.x - points[i]!.x, q.z - points[i]!.z)).toBeGreaterThan(q.half + 3);
+  });
+  it("keeps the low bridges beside the course below it, and their walls out of it", () => {
+    for (const rail of overhead.rails)
+      for (let i = 0; i < rail.length; i += 3)
+        expect(beside(rail[i]!, rail[i + 2]!)).toBeGreaterThan(1);
+    for (const flat of overhead.flats)
+      for (let i = 0; i < flat.length; i += 3) {
+        const [x, y, z] = [flat[i]!, flat[i + 1]!, flat[i + 2]!];
+        for (const p of points)
+          if (Math.abs(p.y - y) < 3.5 && Math.hypot(p.x - x, p.z - z) < p.half)
+            expect(y, `${x}, ${z}`).toBeLessThan(p.y);
+      }
   });
   it("can write every word", () => {
     for (const word of WORDS) expect(strokes(word, 1).length).toBeGreaterThan(3);

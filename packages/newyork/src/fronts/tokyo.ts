@@ -2,7 +2,7 @@ import { CityThing, CityWall } from "@vektor/engine";
 import { cornerOf, type Tile, UNIT } from "../tile";
 import type { Thing } from "../things";
 import type { Dress } from "./index";
-import { isLeftOut, isOverhead } from "./tokyo-overhead";
+import { isFlat, isLeftOut, isOverhead } from "./tokyo-overhead";
 
 /** Kinds of city_town.wgsl, and the two of apps/greenwave/src/cities/tokyo/fronts.wgsl. */
 const HOME = 64;
@@ -242,7 +242,10 @@ export const dress: Dress = (tile, column, row) => {
     for (let k = p; k < p + size; k++) {
       const [x, z] = [x0 + roads.points[k * 2]! / UNIT, z0 + roads.points[k * 2 + 1]! / UNIT];
       const [road, height] = [roads.kind[r]!, roads.height[k]!];
-      hidden ||= isOverhead(road, height, x, z) || isLeftOut(road, height, x, z);
+      hidden ||=
+        isOverhead(road, height, x, z) ||
+        isFlat(road, height, x, z) ||
+        isLeftOut(road, height, x, z);
     }
     if (hidden) roads.bridge[r] = 255;
     p += size;

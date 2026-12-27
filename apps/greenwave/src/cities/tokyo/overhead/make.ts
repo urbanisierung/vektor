@@ -1,10 +1,13 @@
 /**
  * Writes `overhead.json`: the expressways that the houses' `dress` takes out of the map (`isOverhead`), and piers for them that
- * stand beside the course. After a new map or course: `node src/cities/tokyo/overhead/make.ts` in apps/greenwave.
+ * stand beside the course; and the low bridges where roads meet on the course (`isFlat`), as flat ground. After a new map or course: `node src/cities/tokyo/overhead/make.ts` in apps/greenwave.
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
-import { isOverhead } from "../../../../../../packages/newyork/src/fronts/tokyo-overhead.ts";
+import {
+  isFlat,
+  isOverhead,
+} from "../../../../../../packages/newyork/src/fronts/tokyo-overhead.ts";
 import { cornerOf, readTile, UNIT } from "@vektor/newyork/tile";
 import { type Packed, readCourse } from "../../../course/course.ts";
 
@@ -20,6 +23,7 @@ interface Line {
   points: P3[];
 }
 const lines: Line[] = [];
+const low: Line[] = [];
 /** Two lanes and a kerb: the map has the width of the whole road at each half. */
 const WIDE = 7.8;
 for (const file of (await readdir(tiles)).toSorted()) {
@@ -34,6 +38,8 @@ for (const file of (await readdir(tiles)).toSorted()) {
       return [x, roads.height[i]! / 10, z0 + roads.points[i * 2 + 1]! / UNIT];
     });
     first += size;
+    if (roads.bridge[r] === 0 && points.some(([x, y, z]) => isFlat(roads.kind[r]!, y, x, z)))
+      low.push({ wide: roads.width[r]! / 4, points: points.filter((p) => p[1] !== 0) });
     // Those with a mark belong to the Rainbow Bridge.
     if (roads.bridge[r] === 0 && points.some(([x, y, z]) => isOverhead(roads.kind[r]!, y, x, z)))
       lines.push({ wide: WIDE, points: points.filter((p) => p[1] !== 0) });
@@ -191,9 +197,78 @@ even.forEach((line, l) => {
   }
 });
 
+/** Rows across the low bridges: left edge, middle, right edge. Never over the course's own deck, which rises out of them at 1 in 8. */
+const ROW = 5;
+const rows = low
+  .filter((l) => l.points.length > 1)
+  .map(({ wide, points }) => {
+    const out: { edges: [P3, P3, P3]; ahead: [number, number] }[] = [];
+    points.slice(1).forEach((b, i) => {
+      const a = points[i]!;
+      const long = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+      const n = Math.max(1, Math.round(long / ROW));
+      const c = points[i + 2];
+      const next = c ? Math.hypot(c[0] - b[0], c[2] - b[2]) || 1 : 1;
+      for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+        const t = k / n;
+        let [dx, dz] = [(b[0] - a[0]) / long, (b[2] - a[2]) / long];
+        if (k === n && c) {
+          [dx, dz] = [dx + (c[0] - b[0]) / next, dz + (c[2] - b[2]) / next];
+          const size = Math.hypot(dx, dz) || 1;
+          [dx, dz] = [dx / size, dz / size];
+        }
+        const edges = [-1, 0, 1].map((side): P3 => {
+          const x = a[0] + (b[0] - a[0]) * t - dz * side * (wide / 2);
+          const z = a[2] + (b[2] - a[2]) * t + dx * side * (wide / 2);
+          let y = a[1] + (b[1] - a[1]) * t;
+          for (const p of course) {
+            const room = Math.hypot(p.x - x, p.z - z) - p.half;
+            if (Math.abs(p.y - y) < 4) y = Math.min(y, p.y - 0.08 + Math.max(0, room - 3) / 8);
+          }
+          return [x, y, z];
+        }) as [P3, P3, P3];
+        out.push({ edges, ahead: [dx, dz] });
+      }
+    });
+    return { wide, points, out };
+  });
+/** Whether a place lies on another low bridge than `but`. */
+const onOther = ([x, , z]: P3, but: unknown): boolean =>
+  rows.some(
+    (row) =>
+      row !== but &&
+      row.points.slice(1).some((b, i) => {
+        const a = row.points[i]!;
+        const [dx, dz] = [b[0] - a[0], b[2] - a[2]];
+        const t = Math.max(
+          0,
+          Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1)),
+        );
+        return Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) < row.wide / 2 + 0.2;
+      }),
+  );
+const rails: P3[][] = [];
+for (const row of rows)
+  for (const side of [0, 2] as const) {
+    // With what is outside on its right.
+    const edge = row.out.map((r) => r.edges[side]);
+    if (side === 0) edge.reverse();
+    let run: P3[] = [];
+    for (const p of [...edge, null]) {
+      if (p && free(p[0], p[2]) > 1.2 && !onOther(p, row)) {
+        run.push(p);
+        continue;
+      }
+      if (run.length > 1) rails.push(run);
+      run = [];
+    }
+  }
+
 const round = (v: number, by = 10): number => Math.round(v * by) / by;
 const file = {
   lines: even.map((l) => ({ wide: l.wide, points: l.points.map((p) => p.map((v) => round(v))) })),
+  flats: rows.map((r) => r.out.flatMap((o) => o.edges.flat().map((v) => round(v, 50)))),
+  rails: rails.map((r) => r.flat().map((v) => round(v, 50))),
   piers: piers.map((p) => ({
     at: p.at.map((v) => round(v)),
     side: p.side.map((v) => round(v, 1000)),
@@ -203,5 +278,5 @@ const file = {
 };
 await writeFile(new URL("overhead.json", import.meta.url), JSON.stringify(file));
 console.log(
-  `${file.lines.length} lines, ${even.reduce((n, l) => n + l.points.length, 0)} points, ${piers.length} piers, ${piers.filter((p) => p.legs.length > 1).length} of them over the course; no room at ${missing.join("; ")}`,
+  `${file.lines.length} lines, ${even.reduce((n, l) => n + l.points.length, 0)} points, ${piers.length} piers, ${piers.filter((p) => p.legs.length > 1).length} of them over the course; ${rows.length} low bridges, ${rails.length} rails; no room at ${missing.join("; ")}`,
 );
