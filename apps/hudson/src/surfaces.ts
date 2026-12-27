@@ -14,7 +14,13 @@ const SETS: readonly SurfaceSet[] = [AIRCRAFT, COCKPIT, LANDMARKS];
 
 /** Index of each layer, for `Material.layer`. */
 export const SURFACES = indexLayers(SETS);
+/** With those a game adds, in the order it gives them to `loadSurfaces`. */
+export const layersWith = (more: readonly SurfaceSet[]): Readonly<Record<string, number>> =>
+  indexLayers([...SETS, ...more]);
 
 /** On `low` and phones half the pixels: a layer takes 3 MB instead of 11. */
-export const loadSurfaces = (engine: Engine): Promise<MaterialTextures> =>
-  loadLayers(engine, SETS, isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE);
+export const loadSurfaces = (
+  engine: Engine,
+  more: readonly SurfaceSet[] = [],
+): Promise<MaterialTextures> =>
+  loadLayers(engine, [...SETS, ...more], isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE);

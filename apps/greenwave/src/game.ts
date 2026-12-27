@@ -59,7 +59,7 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = weatherOf(location.search);
   if (!still) stage(sim, params);
-  const { base, course, fronts, landmarks: models, passages, reach, town } = CITY;
+  const { base, course, fronts, landmarks: models, passages, reach, surfaces, town } = CITY;
   const all: Stage = {
     engine,
     sim,
@@ -73,7 +73,7 @@ export async function create(
     view: { inside: false },
   };
   await Promise.all([
-    loadSurfaces(engine),
+    loadSurfaces(engine, surfaces),
     createGround(engine, { land: nothing, landmarks: nothing }, base),
   ]);
   if (fronts) engine.setCityFronts(fronts);
