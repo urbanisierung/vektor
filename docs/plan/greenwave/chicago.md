@@ -36,7 +36,7 @@ build `greenwave-wasm`, then `npx vp test run src/cities/chicago`.
 ## State
 
 2026-12-27: whole. Raced from start to finish in the page with result, link and ghost (3:51); the computers need 228 to 266 s. Stills of every kilometre with `reach=1200` looked at, the lanes are free.
-Graphics memory on the emulated phone 153 MB at most, under the railway. All of the course's raised roads were checked by number against the map's.
+Graphics memory on the emulated phone: 159.1 MB at most in a whole race (`play.mjs`), limit 160. The peak comes when the engine's geometry buffer grows by 2 MB and the old and new one exist at once: about 1 MB of new near detail may push it over. Phones fetch near shapes `far` + `ahead` metres before a model (`models/index.ts`); shorten those first. All of the course's raised roads were checked by number against the map's.
 
 Open: in software stills at `tier=low` a dark rectangle lies on the bridge asphalt some 4 m ahead of the camera, in New York just the same (`shot=at:7800`): not of this city, cause unknown.
 Never measured: a real graphics card, a real phone, how it feels in the hands, flicker of the two-storey streets while driving.
