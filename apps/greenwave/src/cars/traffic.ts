@@ -4,7 +4,7 @@ import { LANES, NEAR, Own, VEHICLE_STRIDE, VEHICLES_HALF } from "@vektor/greenwa
 import { Mesher, type V3 } from "@vektor/shell";
 import { type Part, shine, type Stage } from "../part";
 
-interface Look {
+export interface Look {
   paint: Mesher;
   glass: Mesher;
   dark: Mesher;
@@ -14,7 +14,12 @@ interface Look {
   sign: Mesher;
 }
 type P2 = readonly [number, number];
-const look = (): Look => ({
+/** Three of them, as large as `VEHICLES_HALF` tells, and what they are painted with. */
+export interface Vehicles {
+  looks: readonly [Look, Look, Look];
+  paints: readonly [Rgb, Rgb, Rgb];
+}
+export const look = (): Look => ({
   paint: new Mesher(),
   glass: new Mesher(),
   dark: new Mesher(),
@@ -24,7 +29,13 @@ const look = (): Look => ({
 });
 
 /** A side view (z, y), as wide as `half`, drawn in towards the roof by `lean` from height `waist` on. */
-function hull(m: Mesher, outline: readonly P2[], half: number, waist: number, lean: number): void {
+export function hull(
+  m: Mesher,
+  outline: readonly P2[],
+  half: number,
+  waist: number,
+  lean: number,
+): void {
   const at = (side: number, [z, y]: P2): V3 => [
     side * (half - lean * Math.max(0, y - waist)),
     y,
@@ -42,14 +53,20 @@ function hull(m: Mesher, outline: readonly P2[], half: number, waist: number, le
   });
 }
 /** A pane on each side, just over the skin. */
-function panes(m: Mesher, outline: readonly P2[], half: number, waist: number, lean: number): void {
+export function panes(
+  m: Mesher,
+  outline: readonly P2[],
+  half: number,
+  waist: number,
+  lean: number,
+): void {
   for (const side of [-1, 1])
     m.face(
       outline.map(([z, y]): V3 => [side * (half + 0.006 - lean * Math.max(0, y - waist)), y, z]),
       [side, 0, 0],
     );
 }
-function wheels(l: Look, half: number, zs: readonly number[], r: number): void {
+export function wheels(l: Look, half: number, zs: readonly number[], r: number): void {
   for (const z of zs)
     for (const side of [-1, 1]) {
       const m = new Mesher();
@@ -80,7 +97,7 @@ function wheels(l: Look, half: number, zs: readonly number[], r: number): void {
       l.white.append(cap, { at: [side * (half - 0.1), r, z] }, side < 0);
     }
 }
-function lamps(l: Look, half: number, long: number, y: number, tail = y): void {
+export function lamps(l: Look, half: number, long: number, y: number, tail = y): void {
   for (const side of [-1, 1]) {
     l.sign.box([side * (half - 0.24), y, -long - 0.005], [0.16, 0.07, 0.03], 0.02);
     l.red.box([side * (half - 0.16), tail, long + 0.005], [0.1, 0.09, 0.03], 0.02);
@@ -217,16 +234,20 @@ function bus(): Look {
   return l;
 }
 
-const PAINTS: readonly Rgb[] = [
-  [0.72, 0.36, 0.008],
-  [0.55, 0.55, 0.54],
-  [0.6, 0.62, 0.66],
-];
+const newYork = (): Vehicles => ({
+  looks: [cab(), van(), bus()],
+  paints: [
+    [0.72, 0.36, 0.008],
+    [0.55, 0.55, 0.54],
+    [0.6, 0.62, 0.66],
+  ],
+});
 /** The sim keeps their underside this far from the road. */
 const RIDE = 0.25;
 const COUNT = NEAR * LANES;
 
-export function createTraffic({ engine, sim }: Stage): Part {
+export function createTraffic({ engine, sim }: Stage, vehicles = newYork): Part {
+  const { looks, paints } = vehicles();
   // Per kind a set of matrices: only the kind that comes has a size.
   const transforms = engine.createTransforms(COUNT * 3);
   const matrices = new Float32Array(COUNT * 48);
@@ -243,7 +264,7 @@ export function createTraffic({ engine, sim }: Stage): Part {
     engine.addMaterial({ baseColor: [0.4, 0.4, 0.38], emissive: [13, 12.5, 11] }),
     engine.addMaterial({ baseColor: [0.4, 0.4, 0.38], emissive: [2.6, 2.5, 2.1] }),
   ];
-  [cab(), van(), bus()].forEach((l, kind) => {
+  looks.forEach((l, kind) => {
     const instances = Uint32Array.from({ length: COUNT }, (_, i) => i * 3 + kind);
     const add = (m: Mesher, material: typeof glass, shadow = false): void => {
       if (m.triangles)
@@ -257,7 +278,7 @@ export function createTraffic({ engine, sim }: Stage): Part {
     };
     add(
       l.paint,
-      engine.addMaterial({ baseColor: PAINTS[kind]!, roughness: 0.4, clearcoat: 0.8 }),
+      engine.addMaterial({ baseColor: paints[kind]!, roughness: 0.4, clearcoat: 0.8 }),
       true,
     );
     add(l.glass, glass);

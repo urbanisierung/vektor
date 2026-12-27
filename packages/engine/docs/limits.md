@@ -36,4 +36,4 @@ WebGPU is needed; there is no fallback to WebGL. `createEngine` throws `WebGpuUn
 ## What may change
 
 Before 1.0 a minor release (0.2, 0.3) may change the interface, a patch release (0.1.1) does not. What is marked `@experimental` may change in any
-release: `setFloods`, `setTurf`, `setTrack`, `addCityBlock`, `addStreetTile`, `addCrowd`, `addFans`, `addFigures`, `addNet`, `addOverlay`.
+release: `setFloods`, `setTurf`, `setTrack`, `addCityBlock`, `setCityFronts`, `addStreetTile`, `addCrowd`, `addFans`, `addFigures`, `addNet`, `addOverlay`.

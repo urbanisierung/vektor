@@ -1478,6 +1478,12 @@ export interface Engine {
    */
   addCityBlock(block: CityBlockDesc): CityBlock;
   /**
+   * House fronts of a game's own, for buildings of the kinds 78 to 127: WGSL with `own_grid`, `own_pane` and `own_front`, as in
+   * outdoor/city_own.wgsl, which may use what city_town.wgsl and city_shade.wgsl have. Before the first `addCityBlock`.
+   * @experimental
+   */
+  setCityFronts(wgsl: string | null): void;
+  /**
    * What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts.
    * @experimental
    */

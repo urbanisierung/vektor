@@ -57,6 +57,8 @@ const HAS_SHOPS = [false, true, true, true, true, true, false, true, false];
 
 /** Kinds from here on are those of made up towns: what stands on and around them comes with the tile. */
 const TOWN = 64;
+/** And from here on those whose fronts the game brings (`setCityFronts`): with shops where the street has them. */
+const OWN = 78;
 /** Things with holes in them. */
 const CUT: ReadonlySet<number> = new Set([CityThing.fence, CityThing.railing, CityThing.steel]);
 
@@ -650,7 +652,7 @@ export function buildBlock(
     // Far away a small pitched roof is a lid half way up.
     const lid = made && drop[b]! < LID;
     if (level === 0) {
-      addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? false);
+      addWalls(wallItems[0]!, whole, b, HAS_SHOPS[kind[b]!] ?? kind[b]! >= OWN);
       if (made) addRoof(roofItems[0]!, b, open(b, made), b);
       else addFlat(roofItems[0]!, whole, b);
     }

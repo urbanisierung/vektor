@@ -59,7 +59,7 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = weatherOf(location.search);
   if (!still) stage(sim, params);
-  const { base, course, landmarks: models, passages, reach, town } = CITY;
+  const { base, course, fronts, landmarks: models, passages, reach, town } = CITY;
   const all: Stage = {
     engine,
     sim,
@@ -76,6 +76,7 @@ export async function create(
     loadSurfaces(engine),
     createGround(engine, { land: nothing, landmarks: nothing }, base),
   ]);
+  if (fronts) engine.setCityFronts(fronts);
   const stream = createStream(
     engine,
     { tile: nothing },
@@ -95,7 +96,7 @@ export async function create(
     phantom,
     createWalls(all),
     createCars(all),
-    createTraffic(all),
+    createTraffic(all, CITY.traffic),
     ...own,
   ];
   const sky = createSky(engine, weather, params);

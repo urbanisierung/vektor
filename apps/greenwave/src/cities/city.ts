@@ -2,6 +2,7 @@
 import type { LandmarkSet } from "@vektor/hudson/landmarks";
 import type { Town } from "@vektor/newyork/tile";
 import type { Course } from "../course/course";
+import type { Vehicles } from "../cars/traffic";
 import type { Part, Stage } from "../part";
 
 /** A place to come by: x and z in metres from the city's origin, x east, z south. */
@@ -29,6 +30,10 @@ export interface City {
   landmarks?: LandmarkSet;
   /** As the query of hudson's weather. */
   weather: string;
+  /** WGSL of its own house fronts, see `Engine.setCityFronts`. */
+  fronts?: string;
+  /** Who crosses at red, New York's cab, van and bus without it. */
+  traffic?: () => Vehicles;
   /** What only this city has: signals, lamps, bridges, signs. Called once the city is loaded. */
   build(stage: Stage): Part[];
 }
