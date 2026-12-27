@@ -440,6 +440,7 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Evening burns the masts at 0.12 only, or the road glows against the sun.
 - Measured: 77 to 213 draws and 0.1 to 0.75 million triangles a view at `medium`; emulated iPhone 155 MB, peak 164. Never run on a real graphics card or phone.
 - Open: the frame time of a hundred spots on a real phone; the far town and the refinery are small.
+
 ## Notes: northsea
 
 - Land: `country` in `tracks/zandvoort.json` takes `ocean` (how far the open sea goes), `beach` (its width), `dunes` (`high`, `front`, `at`: length of
