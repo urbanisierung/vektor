@@ -16,8 +16,8 @@ How to use `vektorama` without guessing. The full reference with units and defau
 1. Give the canvas a size in CSS. `await createEngine({ canvas })`; it throws `WebGpuUnavailable` where there is no WebGPU.
 2. Set `engine.environment`. It starts dark: without a sun, a sky or a lamp the picture is nearly black.
 3. `addMesh`, `addMaterial`, `createTransforms`, `addBatch`.
-4. `startLoop(engine, canvas, update)`. Without it: call `engine.resize(width, height)` in pixels before the first
-   `engine.render(dt)`, or nothing is drawn.
+4. `startLoop(engine, canvas, update)`. Without it: `await engine.ready()`, and call `engine.resize(width, height)` in pixels
+   before the first `engine.render(dt)`, or nothing is drawn.
 
 ## Rules
 

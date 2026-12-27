@@ -2,6 +2,7 @@
  * The sun's shade over a whole city, for a flight: a height map of a square around the camera and one of the whole
  * land, both seen from above and swept along the sun (suncity.wgsl). What is beyond the shadow maps looks here.
  */
+import { createSteps, LOADED, SAMPLED, SAMPLER, UNIFORM } from "../gpu/steps";
 import { type EngineContext, type Frame } from "../api";
 import { type Ground } from "../outdoor/terrain";
 import { Day, type Daylight } from "./daylight";
@@ -47,27 +48,28 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
     map.createView({ dimension: "2d", baseArrayLayer, arrayLayerCount: 1 });
   const module = device.createShaderModule({ label: "city shade", code: shader });
   const sampler = device.createSampler({ magFilter: "linear", minFilter: "linear" });
-  const pipelines = new Map<string, { pipeline: GPUComputePipeline; none: GPUBindGroup }>();
+  const steps = createSteps(device, "city", module, {
+    0: UNIFORM,
+    1: LOADED,
+    2: { texture: { sampleType: "depth" } },
+    3: SAMPLED,
+    4: SAMPLER,
+    5: { storageTexture: { format: "rgba16float" } },
+  });
+  const known = new Map<string, ReturnType<typeof steps.step>>();
   const job = (entryPoint: string, entries: [number, GPUBindingResource][]) => {
-    let kept = pipelines.get(entryPoint);
-    if (!kept) {
-      const pipeline = device.createComputePipeline({
-        label: `city ${entryPoint}`,
-        layout: "auto",
-        compute: { module, entryPoint },
-      });
-      const none = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
-      pipelines.set(entryPoint, (kept = { pipeline, none }));
-    }
-    const { pipeline, none } = kept;
-    const group = device.createBindGroup({
-      label: `city ${entryPoint}`,
-      layout: pipeline.getBindGroupLayout(1),
-      entries: entries.map(([binding, resource]) => ({ binding, resource })),
-    });
+    const step =
+      known.get(entryPoint) ??
+      steps.step(
+        entryPoint,
+        entries.map(([binding]) => binding),
+      );
+    known.set(entryPoint, step);
+    const { pipeline } = step;
+    const group = step.group(entries);
     return (pass: GPUComputePassEncoder, x: number, y: number): void => {
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, none);
+      pass.setBindGroup(0, steps.none);
       pass.setBindGroup(1, group);
       pass.dispatchWorkgroups(x, y);
     };

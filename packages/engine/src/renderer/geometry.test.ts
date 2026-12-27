@@ -4,12 +4,14 @@ import {
   batchFlags,
   createArena,
   createGeometry,
+  createParcel,
   createPool,
   CUT_BIT,
   ditherKeeps,
   HEADER_WORDS,
   levelFade,
   MOVES_BIT,
+  PARCEL,
   SCATTER_CAPACITY,
   SCATTERED_BIT,
   STATIC_BIT,
@@ -306,4 +308,81 @@ describe("skinned copies", () => {
     c!.hold();
     expect([a!.held, c!.vertexAt]).toEqual([false, at]);
   });
+});
+
+const written = () => {
+  const writes: [number, number[]][] = [];
+  const parcel = createParcel((at, data, size = data.length) => {
+    writes.push([at, Array.from(data.subarray(0, size))]);
+  });
+  return { writes, parcel };
+};
+
+describe("parcels", () => {
+  it("puts writes that follow one another together", () => {
+    const { writes, parcel } = written();
+    parcel.add(4, new Uint32Array([1, 2]));
+    parcel.add(6, new Uint8Array([3, 0, 0, 0]));
+    parcel.add(9, new Uint32Array([5]));
+    expect(writes).toEqual([[4, [1, 2, 3]]]);
+    parcel.send();
+    parcel.send();
+    expect(writes.slice(1)).toEqual([[9, [5]]]);
+  });
+
+  it("keeps the order when a place is written again, or a large one comes between", () => {
+    const { writes, parcel } = written();
+    parcel.add(4, new Uint32Array([1]));
+    parcel.add(4, new Uint32Array([2]));
+    parcel.add(5, new Uint32Array(PARCEL).fill(7));
+    parcel.add(5, new Uint32Array([3]));
+    parcel.send();
+    expect(writes.map(([at, data]) => [at, data.length, data[0]])).toEqual([
+      [4, 1, 1],
+      [4, 1, 2],
+      [5, PARCEL, 7],
+      [5, 1, 3],
+    ]);
+  });
+});
+
+describe("the box around the static world", () => {
+  it("follows what is added, hidden and written later", () => {
+    const { geometry, batch } = sceneWith();
+    const box = new Float32Array(6);
+    const transforms = geometry.createTransforms(1);
+    const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1]);
+    geometry.addBatch({
+      mesh: geometry.addMesh(triangle),
+      material: geometry.addMaterial({ baseColor: [1, 1, 1] }),
+      transforms,
+      instances: new Uint32Array([0]),
+    });
+    geometry.staticBounds(box);
+    expect(box[0]).toBe(Infinity); // nobody has written where it stands
+    transforms.write(matrix);
+    geometry.staticBounds(box);
+    expect([...box]).toEqual([5, 0, 0, 6, 1, 0]);
+    transforms.write(matrix); // it moves: no part of the static world
+    geometry.staticBounds(box);
+    expect(box[0]).toBe(Infinity);
+    batch.visible = false;
+    geometry.staticBounds(box);
+    expect(box[0]).toBe(Infinity);
+  });
+});
+
+it("a survey finds glass and cut-outs before the first frame", () => {
+  const geometry = createGeometry(fakeDevice());
+  const add = (material: { opacity?: number; cutout?: number }) =>
+    geometry.addBatch({
+      mesh: geometry.addMesh(triangle),
+      material: geometry.addMaterial({ baseColor: [1, 1, 1], ...material }),
+      transforms: geometry.createTransforms(1),
+      instances: new Uint32Array([0]),
+    });
+  add({ opacity: 0.4 });
+  expect([geometry.survey(), geometry.glazed]).toEqual([false, true]);
+  add({ cutout: 0.5 });
+  expect(geometry.survey()).toBe(true);
 });

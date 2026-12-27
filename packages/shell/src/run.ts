@@ -11,6 +11,7 @@ import { askForLess, loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } fro
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
+import { whenReady } from "./ready";
 import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
@@ -37,6 +38,8 @@ export interface GameFrame {
   time: number;
   /** Valid entries in `sim.cues`. */
   cues: number;
+  /** Whether a picture is on screen: the loading picture can go. False while the graphics are being compiled. */
+  drawn: boolean;
 }
 
 /** What the game's menu tells the shell. The game writes, the shell reads it each frame. */
@@ -278,7 +281,7 @@ async function start(setup: GameSetup): Promise<void> {
     session.voice = createVoice(session.party, socketAddress(params, socket));
   }
   const made = (parts = await setup.create(engine, sim, session, still));
-  const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0 };
+  const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0, drawn: still };
   const fit = (): void => {
     const scale = pixelRatio();
     engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
@@ -324,6 +327,7 @@ async function start(setup: GameSetup): Promise<void> {
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
+  await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
   overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
@@ -346,6 +350,7 @@ async function start(setup: GameSetup): Promise<void> {
     online?.pump();
     tour?.fly();
     engine.render(dt * (session.pace ?? 1));
+    frame.drawn = true;
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -394,6 +399,7 @@ async function shoot(
   controls.yaw = (n("yaw", 0) * Math.PI) / 180;
   controls.pitch = (n("pitch", 0) * Math.PI) / 180;
   const settle = n("settle", 8);
+  await engine.ready();
   const ticks = Math.max(n("ticks", 30), settle);
   sim.setControls(controls);
   mark(views[0]!);

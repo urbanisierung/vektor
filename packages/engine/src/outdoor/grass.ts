@@ -290,6 +290,10 @@ export function createGrass(
     get version() {
       return version;
     },
+    warm() {
+      const ground = groundOf();
+      if (desc && ground) made ??= create(ground, desc);
+    },
     cull(frame, view) {
       const ground = groundOf();
       if (made && (!desc || made.ground !== ground)) {

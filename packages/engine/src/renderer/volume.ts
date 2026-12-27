@@ -310,6 +310,12 @@ export function createVolume(
 
   const feature: Feature = {
     name: "bounce light",
+    // After `prepare`.
+    warm() {
+      if (!made) return;
+      capturing ??= createCapture(made);
+      if (scene.geometry.survey()) capturing.cut();
+    },
     passes: {
       // After the sun's maps and the sky.
       shadow(frame) {

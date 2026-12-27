@@ -7,6 +7,14 @@
 export interface MeshData {
   vertices: Float32Array<ArrayBuffer>;
   indices: Uint32Array<ArrayBuffer>;
+  /** What `clustered` has worked out ahead, for these indices only. */
+  clusters?: MeshClusters;
+}
+/** Plain data, so that a worker can send it. */
+export interface MeshClusters {
+  data: ArrayBuffer;
+  min: [number, number, number];
+  max: [number, number, number];
 }
 export const VERTEX_FLOATS = 8;
 
@@ -1369,6 +1377,8 @@ export interface Feature {
   destroy?(): void;
   /** `setFloods` was called, behind the loading screen: compile what only a stadium needs, or the first frame that uses it halts. */
   prepare?(): void;
+  /** `ready` was called: ask for the pipelines that the next frame would ask for, and draw nothing. */
+  warm?(): void;
 }
 
 export interface Stats {
@@ -1515,6 +1525,11 @@ export interface Engine {
   resize(width: number, height: number): void;
   /** Sets `quality.renderScale` and rebuilds the targets if their size changes. Keeps the canvas. */
   setRenderScale(scale: number): void;
+  /**
+   * Resolves when everything asked for so far is compiled: call it after the scene is built and before the first
+   * `render`, which otherwise waits for each shader in turn, many seconds on a first visit. `startLoop` does it.
+   */
+  ready(): Promise<void>;
   render(dt: number): void;
   /**
    * For tests: how much of the sun reaches points (x, y, z and an unused fourth each) in the picture, 0..1,

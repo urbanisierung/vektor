@@ -444,6 +444,14 @@ export function createScene(
 
   const feature: Feature = {
     name: "scene",
+    warm() {
+      const some = geometry.survey();
+      if (some) cut();
+      mirror.warm(some);
+      if (sight.mirror) pictures.warmMirrored();
+      culler.warm();
+      for (const d of drawers) d.warm?.();
+    },
     resize(targets) {
       size = [targets.width, targets.height];
       history = false;

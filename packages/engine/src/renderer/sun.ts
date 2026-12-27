@@ -259,8 +259,8 @@ export function createSun(
 
   // For the cut list, made with the first cut-out or scattered batch.
   let cutPipeline: GPURenderPipeline | undefined;
-  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
-    cutPipeline ??= device.createRenderPipeline({
+  const cut = (): GPURenderPipeline =>
+    (cutPipeline ??= device.createRenderPipeline({
       label: "sun shadows cut",
       layout: device.createPipelineLayout({
         bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
@@ -269,8 +269,9 @@ export function createSun(
       fragment: { module: maps!.module, entryPoint: "fs_cut", targets: [] },
       primitive: { cullMode: "none" },
       depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
-    });
-    pass.setPipeline(cutPipeline);
+    }));
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    pass.setPipeline(cut());
     pass.setBindGroup(3, scene.materialGroup);
     list.drawCut(pass);
     stats.drawCalls++;
@@ -434,6 +435,10 @@ export function createSun(
 
   const feature: Feature = {
     name: "sun",
+    // After `prepare`.
+    warm() {
+      if (maps && scene.geometry.survey()) cut();
+    },
     resize(targets) {
       aspect = targets.width / targets.height;
     },

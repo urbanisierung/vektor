@@ -94,7 +94,7 @@ export async function create(
     createLamps(all),
   ];
   const sky = createSky(engine, weather, params);
-  let frames = 0;
+  let waits = true; // the loading picture is still there
   return {
     controls: play.controls,
     async settle() {
@@ -102,8 +102,10 @@ export async function create(
       await landmarks.settle();
     },
     update(frame) {
-      // The second frame comes when the first one is drawn: shaders are ready by then.
-      if (frames < 2 && ++frames === 2) document.getElementById("loading")?.remove();
+      if (waits && frame.drawn) {
+        waits = false;
+        document.getElementById("loading")?.remove();
+      }
       engine.lights.count = 0;
       if (!still) stream.update();
       for (const part of parts) part.update(frame);

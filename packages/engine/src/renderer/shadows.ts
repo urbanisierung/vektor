@@ -183,8 +183,8 @@ export function createShadows(
   );
   // For the cut list, made with the first cut-out or scattered batch. Both sides: single sheets.
   let cutCasters: GPURenderPipeline | undefined;
-  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
-    cutCasters ??= device.createRenderPipeline({
+  const cut = (): GPURenderPipeline =>
+    (cutCasters ??= device.createRenderPipeline({
       label: "shadow casters cut",
       layout: device.createPipelineLayout({
         bindGroupLayouts: [noneLayout, scene.drawLayout, viewLayout, scene.materialLayout],
@@ -193,8 +193,9 @@ export function createShadows(
       fragment: { module, entryPoint: "fs_cut", targets: [] },
       primitive: { cullMode: "none" },
       depthStencil: { format: FORMAT, depthWriteEnabled: true, depthCompare: "greater" },
-    });
-    pass.setPipeline(cutCasters);
+    }));
+  const drawCut = (pass: GPURenderPassEncoder, list: DrawList): void => {
+    pass.setPipeline(cut());
     pass.setBindGroup(3, scene.materialGroup);
     list.drawCut(pass);
     stats.drawCalls++;
@@ -569,6 +570,9 @@ export function createShadows(
 
   const feature: Feature = {
     name: "shadows",
+    warm() {
+      if (scene.geometry.survey()) cut();
+    },
     passes: {
       // After the scene has brought the geometry up to date, before the light grid reads the maps.
       simulate(frame) {
