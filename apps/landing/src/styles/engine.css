@@ -248,6 +248,14 @@
     flex: 1;
   }
 
+  .hour input::-webkit-slider-runnable-track {
+    background: rgb(from var(--cascivo-color-text) r g b / 45%);
+  }
+
+  .hour input::-moz-range-track {
+    background: rgb(from var(--cascivo-color-text) r g b / 45%);
+  }
+
   .hour output {
     min-inline-size: 4.5ch;
     font-family: var(--cascivo-font-mono);

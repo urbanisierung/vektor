@@ -8,7 +8,7 @@ import { Stage } from "../../components/engine/stage";
 import EngineBar from "../../components/engine/EngineBar.astro";
 import EnginePage from "../../layouts/EnginePage.astro";
 import { markdownOf, pageOf } from "../../lib/docs";
-import { PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
+import { NAME, PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
 import { type Game, GAMES, pageUrl, root } from "../../lib/game";
 import { pictures } from "../../lib/pictures";
 import { source } from "../../lib/scene-source";
@@ -30,7 +30,7 @@ const base = root(import.meta.env.BASE_URL);
 const alt =
   "A gimbal of three nested rings, red, steel and white, around a brass rotor. It stands on a round plinth in a ring of pillars, on a polished floor under an open sky";
 
-const prompt = `Use the Vektor engine (TypeScript, WebGPU) for the 3D view of this project.
+const prompt = `Use ${NAME}, a WebGPU engine for TypeScript, for the 3D view of this project.
 
 1. Read ${SITE}${markdownOf("agents")} first. ${SITE}/engine/llms.txt lists the rest.
 2. Start with the smallest scene in the docs. Render it in headless Chromium, take a screenshot and look at it.
@@ -76,8 +76,8 @@ const shelf: readonly [Game, ImageMetadata][] = [
 ---
 
 <EnginePage
-  title="Vektor: a WebGPU engine for the browser"
-  description="Vektor is a 3D engine in raw WebGPU and TypeScript, without dependencies. Sun, sky, shadows and reflections behind one typed interface, with docs for agents and for people."
+  title={`${NAME}: a WebGPU engine for the browser`}
+  description={`${NAME} is a 3D engine in raw WebGPU and TypeScript, without dependencies. Sun, sky, shadows and reflections behind one typed interface, with docs for agents and for people.`}
   light="evening"
 >
   <header class="stage">
@@ -87,7 +87,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
     <div class="words">
       <h1>Real light in a browser tab</h1>
       <p class="lead">
-        Vektor is a 3D engine in raw WebGPU. You give it meshes, materials and a sun. It works out the sky, the
+        {NAME} is a 3D engine in raw WebGPU. You give it meshes, materials and a sun. It works out the sky, the
         shadows and the reflections. Move the sun and see.
       </p>
       <Stage client:load hour={17.3} />
@@ -109,8 +109,8 @@ const shelf: readonly [Game, ImageMetadata][] = [
         <p>
           {
             PUBLISHED
-              ? "The first page of the docs installs the package and builds a smaller scene, step by step."
-              : "The package is not on npm yet. The docs are ready, and the source is open to read."
+              ? "The first page of the docs installs the package and draws a smaller scene. The license is MIT."
+              : "The package is not on npm yet. The docs are ready, and the source is on GitHub under the MIT license."
           }
         </p>
         <p class="links">
@@ -232,7 +232,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
       </div>
       <div class="choice">
         <div>
-          <h3>Take Vektor when</h3>
+          <h3>Take {NAME} when</h3>
           <ul>
             <li>Light and weather should carry the picture, indoors or out.</li>
             <li>You build shapes in code, or have an agent build them.</li>
@@ -243,7 +243,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
         <div>
           <h3>Take something else when</h3>
           <ul>
-            <li>You need WebGL for older browsers. Vektor has no fallback.</li>
+            <li>You need WebGL for older browsers. {NAME} has no fallback.</li>
             <li>You start from glTF or other model files. There is no loader.</li>
             <li>You want physics, sound, an editor or a scene graph in the box.</li>
             <li>You need render passes of your own. They are not open to the outside.</li>
@@ -255,7 +255,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
     <section class="part">
       <div class="copy">
         <h2>Made with it</h2>
-        <p>Twelve games and a museum run on Vektor. All of them open in the browser.</p>
+        <p>Twelve games and a museum run on {NAME}. All of them open in the browser.</p>
       </div>
       <ul class="shelf">
         {

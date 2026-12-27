@@ -3,6 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "jsxImportSource": "react",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node", "@webgpu/types", "vite-plus/client", "astro/client"]
   },
   "include": ["src", "astro.config.mjs"]

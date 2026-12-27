@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { docs, markdownOf } from "../../lib/docs";
-import { NOT_YET, PACKAGE, PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
+import { NOT_YET, NAME, PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
 
 /** https://llmstxt.org: what there is to read, one line each. */
 export const GET: APIRoute = async () => {
@@ -9,7 +9,7 @@ export const GET: APIRoute = async () => {
     `- [${page.title}](${SITE}${markdownOf(page.slug)}): ${page.summary}`;
   const readme = pages.find(({ slug }) => slug === "start");
   const text = [
-    `# Vektor (${PACKAGE})`,
+    `# ${NAME}`,
     `> ${readme?.summary ?? ""}`,
     ...(PUBLISHED ? [] : [NOT_YET]),
     "## Docs",

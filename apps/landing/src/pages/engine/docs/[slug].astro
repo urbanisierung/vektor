@@ -2,7 +2,7 @@
 import { CopyMarkdown } from "../../../components/engine/copy";
 import EnginePage from "../../../layouts/EnginePage.astro";
 import { docs, type DocPage, markdownOf, pageOf } from "../../../lib/docs";
-import { NOT_YET, PUBLISHED } from "../../../lib/engine";
+import { NAME, NOT_YET, PUBLISHED } from "../../../lib/engine";
 import { root } from "../../../lib/game";
 
 export async function getStaticPaths() {
@@ -23,7 +23,7 @@ const sections = page.headings.filter(({ depth }) => depth === 2);
 ---
 
 <EnginePage
-  title={`${page.title} · Vektor`}
+  title={page.slug === "start" ? `${NAME}: start here` : `${NAMES[page.slug] ?? page.title} · ${NAME}`}
   description={page.summary}
   here={page.slug === "agents" ? "agents" : "docs"}
   markdown={markdownOf(page.slug)}

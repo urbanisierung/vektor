@@ -1,5 +1,6 @@
 /** What the engine's pages say about the package. Its docs are the Markdown files in packages/engine. */
-export const PACKAGE = "vektor-engine";
+export const NAME = "Vektorama";
+export const PACKAGE = "vektorama";
 /** Set to true in the change that follows the first release on npm: the install step changes with it. */
 export const PUBLISHED = false;
 /** Said wherever somebody could try to install it. */

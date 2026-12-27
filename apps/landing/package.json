@@ -32,7 +32,7 @@
     "@types/react-dom": "catalog:",
     "@vektor/client": "workspace:*",
     "@vektor/crashloop": "workspace:*",
-    "@vektor/engine": "workspace:vektor-engine@*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/football": "workspace:*",
     "@vektor/formula": "workspace:*",
     "@vektor/greenwave": "workspace:*",
