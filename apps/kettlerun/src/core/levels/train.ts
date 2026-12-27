@@ -77,7 +77,7 @@ export const train: Level = {
     foe("ember", 76, 11.4, 3),
     foe("mouse", 103.4, 2, 7),
     foe("ember", 121, 9, 2.4),
-    foe("signal", 127, 8.2, 66),
+    foe("signal", 127, 8.2, 48),
     foe("jackdaw", 156, 14, 14),
     foe("bristle", 180, 7, 5.6),
     foe("ember", 190, 11, 2.6),

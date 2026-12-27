@@ -49,8 +49,8 @@ const USED: Readonly<Record<Level["id"], readonly Texture[]>> = {
   glass: [...ALWAYS, "limestone", "trodden", "twigs", "brush", "turf", "own_leaf", "own_pinna"],
   clock: [...ALWAYS, "limestone"],
   harbour: [...ALWAYS, "cloth"],
-  frost: [...ALWAYS, "cloth", "limestone", "beechbark"],
-  train: [...ALWAYS, "cloth", "gravel"],
+  frost: [...ALWAYS, "cloth", "limestone", "own_snow", "own_ice"],
+  train: [...ALWAYS, "cloth", "gravel", "own_moon"],
   roof: [...ALWAYS, "cloth", "limestone", "turf"],
 };
 

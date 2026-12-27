@@ -1,6 +1,6 @@
 /**
- * Every sound is made here: a tin kettle's feet, lid and whistle, what it meets, what one hears in the garden, the
- * cellar and on the roofs, and the tunes of `tunes.ts`. Nothing is loaded.
+ * Every sound is made here: a tin kettle's feet, lid and whistle, what it meets, what one hears in each level, and the
+ * tunes of `tunes.ts`. Nothing is loaded.
  */
 import { resumeSound } from "@vektor/shell";
 
@@ -40,6 +40,21 @@ interface Loop {
   last: number;
 }
 
+/** The air of a level: filtered noise, how loud, and how much it swells. The cellar hums instead. */
+const AIR: Partial<
+  Record<Level["id"], readonly [BiquadFilterType, number, number, number, number]>
+> = {
+  garden: ["bandpass", 1500, 0.7, 0.012, 0],
+  roof: ["lowpass", 460, 1.2, 0.05, 0.025],
+  // Insects in the warm.
+  glass: ["bandpass", 5200, 8, 0.006, 0.005],
+  clock: ["lowpass", 220, 0.7, 0.025, 0],
+  // Rain.
+  harbour: ["highpass", 2600, 0.4, 0.011, 0.003],
+  frost: ["lowpass", 520, 1.6, 0.035, 0.025],
+  train: ["lowpass", 340, 0.8, 0.07, 0.02],
+};
+
 const PENTATONIC = [0, 2, 4, 7, 9];
 const hertz = (midi: number): number => 440 * 2 ** ((midi - 69) / 12);
 const between = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -52,6 +67,7 @@ let stopLast: (() => void) | null = null;
 export function createSound(level: Level["id"]): Sound {
   stopLast?.();
   const sequencer = new Sequencer(TUNES[level]);
+  const air = AIR[level];
   const effects: Voices = { live: 0, most: 32 };
   const tunes: Voices = { live: 0, most: 28 };
   let ctx: AudioContext | null = null;
@@ -74,6 +90,9 @@ export function createSound(level: Level["id"]): Sound {
   let paces = 0;
   let foot = 0;
   let next = 2;
+  /** To the next tick of the clock or joint of the rails. */
+  let beat = 0;
+  let tock = false;
   let boiled = 0;
   let pitched = 0;
   /** `cool` has ended the whistle. */
@@ -152,8 +171,7 @@ export function createSound(level: Level["id"]): Sound {
 
     slide = hiss("bandpass", 2600, 1.6);
     steam = hiss("highpass", 3800, 0.5);
-    if (level === "garden") ambience = hiss("bandpass", 1500, 0.7);
-    else if (level === "roof") ambience = hiss("lowpass", 460, 1.2);
+    if (air) ambience = hiss(air[0], air[1], air[2]);
     else {
       const [hum, g] = loop();
       osc(58, g);
@@ -297,6 +315,9 @@ export function createSound(level: Level["id"]): Sound {
         return note(tunes, reed, "sawtooth", f * 1.004, at, gain * 0.6, 0.06, long * 0.75, 0.14);
       case "pad":
         return note(tunes, reed, "square", f, at, gain, 0.03, long * 0.5, long * 0.5);
+      case "bell":
+        note(tunes, music, "sine", f, at, gain, 0.003, 0, 0.9);
+        return note(tunes, music, "sine", f * 2.76, at, gain * 0.18, 0.002, 0, 0.2);
     }
   };
 
@@ -385,7 +406,30 @@ export function createSound(level: Level["id"]): Sound {
         for (let i = 0; i < 14; i++)
           burst("bandpass", 1700 + (i % 2) * 350, 7, 0.22, 0.025, 0.05 * i + 0.0025 * i * i);
         return ring(180, 0.04, 0.9, "triangle", 0, 110, 0.05);
+      case "spring":
+        ring(150, 0.13, 0.3, "triangle", 0, 760, 0.01);
+        ring(300, 0.05, 0.22, "sine", 0.03, 1250);
+        return burst("bandpass", 600, 4, 0.08, 0.12, 0, 1800);
+      case "tongue":
+        burst("bandpass", 800, 4, 0.18, 0.07, 0, 3400, 0.012);
+        return ring(620, 0.07, 0.05, "sine", 0.06, 190);
+      case "shatter":
+        // Heard from anywhere, so modest.
+        for (let i = 0; i < 4; i++) ring(between(2200, 4200), 0.014, 0.07, "triangle", i * 0.03);
+        return burst("highpass", 2800, 0.7, 0.08, 0.18, 0, 1200);
       case "swoop":
+        if (level === "train") {
+          // The signal's bell.
+          ring(hertz(83), 0.07, 0.5);
+          ring(hertz(83) * 2.76, 0.015, 0.2);
+          ring(hertz(78), 0.07, 0.7, "sine", 0.2);
+          return ring(hertz(78) * 2.76, 0.015, 0.25, "sine", 0.2);
+        }
+        if (level === "harbour") {
+          // A gull, not too near.
+          ring(1500, 0.022, 0.18, "triangle", 0, 1050, 0.03);
+          return ring(1400, 0.018, 0.25, "triangle", 0.22, 900, 0.03);
+        }
         // Two hard calls of a jackdaw.
         for (let i = 0; i < 2; i++) {
           ring(1150, 0.06, 0.07, "sawtooth", i * 0.13, 720);
@@ -408,6 +452,20 @@ export function createSound(level: Level["id"]): Sound {
     }
   };
 
+  /** The tower clock's tick and tock, and the wheels over the joints of the rails. */
+  const keepTime = (): void => {
+    if (level === "clock") {
+      tock = !tock;
+      burst("bandpass", tock ? 2300 : 1700, 9, 0.05, 0.025);
+      beat += 1;
+    } else {
+      // Two axles, and two more.
+      for (let i = 0; i < 4; i++)
+        burst("lowpass", 320, 1, i % 2 ? 0.07 : 0.05, 0.07, (i >> 1) * 0.36 + (i % 2) * 0.12);
+      beat += 1.3;
+    }
+  };
+
   /** Birds, drips or bells, now and then. */
   const around = (): void => {
     if (level === "garden") {
@@ -420,6 +478,38 @@ export function createSound(level: Level["id"]): Sound {
       ring(f, 0.04, 0.09, "sine", 0, f * 1.9);
       ring(f * 1.9, 0.012, 0.12, "sine", 0.19);
       next = between(0.8, 3.5);
+    } else if (level === "glass") {
+      if (Math.random() < 0.65) {
+        const f = between(900, 1600);
+        ring(f, 0.018, 0.08, "sine", 0, f * 1.8);
+      } else
+        for (let i = 0; i < 3; i++)
+          ring(1900 - i * 140, 0.008, 0.1, "sine", i * 0.19, 2300 - i * 140, 0.02);
+      next = between(1.5, 5);
+    } else if (level === "clock") {
+      // A bell far off.
+      ring(hertz(52), 0.025, 3.5);
+      ring(hertz(52) * 2.4, 0.008, 1.8);
+      next = between(18, 35);
+    } else if (level === "harbour") {
+      if (Math.random() < 0.1) {
+        // A foghorn.
+        ring(98, 0.03, 2.4, "triangle", 0, 92, 0.6);
+        ring(147, 0.012, 2.2, "triangle", 0, 139, 0.6);
+      } else burst("lowpass", between(350, 700), 1, 0.045, 0.7, 0, 220, 0.35);
+      next = between(1.4, 3.4);
+    } else if (level === "frost") {
+      // A sleigh, far off.
+      for (let i = 0; i < 7; i++) {
+        ring(2090 * between(0.99, 1.01), 0.006, 0.09, "sine", i * 0.16);
+        ring(2640 * between(0.99, 1.01), 0.004, 0.07, "sine", i * 0.16 + 0.02);
+      }
+      next = between(9, 18);
+    } else if (level === "train") {
+      // A whistle far down the line.
+      ring(587, 0.012, 1.1, "sine", 0, 570, 0.3);
+      ring(740, 0.008, 1.1, "sine", 0, 718, 0.3);
+      next = between(20, 40);
     } else {
       const f = hertz(62 + PENTATONIC[Math.floor(between(0, 5))]!);
       for (let i = 0; i < 2; i++) {
@@ -483,9 +573,12 @@ export function createSound(level: Level["id"]): Sound {
 
       set(slide, heard.sliding ? 0.04 + Math.min(speed, 12) * 0.004 : 0);
       set(drone, Math.max(0, Math.min(1, heard.danger)) * 0.045, 0.2);
-      if (level === "garden") set(ambience, 0.012);
-      else if (level === "cellar") set(ambience, 0.03);
-      else set(ambience, 0.05 + 0.025 * Math.sin(time * 0.37) * Math.sin(time * 0.13), 0.3);
+      if (!air) set(ambience, 0.03);
+      else set(ambience, air[3] + air[4] * Math.sin(time * 0.37) * Math.sin(time * 0.13), 0.3);
+      if (level === "clock" || level === "train") {
+        beat -= dt;
+        if (beat <= 0) keepTime();
+      }
       next -= dt;
       if (next <= 0) around();
 
