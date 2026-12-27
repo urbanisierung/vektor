@@ -5,7 +5,7 @@ import { S, type World } from "../core/world";
 
 const FOV = 0.62;
 /** Units that are seen from below to above. */
-const TALL = 10.6;
+const TALL = 9.8;
 const HIGH = 1.7;
 
 export interface Eye {

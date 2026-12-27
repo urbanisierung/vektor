@@ -1,10 +1,13 @@
 /** The hero: a small enamel kettle on copper feet. Everything it does with its body is here. */
+import { addLight, LIGHT_FLOATS, LightKind } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import { MOVE, S, TANK, type World, type Event } from "../core/world";
 import { ball, turned } from "../look/forms";
 import { type Kit, Model } from "../look/kit";
 
 const TAU = Math.PI * 2;
+/** How much larger than the box that the rules move: so one sees it well. */
+const SIZE = 1.18;
 /** Height of the belly's bottom over the soles. */
 const LEGS = 0.17;
 
@@ -184,7 +187,16 @@ export function createKettle(kit: Kit, world: World): Kettle {
   const handle = kit.mover(parts.handle);
   const feet = kit.mover(parts.foot, 2);
   const lids = kit.mover(parts.blink, 2, false);
-  const { effects } = kit.engine;
+  const { effects, lights } = kit.engine;
+  // A little light of its own from where one looks on: it is never lost in the shade.
+  const glow = addLight(lights, {
+    kind: LightKind.point,
+    position: [0, 0, 0],
+    direction: [0, 1, 0],
+    color: [7, 6.6, 6],
+    range: 5.5,
+    noAir: true,
+  });
 
   let stretch = 0;
   let stretching = 0;
@@ -341,7 +353,7 @@ export function createKettle(kit: Kit, world: World): Kettle {
             : 1;
       const yaw = kettle.yaw;
       const pitch = tilt - spin;
-      const base = y + LEGS * tall + bob;
+      const base = y + LEGS * tall * SIZE + bob;
       // It turns about its middle in the air.
       const middle = 0.3;
       const shift = spin ? middle : 0;
@@ -379,15 +391,15 @@ export function createKettle(kit: Kit, world: World): Kettle {
         const lift = grounded ? Math.max(0, cos) * 0.13 * run : 0.02 - Math.max(0, vy) * 0.004;
         const reach = grounded ? sin * 0.2 * run : (i ? 0.12 : -0.1) * (slam ? 0 : 1);
         const [c, sn] = [Math.cos(yaw), Math.sin(yaw)];
-        const size = seen;
+        const size = seen * SIZE;
         const px = side * 0.17;
         if (spin) put(feet + i, px, -LEGS, 0);
         else
           kit.put(
             feet + i,
-            x + px * c + reach * sn,
+            x + px * SIZE * c + reach * sn,
             y + lift,
-            -px * sn + reach * c,
+            -px * SIZE * sn + reach * c,
             yaw,
             grounded ? -cos * 0.4 * run : 0.45,
             0,
@@ -397,9 +409,13 @@ export function createKettle(kit: Kit, world: World): Kettle {
         if (blinkNow && gone === 0) put(lids + i, Math.sin(a) * 0.4, 0.33, Math.cos(a) * 0.4, 0, a);
         else kit.hide(lids + i);
       }
-      const reach = 0.78 * wide;
+      const reach = 0.78 * wide * SIZE;
+      const lamp = glow * LIGHT_FLOATS;
+      lights.data[lamp] = x + 0.8;
+      lights.data[lamp + 1] = y + 2;
+      lights.data[lamp + 2] = 3;
       spout[0] = x + Math.sin(yaw) * reach;
-      spout[1] = base + 0.56 * tall - Math.sin(pitch) * reach;
+      spout[1] = base + 0.56 * tall * SIZE - Math.sin(pitch) * reach;
       spout[2] = Math.cos(yaw) * reach;
       // Steam: a thread that shows how full it is, a jet when it boils.
       const full = s[S.water]! / TANK.most;

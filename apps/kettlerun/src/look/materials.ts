@@ -21,30 +21,17 @@ export type Texture =
   | "turf"
   | "leaves"
   | "limestone"
-  | "redearth"
   | "trodden"
   | "gravel"
   | "twigs"
   | "brush"
-  | "beechbark"
-  | "pinebark";
+  | "beechbark";
 
 const ALWAYS: readonly Texture[] = ["enamel", "clay", "board", "metal", "brick"];
 const USED: Readonly<Record<Level["id"], readonly Texture[]>> = {
-  garden: [
-    ...ALWAYS,
-    "turf",
-    "leaves",
-    "limestone",
-    "redearth",
-    "trodden",
-    "twigs",
-    "brush",
-    "beechbark",
-    "pinebark",
-  ],
+  garden: [...ALWAYS, "turf", "leaves", "limestone", "trodden", "twigs", "brush", "beechbark"],
   cellar: [...ALWAYS, "flags", "cloth", "limestone", "gravel"],
-  roof: [...ALWAYS, "cloth", "limestone", "turf", "twigs", "pinebark"],
+  roof: [...ALWAYS, "cloth", "limestone", "turf"],
 };
 
 /** sRGB as one writes it, linear as the engine wants it. */

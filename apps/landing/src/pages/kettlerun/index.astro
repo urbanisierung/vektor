@@ -15,7 +15,7 @@ const running: [string, string[], string][] = [
   ["Jump, and again in the air: a puff of steam", ["Space"], "A"],
   ["Steam burst", ["Shift"], "X"],
   ["Slam, in the air", ["S", "Down"], "Stick down"],
-  ["Pause", ["Esc"], ""],
+  ["Pause", ["Esc"], "Start"],
 ];
 const questions: Question[] = [
   [
@@ -51,7 +51,7 @@ const questions: Question[] = [
   lead="A small tin kettle was left out in the garden after a picnic. It wants to be back on the stove by tea time. Run, jump and let off steam to get it home."
   level={1}
   controls={[{ rows: running }]}
-  controlsNote="On a phone, the left thumb moves the stick, and Jump and Steam are on the right."
+  controlsNote="On a phone, the left thumb moves the stick, and Jump and Steam are on the right. Pull the stick straight down in the air to slam."
   questionsTitle="Before the water boils"
   questions={questions}
 >

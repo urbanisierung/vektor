@@ -55,7 +55,6 @@ export function buildLight(kit: Kit, level: Level): (time: number, x: number) =>
   };
   for (const [x, y, z] of CANDLES) flame([x, y + 1, z + 0.1], [16, 7.6, 2.6], 11);
   for (const [x, y, z] of SCONCES) flame([x, y + 1.1, z + 0.35], [46, 23, 8.6], 18);
-  for (const [x, y] of level.candles) flame([x, y + 0.9, 0.7], [7, 3.3, 1.1], 8);
   // What the room throws back towards the wall: soft and warm, from beside the camera.
   for (let x = -4; x < 262; x += 10.5) {
     point([x, Math.min(14.5, floorAt(level, x) + 7), 8.6], [62, 44, 29], 20, true);

@@ -216,7 +216,8 @@ export class World {
     this.pads();
     this.foes(tick);
     if (s[S.gone]! > 0) {
-      if (--s[S.gone]! === 0) this.back();
+      s[S.gone]!--;
+      if (s[S.gone] === 0) this.back();
       return;
     }
     if (s[S.done]! > 0) s[S.done]!++;
@@ -231,7 +232,8 @@ export class World {
     s[S.held] = buttons | (down ? 4 : 0);
 
     const boiling = s[S.boil]! > 0;
-    if (boiling && --s[S.boil]! === 0) {
+    if (boiling) s[S.boil]!--;
+    if (boiling && s[S.boil] === 0) {
       s[S.water] = TANK.most / 2;
       this.tell("cool", s[S.x]!, s[S.y]!);
     }
@@ -261,8 +263,8 @@ export class World {
       s[S.dash]!--;
       s[S.vx] = s[S.face]! * MOVE.dash;
       s[S.vy] = 0;
-      if (s[S.dash]! === 0) s[S.vx] = s[S.face]! * top;
-    } else if (s[S.lock]! === 0 && !(s[S.slam]! > 0)) {
+      if (s[S.dash] === 0) s[S.vx] = s[S.face]! * top;
+    } else if (s[S.lock] === 0 && !(s[S.slam]! > 0)) {
       const wanted = ax * top;
       const slows = ax === 0 || Math.sign(ax) !== Math.sign(s[S.vx]!);
       const rate = grounded ? (slows ? MOVE.stop : MOVE.run) : MOVE.air * (slows ? 1.25 : 1);
@@ -275,7 +277,7 @@ export class World {
     for (let i = 0; i < level.drafts.length; i++) {
       const d = level.drafts[i]!;
       if (!this.within(d) || !this.blows(i)) continue;
-      if (d.up && s[S.dash]! === 0 && s[S.slam]! === 0) {
+      if (d.up && s[S.dash] === 0 && s[S.slam] === 0) {
         lifted = true;
         s[S.vy] = Math.min(Math.max(s[S.vy]!, d.up), s[S.vy]! + 120 * DT);
         s[S.puffed] = s[S.dashed] = 0;
@@ -285,7 +287,7 @@ export class World {
 
     // Jumping.
     const wall = grounded ? 0 : this.walled(ax);
-    s[S.wall] = wall && s[S.vy]! < 0 && ax !== 0 && s[S.slam]! === 0 ? wall : 0;
+    s[S.wall] = wall && s[S.vy]! < 0 && ax !== 0 && s[S.slam] === 0 ? wall : 0;
     const steam = boiling || s[S.water]! >= 1;
     if (s[S.buffer]! > 0 && (grounded || s[S.coyote]! > 0)) {
       this.leave(MOVE.jump);
@@ -300,14 +302,14 @@ export class World {
         s[S.lock] = 9;
         s[S.puffed] = s[S.dashed] = 0;
         this.tell("walljump", s[S.x]! + side * HALF, s[S.y]!, side);
-      } else if (steam && s[S.puffed]! === 0) {
+      } else if (steam && s[S.puffed] === 0) {
         this.leave(MOVE.puff);
         s[S.puffed] = 1;
         if (!boiling) s[S.water]!--;
         this.tell("puff", s[S.x]!, s[S.y]!);
       }
     }
-    if (pressed & Button.steam && s[S.rest]! === 0 && s[S.dashed]! === 0) {
+    if (pressed & Button.steam && s[S.rest] === 0 && s[S.dashed] === 0) {
       if (steam) {
         s[S.dash] = MOVE.dashTicks;
         s[S.rest] = MOVE.dashRest + MOVE.dashTicks;
@@ -318,7 +320,7 @@ export class World {
         this.tell("dash", s[S.x]!, s[S.y]!, s[S.face]!);
       } else this.tell("cool", s[S.x]!, s[S.y]!, 1);
     }
-    if (dives && !grounded && s[S.slam]! === 0 && s[S.dash]! === 0) {
+    if (dives && !grounded && s[S.slam] === 0 && s[S.dash] === 0) {
       s[S.slam] = 1;
       s[S.vx] = 0;
       s[S.vy] = 6;
@@ -326,13 +328,13 @@ export class World {
     }
 
     // Falling.
-    if (s[S.dash]! === 0 && !lifted) {
+    if (s[S.dash] === 0 && !lifted) {
       if (s[S.vy]! <= 0) s[S.rising] = 0;
       const soft = s[S.rising]! > 0 && jumps && s[S.vy]! > 0;
       s[S.vy]! -=
-        (soft || s[S.rising]! === 2 ? MOVE.rise : s[S.rising]! > 0 ? MOVE.cut : MOVE.fall) * DT;
+        (soft || s[S.rising] === 2 ? MOVE.rise : s[S.rising]! > 0 ? MOVE.cut : MOVE.fall) * DT;
       if (s[S.slam]! > 0 && ++s[S.slam]! > 9) s[S.vy] = -MOVE.slam;
-      else if (s[S.wall]! !== 0) s[S.vy] = Math.max(s[S.vy]!, -MOVE.slide);
+      else if (s[S.wall] !== 0) s[S.vy] = Math.max(s[S.vy]!, -MOVE.slide);
       else s[S.vy] = Math.max(s[S.vy]!, -MOVE.fastest);
     }
 
