@@ -1,11 +1,16 @@
 /** Joins the house, the visitor and the screens. */
 import { createDevices, type Engine, LIGHT_FLOATS, LightKind } from "@vektor/engine";
 import { createLook, isPhone, type GameParts, type Session, type Sim } from "@vektor/shell";
-import { type Stop, stops } from "./art/hang";
-import { createGallery } from "./build/gallery";
+import type { Stop } from "./art/hang";
 import type { Hour } from "./build/hours";
-import { roomAt, roomIndex, ROOMS, START } from "./plan";
+import { roomIndex, START } from "./plan";
+import { FLOORS, type FloorId, isPlace } from "./places/floors";
+import { CABIN, inCabin, within } from "./places/lift";
+import { createTravel } from "./places/travel";
+import { createWorld, type World } from "./places/world";
 import { aimed } from "./play/aim";
+import type { Lamp } from "./look/kit";
+import { local } from "./plan";
 import { createCloser, flat } from "./play/closer";
 import { createGuide } from "./play/guide";
 import { createHunt, DETAILS } from "./play/hunt";
@@ -16,7 +21,7 @@ import { type Act, createUi } from "./play/ui";
 import { VIEWS } from "./views";
 import { deadzone, readControls } from "./walk/controls";
 import { createFeel } from "./walk/feel";
-import { Walk } from "./walk/walk";
+import { Walk, type WalkSim } from "./walk/walk";
 
 const MOUSE = 0.0021;
 const JOURNEY = roomIndex("journey");
@@ -36,53 +41,69 @@ function eyes({ camera }: Engine, sim: Sim): (yaw: number, pitch: number) => voi
     camera.target[0] = camera.position[0]! - Math.sin(yaw) * level;
     camera.target[1] = camera.position[1]! + Math.sin(pitch);
     camera.target[2] = camera.position[2]! - Math.cos(yaw) * level;
+    camera.up[0] = camera.up[2] = 0;
+    camera.up[1] = 1;
     camera.roll = 0;
   };
 }
 
-async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
-  const params = new URLSearchParams(location.search);
-  const gallery = await createGallery(engine, {
+/** From the page's address, for stills and tests: `place=reef`, `tex=256`, `only=foyer,hall`. */
+function wanted(params: URLSearchParams): { id: FloorId; texels?: number; only?: string[] } {
+  const id = params.get("place");
+  return {
+    id: isPlace(id) ? id : "museum",
     ...(params.has("tex") && { texels: Number(params.get("tex")) }),
     ...(params.has("only") && { only: params.get("only")!.split(",") }),
-  });
-  gallery.hours.set((params.get("hour") as Hour | null) ?? "day");
+  };
+}
+
+const inside = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+
+/** For stills: turns a view of a world that is not flat the way its people stand. */
+let upright: ((engine: Engine) => void) | undefined;
+export const arrived = (engine: Engine): void => upright?.(engine);
+
+async function createStill(engine: Engine, sim: Sim): Promise<GameParts> {
+  const params = new URLSearchParams(location.search);
+  const { id, ...options } = wanted(params);
+  const world = await createWorld(engine, id, options, () => {});
+  world.gallery?.hours.set((params.get("hour") as Hour | null) ?? "day");
   const follow = eyes(engine, sim);
+  upright = ({ camera }) => world.bend?.(camera, null, 0);
   const eye = VIEWS[params.get("shot")!.split(",")[0]!]?.eye ?? [0, 1.65, 12];
-  if (!params.has("small")) await gallery.stream.settle(eye[0], eye[2], 9);
+  if (!params.has("small")) await world.stream.settle(eye[0], eye[2], id === "museum" ? 9 : 30);
   // Time for curtains and northern lights.
-  for (let t = Number(params.get("wait") ?? 0); t > 0; t -= 0.1)
-    gallery.update(0.1, eye[0], eye[2], roomAt(eye[0], eye[2]));
+  for (let t = Number(params.get("wait") ?? 0); t > 0; t -= 0.1) world.update(0.1, eye[0], eye[2]);
   return {
     controls() {},
     update({ dt }) {
       follow(sim.floats[Walk.yaw]!, sim.floats[Walk.pitch]!);
-      gallery.update(dt, eye[0], eye[2], roomAt(eye[0], eye[2]));
+      world.update(dt, eye[0], eye[2]);
     },
   };
 }
 
 export async function create(
-  engine: Engine,
-  sim: Sim,
+  first: Engine,
+  shellSim: Sim,
   session: Session,
   still: boolean,
 ): Promise<GameParts> {
-  if (still) return createStill(engine, sim);
+  if (still) return createStill(first, shellSim);
+  // It is the one that `main.ts` made.
+  const sim = shellSim as WalkSim;
   const canvas = document.getElementById("view")!;
   const root = document.getElementById("hud")!;
   const settings = load();
-  const { camera } = engine;
   const devices = createDevices();
   const sound = createSound();
   const touch = createTouch(root, canvas);
   root.classList.toggle("by-touch", isPhone());
   const closer = createCloser();
   const hunt = createHunt(settings.found);
-  const all: readonly Stop[] = stops();
   let paused = true;
   let loaded = false;
-  let first: Hour = "day";
+  let hour: Hour = "day";
   session.paused = true;
 
   const guide = createGuide(
@@ -104,8 +125,9 @@ export async function create(
       look.unlock();
     } else grab();
   };
-  const setHour = (hour: Hour): void => {
-    gallery.hours.set(hour);
+  const setHour = (to: Hour): void => {
+    hour = to;
+    world.gallery?.hours.set(hour);
     ui.hour(hour);
     // At night one needs it.
     torch.on = hour === "night";
@@ -128,7 +150,7 @@ export async function create(
       case "closer":
         if (closer.stop) leave();
         else if (stop && !closer.busy) {
-          closer.to(stop, camera.fov, canvas.clientWidth / canvas.clientHeight);
+          closer.to(stop, world.kit.engine.camera.fov, canvas.clientWidth / canvas.clientHeight);
           ui.label(stop.work, !flat(stop));
           sound.play("closer");
         }
@@ -145,7 +167,8 @@ export async function create(
         torch.on = !torch.on;
         return sound.play("switch");
       case "hour":
-        setHour(HOURS[(HOURS.indexOf(gallery.hours.hour) + 1) % HOURS.length]!);
+        if (!world.gallery) return;
+        setHour(HOURS[(HOURS.indexOf(hour) + 1) % HOURS.length]!);
         return sound.play("switch");
       case "back":
         if (ui.huntOpen) showHunt(false);
@@ -158,15 +181,16 @@ export async function create(
   };
   const ui = createUi(root, settings, {
     enter: () => pause(false),
-    hour(hour) {
-      if (loaded) setHour(hour);
-      else first = hour;
+    hour(to) {
+      if (loaded) setHour(to);
+      else hour = to;
     },
     changed() {
       save(settings);
       apply();
     },
     act,
+    floor: (i) => ride(i),
   });
   const apply = (): void => {
     look.sensitivity = MOUSE * settings.sensitivity;
@@ -177,14 +201,20 @@ export async function create(
   apply();
   ui.found(hunt.found);
 
-  const gallery = await createGallery(engine);
-  const torch = {
-    on: false,
-    level: 0,
-    x: 0,
-    y: 0,
-    z: 0,
-    lamp: gallery.kit.lamp(
+  const torch = { on: false, level: 0, x: 0, y: 0, z: 0, lamp: null as Lamp | null };
+  let world: World;
+  let feel = createFeel(sim.solids);
+  let follow = eyes(first, sim);
+  let shown: readonly Stop[] = [];
+  /** Builds a world, and makes it the one that the visitor is in. */
+  const settle = async (engine: Engine, id: FloorId, texels?: number): Promise<void> => {
+    world = await createWorld(engine, id, texels ? { texels } : {}, (open) => {
+      sim.passable[sim.passable.length - 1] = +open;
+    });
+    follow = eyes(engine, sim);
+    world.gallery?.hours.set(hour);
+    shown = world.stops;
+    torch.lamp = world.kit.lamp(
       {
         kind: LightKind.spot,
         position: [0, 1.4, 12],
@@ -197,11 +227,55 @@ export async function create(
       },
       0,
       "self",
-    ),
+    );
+    world.kit.dim(torch.lamp, 0);
   };
-  gallery.kit.dim(torch.lamp, 0);
-  const follow = eyes(engine, sim);
-  const feel = createFeel(sim.solids);
+  const enter = (at: readonly [number, number, number], yaw: number): void => {
+    sim.enter(world.solids, { at, yaw });
+    sim.loop = world.loop;
+    feel = createFeel(sim.solids);
+    look.yaw = yaw;
+  };
+  /** Before the lift, or in it, looking out. */
+  const byLift = (out: number, u = 0): readonly [number, number, number] => {
+    const { at, yaw } = world.lift.spot;
+    return local(at, yaw, u, 0, out);
+  };
+  const start = wanted(new URLSearchParams(location.search));
+  await settle(first, start.id, start.texels);
+  if (start.id !== "museum") enter(byLift(-1.4), world!.lift.spot.yaw + Math.PI);
+
+  const travel = createTravel(session, {
+    veil: (floor) => ui.veil(floor),
+    async enter(engine, id) {
+      const { spot } = world.lift;
+      const [u, out] = within(spot, sim.floats[Walk.pos]!, sim.floats[Walk.pos + 2]!);
+      const turn = look.yaw - spot.yaw;
+      if (id !== "museum") torch.on = false;
+      await settle(engine, id);
+      here = -1;
+      stop = null;
+      enter(
+        byLift(
+          inside(out, CABIN.back + 0.4, CABIN.front - 0.4),
+          inside(u, 0.4 - CABIN.half, CABIN.half - 0.4),
+        ),
+        world.lift.spot.yaw + turn,
+      );
+    },
+    arrived() {
+      ui.veil(null);
+      sound.play("bell");
+    },
+  });
+  const ride = (i: number): void => {
+    const floor = FLOORS[i];
+    if (!floor || travel.busy || !ui.liftOpen) return;
+    if (floor.id === world.id) return ui.toast("You are there. The doors open by themselves.", 3);
+    ui.lift(null);
+    sound.play("switch");
+    travel.to(floor.id, world);
+  };
 
   canvas.addEventListener("click", () => {
     if (ui.huntOpen) return;
@@ -221,6 +295,7 @@ export async function create(
       } as const
     )[e.code as "KeyE"];
     if (what) act(what);
+    if (e.code.startsWith("Digit")) ride(Number(e.code.slice(5)));
     if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   });
   addEventListener(
@@ -236,7 +311,7 @@ export async function create(
       closer.pan(
         (e.movementX / h) * settings.sensitivity,
         (e.movementY / h) * settings.sensitivity,
-        camera.fov,
+        world.kit.engine.camera.fov,
       );
     }
   });
@@ -251,18 +326,38 @@ export async function create(
     [9, "menu"],
   ] as const;
 
-  const heard: Heard = { room: "foyer", metres: 0, speed: 0, aurora: 0, valley: 0, endless: 0 };
+  const heard: Heard = {
+    place: "museum",
+    air: world!.air(0),
+    metres: 0,
+    speed: 0,
+    aurora: 0,
+    valley: 0,
+    endless: 0,
+    ride: 0,
+  };
   let here = -1;
   // For `scripts/play.mjs`, which walks through every room.
   if (new URLSearchParams(location.search).has("tour"))
     Object.assign(globalThis, {
-      tour: { floats: sim.floats, look, closer, hunt, gallery, stops: all },
+      tour: {
+        floats: sim.floats,
+        look,
+        closer,
+        hunt,
+        get world() {
+          return world;
+        },
+        get stops() {
+          return shown;
+        },
+      },
     });
   let frozen = { yaw: 0, pitch: 0 };
   let curtain = false;
   let door = false;
   loaded = true;
-  setHour(first);
+  setHour(hour);
   ui.ready();
 
   return {
@@ -282,8 +377,10 @@ export async function create(
         out.y = Math.max(-1, Math.min(1, out.y + touch.y));
       }
     },
-    update({ dt }) {
+    update({ dt, engine }) {
       const { floats } = sim;
+      const { camera } = engine;
+      const { gallery } = world;
       const pad = navigator.getGamepads?.().find((p) => p) ?? null;
       const [tx, ty, pinch] = touch.take();
       const h = canvas.clientHeight;
@@ -318,15 +415,25 @@ export async function create(
         settings.calm,
       );
       const [x, z] = [floats[Walk.pos]!, floats[Walk.pos + 2]!];
-      const room = roomAt(x, z);
-      gallery.update(dt, x, z, room);
+      const room = world.room(x, z);
+      if (world.update(dt, x, z)) sound.play("door");
+      travel.update(dt);
+      if (travel.speed > 0.01 && !settings.calm) {
+        // The car trembles a little on its rails.
+        const shake = travel.speed * 0.0035 * Math.sin(performance.now() * 0.047);
+        camera.position[1]! += shake;
+        camera.target[1]! += shake;
+      }
+      const cabin = inCabin(world.lift.spot, x, z);
+      if (cabin !== ui.liftOpen && !(cabin && travel.busy)) ui.lift(cabin ? world.id : null);
 
       if (room >= 0 && room !== here) {
         here = room;
-        heard.room = ROOMS[room]!.id;
-        if (!paused) ui.room(ROOMS[room]!.name);
+        heard.air = world.air(room);
+        if (!paused) ui.room(world.roomName(room));
       }
-      if (!closer.busy) stop = paused || ui.huntOpen ? null : aimed(all, room, x, z, look.yaw);
+      if (!closer.busy)
+        stop = paused || ui.huntOpen || cabin ? null : aimed(shown, room, x, z, look.yaw);
       ui.aim(closer.busy ? null : (stop?.work ?? null), "");
       closer.apply(dt, camera.position, camera.target);
       if (closer.stop && flat(closer.stop)) {
@@ -340,7 +447,7 @@ export async function create(
           sound.play("found");
           ui.toast(DETAILS[found]!.text, 6);
           if (hunt.found.size === DETAILS.length) {
-            gallery.celebrate();
+            world.gallery?.celebrate();
             setTimeout(
               () =>
                 ui.toast(
@@ -353,11 +460,13 @@ export async function create(
         }
       }
 
+      world.bend?.(camera, closer.at, closer.near);
       // The torch follows the hand, a little behind the eye.
       torch.level += ((torch.on && !paused ? 1 : 0) - torch.level) * (1 - Math.exp(-18 * dt));
-      gallery.kit.dim(torch.lamp, torch.level < 0.01 ? 0 : torch.level);
+      const lamp = torch.lamp!;
+      world.kit.dim(lamp, torch.level < 0.01 ? 0 : torch.level);
       const { data } = engine.lights;
-      const o = torch.lamp.index * LIGHT_FLOATS;
+      const o = lamp.index * LIGHT_FLOATS;
       const lag = 1 - Math.exp(-11 * dt);
       const [px, py, pz] = [camera.position[0]!, camera.position[1]!, camera.position[2]!];
       torch.x += (camera.target[0]! - px - torch.x) * lag;
@@ -371,7 +480,13 @@ export async function create(
       data[o + 9] = torch.y / l;
       data[o + 10] = torch.z / l;
 
-      const { journey, endless, aurora } = gallery;
+      const { journey, endless, aurora } = gallery ?? {
+        journey: null,
+        endless: null,
+        aurora: null,
+      };
+      heard.place = world.id;
+      heard.ride = travel.speed;
       heard.metres = floats[Walk.bob]!;
       heard.speed = floats[Walk.speed]!;
       const inValley = room === JOURNEY ? Math.max(0, Math.min(1, (-27 - z) / 7)) : 0;

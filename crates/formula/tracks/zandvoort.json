@@ -1,0 +1,49 @@
+{
+  "layout": "Zandvoort.csv",
+  "circuit": "nl-1948",
+  "length": 4259,
+  "start": 100,
+  "heights": "radar",
+  "smooth": 28,
+  "bank": 1.6,
+  "room": 8,
+  "leafy": 10,
+  "alone": 260,
+  "bushes": 520,
+  "country": { "most houses": 2300, "ocean": 40000, "beach": 72, "tall": 10, "dunes": { "high": 9, "front": 10, "at": 112, "from": 5 } },
+  "round": 6,
+  "tight": 0.5,
+  "soften": [
+    { "s": 376, "sigma": 10, "reach": 100 },
+    { "s": 744, "sigma": 12, "reach": 90 },
+    { "s": 868, "sigma": 10, "reach": 110 },
+    { "s": 2104, "sigma": 14, "reach": 90 },
+    { "s": 2348, "sigma": 14, "reach": 110 },
+    { "s": 2624, "sigma": 12, "reach": 100 },
+    { "s": 3180, "sigma": 9, "reach": 60 },
+    { "s": 3292, "sigma": 10, "reach": 90 },
+    { "s": 3616, "sigma": 12, "reach": 100 }
+  ],
+  "rules": [
+    { "from": 4160, "to": 175, "side": "right", "wall": 5.5, "near": "asphalt", "apron": 5.5 },
+    { "from": 4196, "to": 181, "side": "right", "to wall": 27, "near": "asphalt" },
+    { "from": 4168, "to": 221, "side": "right", "near": "asphalt", "verge": -0.008 },
+    { "from": 4112, "to": 175, "side": "left", "wall": 9, "far": "grass" },
+    { "from": 268, "to": 432, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 596, "to": 728, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 760, "to": 920, "side": "right", "near": "asphalt", "apron": 8, "far": "asphalt", "wall": 8 },
+    { "from": 1360, "to": 1504, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 1616, "to": 1832, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 1976, "to": 2104, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 2140, "to": 2368, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 2424, "to": 2608, "side": "right", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 3032, "to": 3136, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 3112, "to": 3256, "side": "right", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 3440, "to": 3592, "side": "left", "near": "asphalt", "apron": 2.5, "far": "gravel", "wall": 22 },
+    { "from": 3668, "to": 3928, "side": "left", "near": "asphalt", "apron": 8, "far": "asphalt", "wall": 8 }
+  ],
+  "banked": [
+    { "s": 768, "half": 70, "slope": 0.2 },
+    { "s": 3788, "half": 130, "slope": 0.18 }
+  ]
+}

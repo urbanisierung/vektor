@@ -2,6 +2,7 @@
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
 import { groupsIn, heightAt } from "./ground";
+import { mastsOf } from "./masts";
 import { PADDOCK_LAYOUT } from "./models/paddock";
 import { BAY, behindWall, outOf, sign, type Spot, spotAt, START_LIGHT, type Venue } from "./plan";
 
@@ -26,6 +27,7 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     for (let b = 0; b < group.bays; b++) {
       const [x, z] = outOf(group, (b + 0.5 - group.bays / 2) * BAY, 0);
       put(`tribune-${kind}`, { ...group, x, z });
+      if (venue.tents && kind !== "open") put(`tent-${kind}`, { ...group, x, z });
     }
     for (const [side, name] of [
       [-1, "left"],
@@ -36,12 +38,17 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     }
   }
 
+  for (const mast of mastsOf(road, ground, venue)) put("light-mast", mast);
+
   // Garages: their origin is the middle of the doors.
   for (let i = 0; i < 10; i++)
     put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   if (pits.roof === "wing")
     for (let i = 0; i < 10; i++)
       put("pits-wing", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+  if (venue.tents)
+    for (let i = 0; i < 10; i++)
+      put("tent-pits", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   const last = pits.first + 9.5 * pits.bay;
   put("control-tower", spotAt(road, last, out * pits.doors));
   put("pits-end", spotAt(road, pits.first - 0.5 * pits.bay, out * pits.doors));
@@ -83,10 +90,14 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   put("helicopter", { ...waiting, y: waiting.y + 0.04, yaw: pad.yaw + 0.6 });
   put("helicopter", waiting);
   const middle = spotAt(road, pits.first + 4.5 * pits.bay, out * pits.doors);
+  const narrow = pits.back < 90;
   for (const { model, right, back, turn } of PADDOCK_LAYOUT) {
-    const [x, z] = outOf(middle, right, back);
     // The paved ground has the road's slope along it and none across: outOf's right runs with s or against it.
     const s = pits.first + 4.5 * pits.bay + out * right;
+    // Where the hill falls behind the pits there is room only for what the teams fetch by hand.
+    if (narrow && (back + 6 > pits.back - pits.doors || s < pits.from + 8 || s > pits.to - 8))
+      continue;
+    const [x, z] = outOf(middle, right, back);
     const y = spotAt(road, s, out * (pits.lane - 4)).y;
     put(model, { x, y, z, yaw: middle.yaw + turn });
   }

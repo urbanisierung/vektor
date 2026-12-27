@@ -454,6 +454,9 @@ importers:
       '@vektor/newyork':
         specifier: workspace:*
         version: link:../../packages/newyork
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
       '@vektor/racing':
         specifier: workspace:*
         version: link:../../packages/racing

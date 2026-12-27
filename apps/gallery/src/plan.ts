@@ -9,7 +9,8 @@ export type RoomId =
   | "gold"
   | "aurora"
   | "journey"
-  | "endless";
+  | "endless"
+  | "lift";
 /** The wall in the north of a room, and so on. */
 export type Side = "n" | "e" | "s" | "w";
 
@@ -32,6 +33,7 @@ export const ROOMS: readonly RoomPlan[] = [
   { id: "aurora", name: "Arctic Night", min: [-24.5, 0, -39], max: [-9.5, 7.6, -25] },
   { id: "journey", name: "The Way In", min: [-9, 0, -47], max: [9, 10, -25] },
   { id: "endless", name: "Endless", min: [15, 0, -35.5], max: [21, 3.6, -29.5] },
+  { id: "lift", name: "Lift", min: [-11.35, 0, 3.6], max: [-9.5, 2.45, 5.6] },
 ];
 export const roomIndex = (id: RoomId): number => ROOMS.findIndex((r) => r.id === id);
 export const roomOf = (id: RoomId): RoomPlan => ROOMS[roomIndex(id)]!;
@@ -65,7 +67,11 @@ export const OPENINGS: readonly Opening[] = [
     height: 2.3,
     door: true,
   },
+  { between: ["foyer", "lift"], at: [-9.25, 0, 4.6], along: "z", width: 1.3, height: 2.2 },
 ];
+
+/** The middle of the lift's threshold, and the way it opens. */
+export const LIFT = { at: [-9, 0, 4.6], yaw: Math.PI / 2 } as const;
 
 /** Yaw of somebody's back who leans against this wall: things on it face that way. */
 export const YAW: Readonly<Record<Side, number>> = {

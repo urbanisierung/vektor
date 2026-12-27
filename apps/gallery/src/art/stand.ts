@@ -2,7 +2,6 @@
 import type { MaterialId, MeshData } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import type { Kit } from "../look/kit";
-import { SIZES } from "../look/materials";
 import type { TextureSet } from "../look/textures";
 import { local, roomIndex } from "../plan";
 import { PLATFORM } from "../build/things";
@@ -40,7 +39,7 @@ export async function standSculptures(
         const material = kit.engine.addMaterial(
           plain
             ? { baseColor: [0.6, 0.57, 0.52], roughness, metallic }
-            : { baseColor: [1, 1, 1], roughness: 1, metallic, layer: SIZES.length + index },
+            : { baseColor: [1, 1, 1], roughness: 1, metallic, layer: kit.surfaces.length + index },
         );
         kit.raw(unpack(bytes, at, s.yaw), material, roomIndex(s.room));
       }),

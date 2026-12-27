@@ -7,6 +7,10 @@ import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
 import bridge from "../../stills/greenwave-bridge.webp";
 import hero from "../../stills/greenwave-hero.webp";
+import london from "../../stills/greenwave-london.webp";
+import paris from "../../stills/greenwave-paris.webp";
+import sanFrancisco from "../../stills/greenwave-san-francisco.webp";
+import tokyo from "../../stills/greenwave-tokyo.webp";
 import start from "../../stills/greenwave-start.webp";
 import square from "../../stills/greenwave-square.webp";
 
@@ -29,20 +33,20 @@ const questions: Question[] = [
     "Against their drives, yes. After a race you can copy a link that holds your whole drive, and whoever opens it races against your ghost. Racing at the same moment is not in the game yet.",
   ],
   [
-    "Is that the real New York?",
-    "Streets, buildings and heights come from open map data. Signs, shops and cars are invented, and the streets are closed for the night: nobody is on foot.",
+    "Are those the real cities?",
+    "Streets, outlines of buildings and hills come from open map data. Where the map knows no height of a house, we guessed it, in Tokyo most often. Signs, shops and cars are invented, and the streets are closed for the night: nobody is on foot.",
   ],
 ];
 ---
 
 <GamePage
   game="greenwave"
-  title="Green Wave: a night race through New York in your browser"
-  description="Race five rivals from Columbus Circle to Brooklyn at night. Traffic lights run in waves: ride the green and it charges your boost. Send your drive as a link."
+  title="Green Wave: night races through five cities in your browser"
+  description="Race five rivals through New York, San Francisco, Paris, London or Tokyo at night. Traffic lights run in waves: ride the green and it charges your boost. Send your drive as a link."
   color="#070a10"
   hero={{ src: hero, alt: "A green coupe chases five rivals down an avenue in Manhattan at night, lit windows and shops on both sides" }}
   name={["Green", "Wave"]}
-  lead="Ten kilometres through New York at night, from Columbus Circle over the Manhattan Bridge. The traffic lights run in waves. Ride the green one."
+  lead="Ten kilometres at night through New York, San Francisco, Paris, London or Tokyo. The traffic lights run in waves. Ride the green one."
   level={2}
   controls={[{ title: "Driving", rows: driving }]}
   controlsNote="On a phone, hold it sideways. The car accelerates by itself: the left thumb steers, the right one boosts, brakes and drifts."
@@ -57,7 +61,7 @@ const questions: Question[] = [
     </div>
   </Deck>
 
-  <Deck level={4} id="course" title="The course">
+  <Deck level={4} id="course" title="New York">
     <div class="views">
       <figure>
         <Picture src={start} alt="Six cars leave the start under a gate with the words Green Wave in green light" {...wide} />
@@ -70,6 +74,26 @@ const questions: Question[] = [
       <figure>
         <Picture src={bridge} alt="On the Manhattan Bridge at night, between stone colonnades, its lit cables ahead" {...wide} />
         <figcaption>Over the Manhattan Bridge to the finish in Brooklyn.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Deck level={5} id="cities" title="Four more cities">
+    <div class="views">
+      <figure>
+        <Picture src={sanFrancisco} alt="A green coupe drives through a red tower of the Golden Gate Bridge just after sunset" {...wide} />
+        <figcaption>San Francisco: over the hills, then the Golden Gate Bridge.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={paris} alt="The feet of the Eiffel Tower lit in gold, plane trees and old street lamps beside the road" {...wide} />
+        <figcaption>Paris: the Champs-Élysées, the Arc de Triomphe and right past the Eiffel Tower.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={london} alt="A green coupe drives towards the lit stone gate of Tower Bridge at dusk, red lights along the road" {...wide} />
+        <figcaption>London: the Mall, through Tower Bridge and back to Westminster. Keep left.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={tokyo} alt="The crossing at Shibuya at night, coloured screens on all sides and their light on the wet road" {...wide} />
+        <figcaption>Tokyo: from the crossing at Shibuya under the expressway to the Rainbow Bridge.</figcaption>
       </figure>
     </div>
   </Deck>

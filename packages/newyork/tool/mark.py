@@ -8,9 +8,10 @@ import sys
 
 import numpy as np
 
-DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/")
+from place import DATA, LANDMARKS
+
 TILE, HALF, COLUMNS = 1024, 20480, 40
-wanted = [l for l in json.load(open(DATA + "../landmarks.json")) if str(l["id"]) in sys.argv[1:]]
+wanted = [l for l in LANDMARKS if str(l["id"]) in sys.argv[1:]]
 
 
 def follow(d, first, counts):

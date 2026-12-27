@@ -30,9 +30,32 @@ Day, evening and night (`build/hours.ts`, key N) change the sun, the lamps and w
 - In the engine for this: `Material.relief` (strokes catch the light), `Material.gilding` (leaves of gold), `Beams.veil` (northern lights),
   `EngineOptions.picturePages`, and pictures in a floor's `Mirror`.
 
+## Elsewhere: five places by lift
+
+Adam's wish, 2026-12-27: about five other new and innovative places for art. A lift in the foyer goes to them (keys 0 to 5, or its list). Only one world exists
+at a time: the page gives the engine back and makes a new one during the ride (`Session.move` of the shell), so that a place may use the memory of a phone alone.
+
+| Place                | Idea                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The Reef             | sculptures on the sea floor among scanned corals; the light of the waves is the shadow of two wandering sheets    |
+| The Ring             | a station in orbit whose floor is the inside of a wheel, 126 m around; spacecraft in true size, the Earth outside |
+| Lantern Lake         | prints by Hiroshige and Hokusai as lanterns on water at night; small ones let go and rise                         |
+| The Quarry           | paintings 26 m wide thrown on stone, in tiles that take off when the next one comes; a slab of light calls it     |
+| The Collector's Desk | the visitor is 2 cm tall: stamps like walls, coins like tables, everything at true scale (`TIMES`), shallow focus |
+
+- `src/places/`: `floors.ts` (the list, code of each place fetched when it is called), `lift.ts` (the same cabin everywhere), `travel.ts` (the ride),
+  `world.ts` (the museum or a place behind one interface), `place.ts` (tools: scans, pictures, swarms), then a file for each place.
+- A place paints only its own few `surfaces`. A new one: a file with a `Recipe`, a line in `floors.ts`, views in `views.ts`, a bed in `play/sound.ts`.
+- The Ring is built and walked as a straight corridor that begins again after 126 m (`WalkSim.loop`). `kit.shape` bends every mesh and lamp on its way to the
+  engine, `bend` the camera (`Camera.up`). What must stay stiff, like the X-1, is placed as a whole (`stiff`).
+- The Quarry: every painting has a tile for every spot, all but one have the size 0. Stone and paintings are 30 cm apart, or they flicker in the mirror.
+- `src/places/places.test.ts` builds each place without a graphics card and walks from the lift to every work.
+- The Earth is painted by `scripts/assets/earth.py` from Natural Earth's coastlines (public domain); its clouds are invented.
+
 ## The works
 
-All from Smithsonian Open Access, CC0: Smithsonian American Art Museum, National Museum of Asian Art, National Portrait Gallery. List: `scripts/assets/works.txt`.
+All from Smithsonian Open Access, CC0: Smithsonian American Art Museum, National Museum of Asian Art, National Portrait Gallery and,
+for the places, five more of its museums. List: `scripts/assets/works.txt`.
 `pictures.py` fetches and cuts the paintings, `scans.mjs` the sculptures, `diorama.py` makes the valley's layers, `hunt.py` the details, `index.py` the sizes.
 Before adding a work check that its record says CC0.
 
@@ -43,7 +66,9 @@ is quicker (coarse materials, small pictures), `&wait=8` stands still first, for
 Give `shot` only views of one room together with `only`: rooms like Endless wake up where the first view stands. Below 960x540 the canvas and its stretcher
 swap places in the floor's mirror, an effect of the software renderer.
 
-The whole visit by keys, all rooms, closer look, guide, hunt and hours, in four minutes without drawing: `... play`. Its way is `scripts/way.mjs`; the test
+The places: `"place=ring&shot=ring,earth"`, one place at a time.
+
+The whole visit by keys, all rooms, closer look, guide, hunt, hours and the ride to each place, without drawing: `... play`. Its way is `scripts/way.mjs`; the test
 `src/walk/way.test.ts` walks the same in a second.
 
 On phones (tier `phone`): two thumbs walk and look (`play/touch.ts`), buttons do the rest, two fingers go nearer to a work. `... touch [out/]` plays that on the emulated phone

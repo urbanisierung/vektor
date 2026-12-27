@@ -106,6 +106,7 @@ export function createOutdoor(
     setGrass: grass.set,
     addWater: water.add,
     addCityBlock: city.add,
+    setCityFronts: city.setFronts,
     addStreetTile(desc: StreetTileDesc): StreetTile {
       harbour.add(desc);
       const parts = [streets.add(desc)];

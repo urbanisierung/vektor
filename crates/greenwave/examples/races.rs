@@ -1,4 +1,4 @@
-//! Races of computers alone: `cargo run --release -p greenwave --example races [races] [level]`.
+//! Races of computers alone: `cargo run --release -p greenwave --example races [races] [level] [city, a number of `FILES`]`.
 
 use greenwave::command::Command;
 use greenwave::course::Course;
@@ -14,7 +14,7 @@ fn main() {
         args.first().map_or(3, |r| *r as u32),
         args.get(1).copied().unwrap_or(0.5),
     );
-    let course = Course::new_york();
+    let course = Course::of(args.get(2).map_or(0, |c| *c as usize));
     println!(
         "{:.0} m, {} junctions, ideal {:.0} s",
         course.road.length(),

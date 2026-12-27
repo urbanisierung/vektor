@@ -3,7 +3,18 @@ import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
 import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
-import { Area, cornerOf, Extra, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
+import {
+  Area,
+  cornerOf,
+  Extra,
+  MARKED,
+  type Place,
+  type Rings,
+  TILE,
+  type Tile,
+  type Town,
+  UNIT,
+} from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
@@ -14,7 +25,10 @@ const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
 const EUROPE = 8;
+const WHITE = 32;
+const LEFT = 64;
 const RAISED = 16;
+const HANGS = 128;
 const KERB_STARTS = 256;
 const KERB_ENDS = 512;
 /** Beyond the crossing road's kerb: the round corner, 4 m, and a little more. */
@@ -204,7 +218,8 @@ function ringArea(points: Int16Array, first: number, size: number): number {
   return Math.abs(sum) / 2;
 }
 
-function paintAreas(tile: Tile, at: Starts, whole: boolean) {
+/** Those from `own` on are not the map's but laid by `dried`: never left out. */
+function paintAreas(tile: Tile, at: Starts, whole: boolean, own: number) {
   const { areas } = tile;
   const words: number[] = [];
   let first = 0;
@@ -222,7 +237,7 @@ function paintAreas(tile: Tile, at: Starts, whole: boolean) {
       size += r > at.ring[p]! ? -a : a;
       point += n;
     }
-    if (!whole && kind !== Area.water && size < 1500) continue;
+    if (!whole && kind !== Area.water && size < 1500 && p < own) continue;
     const made = earcut(areas.points.subarray(from * 2, point * 2), holes);
     if (kind === Area.water) {
       if (after === 0) first = words.length / 4;
@@ -309,9 +324,16 @@ function onGround(tile: Tile, roads: Road[]): Road[] {
   return out;
 }
 
-function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads: Road[]) {
+function buildRoads(
+  tile: Tile,
+  [ox, oz]: Place["origin"],
+  made: boolean,
+  roads: Road[],
+  city?: Town,
+) {
   const { points, width, way, seed, sizes, extra } = tile.roads;
-  const manhattan = (x: number, z: number) => !made && onManhattan(ox + x / UNIT, oz + z / UNIT);
+  const manhattan = (x: number, z: number) =>
+    !made && !city && onManhattan(ox + x / UNIT, oz + z / UNIT);
   const firsts = new Int32Array(sizes.length + 1);
   for (let r = 0; r < sizes.length; r++) firsts[r + 1] = firsts[r]! + sizes[r]!;
   const kindIn = (road: Road) => (extra ? extra[road.index]! & Extra.kind : 0);
@@ -384,7 +406,9 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
       (way[road.index] ? ONE_WAY : 0) |
       (kind >= 3 && kind <= 6 ? PAVEMENT : 0) |
       (town ? MANHATTAN : 0) |
-      (extra ? EUROPE : 0)
+      (extra ? EUROPE : 0) |
+      (city?.white ? WHITE : 0) |
+      (city?.left ? LEFT : 0)
     );
   };
   const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
@@ -602,14 +626,19 @@ const under = (raster: Uint8Array, x: number, z: number) => {
 
 const onBorder = (a: number, b: number) => a === b && (a === 0 || a === SIDE);
 
-function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<ArrayBuffer> {
+function buildShores(
+  tile: Tile,
+  at: Starts,
+  raster: Uint8Array,
+  own: number,
+): Uint32Array<ArrayBuffer> {
   const words: number[] = [];
   const seen = new Set<string>();
   /** 2.5 m. */
   const beside = 2.5 * UNIT;
   for (let p = 0; p < tile.areas.rings.length; p++) {
     const kind = tile.areas.kind[p]!;
-    if (kind !== Area.water && kind !== Area.pier) continue;
+    if (kind !== Area.water && kind !== Area.pier && p < own) continue;
     edges(tile.areas, at, p, (ax, az, bx, bz) => {
       if (onBorder(ax, bx) || onBorder(az, bz)) return;
       const length = Math.hypot(bx - ax, bz - az);
@@ -664,18 +693,44 @@ function buildShores(tile: Tile, at: Starts, raster: Uint8Array): Uint32Array<Ar
 
 // --- bridges ---
 
+/** Whether a place is near a tile's roads: a town's come whole and reach far over its edges. */
+function reaching(
+  points: ArrayLike<number>,
+): (place: readonly [number, number, number]) => boolean {
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < points.length; i += 2) {
+    x0 = Math.min(x0, points[i]!);
+    x1 = Math.max(x1, points[i]!);
+    z0 = Math.min(z0, points[i + 1]!);
+    z1 = Math.max(z1, points[i + 1]!);
+  }
+  // The widest road is not half as wide.
+  return ([x, z, r]) => Math.max(x0 - x, z0 - z, x - x1, z - z1) < r + 64 * UNIT;
+}
+
 /** What does not lie on the ground, at the heights of the map. */
 function buildDecks(
   tile: Tile,
   roads: Road[],
   { widthAt, flagsOf, manhattan }: ReturnType<typeof buildRoads>,
+  modelled: ReadonlySet<number>,
+  /** Of a town's `free` what is near the tile, in its steps. */
+  free: readonly (readonly [number, number, number])[],
 ): Uint32Array<ArrayBuffer> {
   const { points, height, bridge } = tile.roads;
   const length = (i: number) =>
     Math.hypot(points[i * 2 + 2]! - points[i * 2]!, points[i * 2 + 3]! - points[i * 2 + 1]!);
+  /** Whether one of its posts could stand in a free place. */
+  const hangs = (ax: number, az: number, bx: number, bz: number, width: number) => {
+    const long = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+    return free.some(([x, z, r]) => {
+      const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / long));
+      return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z) < r + width;
+    });
+  };
   const words: number[] = [];
   for (const road of roads) {
-    if (MODELLED.has(bridge[road.index]!)) continue;
+    if (modelled.has(bridge[road.index]!)) continue;
     const end = road.first + road.size - 1;
     let total = 0;
     for (let i = road.first; i < end; i++) total += length(i);
@@ -703,7 +758,10 @@ function buildDecks(
               (Math.min(65535, Math.round(total)) << 16)) >>>
               0,
             widthAt(road, town) | (road.kind << 8),
-            (hash(road.index) | (flagsOf(road, town) << 16)) >>> 0,
+            (hash(road.index) |
+              ((flagsOf(road, town) | (hangs(ax, az, bx, bz, widthAt(road, town)) ? HANGS : 0)) <<
+                16)) >>>
+              0,
             (at(from) | (at(to) << 16)) >>> 0,
           );
         },
@@ -963,6 +1021,79 @@ function buildRoofs(tile: Tile, at: Starts) {
   return { tops, roofs };
 }
 
+/** Metres from one place of `Town.dry` to the next, at most; farther apart the way is interrupted, by a bridge. */
+const STRIDE = 13;
+
+/** The kind of road from which on they are not for cars. */
+const FOOTWAY = 9;
+
+/** With pavement where a town's `dry` way runs over water or beside the map's streets: rivers reach under the streets, and squares have none. */
+function dried(
+  tile: Tile,
+  origin: readonly [number, number],
+  size: number,
+  dry: NonNullable<Town["dry"]>,
+): Tile {
+  const { areas, roads } = tile;
+  const side = size * UNIT;
+  const paved = (x: number, z: number): boolean => {
+    for (let i = 0, k = 0; i < roads.sizes.length; k += roads.sizes[i]!, i++) {
+      if (roads.kind[i]! >= FOOTWAY) continue;
+      // The map has it in quarter metres.
+      const half = (roads.width[i]! / 8) * UNIT;
+      for (let q = k; q < k + roads.sizes[i]! - 1; q++) {
+        if (roads.height[q] !== 0 || roads.height[q + 1] !== 0) continue;
+        const [px, pz] = [roads.points[q * 2]!, roads.points[q * 2 + 1]!];
+        const [dx, dz] = [roads.points[q * 2 + 2]! - px, roads.points[q * 2 + 3]! - pz];
+        const long = dx * dx + dz * dz || 1;
+        const t = Math.min(1, Math.max(0, ((x - px) * dx + (z - pz) * dz) / long));
+        if (Math.hypot(px + dx * t - x, pz + dz * t - z) < half) return true;
+      }
+    }
+    return false;
+  };
+  const at = dry.map(
+    ([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const,
+  );
+  SIDE = side;
+  const raster = rasterise(tile, offsets(areas));
+  const strips: number[][] = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const [ax, az, ar] = at[i]!;
+    const [bx, bz, br] = at[i + 1]!;
+    const n = Math.hypot(bx - ax, bz - az);
+    if (n === 0 || n > STRIDE * UNIT) continue;
+    // A metre into the next one, so that no water shows between them in a bend.
+    const [ux, uz] = [(bx - ax) / n, (bz - az) / n];
+    const [cx, cz] = [bx + ux * UNIT, bz + uz * UNIT];
+    const corners = [
+      [ax - uz * ar, az + ux * ar],
+      [ax + uz * ar, az - ux * ar],
+      [cx + uz * br, cz - ux * br],
+      [cx - uz * br, cz + ux * br],
+    ] as const;
+    const outside = (x: number, z: number) => x < 0 || z < 0 || x > side || z > side;
+    if (corners.every(([x, z]) => outside(x, z))) continue;
+    const wet = [-1, -0.5, 0, 0.5, 1].some((e) => {
+      const [x, z] = [(ax + bx) / 2 - uz * ar * e, (az + bz) / 2 + ux * ar * e];
+      return !outside(x, z) && under(raster, x, z) === Area.water;
+    });
+    if (wet || !paved((ax + bx) / 2, (az + bz) / 2))
+      strips.push(corners.flat().map((v) => Math.round(Math.min(side, Math.max(0, v)))));
+  }
+  if (strips.length === 0) return tile;
+  return {
+    ...tile,
+    areas: {
+      ...areas,
+      rings: Uint16Array.from([...areas.rings, ...strips.map(() => 1)]),
+      sizes: Uint16Array.from([...areas.sizes, ...strips.map(() => 4)]),
+      points: Int16Array.from([...areas.points, ...strips.flat()]),
+      kind: Uint8Array.from([...areas.kind, ...strips.map(() => Area.paved)]),
+    },
+  };
+}
+
 /** `whole` false leaves out what cannot be seen from afar. Places are as in the tile: eighths of a metre. */
 export function buildGround(
   map: Tile,
@@ -971,21 +1102,29 @@ export function buildGround(
   whole: boolean,
   /** Instead of `column` and `row`, for a town: its roads may reach over the tile's edges, and whole ones must. */
   place?: Place,
+  /** Not New York: its own beaches and Manhattan's wide avenues stay out. */
+  city?: Town,
 ): StreetTileDesc {
   const size = place?.size ?? TILE;
   const origin = place?.origin ?? cornerOf(column, row);
   SIDE = size * UNIT;
-  const tile = inDrivingOrder(place ? map : withBeach(map, column, row));
+  const tile = inDrivingOrder(
+    city?.dry
+      ? dried(map, origin, size, city.dry)
+      : place || city
+        ? map
+        : withBeach(map, column, row),
+  );
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
-  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads));
+  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads), city);
   // Only shores ask what lies beside them.
   const wet = tile.areas.kind.some((kind) => kind === Area.water || kind === Area.pier);
   return {
     origin,
     size,
-    ...paintAreas(tile, areas, whole),
+    ...paintAreas(tile, areas, whole, map.areas.rings.length),
     roads: built.roads,
     paths: built.paths,
     roadCells: built.roadCells,
@@ -993,8 +1132,18 @@ export function buildGround(
     ...(whole
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
-    shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
-    decks: buildDecks(tile, roads, built),
+    shores: wet
+      ? buildShores(tile, areas, rasterise(tile, areas), map.areas.rings.length)
+      : new Uint32Array(0),
+    decks: buildDecks(
+      tile,
+      roads,
+      built,
+      city ? MARKED : MODELLED,
+      (city?.free ?? [])
+        .map(([x, z, r]) => [(x - origin[0]) * UNIT, (z - origin[1]) * UNIT, r * UNIT] as const)
+        .filter(reaching(tile.roads.points)),
+    ),
     ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
   };

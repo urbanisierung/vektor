@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { type CityBlockDesc, type CityPiece, CityThing, CityWall } from "@vektor/engine";
 import { describe, expect, it } from "vite-plus/test";
 import { buildBlock, RANGES, WHOLE } from "./block";
-import { cornerOf, HALF, readTile, type Tile, TILE, unpack } from "./tile";
+import { cornerOf, HALF, OPEN, readTile, type Tile, TILE, unpack } from "./tile";
 
 const column = Math.floor((-1321 + HALF) / TILE);
 const row = Math.floor((-2048 + HALF) / TILE);
@@ -101,6 +101,25 @@ const gabled = (roofHeight: number) =>
     0,
   )!;
 const MARKED = new Set([1]);
+/** How many blank walls a house has that a lower one of `low` metres touches. */
+const blank = (low: number, open: boolean) => {
+  const edges = new Uint8Array(8);
+  if (open) edges.fill(OPEN);
+  // The first house reaches from 0 to 6 m, a lower one touches it in the east.
+  const tile = made(
+    [
+      [0, 0, 6, 10, 20],
+      [6, 0, 12, 10, low],
+    ],
+    {
+      kind: new Uint8Array([80, 80]),
+      edges,
+    },
+  );
+  const whole = walls(buildBlock(tile, 0, 0, 0)!, (q) => q.to === WHOLE);
+  return whole.filter((w) => w.bits & 1).length;
+};
+
 const HOUSES = [
   [0, 0, 6, 10, 9],
   [6, 0, 12, 10, 9],
@@ -238,6 +257,12 @@ describe("a block of the city", () => {
     expect(shops.every((w) => !(w.bits & 1))).toBe(true);
     expect(shops.some((w) => w.a[1] === 0 && w.b[1] === 0)).toBe(true);
     expect(walls(b, (q) => isSimple(b, q)).some((w) => w.bits & 2)).toBe(false);
+  });
+
+  it("gives a house with a front of its own windows over a lean-to and where it looks at a street", () => {
+    expect(blank(14, false)).toBe(1);
+    expect(blank(5, false)).toBe(0);
+    expect(blank(14, true)).toBe(0);
   });
 
   it("does not draw a marked building, which still hides its neighbours' walls", () => {

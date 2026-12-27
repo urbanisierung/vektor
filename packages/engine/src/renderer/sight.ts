@@ -66,7 +66,7 @@ export function createSight(camera: Camera, lights: Lights, stats: Stats, mirror
       stats.lamps = lights.count;
       const wanted = mirror !== null && mirrors && camera.position[1]! > mirror.height;
       if (wanted || sight.active) {
-        lookAt(view, camera.position, camera.target, camera.roll);
+        lookAt(view, camera.position, camera.target, camera.roll, camera.up);
         multiply(viewProj, perspective(proj, camera.fov, width / height, camera.near), view);
       }
       if (sight.active) sight.seen = rooms.look(viewProj, camera.position);

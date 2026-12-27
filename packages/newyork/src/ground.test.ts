@@ -3,7 +3,7 @@ import { Field, STREET_CELLS, STREET_ROOFS, STREET_TOPS, StreetFlag } from "@vek
 import { describe, expect, it } from "vite-plus/test";
 import { buildGround, onManhattan } from "./ground";
 import { MODELLED } from "./modelled";
-import { Area, Extra, readTile, type Tile, unpack } from "./tile";
+import { Area, cornerOf, Extra, readTile, type Tile, unpack } from "./tile";
 
 type Ring = [number, number][];
 interface Made {
@@ -757,4 +757,86 @@ describe("real tiles", () => {
       expect(ms).toBeLessThan(200);
     });
   }
+});
+
+/** Between the edges of the way in the next test. */
+const inWay = (x: number, z: number) => x > 104 && x < 176 && z > 96 && z < 104;
+it("lays pavement where a town's dry way runs over water, with a shore along it, or beside the streets", () => {
+  const [column, row] = [20, 20];
+  const [x0, z0] = cornerOf(column, row);
+  const dry = Array.from({ length: 11 }, (_, i) => [x0 + 100 + i * 8, z0 + 100, 8] as const);
+  const street: Ring = [
+    [0, 80],
+    [300, 80],
+  ];
+  const river = tile({
+    areas: [[Area.water, rect(0, 98, 300, 60)]],
+    roads: [[1, 0, 24, street, 0, [0, 0]]],
+  });
+  for (const whole of [true, false]) {
+    const g = buildGround(river, column, row, whole, undefined, { dry });
+    const kinds = Array.from({ length: g.areas.length / 4 }, (_, i) => g.areas[i * 4 + 3]! & 0xff);
+    // Painted last, over the water, ten quads.
+    expect(kinds).toEqual([
+      Area.water,
+      Area.water,
+      ...Array.from({ length: 20 }, () => Area.paved),
+    ]);
+    const all = shores(g.shores);
+    expect(all.some((s) => inWay((s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2))).toBe(
+      false,
+    );
+    expect(all.some((s) => s.from[1] === 108 && s.to[1] === 108)).toBe(true);
+  }
+  // On a street beside the water, and where a bridge interrupts it, nothing changes; beside the street there is pavement, too.
+  const moved = (by: number) => dry.map(([x, z, r]) => [x, z + by, r] as const);
+  expect(
+    buildGround(river, column, row, true, undefined, { dry: moved(-60) }).areas.length / 4,
+  ).toBe(22);
+  for (const way of [moved(-20), [dry[0]!, dry[10]!]])
+    expect(buildGround(river, column, row, true, undefined, { dry: way }).areas).toHaveLength(8);
+});
+
+describe("free places of a town", () => {
+  it("take the posts of raised roads only where they would stand in them", () => {
+    const [column, row] = [20, 20];
+    const [x0, z0] = cornerOf(column, row);
+    const road: Ring = [
+      [100, 100],
+      [400, 100],
+    ];
+    const { decks } = buildGround(
+      tile({ roads: [[1, 1, 8, road, 0, [100, 100]]] }),
+      column,
+      row,
+      true,
+      undefined,
+      { free: [[x0 + 250, z0 + 100, 8]] },
+    );
+    const hanging: number[] = [];
+    for (let at = 0; at < decks.length; at += 6)
+      if ((decks[at + 4]! >>> 16) & StreetFlag.hangs) hanging.push((decks[at]! & 0xffff) / 8);
+    expect(decks.length / 6).toBeGreaterThan(5);
+    expect(hanging.length).toBeGreaterThan(0);
+    expect(hanging.length).toBeLessThan(4);
+    expect(hanging.every((x) => x > 190 && x < 270)).toBe(true);
+  });
+  it("take them from a road that reaches far over the tile's edge", () => {
+    const [column, row] = [20, 20];
+    const [x0, z0] = cornerOf(column, row);
+    const road: Ring = [
+      [900, 100],
+      [1300, 100],
+    ];
+    const { decks } = buildGround(
+      tile({ roads: [[1, 1, 8, road, 0, [100, 100]]] }),
+      column,
+      row,
+      true,
+      undefined,
+      { free: [[x0 + 1250, z0 + 100, 8]] },
+    );
+    const hanging = Array.from({ length: decks.length / 6 }, (_, i) => decks[i * 6 + 4]! >>> 16);
+    expect(hanging.filter((flags) => flags & StreetFlag.hangs).length).toBeGreaterThan(0);
+  });
 });

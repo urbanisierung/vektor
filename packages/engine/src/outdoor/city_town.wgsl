@@ -43,6 +43,21 @@ const TOWN_PANES = array<vec4f, 14>(
   vec4f(0.90, 0.88, 0.02, 1.50), vec4f(0.0, 0.0, 0.0, 0.0),
 );
 
+// From here on a game brings the fronts, see `setCityFronts` and city_own.wgsl.
+const OWN = 14u;
+fn grid_of(kind: u32) -> vec4f {
+  if kind >= OWN {
+    return own_grid(kind + TOWN);
+  }
+  return TOWN_GRIDS[kind];
+}
+fn pane_of(kind: u32) -> vec4f {
+  if kind >= OWN {
+    return own_pane(kind + TOWN);
+  }
+  return TOWN_PANES[kind];
+}
+
 fn rgb_565(c: u32) -> vec3f {
   let v = vec3f(f32(c >> 11u) / 31.0, f32((c >> 5u) & 63u) / 63.0, f32(c & 31u) / 31.0);
   let linear = v * v * (0.75 + 0.25 * v) * 0.9 + 0.006;
@@ -56,13 +71,13 @@ fn mansard(look: u32) -> bool {
 }
 fn town_vary(in: CityVertex, begun: Varying, part: u32, height: f32) -> Varying {
   var out = begun;
-  let kind = min((in.look & 0x7fu) - TOWN, 13u);
+  let kind = (in.look & 0x7fu) - TOWN;
   out.wall = vec4f(rgb_565(select(in.colours & 0xffffu, in.colours >> 16u, part == ROOF || (part == GABLE && mansard(in.look)))), in.wide);
   if part != WALL {
     return out;
   }
-  var grid = TOWN_GRIDS[kind];
-  var pane = TOWN_PANES[kind];
+  var grid = grid_of(kind);
+  var pane = pane_of(kind);
   if (in.look & GROUNDED) == 0u {
     grid.z = 0.0; // an upper part
   }
@@ -417,7 +432,8 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   }
   let blind = 0.5 * city_hash(u32(cell.x + 4096), u32(cell.y + 64) + key * 57u, seed + 5u);
   var inside = vec3f(0.030, 0.032, 0.034) + vec3f(0.12, 0.115, 0.10) * blind * select(1.0, 0.35, kind == SPIRE);
-  let daylight = day.sky * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
+  // After sunset `day.sky` grows, for the picture's sake: rooms do not get lighter by it.
+  let daylight = min(day.sky, 3.2) * (1.0 - 0.8 * g.lamps) * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
   var light = glow * night * 0.85 * LAMP_LIGHT;
   if near > 0.0 && glazed > 0.0 {
     let half = open * 0.5;
@@ -756,7 +772,7 @@ fn solid(in: Varying) -> f32 {
 }
 
 fn town_surface(in: Varying, seed: u32, part: u32, w: vec2f) -> Surface {
-  let kind = min((in.look & 0x7fu) - TOWN, 13u);
+  let kind = (in.look & 0x7fu) - TOWN;
   if part == GABLE {
     if mansard(in.look) {
       return snowed(town_roof(in, kind, seed, in.world.xz, vec2f(max(w.x, w.y))), in.world);
@@ -765,12 +781,17 @@ fn town_surface(in: Varying, seed: u32, part: u32, w: vec2f) -> Surface {
     let u = dot(in.world, vec3f(-n.z, 0.0, n.x));
     let stuff = (in.key >> 16u) & 7u;
     let q = vec2f(max(footprint.x, footprint.z), footprint.y);
-    let grid = TOWN_GRIDS[kind];
+    let grid = grid_of(kind);
     let base = town_wall(select(stuff, BOARDS, kind == HOME && city_hash(seed, 26u, 7u) > 0.7 && stuff != TIMBER), in.wall.rgb, seed, u, in.world.y, grid.x, grid.y, 0.0, q);
     return Surface(base, 0.0, n, 0.88, vec3f(0.04), 1.0, 0.05, 0.0);
   }
   if part == WALL {
-    let f = town_front(in, kind, seed, w);
+    var f: Front;
+    if kind >= OWN {
+      f = own_front(in, kind + TOWN, seed, w);
+    } else {
+      f = town_front(in, kind, seed, w);
+    }
     return Surface(f.base, 0.0, f.normal, f.rough, f.f0, 1.0, 0.05, 0.0);
   }
   if part >= INNER {

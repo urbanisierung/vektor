@@ -2,8 +2,18 @@
 /** Rooms and the points on the way to them. */
 export const WAY = [
   [
+    "Lift",
+    [
+      [-5, 6],
+      [-7.6, 4.6],
+      [-10.4, 4.6],
+    ],
+  ],
+  [
     "Sculpture Hall",
     [
+      [-7.6, 4.6],
+      [-4, 5],
       [0, 2],
       [0, -5],
     ],

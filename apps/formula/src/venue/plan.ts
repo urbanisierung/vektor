@@ -72,6 +72,15 @@ export interface Field {
   size: readonly [number, number];
   yaw: number;
 }
+/** Floodlights along the whole road, by turns on both sides. */
+export interface Masts {
+  /** Metres of road from one to the next. */
+  every: number;
+  /** Metres behind the wall. */
+  behind: number;
+  /** Times the usual light of the lamps under the stands' roofs. */
+  roofs: number;
+}
 export interface Venue {
   pits: Pits;
   tribunes: readonly Tribune[];
@@ -85,8 +94,14 @@ export interface Venue {
   fields: readonly Field[];
   /** Where the helicopter's pad is. */
   helipad: { s: number; side: Side; behind: number };
+  /** Where the crowd burns orange smoke before the start and after the flag. */
+  flares?: readonly { s: number; side: Side; behind: number }[];
   /** An old banked oval in the woods. */
   banking?: Banking;
+  /** Roofs of cloth over the garages and the stands that have a roof. */
+  tents?: boolean;
+  /** Light for races at night, see masts.ts. */
+  masts?: Masts;
 }
 
 /** Metres. */
