@@ -1,5 +1,22 @@
 /** Las Vegas: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Hours } from "../sky";
 import type { Circuit } from "./circuit";
+
+const HOURS: Hours = {
+  // Three quarters of an hour after sunset: violet over the last band of light behind the mountains.
+  dusk: {
+    up: 4,
+    from: 272,
+    sun: [0, 0, 0],
+    sky: 0.75,
+    clouds: 0,
+    haze: 0.00003,
+    mist: { density: 0.0001, height: 60, depth: 120 },
+    exposure: 1.85,
+    lamps: 1,
+    night: 0.12,
+  },
+};
 
 export const LASVEGAS: Circuit = {
   folder: "lasvegas",
@@ -48,6 +65,7 @@ export const LASVEGAS: Circuit = {
       [5510, "right"],
       [5966, "right"],
     ],
+    masts: { every: 44, behind: 2.5, roofs: 5 },
     fields: [],
     helipad: { s: -205, side: "right", behind: 95 },
   },
@@ -78,5 +96,25 @@ export const LASVEGAS: Circuit = {
   },
   painted: [],
   humps: [],
-  look: { hours: { dusk: { from: 262, haze: 0.00004 } }, city: true, far: "mown" },
+  look: {
+    first: "dusk",
+    hours: HOURS,
+    city: true,
+    towers: {
+      streets: [10, 6.4, 3],
+      windows: [2.6, 1.9, 1.1],
+      glass: [
+        [0.75, 0.9, 1.05],
+        [1.3, 0.85, 0.42],
+        [0.6, 0.62, 0.68],
+      ],
+      edges: [
+        [7, 1, 5],
+        [1.2, 3.4, 8],
+        [8, 4.6, 1.4],
+        [1.2, 6.5, 3.4],
+      ],
+    },
+    far: "mown",
+  },
 };

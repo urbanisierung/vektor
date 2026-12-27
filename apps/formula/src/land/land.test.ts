@@ -5,6 +5,7 @@ import { CIRCUITS } from "../circuits";
 import { heightAt } from "../venue/ground";
 import { landFields } from "./ground";
 import { FIELDS, FIRST_FIELD, readCountry, readFar, readLand, TREES } from "./read";
+import { lampsAlong, ROAD_KINDS } from "./things";
 import { groupTrees } from "./trees";
 
 /** The highest of the far land, metres above the start line. */
@@ -95,4 +96,13 @@ describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
     for (const [key, which] of groups)
       expect(which.every((i) => trees.kind[i] === key >> 4)).toBe(true);
   });
+});
+
+test("street lamps stand beside their road by turns, not along lanes", () => {
+  const lane = [ROAD_KINDS.indexOf("service"), 36, 0, 0, 4000, 0];
+  const street = [ROAD_KINDS.indexOf("residential"), 48, 0, 0, 4000, 0];
+  expect(lampsAlong([lane])).toEqual([]);
+  const lamps = lampsAlong([street]);
+  expect(lamps.length).toBeGreaterThan(8);
+  lamps.forEach(([, z], i) => expect(z).toBeCloseTo(i % 2 ? 3.4 : -3.4));
 });

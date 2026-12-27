@@ -81,6 +81,19 @@ export interface Look {
   readonly crowns?: number;
   /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
   readonly water?: boolean;
+  /** How the high buildings of its `city` look, by day and at night. Without it: plaster, and warm lamps behind the windows. */
+  readonly towers?: Towers;
+}
+/** For land/city.ts. Windows and lines burn as far as the hour's `lamps` do, not by day. */
+export interface Towers {
+  /** Light behind the windows of all buildings; about [1.5, 1.1, 0.6]. */
+  readonly windows?: Colour;
+  /** Tints of the glass that covers all from nine storeys on. */
+  readonly glass?: readonly Colour[];
+  /** Lines of light along every second high roof and on halls: HDR, about 3 to 8. */
+  readonly edges?: readonly Colour[];
+  /** Street lamps along all roads of the map, HDR, about [9, 6, 3], and the roads in their light. */
+  readonly streets?: Colour;
 }
 export interface Medals {
   readonly gold: number;
