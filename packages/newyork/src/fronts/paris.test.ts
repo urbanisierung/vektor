@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { expect, it } from "vite-plus/test";
+import { areaOf } from "../pitch";
 import { cornerOf, readTile, type Tile, UNIT } from "../tile";
 import { dress } from "./paris";
 
@@ -62,4 +63,15 @@ it("lets both tracks of the metro cross the river at one height", () => {
     at += size;
   });
   expect(seen).toBeGreaterThan(1);
+});
+it("leaves no house without windows", () => {
+  const { buildings } = dress(load(18, 18), 18, 18);
+  const { kind, mark, points, rings, sizes, top } = buildings;
+  let [ring, at] = [0, 0];
+  const bare = Array.from(rings, (count, i) => {
+    const area = areaOf(Array.from(points.subarray(at * 2, (at + sizes[ring]!) * 2))) / 2;
+    for (let r = 0; r < count; r++) at += sizes[ring++]!;
+    return kind[i]! < 64 && top[i]! > 80 && !mark[i] && area > 45 * UNIT * UNIT;
+  });
+  expect(bare.filter(Boolean)).toHaveLength(0);
 });

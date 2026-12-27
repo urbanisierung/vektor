@@ -1,7 +1,7 @@
 import { CityThing, CityWall } from "@vektor/engine";
 import { areaOf, bearing, chance, Shape } from "../pitch";
 import type { Thing } from "../things";
-import { Building, cornerOf, type Tile, UNIT } from "../tile";
+import { Building, cornerOf, OPEN, type Tile, UNIT } from "../tile";
 import type { Dress } from "./index";
 
 /** Kinds of apps/greenwave/src/cities/paris/fronts.wgsl: one more under a pitched roof. */
@@ -60,9 +60,11 @@ const pickOf = (list: readonly number[], share: number): number =>
 const CELL = 32;
 const SIDE = 1024 / CELL + 6;
 /** Metres from the middle of a street within which a wall faces it. */
-const REACH = 24;
+const NEAR = 24;
+/** The same for a wall that is seen from a broad one: storeys that step back, houses behind a second row of trees. */
+const REACH = 46;
 
-/** The streets of a tile by cells of 32 m: how good the best one near a place is, 0 none, 1 a street, 2 one with shops. */
+/** The streets of a tile by cells of 32 m: how good the best one near a place is, 0 none, 0.5 a broad one farther off, 1 a street, 2 one with shops. */
 function streets({ sizes, points, kind, level }: Tile["roads"]) {
   const cells: number[][] = Array.from({ length: SIDE * SIDE }, () => []);
   const lines: number[] = [];
@@ -101,7 +103,8 @@ function streets({ sizes, points, kind, level }: Tile["roads"]) {
       );
       const [ox, oz] = [ax + dx * t - x, az + dz * t - z];
       const away = Math.hypot(ox, oz);
-      if (away < REACH && ox * nx + oz * nz > 0.7 * away) best = Math.max(best, lines[n + 4]!);
+      if (away >= REACH || ox * nx + oz * nz <= 0.7 * away) continue;
+      best = Math.max(best, away < NEAR ? lines[n + 4]! : lines[n + 4] === 2 ? 0.5 : 0);
     }
     return best;
   };
@@ -167,16 +170,19 @@ export const dress: Dress = (tile, column, row) => {
       b.kind[i] =
         (palace[3] === HALL ? Kind.hall : Kind.palace) + (b.roof[i] || high < 15 ? UNDER_ROOF : 0);
       b.material[i] = FLOODED;
+      edges.fill(OPEN, from, at);
       b.colour[i] = STONES[1]!;
       continue;
     }
-    if (high < 5.5 || area < 25 || kind === Building.shed || kind === Building.garage) {
+    // What the map calls a shed and is as high as houses are a whole block on the avenue Kléber: it gets their front.
+    if (high < 3.6 || area < 25 || (kind === Building.shed && high < 8)) {
       b.colour[i] = pickOf(PLASTERS, own(2));
       continue;
     }
     if (kind === Building.civic) {
       b.kind[i] = Kind.palace + UNDER_ROOF;
       b.material[i] = 0;
+      edges.fill(OPEN, from, at);
       b.colour[i] = pickOf(STONES, own(2));
       continue;
     }
@@ -203,7 +209,9 @@ export const dress: Dress = (tile, column, row) => {
       if (long < 2.5) continue;
       const street = near(ax + dx / 2, az + dz / 2, dz / long, -dx / long);
       if (!street) continue;
-      if (street === 2 || own(5) < 0.3) edges[from + k] = CityWall.shops;
+      edges[from + k] = OPEN;
+      if (street < 1) continue;
+      if (street === 2 || own(5) < 0.3) edges[from + k]! |= CityWall.shops;
       if (street > best || (street === best && long > most))
         [front, most, best] = [k, long, street];
     }

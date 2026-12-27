@@ -116,6 +116,9 @@ export interface Place {
   origin: readonly [number, number];
   size: number;
 }
+/** Of a wall that looks at a street: never blank, whatever low house leans on it. Not drawn, so no bit of `CityWall`. */
+export const OPEN = 32;
+
 export interface Tile {
   /** Tallest first. Decimetres; `top` and `base` above `ground`, which is above the sea. */
   buildings: Rings & {
@@ -138,7 +141,7 @@ export interface Tile {
     floors: Uint8Array;
     /** Only of towns that are made up, not of New York. What tells them apart, else by place in the list. */
     seed?: Uint16Array;
-    /** Per point: `CityWall` bits of the wall that begins there. */
+    /** Per point: `CityWall` bits of the wall that begins there, and `OPEN`. */
     edges?: Uint8Array;
     /** Per building, 1: it hangs on the wall of another, which stays open under it. */
     hangs?: Uint8Array;
