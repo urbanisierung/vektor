@@ -53,7 +53,7 @@ export function createStream(engine: Engine) {
   const works: Hung[] = [];
   const { tier } = engine.context.quality;
   const budget = BUDGET[tier];
-  const inTurn = gate(tier === "phone" ? 2 : 6);
+  const inTurn = gate(tier === "phone" ? 1 : 6);
   let busy = 0;
   let wait = 0;
 
@@ -117,6 +117,8 @@ export function createStream(engine: Engine) {
           w.small.push(picture);
         }
         image.close();
+        // The next one only when this one's textures are gone.
+        if (tier === "phone") await engine.context.device.queue.onSubmittedWorkDone();
       });
       if (w.state === "small") show(w, w.small);
     },

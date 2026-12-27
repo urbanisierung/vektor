@@ -28,4 +28,5 @@ it("a rising island leaves the shores of its neighbours alone", () => {
   // One goes down again.
   sea.raise(5, 0);
   expect(sea.height(SITES[5]!.x, SITES[5]!.z)).toBeLessThan(-6);
-});
+  // Seconds of computing, and more where a dozen packages are tested at once.
+}, 30_000);

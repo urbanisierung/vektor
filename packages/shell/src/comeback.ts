@@ -40,13 +40,25 @@ const stores = (): Store | undefined => {
 };
 
 let lean: boolean | undefined;
+let lost = false;
+let asked = false;
+/** A game whose phone tier takes more than an iPhone gives starts with less; `?less=0` gives all. Before `loadsLess`. */
+export const askForLess = (): void => void (asked = true);
+
+/** `param`: what the address says of `less`. */
+export const wantsLess = (param: string | null, large: boolean): boolean =>
+  param === null ? large : param !== "0";
+
+/** Whether the graphics were lost before in this tab. */
+export const lostBefore = (): boolean => loadsLess() && lost;
+
 /** Whether this page loads less than its tier says: textures of half the size, small shadow maps. */
 export function loadsLess(): boolean {
   if (lean !== undefined) return lean;
   const store = isPhone() ? stores() : undefined;
   if (!store) return (lean = false);
-  // `?less` asks for it: to measure, and for a phone that is known to be too small.
-  lean = startsLean(store, Date.now()) || new URLSearchParams(location.search).has("less");
+  lost = startsLean(store, Date.now());
+  lean = lost || wantsLess(new URLSearchParams(location.search).get("less"), asked);
   const beat = (): void => {
     if (document.visibilityState === "visible") keep(store, ALIVE, String(Date.now()));
   };
@@ -63,8 +75,12 @@ export function loadsLess(): boolean {
  * Pixels of the picture per CSS pixel. A phone has three, but the picture and all that is as large would take a third
  * of what Safari gives a page's graphics.
  */
-export const pixelRatio = (): number =>
-  Math.min(devicePixelRatio, isPhone() ? (loadsLess() ? 1 : 1.5) : 2);
+export const pixelRatio = (): number => {
+  if (!isPhone()) return Math.min(devicePixelRatio, 2);
+  if (!loadsLess()) return Math.min(devicePixelRatio, 1.5);
+  // What started with less and was lost still needs something left to give.
+  return lost && asked ? 0.75 : 1;
+};
 
 const PANEL =
   "position:fixed;inset:0;z-index:40;display:grid;place-content:center;gap:0.75rem;padding:1.5rem;border:0;" +

@@ -13,6 +13,7 @@ runGame({
   // Everybody plays at this screen: `session.online` stays false.
   socket: "",
   views: VIEWS,
+  phone: { lean: true },
   tier: () => {
     const { quality } = loadSettings();
     return quality === "auto" ? null : quality;

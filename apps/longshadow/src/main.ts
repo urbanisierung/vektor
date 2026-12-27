@@ -26,7 +26,7 @@ runGame({
   views: VIEWS,
   tier: () => tierFrom(loadSettings().tier, isPhone()),
   // Only the lamp throws shadows.
-  phone: { shadowSize: 512 },
+  phone: { shadowSize: 512, lean: true },
   create,
   arrived: chooseLevels,
   // An hour per view: `?shot=valley@1,valley@4&settle=5`.
