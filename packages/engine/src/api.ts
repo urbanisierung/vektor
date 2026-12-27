@@ -1,4 +1,4 @@
-/** The contract between the engine, its features and the game. Change it only on the integration branch. */
+/** Everything the engine takes and gives. Metres, seconds, radians, linear colours; y is up. */
 
 /**
  * Interleaved vertices: position xyz, normal xyz, uv. Counter-clockwise front faces. The arrays are the engine's from
@@ -862,7 +862,6 @@ export interface Track {
 /** Places of `Track.state`. */
 export const TRACK_STATES = 256;
 
-/** A mesh that bends with bones. */
 /** The look of up to `count` people, see outdoor/figures.wgsl. */
 export interface FiguresDesc {
   /** WGSL with `fn paint_figure(in: Varying) -> Painted`. */
@@ -884,6 +883,7 @@ export interface Figures {
   write(): void;
 }
 
+/** A mesh that bends with bones. */
 export interface SkinDesc {
   mesh: MeshData;
   /** Four bones per vertex, and their weights, which add up to 255. */
@@ -1052,12 +1052,13 @@ export interface Environment {
   sky: number;
   ambient: [number, number, number];
   fogColor: [number, number, number];
-  /** Per metre. */
+  /** Per metre. Default 0. */
   fogDensity: number;
+  /** Times what the camera meters by itself. Default 1. */
   exposure: number;
-  /** 0..1 */
+  /** 0..1: how wet things are, by their `porosity`. Default 0. */
   wetness: number;
-  /** 0..1, falling rain on the open roof. */
+  /** 0..1, falling rain. Default 0. */
   rain: number;
   /**
    * 0 day, 1 night: stars and a moon. `sun` is then the moon, and `sky` is the brightness of its sky.
@@ -1437,9 +1438,13 @@ export interface Engine {
   /**
    * A stadium: floodlights, fine shadows of who is on the pitch, light in the haze, rain and snow against the lamps. Null for
    * none, the default. Shaders of one's own: `flood_*` in renderer/floods.wgsl. Once, before the first frame.
+   * @experimental
    */
   setFloods(floods: FloodsDesc | null): Floods;
-  /** What `setFloods` returned; before it, something that nobody reads. */
+  /**
+   * What `setFloods` returned; before it, something that nobody reads.
+   * @experimental
+   */
   readonly floods: Floods;
   /** Null for none, the default. Outdoor worlds: outdoor/README.md. */
   setTerrain(terrain: Terrain | null): void;
@@ -1458,24 +1463,46 @@ export interface Engine {
   /** x, y, z and radius of who walks through the grass: it leans away. Radius 0: nothing. Set as you like. */
   readonly bend: Float32Array<ArrayBuffer>;
   addWater(water: WaterDesc): Water;
-  /** Buildings by the hundred thousand, see outdoor/city.ts. */
+  /**
+   * Buildings by the hundred thousand, see outdoor/city.ts.
+   * @experimental
+   */
   addCityBlock(block: CityBlockDesc): CityBlock;
-  /** What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts. */
+  /**
+   * What lies on the ground of a square of a city, for a terrain with `streets`: outdoor/streets.ts.
+   * @experimental
+   */
   addStreetTile(tile: StreetTileDesc): StreetTile;
   /** At most MAX_PANES. */
   addPane(pane: PaneDesc): Pane;
-  /** See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them. */
+  /**
+   * See outdoor/crowd.ts. Each has its own shapes, things and lanes; make them once and keep them.
+   * @experimental
+   */
   addCrowd(desc: CrowdDesc): Crowd;
-  /** Once per world, see outdoor/fans.ts. */
+  /**
+   * Once per world, see outdoor/fans.ts.
+   * @experimental
+   */
   addFans(desc: FansDesc): Fans;
+  /** @experimental */
   addNet(net: NetDesc): Net;
+  /** @experimental */
   setTurf(turf: TurfDesc): Turf;
+  /** @experimental */
   setTrack(track: TrackDesc): Track;
-  /** For at most `capacity` shapes. Once per use, they are never taken away. */
+  /**
+   * For at most `capacity` shapes. Once per use, they are never taken away.
+   * @experimental
+   */
   addOverlay(capacity: number): OverlayLayer;
+  /** @experimental */
   readonly overlayField: OverlayField;
   addSkin(skin: SkinDesc): SkinId;
-  /** Once. People whose surface the game paints, for `addCharacter`. */
+  /**
+   * Once. People whose surface the game paints, for `addCharacter`.
+   * @experimental
+   */
   addFigures(desc: FiguresDesc): Figures;
   /**
    * `like` shares that character's `matrices`, for more of the same body with the same bones. With the

@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@vektor/client": "workspace:*",
-    "@vektor/engine": "workspace:*",
+    "@vektor/engine": "workspace:vektor-engine@*",
     "@vektor/greenwave-wasm": "workspace:*",
     "@vektor/hudson": "workspace:*",
     "@vektor/hudson-wasm": "workspace:*",

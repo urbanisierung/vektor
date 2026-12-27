@@ -9,7 +9,7 @@ Kite (light aircraft), Heron (seaplane), Wasp (helicopter): own designs, no make
 | `camera/`                        | the views; `craft.view.inside` and `.eye` tell the rig that one sits in the cockpit                |
 | `rig.ts`                         | joints, their matrices, batches (`always`, `inside`, `outside`), panes                             |
 | `shape.ts`                       | `Skin.patch`: a surface sampled into a mesh, cut along smooth lines by `Cut` functions; `airfoil`  |
-| `surfaces.*`                     | texture layers of the outside, painted in WGSL (`packages/shell/src/surface.wgsl` has the helpers) |
+| `surfaces.*`                     | texture layers of the outside, painted in WGSL (`packages/engine/src/surfaces.wgsl` has the helpers) |
 | `cockpit/`                       | shared by all cockpits: `surfaces.*`, instruments                                                  |
 | `kite/shape.ts`                  | the Kite's lines and windows, for outside and cabin alike                                          |
 | `kite/index.ts`, `kite/cabin.ts` | its outside; its inside                                                                            |
@@ -24,7 +24,7 @@ Kite (light aircraft), Heron (seaplane), Wasp (helicopter): own designs, no make
   Indoors the sky still lights everything: only a texture's `occ` (0.2 to 0.4) keeps it dark.
 - Glass is `rig.pane({ kind: "glass" })`, spinning blades `kind: "blades"`; see `PaneDesc` and `PaneLook` in `packages/engine/src/api.ts`. At most 16 in the whole game.
 - Lamps: push into `engine.lights` with `addLight`-like writes every frame; `game.ts` empties the list before `aircraft.update`. Indoors small ranges, `castsShadow` for one at most.
-- `Mesher` (`packages/shell/src/mesh.ts`): boxes, pipes, prisms, lathes, with `Skin.add`. `glyphs(text, size)` in the shell gives letters as polygons.
+- `Mesher` (`packages/engine/src/meshes.ts`): boxes, pipes, prisms, lathes, with `Skin.add`. `glyphs(text, size)` in the shell gives letters as polygons.
 
 Stills, 40 seconds without the city: build, then in `apps/hudson`
 

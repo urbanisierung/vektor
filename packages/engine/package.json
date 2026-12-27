@@ -1,20 +1,81 @@
 {
-  "name": "@vektor/engine",
-  "version": "0.0.0",
+  "name": "vektor-engine",
+  "version": "0.1.0",
   "private": true,
+  "description": "A WebGPU engine for realistic 3D in the browser: physically based light, real shadows, whole landscapes, no dependencies.",
+  "keywords": [
+    "webgpu",
+    "3d",
+    "engine",
+    "renderer",
+    "wgsl",
+    "game-engine",
+    "graphics",
+    "typescript"
+  ],
+  "homepage": "https://vektor-deck9.pages.dev/engine/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/urbanisierung/vektor.git",
+    "directory": "packages/engine"
+  },
+  "bugs": "https://github.com/urbanisierung/vektor/issues",
+  "files": [
+    "dist",
+    "docs",
+    "src",
+    "!src/**/*.test.ts",
+    "AGENTS.md"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./meshes": "./src/meshes.ts",
+    "./surfaces": "./src/surfaces.ts",
+    "./loop": "./src/loop.ts",
+    "./wgsl": {
+      "types": "./wgsl.d.mts",
+      "default": "./wgsl.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./meshes": {
+        "types": "./dist/meshes.d.ts",
+        "default": "./dist/meshes.js"
+      },
+      "./surfaces": {
+        "types": "./dist/surfaces.d.ts",
+        "default": "./dist/surfaces.js"
+      },
+      "./loop": {
+        "types": "./dist/loop.d.ts",
+        "default": "./dist/loop.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "hull": {
+    "release": "ts-lib"
   },
   "scripts": {
+    "build": "vp pack",
+    "try": "node scripts/try.mjs",
     "lint": "vp lint",
     "format:check": "vp fmt --check",
     "typecheck": "tsc --noEmit",
     "test": "vp test run"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "@webgpu/types": "catalog:",
+    "publint": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
