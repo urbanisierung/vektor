@@ -1,5 +1,6 @@
 /** What a city is to the game. */
 import type { LandmarkSet } from "@vektor/hudson/landmarks";
+import type { SurfaceSet } from "@vektor/hudson/surfaces";
 import type { Town } from "@vektor/newyork/tile";
 import type { Course } from "../course/course";
 import type { Vehicles } from "../cars/traffic";
@@ -34,6 +35,8 @@ export interface City {
   weather: string;
   /** WGSL of its own house fronts, see `Engine.setCityFronts`. */
   fronts?: string;
+  /** Layers of the surface array beside those that all cities have: `[PLANTS]` for `createTrees`. */
+  surfaces?: readonly SurfaceSet[];
   /** Who crosses at red, New York's cab, van and bus without it. */
   traffic?: () => Vehicles;
   /** What only this city has: signals, lamps, bridges, signs. Called once the city is loaded. */
