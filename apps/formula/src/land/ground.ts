@@ -96,6 +96,8 @@ const STUFF: Readonly<Record<string, Stuff>> = {
   rock: { color: [0.24, 0.23, 0.21], roughness: 0.95 },
   snow: { color: [0.75, 0.78, 0.82], roughness: 0.8 },
 };
+export type Dress = Readonly<Record<string, Partial<Stuff>>>;
+
 const NAMES = Object.keys(STUFF);
 const layerOf = (name: string): number => NAMES.indexOf(name);
 
@@ -109,6 +111,8 @@ const ROWS: Record<FieldName, Omit<NonNullable<LandField["rows"]>, "direction"> 
   soil: { work: "furrows", apart: 0.5, strength: 0.5 },
 };
 
+export type Rows = Partial<typeof ROWS>;
+
 /** 0..1, the same for the same field. */
 const chance = (i: number, salt: number): number => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -116,12 +120,12 @@ const chance = (i: number, salt: number): number => {
 };
 
 /** No two neighbours were sown on one day. */
-export const landFields = (fields: Country["fields"]): LandField[] =>
+export const landFields = (fields: Country["fields"], own: Rows = {}): LandField[] =>
   fields.map(([kind, degrees], i) => {
     const name = FIELDS[kind]!;
     const light = 0.84 + 0.34 * chance(i, 1);
     const warm = 0.9 + 0.22 * chance(i, 2);
-    const rows = ROWS[name];
+    const rows = { ...ROWS, ...own }[name];
     return {
       layer: layerOf(name),
       tint: [light * warm, light, light * (2 - warm) * 0.95],
@@ -135,15 +139,18 @@ export function createGround(
   { cover, fields }: Country,
   far: ReturnType<typeof readFar>,
   taken: Uint8Array,
+  dress: Dress = {},
+  rows?: Rows,
 ): void {
+  const stuffOf = (name: string): Stuff => ({ ...STUFF[name]!, ...dress[name] });
   const { side, spacing, heights } = land;
   const sizes: Record<string, number> = { ...GROUND.layers, ...LAND.layers };
   const layers = NAMES.map((name) => {
-    const { layer, color, size = 1, roughness = 1 } = STUFF[name]!;
+    const { layer, color, size = 1, roughness = 1 } = stuffOf(name);
     const material: Material = {
       baseColor: color,
       roughness,
-      ...(STUFF[name]!.grass && { translucency: 1 }),
+      ...(stuffOf(name).grass && { translucency: 1 }),
     };
     if (layer) {
       material.layer = SURFACES[layer]!;
@@ -151,13 +158,14 @@ export function createGround(
     }
     return engine.addMaterial(material);
   });
+  const dense = NAMES.map((name) => stuffOf(name).dense);
   const density = new Uint8Array(side * side);
   for (let i = 0; i < density.length; i++) {
     // Where people sit they have trodden it down.
     if (taken[i] !== Taken.free) cover[i] = Cover.turf;
     const v = cover[i]!;
     const layer = v < FIRST_FIELD ? v : layerOf(FIELDS[fields[v - FIRST_FIELD]![0]]!);
-    density[i] = taken[i] === Taken.built ? 0 : (STUFF[NAMES[layer]!]!.dense ?? 0);
+    density[i] = taken[i] === Taken.built ? 0 : (dense[layer] ?? 0);
   }
   const half = ((side - 1) * spacing) / 2;
   const terrain: Terrain = {
@@ -167,7 +175,7 @@ export function createGround(
     heights,
     cover,
     layers,
-    fields: landFields(fields),
+    fields: landFields(fields, rows),
     halved: isLean(engine.context.quality.tier),
     beyond: {
       reach: far.reach,
@@ -184,5 +192,5 @@ export function createGround(
     },
   };
   engine.setTerrain(terrain);
-  engine.setGrass({ density, kinds: NAMES.map((name) => STUFF[name]!.grass ?? null) });
+  engine.setGrass({ density, kinds: NAMES.map((name) => stuffOf(name).grass ?? null) });
 }

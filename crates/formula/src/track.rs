@@ -5,6 +5,7 @@ use netplay::glam::Vec3;
 use racing::contact::Block;
 use racing::line::Line;
 use racing::{FORMULA, Ribbon};
+use std::sync::OnceLock;
 
 /// Metres between two places on the grid, and of each from the middle of the road.
 pub const GRID: (f32, f32) = (8.0, 2.9);
@@ -49,32 +50,153 @@ pub struct Facts {
     file: &'static [u8],
 }
 
-pub const FACTS: [Facts; 1] = [Facts {
-    name: "Styria",
-    country: "Austria",
-    sectors: [1160.0, 2900.0],
-    detection: 3700.0,
-    pole: (9.0, -1.0),
-    pit: PitLane {
-        entry: 4080.0,
-        exit: 345.0,
-        slow: [4125.0, 60.0],
-        limit: 80.0 / 3.6,
-        wall: [4126.0, 300.0],
-        wall_d: 12.0,
-        lane_d: 17.0,
-        box_d: 22.5,
-        doors_d: 27.0,
-        first: 4133.0,
-        step: 18.0,
+pub const FACTS: [Facts; 5] = [
+    Facts {
+        name: "Styria",
+        country: "Austria",
+        sectors: [1160.0, 2900.0],
+        detection: 3700.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 4080.0,
+            exit: 345.0,
+            slow: [4125.0, 60.0],
+            limit: 80.0 / 3.6,
+            wall: [4126.0, 300.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 4133.0,
+            step: 18.0,
+        },
+        posts: [
+            40.0, 330.0, 520.0, 800.0, 1090.0, 1330.0, 1520.0, 1830.0, 2140.0, 2330.0, 2620.0,
+            2850.0, 3110.0, 3420.0, 3790.0, 4040.0,
+        ],
+        air: 0.93,
+        file: include_bytes!("../tracks/spielberg.bin"),
     },
-    posts: [
-        40.0, 330.0, 520.0, 800.0, 1090.0, 1330.0, 1520.0, 1830.0, 2140.0, 2330.0, 2620.0, 2850.0,
-        3110.0, 3420.0, 3790.0, 4040.0,
-    ],
-    air: 0.93,
-    file: include_bytes!("../tracks/spielberg.bin"),
-}];
+    Facts {
+        name: "Midlands",
+        country: "Great Britain",
+        sectors: [1790.0, 3900.0],
+        detection: 4800.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5690.0,
+            exit: 290.0,
+            slow: [5735.0, 137.0],
+            limit: 80.0 / 3.6,
+            wall: [5754.0, 245.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5743.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 270.0, 500.0, 780.0, 940.0, 1240.0, 1780.0, 2100.0, 2500.0, 2900.0, 3140.0,
+            3470.0, 3840.0, 4140.0, 4820.0, 5350.0,
+        ],
+        air: 0.98,
+        file: include_bytes!("../tracks/silverstone.bin"),
+    },
+    Facts {
+        name: "Lombardy",
+        country: "Italy",
+        sectors: [1848.0, 3648.0],
+        detection: 4768.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5549.0,
+            exit: 400.0,
+            slow: [5594.0, 62.0],
+            limit: 80.0 / 3.6,
+            wall: [5613.0, 355.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5602.0,
+            step: 18.0,
+        },
+        posts: [
+            68.0, 368.0, 618.0, 828.0, 1068.0, 1468.0, 1828.0, 2028.0, 2228.0, 2468.0, 2588.0,
+            2768.0, 3268.0, 3648.0, 4028.0, 4828.0,
+        ],
+        air: 0.98,
+        file: include_bytes!("../tracks/monza.bin"),
+    },
+    Facts {
+        name: "Ise Bay",
+        country: "Japan",
+        sectors: [2030.0, 4100.0],
+        detection: 5080.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5526.0,
+            exit: 380.0,
+            slow: [5571.0, 42.0],
+            limit: 80.0 / 3.6,
+            wall: [5590.0, 335.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5579.0,
+            step: 18.0,
+        },
+        posts: [
+            100.0, 420.0, 660.0, 840.0, 1100.0, 1270.0, 1460.0, 1800.0, 2030.0, 2200.0, 2640.0,
+            2860.0, 3500.0, 3920.0, 4670.0, 5110.0,
+        ],
+        air: 0.99,
+        file: include_bytes!("../tracks/suzuka.bin"),
+    },
+    Facts {
+        name: "Ardennes",
+        country: "Belgium",
+        sectors: [2300.0, 4790.0],
+        detection: 6020.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 6790.0,
+            exit: 225.0,
+            slow: [6835.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [6854.0, 175.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 6843.0,
+            step: 18.0,
+        },
+        posts: [
+            120.0, 280.0, 640.0, 980.0, 1200.0, 1840.0, 2290.0, 2540.0, 2890.0, 3170.0, 3660.0,
+            4340.0, 4800.0, 5200.0, 5700.0, 6540.0,
+        ],
+        air: 0.95,
+        file: include_bytes!("../tracks/spa.bin"),
+    },
+];
+
+/// All circuits, each made when it is first asked for: a page drives on one of them.
+#[derive(Default)]
+pub struct Tracks([OnceLock<Track>; FACTS.len()]);
+impl Tracks {
+    pub fn get(&self, index: usize) -> Option<&Track> {
+        Some(self.0.get(index)?.get_or_init(|| Track::load(index)))
+    }
+}
+impl core::ops::Index<usize> for Tracks {
+    type Output = Track;
+    fn index(&self, index: usize) -> &Track {
+        self.0[index].get_or_init(|| Track::load(index))
+    }
+}
 
 pub struct Track {
     pub facts: &'static Facts,
@@ -154,7 +276,7 @@ mod tests {
             let (road, line) = (&track.road, &track.line);
             assert!(road.length() > 4000.0 && road.length() < 7100.0);
             assert!(
-                (60.0..110.0).contains(&line.lap_time()),
+                (60.0..100.0).contains(&line.lap_time()),
                 "{}",
                 line.lap_time()
             );

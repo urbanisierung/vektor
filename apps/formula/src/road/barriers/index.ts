@@ -7,7 +7,6 @@ import { buildBarriers, type Look } from "./build";
 import type { BarrierPlaces } from "./places";
 
 export type { BarrierPlaces, BarrierSide, Side, Span } from "./places";
-export { SPIELBERG } from "./spielberg";
 
 const materials = (): Record<Look, Material> => ({
   steel: { baseColor: [0.3, 0.32, 0.335], roughness: 0.64, metallic: 0.6 },

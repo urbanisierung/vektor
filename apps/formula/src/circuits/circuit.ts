@@ -1,0 +1,65 @@
+/** All that the page knows about a circuit and the sim does not. One file per circuit beside this one; places are metres `s` along its road. */
+import type { BarrierPlaces, Span, Side } from "../road/barriers";
+import type { Crossing } from "../road/bridge";
+import type { Painted } from "../road/lay";
+import type { Hours } from "../sky";
+import type { Dress, Rows } from "../land/ground";
+import type { LeafTints } from "../land/trees";
+import type { WallColours } from "../land/houses";
+import type { Stuff as Mould } from "../venue/kit";
+import type { Venue } from "../venue/plan";
+
+export interface Circuit {
+  /** Under public/, and the key of records and ghosts: never change it. */
+  readonly folder: string;
+  /** Ours, as `FACTS` in crates/formula/src/track.rs has it. Never the circuit's own. */
+  readonly name: string;
+  /** Of its race in the championship. */
+  readonly laps: number;
+  /** Seconds of a flying lap alone, dry, on medium tyres. */
+  readonly medals: Medals;
+  readonly venue: Venue;
+  readonly barriers: BarrierPlaces;
+  /** Stripes on the asphalt outside of the bends. */
+  readonly painted: readonly Painted[];
+  /** Raised blocks behind the kerb inside of tight bends, so that nobody cuts them. Only seen: the sim has none. */
+  readonly humps: readonly (Span & { readonly side: Side })[];
+  /** Where the road crosses itself. */
+  readonly crossing?: Crossing;
+  /** Colours of the ground, linear, where they are not Styria's. */
+  readonly colours?: Partial<Colours>;
+  /** What its country looks like, where that is not Styria's. */
+  readonly look?: Look;
+}
+export interface Look {
+  /** Light and haze by hour. */
+  readonly hours?: Hours;
+  /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */
+  readonly ground?: Dress;
+  /** Times the usual colour of leaves and needles. */
+  readonly trees?: LeafTints;
+  /** How the crops of `STUFF` stand, where that is not Styria's way. */
+  readonly rows?: Rows;
+  /** Linear colours of the villages' walls and roofs. */
+  readonly houses?: WallColours;
+  /** Degrees of their roofs; Styria's have 38. */
+  readonly roofs?: number;
+  /** Pits, stands and paddock in other colours: a stuff of venue/kit.ts or of a model, and its new linear colour. */
+  readonly venue?: readonly (readonly [Mould, Colour])[];
+  /** Tints of the leaves of beeches, one per shape of the tree. Phones have one shape. Default green. */
+  readonly leaves?: readonly Colour[];
+  /** sRGB, 0..1: shirts and second colours of the two camps, 12 numbers. */
+  readonly crowd?: readonly number[];
+}
+export interface Medals {
+  readonly gold: number;
+  readonly silver: number;
+  readonly bronze: number;
+}
+type Colour = [number, number, number];
+export interface Colours {
+  grass: Colour;
+  gravel: Colour;
+  kerbs: [Colour, Colour];
+  paint: [Colour, Colour];
+}

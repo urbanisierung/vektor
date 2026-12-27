@@ -91,6 +91,8 @@ export const HOURS: Readonly<Record<MoodName, Hour>> = {
   },
 };
 
+export type Hours = Partial<Record<MoodName, Partial<Hour>>>;
+
 /** Steps between an hour and the same under rain clouds: each one bakes the sky anew. */
 const STEPS = 12;
 /** Seconds in which clouds come or go completely. */
@@ -103,7 +105,7 @@ export const cloudy = (rain: number, soon: number): number =>
   Math.min(1, Math.max(rain * 4, Math.min(0.75, soon * 2)));
 
 /** `?mood=mist`; `?sun=20&from=250` move the light. */
-export function createSky({ engine, sim, params, mood, still }: Stage): Part {
+export function createSky({ engine, sim, params, mood, still, circuit }: Stage): Part {
   const { environment } = engine;
   const asked = params.get("mood") as MoodName | null;
   if (asked && asked in HOURS) mood.name = asked;
@@ -111,12 +113,15 @@ export function createSky({ engine, sim, params, mood, still }: Stage): Part {
     const value = params.get(key);
     return value === null ? null : Number(value);
   });
+  const hours = { ...HOURS };
+  for (const name of Object.keys(HOURS) as MoodName[])
+    hours[name] = { ...HOURS[name], ...circuit.look?.hours?.[name] };
   let share = -1;
   let shown = "";
   let last = -1;
 
   const set = (step: number): void => {
-    const [now, wet] = [HOURS[mood.name], HOURS.rain];
+    const [now, wet] = [hours[mood.name], hours.rain];
     const t = step / STEPS;
     const high = ((up ?? now.up) * Math.PI) / 180;
     const bearing = ((from ?? now.from) * Math.PI) / 180;

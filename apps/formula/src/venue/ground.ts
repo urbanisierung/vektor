@@ -1,19 +1,20 @@
 /** Makes room for the venue in the land: level ground under what is built, and a map of what is taken. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
+import { bed } from "./banking";
 import { TRIBUNE_DEPTH } from "./places";
 import {
   BAY,
   behindWall,
   outOf,
   sign,
+  type Bank,
   type Spot,
   spotAt,
   type Tribune,
   type Venue,
   wallAt,
 } from "./plan";
-import { VENUES } from "./tracks";
 
 /** What `prepare` answers per sample of the land. */
 export const Taken = { free: 0, built: 1, people: 2 } as const;
@@ -143,10 +144,8 @@ export const groupsIn = (ground: Ground): Group[] => groups.get(ground.heights) 
  * For land/: shapes `ground.heights` in place and says for each sample what is there (`Taken`). Nothing grows on 1; on 2 people sit
  * on short grass. Call it before `setTerrain` and before trees are placed.
  */
-export function prepare(road: Road, track: string, ground: Ground): Uint8Array<ArrayBuffer> {
+export function prepare(road: Road, venue: Venue, ground: Ground): Uint8Array<ArrayBuffer> {
   const taken = new Uint8Array(ground.side * ground.side);
-  const venue = VENUES[track];
-  if (!venue) return taken;
   const { heights } = ground;
   const free = freedom(road, ground);
   const level = (spot: Spot, box: readonly [number, number, number, number], y: number): void =>
@@ -156,11 +155,22 @@ export function prepare(road: Road, track: string, ground: Ground): Uint8Array<A
       if (out < 3) taken[i] = Taken.built;
     });
 
+  for (const bank of venue.banks) heap(road, bank, ground, free);
   const stands = groupsOf(road, ground, venue.tribunes);
   groups.set(heights, stands);
   for (const group of stands) {
     const wide = (group.bays * BAY) / 2;
     level(group, [-wide, wide, -1, TRIBUNE_DEPTH[group.tribune.kind] + 3], group.y - 0.05);
+  }
+  // On a steep road the bank of the next bay may bury this one: dug free again.
+  for (const group of stands) {
+    if (group.tribune.level !== 1) continue;
+    const wide = (group.bays * BAY) / 2;
+    const box = [-wide, wide, -1, TRIBUNE_DEPTH[group.tribune.kind]] as const;
+    around(ground, group, box, 0, (i) => {
+      const over = heights[i]! - group.y;
+      if (Math.abs(over) > 0.35) heights[i] = heights[i]! - (over + 0.05) * free[i]!;
+    });
   }
   for (const { s, side, behind, turn, pad } of venue.things) {
     const spot = behindWall(road, s, side, behind, turn);
@@ -180,6 +190,7 @@ export function prepare(road: Road, track: string, ground: Ground): Uint8Array<A
     );
 
   pave(road, venue, ground, taken, free);
+  if (venue.banking) bed(road, ground, venue.banking, taken, free);
 
   for (const { from, to, side, near, deep } of venue.banks)
     for (let s = from; s < to; s += 3) {
@@ -194,6 +205,39 @@ export function prepare(road: Road, track: string, ground: Ground): Uint8Array<A
       }
     }
   return taken;
+}
+
+/** How much of its height an earth wall has at 0..1 of its depth: a slope to sit on, a crest to stand on, down behind. */
+const heaped = (t: number): number => {
+  const v = Math.max(0, Math.min(1, t / 0.6, (1 - t) / 0.25));
+  return v * v * (3 - 2 * v);
+};
+/** Metres along the road over which an earth wall begins and ends. */
+const ENDS = 18;
+
+function heap(
+  road: Road,
+  { from, to, side, near, deep, high = 0 }: Bank,
+  { side: wide, spacing, heights }: Ground,
+  free: Float32Array,
+): void {
+  if (!high) return;
+  const half = ((wide - 1) * spacing) / 2;
+  const lifts = new Map<number, number>();
+  for (let s = from; s <= to; s += 1.5) {
+    const wall = wallAt(road, s, side);
+    const end = Math.min(1, (s - from) / ENDS, (to - s) / ENDS);
+    for (let d = near; d < near + deep; d += 1.5) {
+      const { x, z } = spotAt(road, s, sign(side) * (wall + d));
+      const i = Math.round((z + half) / spacing) * wide + Math.round((x + half) / spacing);
+      if (lifts.has(i)) continue;
+      // Of the sample itself, not of the place that found it, or the slope would have steps.
+      const [px, pz] = [(i % wide) * spacing - half, Math.floor(i / wide) * spacing - half];
+      const own = clearOf(road, px, pz, s - 40, s + 40);
+      lifts.set(i, high * heaped((own - near) / deep) * end * end * (3 - 2 * end));
+    }
+  }
+  for (const [i, lift] of lifts) heights[i]! += lift * free[i]!;
 }
 
 /** The ground of pits and paddock follows the road's height along it and is level across. */

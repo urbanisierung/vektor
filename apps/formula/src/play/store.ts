@@ -1,4 +1,5 @@
 /** What the browser keeps: settings, best laps and the championship. Bad data and no storage do no harm. */
+import type { Circuit, Medals } from "../circuits";
 import { USUAL_HELP } from "@vektor/formula-wasm";
 import { type Tape } from "@vektor/formula-wasm/tape";
 import { DRIVERS, TEAMS } from "../names";
@@ -13,11 +14,10 @@ const TAPE = `${KEY}.tape.`;
 const MOST_TAPE = 128 * 1024;
 
 /** Time-trial lap times in seconds. The computer's lap is 72 s today, the strongest target about 66 s. */
-export const MEDALS = { gold: 68, silver: 72, bronze: 78 } as const;
-export type Medal = keyof typeof MEDALS;
+export type Medal = keyof Medals;
 const BEST_FIRST: readonly Medal[] = ["gold", "silver", "bronze"];
-export const medalFor = (time: number): Medal | null =>
-  time > 0 ? (BEST_FIRST.find((medal) => time <= MEDALS[medal]) ?? null) : null;
+export const medalFor = (medals: Medals, time: number): Medal | null =>
+  time > 0 ? (BEST_FIRST.find((medal) => time <= medals[medal]) ?? null) : null;
 
 export const HELMETS = [
   "#b44cff",
@@ -45,7 +45,10 @@ export interface Store {
   /** Seconds, 0 where there is none. */
   best(track: string): number;
   /** A clean time-trial lap. `medal`: one won just now that was not held before. */
-  record(track: string, time: number): { best: boolean; medal: Medal | null };
+  record(
+    circuit: Pick<Circuit, "folder" | "medals">,
+    time: number,
+  ): { best: boolean; medal: Medal | null };
   champ: Championship | null;
   /** The ghost's tape of a track, or none. */
   tape(track: string): ArrayBuffer | null;
@@ -157,13 +160,13 @@ export function createStore(disk: Disk | undefined = own()): Store {
       }
     },
     best: (track) => best[track] ?? 0,
-    record(track, time) {
-      const before = best[track] ?? 0;
+    record({ folder, medals }, time) {
+      const before = best[folder] ?? 0;
       if (!(time > 0) || (before > 0 && time >= before)) return { best: false, medal: null };
-      best[track] = time;
+      best[folder] = time;
       save();
-      const medal = medalFor(time);
-      return { best: true, medal: medal === medalFor(before) ? null : medal };
+      const medal = medalFor(medals, time);
+      return { best: true, medal: medal === medalFor(medals, before) ? null : medal };
     },
     get champ() {
       return champ;

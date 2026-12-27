@@ -1,5 +1,6 @@
 /** What a circuit's venue is made of, placed by `s` and `d` (metres along the road, and right of its centre). One file per circuit. */
 import type { Road } from "@vektor/formula-wasm";
+import type { Banking } from "./banking";
 
 export type Side = "left" | "right";
 
@@ -16,6 +17,8 @@ export interface Pits {
   /** Middle of the first garage, and metres from one to the next, along the road. */
   first: number;
   bay: number;
+  /** Another roof over the garages: a silver blade, `models/wing.ts`. */
+  roof?: "wing";
 }
 
 export type TribuneKind = "main" | "roofed" | "open";
@@ -41,6 +44,8 @@ export interface Bank {
   deep: number;
   /** People per square metre at the best places. */
   crowd: number;
+  /** Metres of an earth wall heaped up for them, where the land is flat. */
+  high?: number;
 }
 /** Anything that stands alone. */
 export interface Thing {
@@ -80,6 +85,8 @@ export interface Venue {
   fields: readonly Field[];
   /** Where the helicopter's pad is. */
   helipad: { s: number; side: Side; behind: number };
+  /** An old banked oval in the woods. */
+  banking?: Banking;
 }
 
 /** Metres. */

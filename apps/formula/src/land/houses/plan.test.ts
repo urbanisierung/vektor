@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { VERTEX_FLOATS } from "@vektor/engine";
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
+import { CIRCUITS } from "../../circuits";
 import {
   buildHouse,
   buildSpan,
@@ -12,13 +13,6 @@ import {
   readHouse,
   type Stuff,
 } from "./plan";
-
-const country = gunzipSync(
-  readFileSync(new URL("../../../public/spielberg/country.bin", import.meta.url)),
-);
-const { houses, pylons } = JSON.parse(
-  country.subarray(8, 8 + country.readUInt32LE(4)).toString(),
-) as { houses: number[][]; pylons: number[][] };
 
 const built = (row: readonly number[], index: number, detailed: boolean) => {
   const house = readHouse(row);
@@ -72,36 +66,46 @@ test("walls face away from the house and show whole bays and storeys", () => {
   expect(windows).toBeGreaterThan(0);
 });
 
-test("no roof hangs lower than the eaves less the overhang", () => {
-  houses.forEach((row, i) => {
-    const { house, ground, meshes } = built(row, i, true);
-    for (const [stuff, mesh] of meshes) {
-      if (!stuff.startsWith("roof")) continue;
-      const { vertices: v } = mesh.build([0, 0, 0]);
-      for (let at = 1; at < v.length; at += VERTEX_FLOATS)
-        expect(v[at]!).toBeGreaterThanOrEqual(ground.floor + house.eaves - 0.9 - 1e-4);
-    }
-  });
-});
+describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
+  const country = gunzipSync(
+    readFileSync(new URL(`../../../public/${folder}/country.bin`, import.meta.url)),
+  );
+  const { houses, pylons } = JSON.parse(
+    country.subarray(8, 8 + country.readUInt32LE(4)).toString(),
+  ) as { houses: number[][]; pylons: number[][] };
 
-test("the real villages stay within the triangle budget", () => {
-  let near = 0;
-  let far = 0;
-  houses.forEach((row, i) => {
-    near += triangles(built(row, i, true).meshes);
-    const plain = triangles(built(row, i, false).meshes);
-    if (KINDS[row[0]!] !== "church") expect(plain, `row ${i}: ${row}`).toBeLessThanOrEqual(24);
-    far += plain;
+  test("no roof hangs lower than the eaves less the overhang", () => {
+    houses.forEach((row, i) => {
+      const { house, ground, meshes } = built(row, i, true);
+      for (const [stuff, mesh] of meshes) {
+        if (!stuff.startsWith("roof")) continue;
+        const { vertices: v } = mesh.build([0, 0, 0]);
+        for (let at = 1; at < v.length; at += VERTEX_FLOATS)
+          expect(v[at]!).toBeGreaterThanOrEqual(ground.floor + house.eaves - 0.9 - 1e-4);
+      }
+    });
   });
-  console.log(`houses: ${near} triangles detailed, ${far} plain`);
-  expect(near).toBeLessThan(160_000);
-});
 
-test("pylons form a chain from the west without long spans", () => {
-  const spans = chainPylons(pylons);
-  expect(spans.length).toBeGreaterThan(10);
-  expect(spans[0]![0][0]).toBe(Math.min(...pylons.map((p) => p[0]!)));
-  for (const [a, b] of spans) expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThanOrEqual(500);
+  test("the real villages stay within the triangle budget", () => {
+    let near = 0;
+    let far = 0;
+    houses.forEach((row, i) => {
+      near += triangles(built(row, i, true).meshes);
+      const plain = triangles(built(row, i, false).meshes);
+      if (KINDS[row[0]!] !== "church") expect(plain, `row ${i}: ${row}`).toBeLessThanOrEqual(24);
+      far += plain;
+    });
+    console.log(`houses: ${near} triangles detailed, ${far} plain`);
+    expect(near).toBeLessThan(160_000);
+  });
+
+  test.runIf(pylons.length > 12)("pylons form a chain without long spans", () => {
+    const spans = chainPylons(pylons);
+    expect(spans.length).toBeGreaterThan(10);
+    expect(spans[0]![0][0]).toBe(Math.min(...pylons.map((p) => p[0]!)));
+    for (const [a, b] of spans)
+      expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThanOrEqual(500);
+  });
 });
 
 test("cables sag between their ends and carry radius and spacing", () => {

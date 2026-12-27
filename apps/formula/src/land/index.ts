@@ -1,5 +1,6 @@
 /** The country around the circuit, out of open map and height data: crates/formula/tool/country.py. */
 import type { Part, Stage } from "../part";
+import { carve, createBridge, planBridge } from "../road/bridge";
 import { layPoints, sinkUnder } from "../road/lay";
 import { SURFACES } from "../surfaces";
 import { heightAt, prepare, Taken } from "../venue/ground";
@@ -10,17 +11,22 @@ import { createBales, createRoads, createWater } from "./things";
 import { createTrees } from "./trees";
 
 export async function createLand(stage: Stage): Promise<Part> {
-  const { engine, road, track } = stage;
+  const { engine, road, circuit } = stage;
   const [land, country, far] = await Promise.all(
     ["land", "country", "far"].map((name) =>
-      fetchFile(`${import.meta.env.BASE_URL}${track}/${name}.bin`),
+      fetchFile(`${import.meta.env.BASE_URL}${circuit.folder}/${name}.bin`),
     ),
   );
   const ground = readLand(land!);
   const { side, spacing } = ground;
   const all = readCountry(country!, side);
-  const taken = prepare(road, track, ground);
-  sinkUnder(layPoints(road), ground);
+  const taken = prepare(road, circuit.venue, ground);
+  const bridge = circuit.crossing && planBridge(road, circuit.crossing);
+  sinkUnder(layPoints(road, 2, bridge?.tight), ground);
+  if (bridge) {
+    carve(bridge, ground);
+    createBridge(engine, ground, bridge);
+  }
   stage.ground = ground;
 
   const half = ((side - 1) * spacing) / 2;
@@ -37,15 +43,18 @@ export async function createLand(stage: Stage): Promise<Part> {
   const height = (x: number, z: number): number => heightAt(ground, x, z);
   stage.growth = { trees: all.trees, free };
 
-  createGround(engine, ground, all, readFar(far!), taken);
+  const { look } = circuit;
+  createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows);
   // For stills: `without=trees,houses` finds out what costs or hides something.
   const without = stage.params.get("without")?.split(",") ?? [];
   const make = (name: string, by: () => void): void => {
     if (!without.includes(name)) by();
   };
   const treeLevel = stage.params.has("trees") ? Number(stage.params.get("trees")) : null;
-  make("trees", () => createTrees(engine, all, height, treeLevel, free));
-  make("houses", () => createHouses(engine, all.houses, all.pylons, height, free, SURFACES));
+  make("trees", () => createTrees(engine, all, height, treeLevel, free, look));
+  make("houses", () =>
+    createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
+  );
   make("roads", () => createRoads(engine, all.roads, height, free));
   make("water", () => createWater(engine, all.water));
   make("bales", () => createBales(engine, { ...ground, cover: all.cover }, all.fields, height));

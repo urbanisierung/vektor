@@ -3,6 +3,7 @@ import { type Batch, isLean, type MaterialId, type Transforms } from "@vektor/en
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
+import { bankingIn, piecesOf } from "./banking";
 import { createField } from "./field";
 import { createFloodlights } from "./floodlights";
 import { createHelicopter } from "./helicopter";
@@ -11,7 +12,6 @@ import { createSignals } from "./signals";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
 import { createPeople, seatPeople } from "./people";
-import { VENUES } from "./tracks";
 import { yardOf } from "./yard";
 
 /** All instances of one model. */
@@ -22,10 +22,10 @@ export interface Placed {
 }
 
 export async function createVenue(stage: Stage): Promise<Part> {
-  const { engine, road, ground, track, params, still } = stage;
-  const venue = VENUES[track];
+  const { engine, road, ground, circuit, params, still } = stage;
+  const { venue } = circuit;
   // `off=venue` for stills of other parts.
-  if (!venue || !ground || params.get("off")?.includes("venue")) return { update() {} };
+  if (!ground || params.get("off")?.includes("venue")) return { update() {} };
   const lean = isLean(engine.context.quality.tier);
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   const moulded = new Promise<Moulded>((resolve, reject) => {
@@ -35,11 +35,15 @@ export async function createVenue(stage: Stage): Promise<Part> {
   });
 
   const materials = new Map<string, MaterialId>();
+  const repainted = new Map(
+    circuit.look?.venue?.map(([stuff, baseColor]) => [JSON.stringify(stuff), baseColor]),
+  );
   const materialOf = (stuff: Stuff): MaterialId => {
     const key = JSON.stringify(stuff);
     let material = materials.get(key);
     if (material === undefined) {
-      const { surface, repeat: _, ...rest } = stuff;
+      const { surface, repeat: _, ...as } = stuff;
+      const rest = { ...as, baseColor: repainted.get(key) ?? as.baseColor };
       material = engine.addMaterial({ ...rest, layer: surface ? SURFACES[surface]! : -1 });
       materials.set(key, material);
     }
@@ -61,6 +65,8 @@ export async function createVenue(stage: Stage): Promise<Part> {
     });
 
   for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
+  const banking = bankingIn(ground);
+  if (banking) for (const piece of piecesOf(banking, ground, lean)) add(piece, once);
   const places = arrange(road, ground, venue);
   const seated = seatPeople(road, ground, venue);
   const people = createPeople(stage, seated);

@@ -1,12 +1,13 @@
 /** A championship: points by place over a list of rounds. */
 import { CARS } from "@vektor/formula-wasm";
+import { CIRCUITS } from "../circuits";
 
 /** By place, winner first. Our own scheme. */
 export const POINTS: readonly number[] = [30, 24, 20, 17, 14, 12, 10, 8, 6, 4, 2, 1];
 export const pointsFor = (place: number): number => POINTS[place] ?? 0;
 
-/** More circuits are more lines here. */
-export const ROUNDS = [{ track: "spielberg", name: "Styria", laps: 5 }] as const;
+/** Every circuit once, in the order of `CIRCUITS`. */
+export const ROUNDS = CIRCUITS;
 
 export interface Championship {
   level: number;

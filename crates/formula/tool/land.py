@@ -11,10 +11,14 @@ import struct
 
 import numpy as np
 
-from build import HERE, Heights, blur
+from scipy import ndimage
+
+from build import HERE, STEP, Heights
 
 SIDE, SPACING = 1025, 4.0
 LOWER = 0.5
+FITS = 180.0  # metres around the road over which the land takes over what better heights say about the road
+BRIDGE = 22.0  # metres of a road to each side of its bridge's middle that no land touches
 MEETS = 45.0  # metres over which the land comes to the height of the road's edge
 
 
@@ -37,6 +41,7 @@ def rise(edge, out):
 def make(name):
     """The heights, and the nodes of the road."""
     where = json.loads((HERE / "tracks" / f"{name}.place.json").read_text())
+    how = json.loads((HERE / "tracks" / f"{name}.json").read_text())
     nodes = ribbon(name)
     ground = Heights()
     axis = (np.arange(SIDE) - (SIDE - 1) / 2) * SPACING
@@ -44,6 +49,14 @@ def make(name):
     lon = where["lon"] + coarse / where["metresEast"]
     lat = where["lat"] - coarse / where["metresNorth"]
     raw = np.array([[ground.at(a, b) for a in lon] for b in lat]) - where["height"]
+    if how.get("heights") == "radar":
+        # The road's heights are from elsewhere: the land around it follows them.
+        off, weight = np.zeros_like(raw), np.zeros_like(raw)
+        place = [np.clip(np.round((nodes[:, i] - coarse[0]) / (4 * SPACING)).astype(int), 0, len(coarse) - 1) for i in (2, 0)]
+        np.add.at(off, tuple(place), nodes[:, 1] - raw[tuple(place)])
+        np.add.at(weight, tuple(place), 1.0)
+        off, weight = (ndimage.gaussian_filter(v, FITS / (4 * SPACING)) for v in (off, weight))
+        raw += off / (weight + 0.02 * weight.max())
     # The source has a value every 10 to 30 m, so 16 m lose nothing; in between it is round.
     land = np.array([np.interp(axis, coarse, row) for row in raw])
     land = np.array([np.interp(axis, coarse, column) for column in land.T]).T
@@ -55,16 +68,26 @@ def make(name):
     ahead = np.roll(p, -1, 0) - p
     run = np.hypot(*ahead.T)
     ahead /= run[:, None]
+    # Under a bridge the land belongs to the road below.
+    grounded = np.ones(len(p), bool)
+    if "bridge" in how:
+        count, over = len(p), how["bridge"]["over"] / STEP
+        grounded = np.abs((np.arange(count) + 0.5 - over + count / 2) % count - count / 2) * STEP > BRIDGE
     goal, near = np.zeros_like(land), np.full(land.shape, 1e9)
     for row, z in enumerate(axis):
-        close = np.flatnonzero(np.abs(p[:, 1] - z) < 140)
+        close = np.flatnonzero((np.abs(p[:, 1] - z) < 140) & grounded)
         if not len(close):
             continue
         dx, dz = axis[:, None] - p[close, 0][None], z - p[close, 1][None]
         t = np.clip(dx * ahead[close, 0] + dz * ahead[close, 1], 0, run[close])
         ox, oz = dx - t * ahead[close, 0], dz - t * ahead[close, 1]
         far = np.hypot(ox, oz)
-        k = far.argmin(1)
+        # The nearest road, or the one between whose walls it lies.
+        rightwards = -ahead[close, 1] * ox + ahead[close, 0] * oz > 0
+        past = far - np.where(rightwards, nodes[close, 16], nodes[close, 8])
+        k, within = far.argmin(1), past.argmin(1)
+        rows = np.arange(SIDE)
+        k = np.where((past[rows, k] > 0) & (past[rows, within] < 0), within, k)
         pick = np.arange(SIDE)
         node, t, d = close[k], t[pick, k] / run[close[k]], far[pick, k]
         right = -ahead[node, 1] * ox[pick, k] + ahead[node, 0] * oz[pick, k] > 0

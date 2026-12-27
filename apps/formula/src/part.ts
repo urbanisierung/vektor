@@ -1,6 +1,7 @@
 import type { Engine } from "@vektor/engine";
 import type { Desk, Road } from "@vektor/formula-wasm";
 import type { Session, Sim } from "@vektor/shell";
+import type { Circuit } from "./circuits";
 
 /** Every part of the picture: `update` runs once per frame after `sim.view`, in the order of game.ts, and must not allocate. */
 export interface Part {
@@ -19,8 +20,8 @@ export interface Stage {
   readonly params: URLSearchParams;
   readonly road: Road;
   readonly desk: Desk;
-  /** Of the circuit: its folder under public/. */
-  readonly track: string;
+  /** One per page: another one is another address, `?track=n`. */
+  readonly circuit: Circuit;
   readonly view: View;
   readonly mood: Mood;
   /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */

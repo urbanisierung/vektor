@@ -3,13 +3,13 @@
 use super::command::prop;
 use super::*;
 
-fn step(w: &mut World, tracks: &Vec<Track>) {
+fn step(w: &mut World, tracks: &Tracks) {
     w.step(
         tracks,
         &Turn::new(w.tick + 1, &[Input::default(); MAX_SEATS]),
     );
 }
-fn start(seed: u32, plan: Plan, laps: u8, rivals: u8, level: f32) -> (Vec<Track>, World) {
+fn start(seed: u32, plan: Plan, laps: u8, rivals: u8, level: f32) -> (Tracks, World) {
     let tracks = World::level();
     let mut w = World::new(seed, 0);
     w.command(&tracks, Command::Sky(plan));
@@ -23,7 +23,7 @@ fn start(seed: u32, plan: Plan, laps: u8, rivals: u8, level: f32) -> (Vec<Track>
     w.command(&tracks, Command::Autopilot(true));
     (tracks, w)
 }
-fn set(w: &mut World, tracks: &[Track], kind: u8, value: f32) {
+fn set(w: &mut World, tracks: &Tracks, kind: u8, value: f32) {
     w.command(tracks, Command::Prop { kind, value });
 }
 

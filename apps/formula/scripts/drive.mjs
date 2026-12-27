@@ -27,7 +27,7 @@ async function here() {
   const params = new URLSearchParams(query);
   const n = (key, fallback) => Number(params.get(key) ?? fallback);
   const desk = openDesk(sim);
-  sim.solo(0, 1, 0, n("seed", 1));
+  sim.solo(0, 1, n("track", 0), n("seed", 1));
   desk.help(n("help", USUAL_HELP));
   desk.wet(n("wet", 0));
   if (params.has("trial")) desk.trial();
@@ -54,7 +54,7 @@ async function here() {
   const key = (code) => (keys.has(code) ? 1 : 0);
   const end = {};
   sim.view(1);
-  void pilot(orders).then((r) => (end.report = r));
+  void pilot({ ...orders, track: n("track", 0) }).then((r) => (end.report = r));
   while (!end.report) {
     const speed = sim.floats[sim.words[Word.own] * CAR_STRIDE + Car.speed];
     hands.update(
