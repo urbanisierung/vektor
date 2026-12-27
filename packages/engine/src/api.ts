@@ -509,7 +509,16 @@ export interface StreetTileDesc {
   /** Share of the ground under roofs, 0..15, eight to a word from its lowest bits, STREET_ROOFS squared, rows along x. */
   roofs: Uint32Array<ArrayBuffer>;
 }
-export const StreetFlag = { oneWay: 1, pavement: 2, manhattan: 4, europe: 8, raised: 16 } as const;
+/** `white`: every line is white, as outside America. `left`: one drives on the left. Both not with `europe`. */
+export const StreetFlag = {
+  oneWay: 1,
+  pavement: 2,
+  manhattan: 4,
+  europe: 8,
+  raised: 16,
+  white: 32,
+  left: 64,
+} as const;
 export const Field = { tennis: 1, basketball: 2, football: 3, baseball: 4, parking: 5 } as const;
 export interface StreetTile {
   remove(): void;

@@ -7,6 +7,8 @@
     "./city": "./src/city/stream.ts",
     "./ground": "./src/city/ground.ts",
     "./landmarks": "./src/landmarks/index.ts",
+    "./landmarks/model": "./src/landmarks/kit/model.ts",
+    "./landmarks/serve": "./src/landmarks/serve.ts",
     "./life": "./src/life/index.ts",
     "./sky": "./src/sky.ts",
     "./surfaces": "./src/surfaces.ts",

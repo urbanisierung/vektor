@@ -10,6 +10,7 @@ on:
       - crates/greenwave-wasm/**
       - crates/racing/**
       - packages/newyork/data/**
+      - packages/cities/**
       - packages/greenwave-wasm/**
       - Cargo.lock
       - rust-toolchain.toml

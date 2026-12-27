@@ -1,5 +1,6 @@
 /** The menu, the pause and the result: one box over the picture. */
 import { PAINT } from "../cars";
+import { CITIES } from "../cities";
 import { clock } from "./clock";
 import type { Ghost } from "./ghost";
 import type { Saved } from "./save";
@@ -20,6 +21,10 @@ export interface Panel {
 }
 export interface PanelActions {
   saved: Saved;
+  /** Its place in `CITIES`. */
+  city: number;
+  /** Off to another city. */
+  travel(city: number): void;
   changed(): void;
   start(): void;
   resume(): void;
@@ -55,6 +60,21 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
       onclick: run,
     });
 
+  const cities = (): HTMLElement => {
+    const row = el("div", { className: "gw-cities" });
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "City");
+    row.append(
+      ...CITIES.map(({ name }, i) => {
+        const b = button(name, () => {
+          if (i !== act.city) act.travel(i);
+        });
+        b.setAttribute("aria-pressed", String(i === act.city));
+        return b;
+      }),
+    );
+    return row;
+  };
   const options = (): Node[] => {
     const level = el("div", { className: "gw-choice" });
     level.setAttribute("role", "group");
@@ -141,10 +161,11 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
   const pages = {
     menu: (): Node[] => [
       el("h1", {}, "Green ", el("em", {}, "Wave")),
+      cities(),
       el(
         "p",
         {},
-        "Columbus Circle to the Manhattan Bridge, at night. Pass a light while it is green and it charges your boost. At red somebody crosses.",
+        `${CITIES[act.city]!.way}, at night. Pass a light while it is green and it charges your boost. At red somebody crosses.`,
       ),
       ...(act.rival
         ? [
@@ -154,8 +175,14 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
               `You race the ghost of ${act.rival.name || "a friend"}: ${clock(act.rival.time)}, ${act.rival.greens} greens.`,
             ),
           ]
-        : saved.best
-          ? [el("p", { className: "gw-ghost" }, `Your best: ${clock(saved.best.time)}.`)]
+        : saved.bests[act.city]
+          ? [
+              el(
+                "p",
+                { className: "gw-ghost" },
+                `Your best: ${clock(saved.bests[act.city]!.time)}.`,
+              ),
+            ]
           : []),
       button("Race", act.start, true),
       ...options(),

@@ -1,14 +1,13 @@
 """How high roads and rails on bridges and viaducts run. The great bridges' decks are measured: ../landmarks.json."""
-import json
 import math
-import os
 
 import numpy as np
 import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
-LANDMARKS = json.load(open(os.path.join(os.path.dirname(__file__), "../landmarks.json")))
+from place import LANDMARKS
+
 STEP = 30  # metres between points on a deck
 STOREY = 6.3  # of a level over what it crosses
 SLOPE = 0.05

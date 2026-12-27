@@ -1,0 +1,25 @@
+/** The way of the course, for `tool/course.ts`, and what of the map stands in it. */
+import type { Way } from "../city";
+
+export const WAY: Way = {
+  waypoints: [
+    [-2307, 162], // Shibuya
+    [-1100, 60], // Roppongi-dori
+    [-480, -20], // Nishi-Azabu
+    [362, -409], // Roppongi crossing
+    [1274, -7], // Iikura
+    [1685, 116], // Tokyo Tower
+    [1548, 481], // Akabanebashi
+    [1936, 609], // Shiba
+    [1985, 1060], // Shiba 5-chome
+    [2232, 1142], // Tamachi
+    [2574, 1348], // Shibaura
+    [2641, 2005], // The loop
+    [2505, 2338], // Rainbow Bridge, the lower deck
+    [3630, 2742], // Rainbow Bridge
+    [4466, 2803], // Odaiba
+  ],
+  links: [],
+  centred: true,
+  passages: [],
+};

@@ -1,10 +1,15 @@
-"""The map of New York out of the open Overture Maps release: python fetch.py <folder> [type ...]"""
+"""The map of a city out of the open Overture Maps release: python fetch.py <folder> [type ...]. New York, or `CITY=paris` of ../../cities/places."""
 import sys,os,pyarrow.fs as fs,pyarrow.parquet as pq,pyarrow as pa,pyarrow.compute as pc
 from concurrent.futures import ThreadPoolExecutor
+from place import CITY,REACH,box
 OUT=sys.argv[1]
 REL="2026-12-16.0";B=(-74.23,40.52,-73.71,40.94)
+# Houses and streets only where one can come near them; land and water as far as one sees.
+if CITY: B,NEAR=box(20600),box(REACH+300)
+else: NEAR=B
 s3=fs.S3FileSystem(anonymous=True,region="us-west-2",proxy_options=os.environ["HTTPS_PROXY"],tls_ca_file_path="/root/.ccr/ca-bundle.crt")
 def get(theme,typ,cols):
+    B=globals()["NEAR" if theme in ("buildings","transportation") or typ=="infrastructure" else "B"]
     base=f"overturemaps-us-west-2/release/{REL}/theme={theme}/type={typ}"
     files=[f.path for f in s3.get_file_info(fs.FileSelector(base)) if f.path.endswith("parquet")]
     def one(p):

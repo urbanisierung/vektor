@@ -79,6 +79,9 @@
 /greenwave/play/tiles/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/greenwave/play/cities/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /greenwave/play/land.bin
   ! Cache-Control
   Cache-Control: public, max-age=86400

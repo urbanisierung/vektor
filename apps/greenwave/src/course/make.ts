@@ -1,11 +1,16 @@
 /** Makes a course out of the map: the way through its roads, rounded, with heights, room to both sides and signals. Used by `tool/course.ts` only. */
-import { cornerOf, HALF, type Land, LAND_SIDE, type Tile, UNIT } from "@vektor/newyork/tile";
-import { MODELLED } from "@vektor/newyork/modelled";
-import { isPassage } from "./passages.ts";
+import {
+  cornerOf,
+  HALF,
+  type Land,
+  LAND_SIDE,
+  MARKED,
+  type Tile,
+  UNIT,
+} from "@vektor/newyork/tile";
+import type { Way, Waypoint } from "../cities/city.ts";
 import { type Course, type CoursePoint, SPACING } from "./course.ts";
 
-/** A place to come by: x and z in metres, see docs/plan/hudson/README.md. */
-export type Waypoint = readonly [number, number];
 export interface PlacedTile {
   column: number;
   row: number;
@@ -38,6 +43,9 @@ const KERB = 3.5;
 const FRONT = 0.6;
 /** Room between the trusses of the Manhattan Bridge, and on its ramps between the posts of the roads above. */
 const DECK = 5.2;
+/** Elsewhere a bridge is as wide as its road in the map, within these; the other half of a dual carriageway is no wall. */
+const NARROWEST = 3.6;
+const WIDEST = 7;
 /** A road beside a ramp that lies less than this above or below it has its parapet in the way, metres. */
 const LEVELLED = 1.8;
 /** Two junctions closer than this share a signal. */
@@ -96,6 +104,29 @@ function graphOf(tiles: readonly PlacedTile[]): Node[] {
   return nodes;
 }
 
+/** Of each node whether it hangs together with the most others. */
+function mainland(nodes: readonly Node[]): boolean[] {
+  const part = new Int32Array(nodes.length).fill(-1);
+  const sizes: number[] = [];
+  nodes.forEach((_, first) => {
+    if (part[first]! >= 0) return;
+    const open = [first];
+    part[first] = sizes.length;
+    let size = 0;
+    for (let at = open.pop(); at !== undefined; at = open.pop()) {
+      size++;
+      for (const { to } of nodes[at]!.edges)
+        if (part[to]! < 0) {
+          part[to] = sizes.length;
+          open.push(to);
+        }
+    }
+    sizes.push(size);
+  });
+  const best = sizes.indexOf(Math.max(...sizes));
+  return Array.from(part, (p) => p === best);
+}
+
 /** Narrow streets cost more, so that the way keeps to the avenues between two waypoints. */
 const cost = ({ length, width }: Edge): number => length * (width >= 12 ? 1 : width >= 8 ? 2 : 6);
 
@@ -146,7 +177,13 @@ function smooth(values: readonly number[], step: number, wide: number): number[]
 const cell = (a: number): number => Math.floor(a / 32);
 
 /** Walls of houses by squares of 32 m, for `clearance`. */
-function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
+function wallsOf(
+  tiles: readonly PlacedTile[],
+  modelled: ReadonlySet<number>,
+  passages: Way["passages"],
+): Map<string, number[]> {
+  const isPassage = (x: number, z: number): boolean =>
+    passages.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2);
   const cells = new Map<string, number[]>();
   for (const { column, row, tile } of tiles) {
     const [x0, z0] = cornerOf(column, row);
@@ -158,7 +195,7 @@ function wallsOf(tiles: readonly PlacedTile[]): Map<string, number[]> {
         const size = sizes[ring++]!;
         for (let k = 0; k < size; k++) {
           // What begins above a lorry's height can be driven under.
-          if (base[building]! > 45 || MODELLED.has(mark[building]!)) continue;
+          if (base[building]! > 45 || modelled.has(mark[building]!)) continue;
           if (isPassage(x0 + points[p * 2]! / UNIT, z0 + points[p * 2 + 1]! / UNIT)) continue;
           const [i, j] = [p + k, p + ((k + 1) % size)];
           const wall = [i, i, j, j].map(
@@ -206,6 +243,65 @@ function clearance(cells: ReadonlyMap<string, number[]>, x: number, z: number): 
       }
     }
   return best;
+}
+
+/** Nearer to a front than this the line gives way, and by so much at most. */
+const TIGHT = 9;
+const GIVE = 7;
+/** Metres to the first wall on the way of a unit vector, at most 24. */
+function sight(
+  cells: ReadonlyMap<string, number[]>,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+): number {
+  let best = 24;
+  for (let i = cell(x) - 1; i <= cell(x) + 1; i++)
+    for (let j = cell(z) - 1; j <= cell(z) + 1; j++) {
+      const walls = cells.get(`${i},${j}`);
+      if (!walls) continue;
+      for (let w = 0; w < walls.length; w += 4) {
+        const [ax, az, bx, bz] = walls.slice(w, w + 4) as [number, number, number, number];
+        const [ex, ez] = [bx - ax, bz - az];
+        const cross = dx * ez - dz * ex;
+        if (Math.abs(cross) < 1e-9) continue;
+        const t = ((ax - x) * ez - (az - z) * ex) / cross;
+        const u = ((ax - x) * dz - (az - z) * dx) / cross;
+        if (t >= 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+      }
+    }
+  return best;
+}
+/** Moves a line, a point a metre, away from fronts that are close to it. */
+function centre(
+  cells: ReadonlyMap<string, number[]>,
+  xs: number[],
+  zs: number[],
+  deck: readonly boolean[],
+): void {
+  const side = (i: number): [number, number] => {
+    const [a, b] = [Math.max(0, i - 4), Math.min(xs.length - 1, i + 4)];
+    const [x, z] = [xs[b]! - xs[a]!, zs[b]! - zs[a]!];
+    const long = Math.hypot(x, z) || 1;
+    return [-z / long, x / long];
+  };
+  const sides = xs.map((_, i) => side(i));
+  const shift = xs.map((x, i) => {
+    if (deck[i]) return 0;
+    const [rx, rz] = sides[i]!;
+    const right = sight(cells, x, zs[i]!, rx, rz);
+    const left = sight(cells, x, zs[i]!, -rx, -rz);
+    if (Math.min(left, right) > TIGHT) return 0;
+    const middle = (right - left) / 2;
+    // No farther than out of the tight.
+    const need = TIGHT - Math.min(left, right);
+    return Math.sign(middle) * Math.min(Math.abs(middle), need, GIVE);
+  });
+  smooth(shift, 1, 12).forEach((d, i) => {
+    xs[i] = xs[i]! + sides[i]![0] * d;
+    zs[i] = zs[i]! + sides[i]![1] * d;
+  });
 }
 
 /** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
@@ -258,28 +354,39 @@ function beside(roads: readonly Raised[], x: number, y: number, z: number): numb
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
-  waypoints: readonly Waypoint[],
-  /** Straight over a square, where the map leads around its islands: from one of its points to another. */
-  links: readonly (readonly [Waypoint, Waypoint])[] = [],
+  { waypoints, links, passages, centred }: Way,
+  /** Marks of buildings that a model draws. */
+  modelled: ReadonlySet<number> = MARKED,
 ): Course {
   const nodes = graphOf(tiles);
-  const nearest = ([x, z]: Waypoint): number => {
+  const nearest = ([x, z]: Waypoint, main?: readonly boolean[]): number => {
     let best = -1;
     let d = Infinity;
     nodes.forEach((n, i) => {
       const away = Math.hypot(n.x - x, n.z - z);
-      if (away < d && n.edges.some(({ width }) => width >= 8)) [best, d] = [i, away];
+      if (away < d && (!main || main[i]) && n.edges.some(({ width }) => width >= 8))
+        [best, d] = [i, away];
     });
     return best;
   };
   for (const [a, b] of links) {
     const ends = [nearest(a), nearest(b)] as const;
     const [p, q] = [nodes[ends[0]]!, nodes[ends[1]]!];
-    const link = { length: Math.hypot(p.x - q.x, p.z - q.z), width: 14, deck: 0, bridge: 0 };
-    p.edges.push({ ...link, to: ends[1] });
-    q.edges.push({ ...link, to: ends[0] });
+    // Between two ends of a bridge it stays up there.
+    const height = (n: Node, i: number): number =>
+      centred
+        ? Math.max(
+            0,
+            ...n.edges.map((e) => nodes[e.to]!.edges.find((back) => back.to === i)?.deck ?? 0),
+          )
+        : 0;
+    const link = { length: Math.hypot(p.x - q.x, p.z - q.z), width: 14, bridge: 0 };
+    const decks = [height(p, ends[0]), height(q, ends[1])] as const;
+    p.edges.push({ ...link, to: ends[1], deck: decks[1] });
+    q.edges.push({ ...link, to: ends[0], deck: decks[0] });
   }
-  const stops = waypoints.map(nearest);
+  const main = mainland(nodes);
+  const stops = waypoints.map((p) => nearest(p, main));
   const way = stops.slice(1).flatMap((stop, i) => {
     const part = wayBetween(nodes, stops[i]!, stop);
     return i === 0 ? part : part.slice(1);
@@ -341,12 +448,19 @@ export function courseFrom(
     1,
     ROUND,
   );
+  const walls = wallsOf(tiles, modelled, passages);
+  if (centred)
+    centre(
+      walls,
+      xs,
+      zs,
+      raw.map(({ deck }) => deck > 0),
+    );
   const ys = heights(raw);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
   for (let i = 1; i < xs.length; i++)
     along.push(along[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, zs[i]! - zs[i - 1]!));
-  const walls = wallsOf(tiles);
   const raised = raisedOf(nodes);
   const points: CoursePoint[] = [];
   for (let i = 1; i < xs.length; i++)
@@ -356,7 +470,9 @@ export function courseFrom(
       const [x, z] = [mix(xs), mix(zs)];
       const { half, deck } = raw[i]!;
       const room = deck
-        ? Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
+        ? centred
+          ? Math.min(Math.max(half, NARROWEST), WIDEST)
+          : Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
         : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
       points.push({ x, y: mix(ys), z, half: room, road: half, left: 0, right: 0, deck: deck > 0 });
     }

@@ -85,7 +85,8 @@ pub fn traffic(course: &Course, i: usize, lane: usize, tick: u32) -> Option<Vehi
     let half = KINDS[kind];
     let ahead = if lane == 0 { j.across } else { -j.across };
     let right = Vec2::new(-ahead.y, ahead.x);
-    let at = ahead * (since as f32 * DT * SPEED - REACH) + right * LANE;
+    let at = ahead * (since as f32 * DT * SPEED - REACH)
+        + right * if course.left { -LANE } else { LANE };
     let place = |s: f32| course.road.at(s, 0.0).0.y;
     Some(Vehicle {
         kind,
@@ -104,7 +105,7 @@ mod tests {
 
     #[test]
     fn at_the_pace_of_the_wave_every_light_is_green() {
-        let course = Course::new_york();
+        let course = Course::of(0);
         // Behind the front of the green by up to 7 s.
         for behind in [0, 3 * TICK_HZ, 7 * TICK_HZ] {
             for j in &course.junctions {
@@ -127,7 +128,7 @@ mod tests {
 
     #[test]
     fn traffic_is_on_the_course_only_at_red() {
-        let course = Course::new_york();
+        let course = Course::of(0);
         let mut met = 0;
         for i in 0..course.junctions.len() {
             for tick in (0..CYCLE * 4).step_by(7) {

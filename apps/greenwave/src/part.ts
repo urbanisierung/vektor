@@ -10,6 +10,8 @@ export interface Stage {
   session: Session;
   desk: Desk;
   course: Course;
+  /** Its place in `CITIES`. */
+  city: number;
   /** Ticks after the start at which the first green reaches each junction. */
   late: readonly number[];
   params: URLSearchParams;

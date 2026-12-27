@@ -3,7 +3,18 @@ import type { StreetTileDesc } from "@vektor/engine";
 import earcut from "earcut";
 import { withBeach } from "./beach";
 import { MODELLED } from "./modelled";
-import { Area, cornerOf, Extra, type Place, type Rings, TILE, type Tile, UNIT } from "./tile";
+import {
+  Area,
+  cornerOf,
+  Extra,
+  MARKED,
+  type Place,
+  type Rings,
+  TILE,
+  type Tile,
+  type Town,
+  UNIT,
+} from "./tile";
 
 // STREET_CELLS and STREET_TOPS of the engine; importing them would pull it into the worker.
 const CELLS = 8;
@@ -14,6 +25,8 @@ const ONE_WAY = 1;
 const PAVEMENT = 2;
 const MANHATTAN = 4;
 const EUROPE = 8;
+const WHITE = 32;
+const LEFT = 64;
 const RAISED = 16;
 const KERB_STARTS = 256;
 const KERB_ENDS = 512;
@@ -309,9 +322,16 @@ function onGround(tile: Tile, roads: Road[]): Road[] {
   return out;
 }
 
-function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads: Road[]) {
+function buildRoads(
+  tile: Tile,
+  [ox, oz]: Place["origin"],
+  made: boolean,
+  roads: Road[],
+  city?: Town,
+) {
   const { points, width, way, seed, sizes, extra } = tile.roads;
-  const manhattan = (x: number, z: number) => !made && onManhattan(ox + x / UNIT, oz + z / UNIT);
+  const manhattan = (x: number, z: number) =>
+    !made && !city && onManhattan(ox + x / UNIT, oz + z / UNIT);
   const firsts = new Int32Array(sizes.length + 1);
   for (let r = 0; r < sizes.length; r++) firsts[r + 1] = firsts[r]! + sizes[r]!;
   const kindIn = (road: Road) => (extra ? extra[road.index]! & Extra.kind : 0);
@@ -384,7 +404,9 @@ function buildRoads(tile: Tile, [ox, oz]: Place["origin"], made: boolean, roads:
       (way[road.index] ? ONE_WAY : 0) |
       (kind >= 3 && kind <= 6 ? PAVEMENT : 0) |
       (town ? MANHATTAN : 0) |
-      (extra ? EUROPE : 0)
+      (extra ? EUROPE : 0) |
+      (city?.white ? WHITE : 0) |
+      (city?.left ? LEFT : 0)
     );
   };
   const key = (i: number) => pack(points[i * 2]!, points[i * 2 + 1]!);
@@ -669,13 +691,14 @@ function buildDecks(
   tile: Tile,
   roads: Road[],
   { widthAt, flagsOf, manhattan }: ReturnType<typeof buildRoads>,
+  modelled: ReadonlySet<number>,
 ): Uint32Array<ArrayBuffer> {
   const { points, height, bridge } = tile.roads;
   const length = (i: number) =>
     Math.hypot(points[i * 2 + 2]! - points[i * 2]!, points[i * 2 + 3]! - points[i * 2 + 1]!);
   const words: number[] = [];
   for (const road of roads) {
-    if (MODELLED.has(bridge[road.index]!)) continue;
+    if (modelled.has(bridge[road.index]!)) continue;
     const end = road.first + road.size - 1;
     let total = 0;
     for (let i = road.first; i < end; i++) total += length(i);
@@ -971,15 +994,17 @@ export function buildGround(
   whole: boolean,
   /** Instead of `column` and `row`, for a town: its roads may reach over the tile's edges, and whole ones must. */
   place?: Place,
+  /** Not New York: its own beaches and Manhattan's wide avenues stay out. */
+  city?: Town,
 ): StreetTileDesc {
   const size = place?.size ?? TILE;
   const origin = place?.origin ?? cornerOf(column, row);
   SIDE = size * UNIT;
-  const tile = inDrivingOrder(place ? map : withBeach(map, column, row));
+  const tile = inDrivingOrder(place || city ? map : withBeach(map, column, row));
   const areas = offsets(tile.areas);
   const buildings = offsets(tile.buildings);
   const roads = readRoads(tile, whole);
-  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads));
+  const built = buildRoads(tile, origin, Boolean(place), onGround(tile, roads), city);
   // Only shores ask what lies beside them.
   const wet = tile.areas.kind.some((kind) => kind === Area.water || kind === Area.pier);
   return {
@@ -994,7 +1019,7 @@ export function buildGround(
       ? buildWalls(tile, buildings)
       : { walls: new Uint32Array(0), wallCells: new Uint32Array(CELLS * CELLS + 1) }),
     shores: wet ? buildShores(tile, areas, rasterise(tile, areas)) : new Uint32Array(0),
-    decks: buildDecks(tile, roads, built),
+    decks: buildDecks(tile, roads, built, city ? MARKED : MODELLED),
     ...(built.kerbs.length && { kerbs: new Uint32Array(built.kerbs) }),
     ...buildRoofs(tile, buildings),
   };

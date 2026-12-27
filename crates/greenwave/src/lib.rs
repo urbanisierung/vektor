@@ -414,7 +414,7 @@ impl World {
 }
 
 impl Game for World {
-    const VERSION: u16 = 901;
+    const VERSION: u16 = 902;
     /// Rooms come later.
     const SEATS: usize = 1;
     const FILL: usize = 0;
@@ -422,7 +422,7 @@ impl Game for World {
     type Bots = ();
 
     fn level() -> Course {
-        Course::new_york()
+        Course::of(0)
     }
     fn new(seed: u32, _: u32) -> Self {
         Self {

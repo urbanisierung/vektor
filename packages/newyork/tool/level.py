@@ -10,7 +10,8 @@ import os
 import numpy as np
 from scipy.ndimage import binary_dilation, grey_opening, label, map_coordinates
 
-DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../data/")
+from place import DATA, LANDMARKS
+
 SIDE, COVER, STEP, HALF, TILE, COLUMNS = 1025, 2049, 40, 20480, 1024, 40
 WATER, NATURE, RUNWAY, PIER = 1, (2, 3, 8, 9, 11), 13, 7
 
@@ -63,7 +64,7 @@ land[where] = flat[where] + 1
 
 # Where a deck comes out of a hill, the road runs on in a cutting.
 gx, gz = np.meshgrid(np.arange(SIDE) * STEP - HALF, np.arange(SIDE) * STEP - HALF)
-for bridge in json.load(open(DATA + "../landmarks.json")):
+for bridge in LANDMARKS:
     deck = bridge.get("deck")
     if not deck or len(deck) < 2:
         continue

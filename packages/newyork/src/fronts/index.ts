@@ -1,0 +1,19 @@
+/** What the houses of another city look like. The map knows outlines, heights and at times a colour; the rest is guessed here, tile by tile, in the worker. */
+import type { Tile, Town } from "../tile";
+import { dress as london } from "./london";
+import { dress as paris } from "./paris";
+import { dress as sanFrancisco } from "./san-francisco";
+import { dress as tokyo } from "./tokyo";
+
+/**
+ * Changes `kind`, `roof`, `roofHeight`, `colour`, `roofColour` and the like of a tile's buildings in place, by numbers of the building alone, so
+ * that every load gives the same city. Kinds from 64 on are those of city_town.wgsl.
+ */
+export type Dress = (tile: Tile, column: number, row: number) => Tile;
+
+export const FRONTS: Record<NonNullable<Town["front"]>, Dress> = {
+  "san-francisco": sanFrancisco,
+  paris,
+  london,
+  tokyo,
+};

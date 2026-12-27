@@ -98,6 +98,17 @@ export interface Rings {
   /** x, z, x, z ... in 1/UNIT metres from the tile's corner. */
   points: Int16Array;
 }
+/** What tells the streets and marks of another real city, on the same grid of tiles, from New York's. */
+export interface Town {
+  /** Whose fronts its houses have: `FRONTS`. */
+  front?: "san-francisco" | "paris" | "london" | "tokyo";
+  /** All lines on the streets are white. */
+  white?: boolean;
+  /** One drives on the left. */
+  left?: boolean;
+}
+/** In a town whatever has a mark is drawn by a model. */
+export const MARKED: ReadonlySet<number> = new Set(Array.from({ length: 255 }, (_, i) => i + 1));
 /** Where a tile lies that is not one of New York's: x and z of its corner, metres a side (a power of two from 128 to 1024). */
 export interface Place {
   origin: readonly [number, number];

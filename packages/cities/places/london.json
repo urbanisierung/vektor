@@ -1,0 +1,16 @@
+{
+  "origin": [-0.112, 51.5075],
+  "reach": 6144,
+  "smooth": 0,
+  "heights": [],
+  "towers": [],
+  "notBuilt": [],
+  "landmarks": [
+    {
+      "id": 1,
+      "name": "Admiralty Arch",
+      "buildings": [[-1140, 92, 35]]
+    }
+  ],
+  "open": [[-1130, 60, 70]]
+}

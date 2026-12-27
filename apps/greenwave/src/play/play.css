@@ -252,6 +252,15 @@
   border: 1px solid #ffffff24;
   border-radius: 0.5rem;
 }
+.gw-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.gw-cities button {
+  flex: 1 0 30%;
+  padding: 0.4rem 0.3rem;
+}
 .gw-choice {
   display: flex;
   gap: 0.35rem;
@@ -260,6 +269,7 @@
   flex: 1;
   padding: 0.3rem;
 }
+.gw-cities button[aria-pressed="true"],
 .gw-choice button[aria-pressed="true"] {
   color: #2dff8c;
   border-color: #2dff8c;

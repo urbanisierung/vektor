@@ -3,8 +3,9 @@
  * change to the physics. A byte each for the way made good, the distance from the middle and the nose against the course.
  */
 export const EVERY = 0.25;
-/** Raise with every change of the course: old links are refused then. */
+/** The first byte: this, and 16 times the number of the city. Raise it when a course changes: old links are refused then. */
 const VERSION = 1;
+const CITY = 16;
 const WAY = 0.1;
 /** Steps of `WAY` that a sample can go back. */
 const BACK = 127;
@@ -15,6 +16,8 @@ const MOST = 2400;
 const HEAD = 11;
 
 export interface Ghost {
+  /** Its place in `CITIES`. */
+  city: number;
   /** Seconds. */
   time: number;
   greens: number;
@@ -26,7 +29,7 @@ export interface Recorder {
   begin(): void;
   /** Every frame of the race, `time` since the start. */
   add(time: number, s: number, d: number, nose: number): void;
-  done(time: number, greens: number, name: string): Ghost;
+  done(city: number, time: number, greens: number, name: string): Ghost;
 }
 
 export function createRecorder(): Recorder {
@@ -37,7 +40,13 @@ export function createRecorder(): Recorder {
     add(time, s, d, nose) {
       while (count < MOST && time >= count * EVERY) path.set([s, d, nose], 3 * count++);
     },
-    done: (time, greens, name) => ({ time, greens, name, path: path.slice(0, count * 3) }),
+    done: (city, time, greens, name) => ({
+      city,
+      time,
+      greens,
+      name,
+      path: path.slice(0, count * 3),
+    }),
   };
 }
 
@@ -56,12 +65,12 @@ export const cleanName = (name: string): string =>
     .slice(0, 16);
 
 /** For the part of a link after `#ghost=`. */
-export function packGhost({ time, greens, name, path }: Ghost): string {
+export function packGhost({ city, time, greens, name, path }: Ghost): string {
   const count = path.length / 3;
   const text = new TextEncoder().encode(cleanName(name));
   const out = new Uint8Array(HEAD + text.length + count * 3 + 2);
   const view = new DataView(out.buffer);
-  out[0] = VERSION;
+  out[0] = VERSION + CITY * city;
   view.setUint32(1, Math.round(time * 1000));
   out[5] = greens;
   view.setUint16(6, count);
@@ -94,7 +103,7 @@ export function readGhost(text: string): Ghost | null {
     return null;
   }
   const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-  if (bytes.length < HEAD + 2 || bytes[0] !== VERSION) return null;
+  if (bytes.length < HEAD + 2 || bytes[0]! % CITY !== VERSION) return null;
   const view = new DataView(bytes.buffer);
   const [count, letters] = [view.getUint16(6), bytes[8]!];
   const end = HEAD + letters + count * 3;
@@ -110,6 +119,7 @@ export function readGhost(text: string): Ghost | null {
     path[i * 3 + 2] = ((bytes[o + 2]! << 24) >> 24) * NOSE;
   }
   return {
+    city: Math.floor(bytes[0]! / CITY),
     time: view.getUint32(1) / 1000,
     greens: bytes[5]!,
     name: cleanName(new TextDecoder().decode(bytes.subarray(HEAD, HEAD + letters))),
@@ -139,3 +149,7 @@ export function ghostTime({ path }: Ghost, s: number): number {
   const [a, b] = [path[low * 3]!, path[high * 3]!];
   return (low + clamp((s - a) / Math.max(0.01, b - a), 0, 1)) * EVERY;
 }
+
+/** Of the link one came by. */
+export const ghostOfLink = (): Ghost | null =>
+  readGhost(new URLSearchParams(location.hash.slice(1)).get("ghost") ?? "");

@@ -1,5 +1,5 @@
 import type { Engine } from "@vektor/engine";
-import { openDesk, openLate } from "@vektor/greenwave-wasm";
+import { chooseCity, openDesk, openLate } from "@vektor/greenwave-wasm";
 import { createStream } from "@vektor/hudson/city";
 import { createGround } from "@vektor/hudson/ground";
 import { createLandmarks } from "@vektor/hudson/landmarks";
@@ -9,22 +9,25 @@ import { createWeather, type Weather } from "@vektor/hudson/weather";
 import type { GameParts, Session, Sim } from "@vektor/shell";
 import { createCars } from "./cars";
 import { createTraffic } from "./cars/traffic";
-import { NEW_YORK } from "./course/new-york";
-import { PASSAGES } from "./course/passages";
+import { CITIES, cityOf } from "./cities";
 import type { Part, Stage } from "./part";
 import { createPlay } from "./play";
+import { ghostOfLink } from "./play/ghost";
 import { createPhantom } from "./play/phantom";
-import { createDeck } from "./street/deck";
+import { load } from "./play/save";
 import { createGates } from "./street/gates";
-import { createLamps } from "./street/lamps";
-import { createSignals } from "./street/signals";
 import { createWalls } from "./street/walls";
 
-/** A night in October after the rain, unless the query wants another one. */
-const NIGHT = "hour=21.5&sky=scattered&wetness=0.6";
+const number = cityOf(
+  ghostOfLink()?.city,
+  new URLSearchParams(location.search).get("city"),
+  load(globalThis.localStorage).city,
+);
+/** Everything else of the other cities stays on the server. */
+export const { CITY } = await CITIES[number]!.load();
 
 const weatherOf = (says: string): Weather => {
-  const params = new URLSearchParams(NIGHT);
+  const params = new URLSearchParams(CITY.weather);
   for (const [key, value] of new URLSearchParams(says)) params.set(key, value);
   return createWeather(params);
 };
@@ -38,6 +41,7 @@ export function retune(says: string): void {
 export function stage(sim: Sim, params: URLSearchParams): void {
   const n = (key: string, fallback: number): number => Number(params.get(key) ?? fallback);
   const desk = openDesk(sim);
+  chooseCity(sim, number);
   sim.solo(0, 1, 0, n("seed", 1));
   desk.race(n("rivals", 5), n("level", 0.5));
   desk.autopilot(params.has("shot") || params.has("auto"));
@@ -55,13 +59,14 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = weatherOf(location.search);
   if (!still) stage(sim, params);
-  const course = NEW_YORK;
+  const { base, course, landmarks: models, passages, reach, town } = CITY;
   const all: Stage = {
     engine,
     sim,
     session,
     desk: openDesk(sim),
     course,
+    city: number,
     late: openLate(sim, course.signals.length),
     params,
     still,
@@ -69,17 +74,18 @@ export async function create(
   };
   await Promise.all([
     loadSurfaces(engine),
-    createGround(engine, { land: nothing, landmarks: nothing }),
+    createGround(engine, { land: nothing, landmarks: nothing }, base),
   ]);
   const stream = createStream(
     engine,
     { tile: nothing },
-    PASSAGES,
-    // The bridge's own road and the tracks beside it: `street/deck.ts` lays a wider one over them.
+    passages,
+    // The bridge's own road and the tracks beside it: the city lays a wider one over them.
     course.points.filter((p) => p.deck).map((p) => [p.x, p.z] as const),
+    { base, ...(town && { town }), ...(reach && { reach }) },
   );
-  const landmarks = createLandmarks(engine, params);
-  createDeck(all);
+  const landmarks = createLandmarks(engine, params, models);
+  const own = CITY.build(all);
   createGates(all);
   const phantom = createPhantom(all);
   const play = createPlay(all, phantom);
@@ -88,10 +94,9 @@ export async function create(
     play,
     phantom,
     createWalls(all),
-    createSignals(all),
     createCars(all),
     createTraffic(all),
-    createLamps(all),
+    ...own,
   ];
   const sky = createSky(engine, weather, params);
   let frames = 0;

@@ -56,7 +56,7 @@ pub mod word {
 }
 
 impl Host for World {
-    const ABI: u32 = 901;
+    const ABI: u32 = 902;
     const FLOATS: usize = own::COUNT;
     const WORDS: usize = word::ALL;
 

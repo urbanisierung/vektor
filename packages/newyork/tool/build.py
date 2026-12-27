@@ -20,15 +20,14 @@ import shapely
 import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import gaussian_filter, grey_opening, map_coordinates
 from scipy.spatial import cKDTree
 
-from decks import LANDMARKS, cut_at_bridges, raise_decks
+from decks import cut_at_bridges, raise_decks
+from place import CITY, LANDMARKS, LAT0, LON0, PLACE, REACH
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
 MAGIC = 0x3243594E  # "NYC2"
-# The origin lies between Midtown and Queens; x points east, z south, metres.
-LON0, LAT0 = -73.9700, 40.7300
 KX = 111320 * math.cos(math.radians(LAT0))
 KZ = 111050.0
 TILE, COLUMNS = 1024, 40
@@ -54,6 +53,8 @@ TOWERS = [
     (-5757, 1390, 62, 21, 8, 191),  # Haus25
     (-6037, 1049, 34, 24, 8, 140),  # The Hendrix
 ]
+if CITY:
+    NOT_BUILT, HEIGHTS, TOWERS = set(PLACE["notBuilt"]), PLACE["heights"], PLACE["towers"]
 
 
 def project(g):
@@ -105,6 +106,9 @@ def heights():
     w = x1 - x0 + 1
     # Holes in the measurement are far below the sea.
     whole = np.maximum(np.vstack([np.hstack(made[i : i + w]) for i in range(0, len(made), w)]), -6)
+    # Where the measurement took roofs for land: only what is wider than a block stays. Pixels of some 25 m.
+    if size := PLACE.get("smooth"):
+        whole = gaussian_filter(grey_opening(whole, (size, size)), size / 3)
 
     def sample(x, z):
         px = (column(LON0 + np.asarray(x) / KX) - x0) * 256 - 0.5
@@ -165,6 +169,14 @@ def spans(rules, value):
             yield a or 0, 1 if b is None else b, v
 
 
+def opened(line):
+    """A tunnel that lies on the ground here: a course needs it."""
+    if line.length == 0:
+        return False
+    c = line.interpolate(0.5, normalized=True)
+    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get("open", []))
+
+
 def one_way(rule):
     when = rule.get("when") or {}
     modes = when.get("mode")
@@ -192,9 +204,11 @@ def roads():
         for t0, t1 in zip(cuts, cuts[1:]):
             t = (t0 + t1) / 2
             high = max(inside(level, t), 1) if inside(bridges, t) else inside(level, t)
-            if inside(tunnels, t) or high < 0:
+            part = shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line
+            if (inside(tunnels, t) or high < 0) and not opened(part):
                 continue
-            lines.append(shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line)
+            high = max(high, 0)
+            lines.append(part)
             kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
     for line, cls in zip(more, b["class"]):
@@ -360,10 +374,16 @@ class Tiles:
         self.sections[tile][name] = value
 
 
+def near(i, j):
+    """A tile with houses and streets."""
+    middle = lambda k: np.abs((k + 0.5) * TILE - HALF)
+    return (middle(i) < REACH) & (middle(j) < REACH)
+
+
 def tile_of(x, z):
     i = np.floor((x + HALF) / TILE).astype(int)
     j = np.floor((z + HALF) / TILE).astype(int)
-    inside = (i >= 0) & (j >= 0) & (i < COLUMNS) & (j < COLUMNS)
+    inside = (i >= 0) & (j >= 0) & (i < COLUMNS) & (j < COLUMNS) & near(i, j)
     return np.where(inside, j * COLUMNS + i, -1)
 
 
@@ -465,9 +485,11 @@ def main():
         strip = shapely.clip_by_rect(ag[in_row], -HALF, z, HALF, z + TILE)
         boxes = shapely.bounds(strip)
         for i, x in enumerate(rows):
-            near = np.flatnonzero((boxes[:, 0] < x + TILE) & (boxes[:, 2] > x))
-            cut = shapely.clip_by_rect(strip[near], x, z, x + TILE, z + TILE)
-            parts, ks = pieces(shapely.make_valid(cut), ak[in_row][near])
+            if not near(i, j):
+                continue
+            close = np.flatnonzero((boxes[:, 0] < x + TILE) & (boxes[:, 2] > x))
+            cut = shapely.clip_by_rect(strip[close], x, z, x + TILE, z + TILE)
+            parts, ks = pieces(shapely.make_valid(cut), ak[in_row][close])
             ok = (shapely.get_type_id(parts) == 3) & (shapely.area(parts) > 10)
             if not ok.any():
                 continue

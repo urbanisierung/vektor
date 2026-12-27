@@ -17,8 +17,10 @@ const touch = args.includes("fingers");
 const folder = args.find((a) => a !== "fingers");
 const out = folder && resolve(process.env.INIT_CWD ?? ".", folder);
 if (out) mkdirSync(out, { recursive: true });
+/** `CITY=paris`. */
+const city = process.env.CITY ?? "new-york";
 const course = readCourse(
-  JSON.parse(readFileSync(new URL("../data/new-york.json", import.meta.url), "utf8")),
+  JSON.parse(readFileSync(new URL(`../data/${city}.json`, import.meta.url), "utf8")),
 );
 /** Bytes until the menu can be used. */
 const BUDGET = 15e6;
@@ -104,7 +106,7 @@ async function open(query = "") {
       ),
     ),
   );
-  await page.goto(url + query);
+  await page.goto(`${url}?city=${city}${query.replace("?", "&")}`);
   await page.locator("#loading").waitFor({ state: "detached", timeout: 120_000 });
   const loaded = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
   return { page, loaded };
