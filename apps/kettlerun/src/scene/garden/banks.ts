@@ -224,7 +224,7 @@ export interface Ground {
 export function buildGround(kit: Kit, level: Level): Ground {
   const { of, plain } = kit.stuff;
   const model = new Model();
-  const turf = of("turf", 0xffffff, { translucency: 0.4 });
+  const turf = of("turf", 0xffffff);
   const earth = of("trodden", 0xd8b898);
   const stones = [0xe8e4da, 0xd6d2c6, 0xc8c8c0, 0xe4dac4].map((c) =>
     of("limestone", c, { tiling: 0.31 }),

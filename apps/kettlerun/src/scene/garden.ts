@@ -14,9 +14,19 @@ const SIDE = 257;
 const SPACING = 1.25;
 const FROM = [-36, -290] as const;
 
+/** Where the bank is low the pond opens up behind it: from, to. */
+const COVES = [
+  [64, 83],
+  [174, 191],
+  [202, 219],
+] as const;
+
 /** Land behind the pond: a bank, a meadow, hills. */
 function height(x: number, z: number): number {
-  const shore = -9.5 + 3.6 * hills(x * 0.045, 3, 2) + 1.2 * hills(x * 0.17, 8, 4);
+  const cove = Math.max(
+    ...COVES.map(([a, b]) => smooth(a - 7, a + 2, x) * smooth(b + 7, b - 2, x)),
+  );
+  const shore = -9.5 - 15 * cove + 3.6 * hills(x * 0.045, 3, 2) + 1.2 * hills(x * 0.17, 8, 4);
   const inland = shore - z;
   const bed = POND - 3.2 + 0.5 * hills(x * 0.2, z * 0.2, 7);
   const meadow =
@@ -47,7 +57,7 @@ function things(kit: Kit): void {
   const white = of("board", 0xf2f0e6);
   const m = new Model();
   // A watering can on the meadow's edge.
-  const at: V3 = [73, height(73, -17) - 0.3, -17];
+  const at: V3 = [75, height(75, -31) - 0.3, -31];
   turned(
     m.round(zinc),
     at,
