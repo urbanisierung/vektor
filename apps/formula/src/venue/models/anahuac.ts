@@ -9,6 +9,12 @@ import { Print, printed } from "../brands";
 import { cast, DARK, glass, GREY, type Kit, type Model, paint, print, STEEL, WHITE } from "../kit";
 import { dice } from "../plan";
 
+/** The same sheet, seen from its other side. */
+const turned = (list: V3[][]): V3[][] => list.map((row) => row.toReversed());
+
+/** A point on the stage's arch: angle, radius, depth. */
+const onArch = (t: number, q: number, z: number): V3 => [Math.cos(t) * q, 4.2 + Math.sin(t) * q, z];
+
 const TURN = Math.PI * 2;
 /** Of `n` parts of a full circle the `i`th. */
 const round = (i: number, n: number): P2 => [Math.cos((i / n) * TURN), Math.sin((i / n) * TURN)];
@@ -50,14 +56,13 @@ const umbrella =
           return [x, over, z];
         };
         const rows = Array.from({ length: n + 1 }, (_, k) =>
-          Array.from({ length: n + 1 }, (_, i) => at(i / n, k / n)),
+          Array.from({ length: n + 1 }, (_corner, i) => at(i / n, k / n)),
         );
         const under = rows.map((row) => row.map(([x, y, z]): V3 => [x, y - thick, z]));
         // One of both looks up, whichever way this quarter runs.
         const flip = sx * (edge - heart) > 0;
-        const other = (list: V3[][]): V3[][] => list.map((row) => row.toReversed());
-        shape.grid(flip ? other(rows) : rows);
-        shape.grid(flip ? under : other(under));
+        shape.grid(flip ? turned(rows) : rows);
+        shape.grid(flip ? under : turned(under));
         for (let i = 0; i < n; i++) {
           const [a, b] = [at(i / n, 1), at((i + 1) / n, 1)];
           shape.facing(
@@ -89,11 +94,10 @@ function stage(kit: Kit, near: boolean): void {
   for (let i = 0; i < n; i++) {
     const [a, b] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI];
     const r = i % 2 ? 11.5 : 9.6;
-    const on = (t: number, q: number, z: number): V3 => [Math.cos(t) * q, 4.2 + Math.sin(t) * q, z];
     const m = (a + b) / 2;
     const shape = kit.of(COLOURS[i % COLOURS.length]!);
-    sheetOf(shape, [heart, on(m, r, back - 0.5), on(a, r * 0.93, back)]);
-    sheetOf(shape, [heart, on(b, r * 0.93, back), on(m, r, back - 0.5)]);
+    sheetOf(shape, [heart, onArch(m, r, back - 0.5), onArch(a, r * 0.93, back)]);
+    sheetOf(shape, [heart, onArch(b, r * 0.93, back), onArch(m, r, back - 0.5)]);
   }
   kit.of(DARK).box([0, 2.8, back + 0.2], [23, 2.9, 0.4]);
   for (const x of [-8.2, 0, 8.2])

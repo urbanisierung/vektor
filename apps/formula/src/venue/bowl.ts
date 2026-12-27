@@ -341,11 +341,11 @@ export function piecesOfBowl({ stations, y: foot }: LaidBowl, lean: boolean): Pi
     if (n === 1 || n === stations.length - 1) {
       // Its open end: a cheek that follows the steps, painted.
       const s = n === 1 ? a : b;
-      const out: V3 = n === 1 ? [a.x - b.x, 0, a.z - b.z] : [b.x - a.x, 0, b.z - a.z];
+      const away: V3 = n === 1 ? [a.x - b.x, 0, a.z - b.z] : [b.x - a.x, 0, b.z - a.z];
       const face = (points: readonly P2[], stuff: Stuff): void =>
         of(stuff).facing(
           points.map(([w, h]) => at(s, w, y(h))),
-          out,
+          away,
         );
       const first = TIERS[0];
       const top = first.y + first.rows * first.rise;

@@ -23,6 +23,8 @@ What is special about the country stands there under "country", all of it option
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
   the land beside it stands above that; shore: metres of stones along the water;
   quay: metres beside the road that stay dry though the map has the ocean there;
+  level: metres over which the heights of the square are evened out, where a plain has hills that are only roofs and trees;
+  raised: [metres, times] from which distance on summits are drawn so many times higher, as a long lens shows them;
   reach: metres to which the far land goes instead of 40 km, for summits behind that; timber: [from, to] metres above the start line between which
   its slopes are wood where nobody ploughs or builds, bare rock above that;
   bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
@@ -343,7 +345,7 @@ def beyond_edge(x, z):
     return past * (past + 2 * HALF) / (2 * EARTH)
 
 
-def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None, tide=0.0, timber=None):
+def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None, tide=0.0, timber=None, raised=None):
     angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
     row = np.arange(ROWS)[:, None]
     r = ring_radius(angle[None], row)
@@ -355,6 +357,9 @@ def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None
         around = ndimage.median_filter(h, 31, mode="nearest")
         # Not where a volcano may stand.
         h = np.where((h > around + spikes) & (r < 40000), around, h)
+    if raised:
+        t = np.clip((r - raised[0]) / 6000, 0, 1)
+        h = np.where(h > 0, h * (1 + (raised[1] - 1) * t), h)
     flooded = np.zeros_like(h, bool)
     if sea:
         # Whoever stands on the shore looks over the water, not over the land that the pictures of the heights make of it.
@@ -464,7 +469,7 @@ def main():
     grid = Raster(SIDE, SPACING, -HALF)
     square = shapely.box(-HALF, -HALF, HALF, HALF)
     sea = seas(chart, special["sea"], land, grid, square) if "sea" in special else []
-    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea, special.get("lakes", False), special.get("spikes", 0), ocean, tide, special.get("timber"))
+    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea, special.get("lakes", False), special.get("spikes", 0), ocean, tide, special.get("timber"), special.get("raised"))
 
     axis = np.arange(SIDE) * SPACING - HALF
     gx, gz = np.meshgrid(axis, axis)

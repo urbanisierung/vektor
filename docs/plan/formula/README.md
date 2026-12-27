@@ -549,3 +549,16 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
 - Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
 - Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.
+
+## Notes: anahuac
+
+- `circuits/mexico.ts`. The stadium is `venue.bowls`: a line in the world with rounded corners, and `venue/bowl.ts` sweeps two steep tiers, their seats, people, a painted colonnade behind and level ground along it. It rises to the right of who
+  walks along its line. `shells` puts umbrellas of thin concrete over it. Any circuit can have such a stand where a straight tribune does not fit.
+- Also new for every circuit: `venue.placed`, things by x, z and yaw in the world; `look.town`, colours of a city's plaster, `flat` for no tiled roofs; `look.arrows`, the three colours of `marks`; `look.snow`, the line of far snow.
+- Models in `venue/models/anahuac.ts`: `shell`, `stadium-gate` (53 m between its feet, a "bridge"), `sun-stage`, `paper-garland` and `paper-street` (across the road, 52 m), `copper-hall`, `football-pitch`, `marigolds`, `market`.
+- `country` in the json: `level` evens out the square, because the radar took roofs and trees for hills (the lake bed was 46 m high and low, now 13); `reach` 78 km instead of 40, so the far land holds both volcanoes (65 and 53 km away) with their
+  true shape and bearing; `raised` draws what lies past 42 km 1.6 times higher, as a long lens shows it: that is the only thing here that is not true; `timber` puts wood and bare rock on their slopes, where the map of what grows ends.
+- Haze: hardly any per metre (`haze` 0.000014, or 60 km swallow everything), the smog is `mist`, a layer that one looks over.
+- The road's line is untouched. Walls in the stadium stand closer (15 to 20 m instead of 26, `run` 12), so that the steps do; races of the computer after it (6 of 3 laps, 20 cars): 0.7 hard touches a race, no walls, never off the road, best lap 81.5 s.
+- Emulated phone 142 MB (132 before the work, limit 150). Never seen on a real graphics card or a real phone.
+- One load of a still takes about four minutes in software here: many views in one call.

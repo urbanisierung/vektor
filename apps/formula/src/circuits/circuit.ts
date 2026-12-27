@@ -82,6 +82,8 @@ export interface Look {
   readonly crowns?: number;
   /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
   readonly water?: boolean;
+  /** Times the colour of concrete: the three of `Circuit.marks`. Default red, white, blue. */
+  readonly arrows?: readonly [Colour, Colour, Colour];
   /** Metres above the start line from which snow lies far away. Default Styria's. */
   readonly snow?: number;
   /** Colours of a city's walls and tanks, linear, and whether all its roofs are flat. */

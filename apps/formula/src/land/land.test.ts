@@ -22,7 +22,7 @@ const TOPS: Record<string, readonly [number, number]> = {
   austin: [50, 500],
   monaco: [300, 3500],
   lasvegas: [300, 3500],
-  mexico: [300, 4000],
+  mexico: [300, 6000],
   melbourne: [50, 1000],
   sepang: [50, 2200],
 };
