@@ -506,7 +506,9 @@ impl Track {
     pub fn roofed(&self, cell: usize) -> bool {
         let long = self.road.length() / CELLS as f32;
         ROOFS.iter().any(|(name, [from, to])| {
-            *name == self.facts.name && cell as f32 * long >= *from && (cell + 1) as f32 * long <= *to
+            *name == self.facts.name
+                && cell as f32 * long >= *from
+                && (cell + 1) as f32 * long <= *to
         })
     }
     /// The post whose flags hold here.
