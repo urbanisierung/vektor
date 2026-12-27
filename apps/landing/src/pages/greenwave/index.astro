@@ -7,6 +7,10 @@ import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
 import bridge from "../../stills/greenwave-bridge.webp";
 import hero from "../../stills/greenwave-hero.webp";
+import london from "../../stills/greenwave-london.webp";
+import paris from "../../stills/greenwave-paris.webp";
+import sanFrancisco from "../../stills/greenwave-san-francisco.webp";
+import tokyo from "../../stills/greenwave-tokyo.webp";
 import start from "../../stills/greenwave-start.webp";
 import square from "../../stills/greenwave-square.webp";
 
@@ -70,6 +74,26 @@ const questions: Question[] = [
       <figure>
         <Picture src={bridge} alt="On the Manhattan Bridge at night, between stone colonnades, its lit cables ahead" {...wide} />
         <figcaption>Over the Manhattan Bridge to the finish in Brooklyn.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Deck level={5} id="cities" title="Four more cities">
+    <div class="views">
+      <figure>
+        <Picture src={sanFrancisco} alt="A green coupe drives through a red tower of the Golden Gate Bridge just after sunset" {...wide} />
+        <figcaption>San Francisco: over the hills, then the Golden Gate Bridge.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={paris} alt="The feet of the Eiffel Tower lit in gold, plane trees and old street lamps beside the road" {...wide} />
+        <figcaption>Paris: the Champs-Élysées, the Arc de Triomphe and right past the Eiffel Tower.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={london} alt="A green coupe drives towards the lit stone gate of Tower Bridge at dusk, red lights along the road" {...wide} />
+        <figcaption>London: the Mall, through Tower Bridge and back to Westminster. Keep left.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={tokyo} alt="The crossing at Shibuya at night, coloured screens on all sides and their light on the wet road" {...wide} />
+        <figcaption>Tokyo: from the crossing at Shibuya under the expressway to the Rainbow Bridge.</figcaption>
       </figure>
     </div>
   </Deck>
