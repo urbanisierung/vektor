@@ -15,7 +15,7 @@ runGame({
   sim: async () => createFlight((x, z) => ground.height(x, z)),
   views: VIEWS,
   tier: () => (settings.tier === "auto" ? null : settings.tier),
-  phone: { shadowSize: 1024 },
+  phone: { shadowSize: 1024, lean: true },
   create: async (engine, sim, session, still) =>
     create(engine, sim as ReturnType<typeof createFlight>, session, still, await library, ground),
 });

@@ -35,17 +35,25 @@ surfaces and leaves, three pages of pictures: near the largest canvases one tile
 The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of "after". What is left over 250 is content: `outdoor/city*`, `streets`, `suncity` and landmarks to Hudson's thread, `terrain`, `sunland`,
 `impostor` and geometry to Longshadow's. Both can set `phone: { shadowSize: 512 }`.
 
-What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/shell/src/etc2.ts`), one texel for targets
+What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/engine/src/etc2.ts`), one texel for targets
 that nothing writes, light cells in a quarter, buffers of the right size, fewer views and pieces per frame while shadows and bounce light are made. The JS heap no longer keeps every mesh.
 
 **What an iPhone allows:** iOS ends the process that draws a page at about 300 MB (measured by others on an iPhone 13; a newer one may allow more). Not only what we ask for counts:
 about 110 MB for the process itself, and pipelines. Safari then reports a lost device with the reason "destroyed", which the engine took for its own doing until 2026-12-26: the picture
 stood still or stayed black without a word. `safari.mjs` prints what that process takes ("MEMORY graphics now/peak"). Before and after the cuts of 2026-12-26, peaks in MB:
 
-| Deck 9        | Parkour Tag | Drone Heist | CrashLoop | Longshadow | Purple Sector | Hudson | After Hours | Floodlight | Wayleave | Green Wave |
-| ------------- | ----------- | ----------- | --------- | ---------- | ------------- | ------ | ----------- | ---------- | -------- | ---------- |
-| 4843, leaking | 357         | 473         | 455       | 460        | 458           | 454    | 513         | 380        | 414      | 439        |
-| 238           | 263         | 324         | 382       | 436        | 399           | 382    | 469         | 318        | 341      | 376        |
+| Peak in MB, WebKit as a phone       | Deck 9        | Tag | Heist | Rug R. | Football | Wayleave | Green Wave | Hudson | Longshadow | CrashLoop | Formula | Gallery | Keeplight |
+| ----------------------------------- | ------------- | --- | ----- | ------ | -------- | -------- | ---------- | ------ | ---------- | --------- | ------- | ------- | --------- |
+| before 2026-12-26                   | 4843, leaking | 357 | 473   |        | 380      | 414      | 439        | 454    | 460        | 455       | 458     | 513     |           |
+| normal                              | 248           | 271 | 244   | 295    | 312      | 337      | 374        | 377    | 386        | 405       | 411     | 444     | 372       |
+| as they start on phones, 2026-12-27 | 240           | 262 | 267   | 290    | 251      | 278      | 304        | 311    | 338        | 320       | 310     | 357     | not yet   |
+
+A game above 300 MB with normal graphics starts with the simpler ones on phones: `phone: { lean: true }` in its `main.ts`; `?less=0` gives the normal ones. The process takes what we request
+(`DRY=1` with `phone.mjs`) and about 30 MB, 30 to 100 MB for canvases and the page's own layers, and about 50 MB of WebKit's own.
+
+**A black picture without a lost device:** once in about twenty starts on a Mac Deck 9 stayed black to the end, frames and submits going on, with "GPUCanvasContext is not configured correctly" and
+"device mismatch" as the only signs. Twelve more starts did not show it again, so the cause is a guess: a resize while the GPU process compiles. `gpu/surface.ts` checks the canvas and configures
+it again, tested with a fake canvas only; the canvas has its size before anything compiles (`sizeCanvas`).
 
 The cuts: shader modules are let go in WebKit (`gpu/modules.ts`; a megabyte each while the page can reach them), 1.5 pixels per CSS pixel (`pixelRatio`), shadow maps, normals of surfaces in half the
 texels, lists, street pages, no blurs of the page over the picture (`phone.css`; the page is drawn by the same process). After a lost device the page starts with less (`loadsLess`).

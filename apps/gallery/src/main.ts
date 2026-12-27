@@ -20,7 +20,7 @@ runGame({
   },
   picturePages: pagesFor(isPlace(place) ? place : "museum"),
   // Many lamps with shadows, a small screen.
-  phone: { shadowSize: 1024 },
+  phone: { shadowSize: 1024, lean: true },
   create,
   arrived,
 });

@@ -217,6 +217,8 @@ try {
       const s = window.tour.stops[i];
       window.tour.look.yaw = Math.atan2(px - s.at[0], pz - s.at[2]);
     }, which);
+    // A few frames until the museum has noticed what one looks at now.
+    await page.waitForTimeout(500);
     await page.keyboard.press("KeyE");
     // In the Quarry it may have become another one on the way.
     const seen = await page

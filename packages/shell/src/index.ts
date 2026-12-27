@@ -16,4 +16,4 @@ export * from "./surface";
 export * from "./voice";
 export * from "./voice-chip";
 export type { Overlay } from "./stats";
-export { loadsLess, onGpuLost, pixelRatio, sayLess } from "./comeback";
+export { loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
