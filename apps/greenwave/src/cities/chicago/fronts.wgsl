@@ -266,10 +266,14 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
       let thing = vec2i(floor(p / vec2f(0.42, 0.62)));
       let f = fract(p / vec2f(0.42, 0.62));
       let kind_of = city_hash(u32(thing.x + 512) + u32(cell.x + 64) * 41u, u32(thing.y + 64), seed + 71u);
-      let tone = 0.5 + 0.5 * cos(6.283 * (kind_of * 3.0 + vec3f(0.0, 0.3, 0.55)));
-      let there = step(0.3, kind_of) * step(p.y, 0.62 * floor(2.0 + 3.0 * own)) * band(f.x, 0.12, 0.88, w.x / 0.42) * band(f.y, 0.06, 0.35 + 0.55 * kind_of, w.y / 0.62);
+      let hue = 0.5 + 0.5 * cos(6.283 * (kind_of * 3.0 + vec3f(0.0, 0.3, 0.55)));
+      let tone = mix(vec3f(0.15 + 0.6 * fract(kind_of * 17.0)), hue, 0.22);
+      let there = step(0.3, kind_of) * step(p.y, 0.62 * floor(2.0 + 3.0 * own)) * band(f.x, 0.05 + 0.3 * fract(kind_of * 31.0), 0.95 - 0.3 * fract(kind_of * 53.0), w.x / 0.42) * band(f.y, 0.06, 0.35 + 0.55 * kind_of, w.y / 0.62);
       let spots = pow(saturate(1.0 - length2(vec2f(fract(p.x / 1.1) - 0.5, (head - 0.25 - p.y) * 0.55))), 3.0);
-      shown = mix(shown, mix(shown * (0.6 + 1.1 * spots), light * night * (0.06 + 0.4 * tone), there), near * (1.0 - hidden));
+      // The boards themselves.
+      let board_line = band(f.y, 0.0, 0.06, w.y / 0.62) * step(p.y, 0.62 * floor(3.0 + 3.0 * own));
+      shown *= 1.0 - 0.6 * board_line * near;
+      shown = mix(shown, mix(shown * (0.6 + 1.1 * spots), light * night * (0.05 + 0.3 * tone), there), near * (1.0 - hidden));
     }
   }
   if on_ground && street && !steel {

@@ -30,7 +30,7 @@ const pickOf = (list: readonly number[], share: number): number =>
 type Box = readonly [x0: number, x1: number, z0: number, z1: number];
 const inside = ([a, b, c, d]: Box, x: number, z: number): boolean =>
   x > a && x < b && z > c && z < d;
-/** The tracks over the streets: the game's model of the elevated railway has them. */
+/** The tracks over the streets and their stations: the game's model of the elevated railway has them. */
 const TRACKS: readonly Box[] = [
   [-1520, 100, 455, 490],
   [-645, -535, -10, 1465],
@@ -40,12 +40,13 @@ const TRACKS: readonly Box[] = [
 ];
 /** Raised roads that the model of the avenue's bridge lays. */
 const BRIDGE: Box = [183, 264, -12, 190];
-const RAIL = 10;
+/** Footways, among them those that hang at the stations, and rails. */
+const FOOTWAY = 9;
 
 /** Whether a model has this piece of a road, of which one point is told. */
 export const isModelled = (kind: number, height: number, x: number, z: number): boolean =>
   height !== 0 &&
-  (kind === RAIL ? TRACKS.some((b) => inside(b, x, z)) : kind >= 2 && inside(BRIDGE, x, z));
+  (kind >= FOOTWAY ? TRACKS.some((b) => inside(b, x, z)) : kind >= 2 && inside(BRIDGE, x, z));
 
 /** Metres that a road of the map keeps below the course's own: beside it, and where it reaches into it, with its parapets. */
 const [BESIDE, WITHIN] = [0.4, 1.5];
