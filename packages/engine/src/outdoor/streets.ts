@@ -19,7 +19,7 @@ import { type Scene } from "./scene";
 import { type Ground } from "./terrain";
 
 /** Of a phone that is short of memory. */
-const LESS = { across: 4, bias: 3, words: 3 * 2 ** 20 };
+const LESS = { across: 5, bias: 3, words: 3 * 2 ** 20 };
 /** `across`: pages a side of the texture; `bias`: texels are this much larger than pixels; `words`: of all tiles. */
 const TIERS: Record<Tier, { across: number; bias: number; words: number }> = {
   phone: { across: 6, bias: 2, words: 3 * 2 ** 20 },
