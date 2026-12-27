@@ -27,6 +27,8 @@ export interface City {
   base: string;
   course: Course;
   passages: Way["passages"];
+  /** Raised roads whose corners all lie within 7 m of these or of the course's own ramps are left out of the picture. */
+  bare?: readonly Waypoint[];
   /** Not New York. */
   town?: Town;
   /** Metres around the origin with houses. */
@@ -35,6 +37,8 @@ export interface City {
   landmarks?: LandmarkSet;
   /** As the query of hudson's weather. */
   weather: string;
+  /** Its models carry the bridges that the course runs over: the map's get no posts there. */
+  ownBridges?: boolean;
   /** WGSL of its own house fronts, see `Engine.setCityFronts`. */
   fronts?: string;
   /** Layers of the surface array beside those that all cities have: `[PLANTS]` for `createTrees`. */

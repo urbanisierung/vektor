@@ -26,6 +26,8 @@ export interface SignalLook {
   lamp: number;
   /** Heights of red, amber and green over the middle of a head. */
   rows: readonly [number, number, number];
+  /** Of the same, to the right of the middle as the driver sees them. */
+  across?: readonly [number, number, number];
   /** Middles of the heads; the light on the road comes from the first one. */
   heads: readonly (readonly [x: number, y: number])[];
   /** In front of the mast's axis: where the glass is. */
@@ -197,6 +199,9 @@ export function createSignals(
             const on = colour === light ? 1 : 0;
             for (let k = 0; k < 16; k++) matrices[to + k] = still[(i * 2 + side) * 16 + k]! * on;
             matrices[to + 13] = matrices[to + 13]! + on * look.rows[colour as 0 | 1 | 2]!;
+            const right = on * (look.across?.[colour as 0 | 1 | 2] ?? 0);
+            matrices[to + 12] = matrices[to + 12]! + right * matrices[to]!;
+            matrices[to + 14] = matrices[to + 14]! + right * matrices[to + 2]!;
           }
       }
       if (changed) burning.write(matrices);

@@ -116,7 +116,24 @@ def heights():
         py = ((1 - np.arcsinh(np.tan(la)) / math.pi) / 2 * n - y0) * 256 - 0.5
         return map_coordinates(whole, [py, px], order=1, mode="nearest")
 
-    return sample
+    known = np.array(PLACE.get("ground", []), float)
+    if len(known) == 0:
+        return sample
+    # Heights somebody knows better than the measurement: around each of them, x, z, metres, the land is shifted to it.
+    off = known[:, 2] - sample(known[:, 0], known[:, 1])
+
+    def shifted(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        sum_, weight = np.zeros(x.shape), np.full(x.shape, 0.02)
+        for (kx, kz, _), o in zip(known, off):
+            w = np.exp(-((x - kx) ** 2 + (z - kz) ** 2) / (2 * 70**2))
+            # Far from all of them slowly back to what was measured.
+            w += 0.01 * np.exp(-((x - kx) ** 2 + (z - kz) ** 2) / (2 * 220**2))
+            sum_ += w * o
+            weight += w
+        return sample(x, z) + sum_ / weight
+
+    return shifted
 
 
 height_at = heights()
@@ -215,7 +232,7 @@ def roads():
         if cls in ("runway", "taxiway") and shapely.get_dimensions(line) == 1:
             lines.append(line), kinds.append(ROAD[cls]), levels.append(0), ways.append(0)
     g, kinds, levels, ways = pieces(np.array(lines), kinds, levels, ways)
-    g, i, bridge = cut_at_bridges(g, levels)
+    g, i, bridge = cut_at_bridges(g, levels, kinds)
     keep = shapely.length(g) > 1
     g, i, bridge = g[keep], i[keep], bridge[keep]
     decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)

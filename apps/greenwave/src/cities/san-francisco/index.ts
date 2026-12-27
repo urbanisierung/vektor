@@ -11,7 +11,7 @@ import { MODELS } from "./models";
 import pines from "./pines.json";
 import { createStreet, onStreets, SIGNALS, STREET_LAMPS, traffic } from "./street";
 import trees from "./trees.json";
-import { WAY } from "./way";
+import { BARE, WAY } from "./way";
 
 /** The bridge's red lead, on what shows below the road's edges. */
 const ORANGE = { baseColor: [0.4, 0.05, 0.016], roughness: 0.7 } satisfies Material;
@@ -20,6 +20,7 @@ export const CITY: City = {
   base: "cities/san-francisco/",
   course: readCourse(file),
   passages: WAY.passages,
+  bare: BARE,
   town: { front: "san-francisco" },
   reach: 6144,
   landmarks: {
