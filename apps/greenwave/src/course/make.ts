@@ -357,6 +357,15 @@ const raisedOf = (nodes: readonly Node[]): Raised[] =>
       return to < i || bridge || !deck || !from ? [] : [{ a, b, from, to: deck, half: width / 2 }];
     }),
   );
+/** What `Way.narrow` leaves at a place. */
+const tightAt = (narrow: NonNullable<Way["narrow"]>, x: number, z: number): number[] =>
+  narrow
+    .filter(({ from: [ax, az], to: [bx, bz] }) => {
+      const [dx, dz] = [bx - ax, bz - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(ax + dx * t - x, az + dz * t - z) < 15;
+    })
+    .map(({ half }) => half);
 /** Room to the roads that run beside a ramp at its height. */
 function beside(roads: readonly Raised[], x: number, y: number, z: number): number {
   let room = Infinity;
@@ -374,7 +383,7 @@ function beside(roads: readonly Raised[], x: number, y: number, z: number): numb
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
-  { waypoints, links, streets = [], passages, centred, axes, above }: Way,
+  { waypoints, links, streets = [], passages, centred, axes, above, narrow = [] }: Way,
   /** Marks of buildings that a model draws. */
   modelled: ReadonlySet<number> = MARKED,
 ): Course {
@@ -517,7 +526,7 @@ export function courseFrom(
         ? centred
           ? Math.min(Math.max(half, NARROWEST), WIDEST)
           : Math.min(deck, beside(raised, x, mix(ys), z) - FRONT / 2)
-        : Math.min(half + KERB, clearance(walls, x, z) - FRONT);
+        : Math.min(half + KERB, clearance(walls, x, z) - FRONT, ...tightAt(narrow, x, z));
       points.push({ x, y: mix(ys), z, half: room, road: half, left: 0, right: 0, deck: deck > 0 });
     }
   // It narrows gently: a wall never sticks out into the road.

@@ -23,7 +23,15 @@ export const WAY: Way = {
   ],
   links: [],
   centred: true,
+  // Between the posts of the elevated railway.
+  narrow: [
+    { from: [-790, 473], to: [60, 471], half: 7.1 },
+    { from: [60, 471], to: [80, 1640], half: 7.1 },
+  ],
   passages: [
+    [-580.3, 465], // Huts of its signalmen below the elevated railway
+    [-611.1, 465.6],
+    [74.1, 1487.3],
     [-323.3, 463.8], // Stations of the elevated trains
     [64.9, 896.3],
     [72.8, 774.4],
