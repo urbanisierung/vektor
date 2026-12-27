@@ -27,6 +27,8 @@ export interface City {
   base: string;
   course: Course;
   passages: Way["passages"];
+  /** Raised roads whose corners all lie within 7 m of these or of the course's own ramps are left out of the picture. */
+  bare?: readonly Waypoint[];
   /** Not New York. */
   town?: Town;
   /** Metres around the origin with houses. */

@@ -471,7 +471,7 @@ function gateFog({ engine, params, weather }: Stage): Part {
 
 /** Where the bridge begins: from there it has its own lamps. */
 export const onStreets = (course: Course): Course => {
-  const first = course.points.findIndex((p) => p.deck && p.x < -5040);
+  const first = course.points.findIndex((p) => p.deck && p.x < -5108);
   return { ...course, length: first * SPACING };
 };
 

@@ -26,3 +26,13 @@ Just after sunset; `?city=san-francisco`. How a city is made and what counts as 
 - The fog follows the camera (`gateFog`), not the clock; `fog=` or `sky=` in the address switches that off for stills.
 - Stills with `shot=at:` show the lamps and the fog of the place since `relight` in `game.ts`; before, those of where the car stood.
 - A change of the map or the course: `node tool/plant.ts san-francisco && node tool/pines.ts` again, too.
+
+## State
+
+2026-12-27: finished for the common pull request. A whole race runs in the page with six cars, link and ghost included, with 154 MB of graphics memory at most.
+Looked at in stills at tier `medium`: every kilometre, the bridge from the road, the shore and above, the cathedral, Chinatown, the pyramid, plain houses.
+
+- `BARE` in `way.ts`: ramps and the other carriageway of the parkway that reach into the course are left out of the picture. The physics never knew them.
+- Never measured: a real graphics card, a real phone, how it feels in the hands. On phones clouds are painted, so the fog in the Gate is thinner there.
+- Could be better: no Bay Bridge and no crooked part of Lombard Street (both off the course); the hall beside the Palace of Fine Arts looks like a block of flats;
+  the course climbs 18 m within 100 m at 6,850 m, where the real road runs in a tunnel; signs show no street names.
