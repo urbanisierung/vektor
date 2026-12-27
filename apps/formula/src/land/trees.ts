@@ -139,6 +139,10 @@ function materials(engine: Engine, { trees: tints = {}, leaves: byShape = [] }: 
   };
 }
 
+/** Six trees in one, of which there is nothing but a picture. */
+const isGroup = (k: number): boolean =>
+  k >= TREES.indexOf("spruces") && k <= TREES.indexOf("beeches");
+
 /** Which of `trees` stand, by kind and shape. */
 export function groupTrees(
   { count, kind, x, z }: Trees,
@@ -171,10 +175,8 @@ export function createTrees(
   const kinds = KINDS(lean);
   const made = materials(engine, tints);
   const grown = TREES.map((name) => kinds[name].shapes());
-  const firstGroup = TREES.indexOf("spruces");
   /** On a phone two of five groups are left out, and their neighbours are larger; of single trees every fourth. */
-  const sparse = (k: number, i: number): boolean =>
-    lean && (k >= firstGroup ? i % 5 < 2 : i % 4 === 0);
+  const sparse = (k: number, i: number): boolean => lean && (isGroup(k) ? i % 5 < 2 : i % 4 === 0);
 
   const all: Country["outer"] = {
     count: trees.count + outer.count,
@@ -190,7 +192,7 @@ export function createTrees(
     (i) => {
       const k = all.kind[i]!;
       if (sparse(k, i)) return false;
-      return i >= trees.count || free(all.x[i]!, all.z[i]!, k >= firstGroup ? 9 : 2.5);
+      return i >= trees.count || free(all.x[i]!, all.z[i]!, isGroup(k) ? 9 : 2.5);
     },
   );
   const standing = [...groups.values()].reduce((n, g) => n + g.length, 0);
@@ -206,7 +208,7 @@ export function createTrees(
     which.forEach((i, n) => {
       const [x, z] = [all.x[i]!, all.z[i]!];
       const y = i < trees.count ? heightAt(x, z) - 0.15 : all.y[i]!;
-      const s = all.size[i]! * size * (lean && k >= firstGroup ? 1.22 : 1);
+      const s = all.size[i]! * size * (lean && isGroup(k) ? 1.22 : 1);
       // By where it stands, so that it stays when the file changes elsewhere.
       const yaw = (((x * 12.9898 + z * 78.233) % 1) + 1) * Math.PI * 2;
       // Crowns like umbrellas: broader by as much as they are lower.
@@ -231,12 +233,12 @@ export function createTrees(
         const material = (own ?? made[leaves])[part];
         if (l === 0) parts.push({ mesh, material });
         // Of a group there is nothing but its picture.
-        if (k < firstGroup)
+        if (!isGroup(k))
           engine.addBatch({ mesh, material, transforms, instances, near: ends[l - 1] ?? 0, far });
       }
     }
     if (picture)
-      engine.addImpostor({ parts, transforms, instances, near: k < firstGroup ? ends.at(-1)! : 1 });
+      engine.addImpostor({ parts, transforms, instances, near: !isGroup(k) ? ends.at(-1)! : 1 });
   }
   transforms.write(matrices);
 }

@@ -429,3 +429,14 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
   `houses`: metres behind the walls without houses. In the page, rice is `wheat` and `barley`, tea `maize`, by `look.ground` and `look.rows`.
 - New for every circuit: `look.leaves` (colour of the trees), `look.crowd` (shirts), `look.roofs` (pitch), `look.rows`; models `big-wheel`, `coaster`, `tents` in `venue/models/funfair.ts`, lit at dusk.
 - Phones: spectators who would not be drawn are no longer kept in memory (`thin` in `venue/people.ts`), on all circuits. Ise Bay: 225 MB, 238 at its peak.
+
+## Notes: paulista
+
+- Everything of the place is in `circuits/saopaulo.ts`; its city is `land/city.ts` (`look.city`): every building of the map an instance of 40 shapes, stretched to its size, 24,000 of them, on phones the 13,000 that show most.
+  Tools: `fetch.py saopaulo /tmp/map`, then once more with `tower lake`; `"city"` in the json (`crowd` in `country.py`). A city has no `houses`; `land/city.wgsl` takes the places of the village's three surfaces, so no layer more.
+- `YARDS` and `RED_SOIL` in `country.py` are the layers `mown` and `hay` of the page, dressed by `look.ground` as yards and red earth: a city has no fields. `look.far` says what lies far away.
+- `lakes` puts far water where far rock is in `far.bin`, and `look.ground.rock` looks like water. `spikes` takes wrong single summits out of the far heights.
+- Palms: `land/palm.ts`, kind `palm`, no texture and no picture; groups by `palms` in the json. `look.crowns` makes umbrellas of beeches.
+- Pits with `back` under 90: `arrange.ts` places only what fits on the paved ground, or the paddock floats over the falling hill. On five other circuits single things at the paddock's ends stand 1.7 to 8 m off the land (left as it was).
+- South of the equator the noon sun stands in the north: `look.hours`.
+- Emulated phone: 194 MB, peak 199. Never run on a real graphics card or phone.

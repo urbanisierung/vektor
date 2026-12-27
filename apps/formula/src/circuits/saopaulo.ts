@@ -24,9 +24,9 @@ const venue: Venue = {
     { kind: "open", s: 3828, side: "right", behind: 6, bays: 8, level: 4 },
     { kind: "open", s: 3934, side: "right", behind: 6, bays: 7, level: 4 },
     { kind: "open", s: 4042, side: "right", behind: 6, bays: 7, level: 4 },
-    { kind: "open", s: 4130, side: "right", behind: 5, bays: 6, level: 3 },
-    { kind: "main", s: 4262, side: "right", behind: 5, bays: 15 },
-    { kind: "open", s: 140, side: "right", behind: 5, bays: 12, level: 4 },
+    { kind: "open", s: 4128, side: "right", behind: 5, bays: 5, level: 3 },
+    { kind: "main", s: 4256, side: "right", behind: 5, bays: 14 },
+    { kind: "open", s: 150, side: "right", behind: 5, bays: 11, level: 4 },
     // The S at the top, seen from the slope outside.
     { kind: "roofed", s: 318, side: "right", behind: 6, bays: 5 },
     { kind: "open", s: 560, side: "right", behind: 6, bays: 6, level: 3 },
@@ -227,8 +227,8 @@ export const SAOPAULO: Circuit = {
       asphalt: { color: [1.7, 1.62, 1.5] },
       // Yards and pavements between the houses, and the bare earth of the plateau.
       mown: { layer: "concrete", color: [0.4, 0.35, 0.29], size: 1, grass: undefined, dense: 0 },
-      hay: { layer: "soil", color: [2.3, 0.95, 0.5], size: 1, grass: undefined, dense: 0 },
-      soil: { color: [2.3, 0.95, 0.5] },
+      hay: { layer: "soil", color: [1.75, 0.86, 0.52], size: 1, grass: undefined, dense: 0 },
+      soil: { color: [1.75, 0.86, 0.52] },
       crowns: { color: [0.026, 0.05, 0.014] },
       // Out of far.bin: the two reservoirs.
       rock: { color: [0.075, 0.1, 0.115], roughness: 0.22 },
@@ -239,6 +239,8 @@ export const SAOPAULO: Circuit = {
       // Bare steps of concrete under all those people, and pits in white instead of timber.
       [seats([0.8, 0.2, 0.015]), [0.27, 0.262, 0.245]],
       [seats([0.24, 0.245, 0.26]), [0.27, 0.262, 0.245]],
+      [paint([0.8, 0.2, 0.015], 0.7), [0.27, 0.262, 0.245]],
+      [paint([0.24, 0.245, 0.26], 0.7), [0.27, 0.262, 0.245]],
       [paint([0.38, 0.22, 0.15], 0.6), [0.27, 0.26, 0.24]],
       [paint([0.23, 0.11, 0.045], 0.7), [0.62, 0.62, 0.6]],
       [sheet([0.62, 0.64, 0.66]), [0.7, 0.69, 0.64]],
