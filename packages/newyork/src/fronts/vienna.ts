@@ -48,11 +48,14 @@ const WAGNER = [
 ] as const;
 /** The market lies between these two points, metres to both sides. */
 const MARKET = { from: [530, 665], to: [985, 395], half: 34 } as const;
-/** Halls that stood on the squares for some years only, and a kiosk in the course. */
+/** Halls that stood on the squares for some years only, a kiosk in the course, shops around a tower that take its windows, and pavilions before the great wheel: x, z, reach, up to which height. */
 const REMOVED = [
-  [773.7, -414.4, 3],
-  [712.5, -438.5, 3],
-  [1911.6, -1990.8, 8],
+  [773.7, -414.4, 3, 99],
+  [712.5, -438.5, 3, 99],
+  [1911.6, -1990.8, 8, 99],
+  [-1208, 1956, 12, 5],
+  [2965, -1584, 24, 8],
+  [3004, -1638, 24, 8],
 ] as const;
 /** The office tower at the canal: the map has it as low as its hall. */
 const TOWER = [1316.7, -1504.7, 73] as const;
@@ -113,7 +116,9 @@ export const dress: Dress = (tile, column, row) => {
       cx += outline[k * 2]! / size / UNIT;
       cz += outline[k * 2 + 1]! / size / UNIT;
     }
-    if (within(REMOVED, cx, cz)) {
+    if (
+      REMOVED.some(([x, z, reach, up]) => Math.hypot(cx - x, cz - z) < reach && b.top[i]! < up * 10)
+    ) {
       b.mark[i] = GONE;
       continue;
     }
@@ -135,6 +140,8 @@ export const dress: Dress = (tile, column, row) => {
       continue;
     }
     if (within(PALACES, cx, cz)) {
+      // The Opera's great roof is a vault with a long ridge, not a dome.
+      if (b.roof[i] === Shape.dome && Math.hypot(cx - 1272, cz + 36) < 6) b.roof[i] = Shape.round;
       b.roofColour[i] = COPPER;
       b.colour[i] = PALE[1]!;
       // Turrets, buttresses and gables have no windows.
@@ -145,7 +152,9 @@ export const dress: Dress = (tile, column, row) => {
     }
     if (high < 8 && inMarket(cx, cz)) {
       b.kind[i] = Kind.stall + UNDER_ROOF;
-      b.top[i] = 38;
+      // The engine adds 1.4 m of parapet to a flat roof of this kind.
+      b.top[i] = b.roof[i] ? 46 : 24;
+      if (b.roof[i]) b.roofHeight[i] = 12;
       b.colour[i] = GREEN;
       b.roofColour[i] = pickOf([GREEN, GREY, COPPER], own(2));
       for (let k = 0; k < size; k++) edges[from + k] = CityWall.shops;
@@ -153,6 +162,11 @@ export const dress: Dress = (tile, column, row) => {
     }
     // Lift shafts and stairs that the map has as houses of their own.
     if (area < 45 && high > 12 && b.base[i] === 0 && kind !== Building.civic) {
+      b.mark[i] = GONE;
+      continue;
+    }
+    // Ways down to the underground, sheds, kiosks: bare boxes beside the course.
+    if (high < 5.5 && area < 160) {
       b.mark[i] = GONE;
       continue;
     }
@@ -219,6 +233,13 @@ export const dress: Dress = (tile, column, row) => {
       const [x, z] = [outline[k * 2]! / UNIT - ax, outline[k * 2 + 1]! / UNIT - az];
       deep = Math.max(deep, -(x * nx + z * nz));
       wide = Math.max(wide, Math.abs(x * ux + z * uz));
+    }
+    // The map knows that it is pitched, not how: along the street, never as steep as a guess from its width.
+    if (b.roof[i] && !b.roofHeight[i]) {
+      const rise = Math.round(10 * Math.min(5, 1.5 + deep * 0.22));
+      if (b.roof[i] === Shape.gabled || b.roof[i] === Shape.hipped) b.roofTurn[i] = bearing(nx, nz);
+      b.roofHeight[i] = rise;
+      b.top[i]! += Math.round(rise * 0.6);
     }
     const plain = b.rings[i] === 1 && size <= 12 && area > 0.72 * deep * wide;
     if (lone && plain && deep > 6 && deep < 26 && high > 9) {

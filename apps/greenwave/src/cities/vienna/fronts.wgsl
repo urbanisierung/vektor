@@ -85,8 +85,9 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let y = in.object.y;
   let bay = in.grid.x;
   let storey = in.grid.y;
-  let low = in.grid.z;
   let sort = kind & 0xfeu;
+  // A stall has one floor, whatever the grid makes of its height.
+  let low = select(in.grid.z, in.object.z - 0.34, sort == VIENNA_STALL);
   let palace = sort >= VIENNA_PALACE;
   let stall = sort == VIENNA_STALL;
   let wagner = sort == VIENNA_WAGNER;
@@ -114,7 +115,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   material.emissive = vec3f(0.0);
   own_sun = 1.0;
   // Lamps of the street shine up at the fronts.
-  let street = vec3f(1.0, 0.60, 0.29) * 0.17 * exp(-max(y, 0.0) / 9.0) * select(1.0, 0.35, bald);
+  let street = vec3f(1.0, 0.76, 0.51) * 0.15 * exp(-max(y, 0.0) / 9.0) * select(1.0, 0.35, bald);
 
   let on_ground = y < low;
   let shops = (stall || (in.look & SHOPS) != 0u) && low > 0.0 && !palace;
@@ -323,7 +324,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   let per_pixel = w / cell_size;
   var glow = mix(lamps_far(like, seed, key, q, per_pixel), lamp.colour * lamp.on, 1.0 - smoothstep(0.5, 1.1, max(per_pixel.x, per_pixel.y)));
   if shop {
-    glow = mix(vec3f(1.0, 0.70, 0.40), vec3f(1.0, 0.90, 0.74), own) * 1.3;
+    glow = mix(vec3f(1.0, 0.70, 0.40), vec3f(1.0, 0.90, 0.74), own) * (0.55 + 0.3 * own);
   } else if palace && (flooded || on_ground) {
     glow = vec3f(1.0, 0.66, 0.34) * (0.45 + 0.4 * own);
   }
@@ -388,6 +389,14 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
         } else {
           let here = RoomLamp(select(lamp.colour * 0.85, glow, shop || palace), lit_on * max(night, select(0.0, 0.3, shop)));
           inside = room(like, seed, key, cell, vec2f(behind.x, behind.y + half.y + sill), ray, vec2f(max(cell_size.x, 2.6), cell_size.y), here, daylight * 1.7);
+          if shop {
+            // Lamps under the ceiling: darker towards the floor, goods in rows on the back wall.
+            let rise = saturate((behind.y + half.y) / open.y);
+            let row = floor(rise * 5.0);
+            let ware = city_hash(u32(i32(floor((behind.x + ray.x / ray.z * 1.6) / 0.34)) + 4096), u32(row) + seed, 9u);
+            let tint = mix(vec3f(1.0), PAINTS[u32(ware * 11.9)] * 2.2 + 0.25, step(0.35, ware) * step(rise, 0.78) * 0.55);
+            inside *= tint * mix(0.38, 1.1, smoothstep(0.0, 0.9, rise));
+          }
         }
         light = mix(light, inside, near);
         inside = mix(vec3f(0.03), vec3f(0.0), near);
@@ -418,7 +427,7 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     out.normal = normalize(mix(out.normal, n, board));
     out.f0 = mix(out.f0, vec3f(0.04), board);
     material.emissive = mix(material.emissive, (face * 0.35 + vec3f(1.0, 0.72, 0.36) * 1.3 * letter) * night * LAMP_LIGHT, board);
-    if taste > 0.45 {
+    if taste > 0.75 {
       let cloth = band(y, low - 1.75, low - 0.95, w.y) * band(min(u, length - u), 0.3, 1e4, w.x);
       let dye = select(select(vec3f(0.30, 0.018, 0.022), vec3f(0.018, 0.075, 0.05), pick > 0.4), vec3f(0.42, 0.37, 0.28), pick > 0.75);
       let fringe = band(y, low - 1.75, low - 1.56, w.y) * (1.0 - covered(u / 0.34, w.x / 0.34, 0.85));

@@ -29,7 +29,7 @@ export const university: Model = {
       FACE_Y,
       0.5,
     );
-    kit.near("warmWindow").box([CX, 8, -15.85], [14.4, 6, 0.06]);
+    kit.near("roomWarm").box([CX, 8, -15.85], [14.4, 6, 0.06]);
     cream.walls(rect(CX, -16.1, 18, 1.6), { from: 11.6, to: 12.4, bottom: true });
     // The loggia: columns in pairs before three lit arches.
     kit.near("floodStoneDim").plate(
@@ -45,7 +45,7 @@ export const university: Model = {
       FACE_Y,
       0.3,
     );
-    kit.near("warmWindow").box([CX, 17, -15.75], [14.4, 8, 0.04]);
+    kit.near("roomWarm").box([CX, 17, -15.75], [14.4, 8, 0.04]);
     columns(
       kit,
       [-7.6, -6.4, -2.9, -2, 2, 2.9, 6.4, 7.6].map((x): V3 => [CX + x, 12.4, -16.7]),

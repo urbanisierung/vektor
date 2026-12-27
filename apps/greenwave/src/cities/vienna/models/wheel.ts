@@ -66,7 +66,7 @@ function wagons(kit: Kit): void {
     const [w, d] = [5.2, 3.2];
     wood.box([x, y - 0.95, 0], [w, 1.1, d]);
     wood.box([x, y + 0.98, 0], [w, 0.34, d], false);
-    kit.near("warmWindow").box([x, y + 0.2, 0], [w - 0.16, 1.24, d - 0.16], false);
+    kit.near("roomWarm").box([x, y + 0.2, 0], [w - 0.16, 1.24, d - 0.16], false);
     for (const z of [-d / 2 + 0.05, d / 2 - 0.05])
       for (let k = 0; k <= 6; k++)
         wood.box([x + (k / 6 - 0.5) * (w - 0.18), y + 0.2, z], [0.18, 1.24, 0.12], false);
@@ -150,7 +150,7 @@ function house(kit: Kit): void {
     for (let i = 0; i < 13; i++) {
       const x = (i - 6) * 3.4;
       for (const s of [-1, 1]) {
-        kit.near("warmWindow").box([x, 1.9, z + s * 3], [2.3, 2.9, 0.1]);
+        kit.near("roomWarm").box([x, 1.9, z + s * 3], [2.3, 2.9, 0.1]);
         kit.near("floodCream").box([x + 1.7, 2.3, z + s * 3.1], [0.4, 4.6, 0.3], false);
       }
     }

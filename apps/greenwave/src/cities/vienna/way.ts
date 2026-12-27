@@ -19,7 +19,7 @@ export const WAY: Way = {
     [1906, -2002], // Obere Augartenstraße
     [2069, -1839], // Obere Augartenstraße
     [2141, -1775], // Taborstraße
-    [2251, -2138], // Heinestraße
+    [2255, -2131], // Heinestraße
     [2520, -1940], // Heinestraße
     [2939, -1558], // Praterstern
   ],
@@ -33,6 +33,16 @@ export const WAY: Way = {
       [2149, -1788],
       [2158, -1830],
       [2166, -1855],
+    ],
+    // The corner of Taborstraße and Heinestraße, a little wider.
+    [
+      [2238, -2094],
+      [2243, -2112],
+      [2248, -2124],
+      [2255, -2131],
+      [2263, -2132],
+      [2274, -2127],
+      [2290, -2115],
     ],
   ],
   centred: true,

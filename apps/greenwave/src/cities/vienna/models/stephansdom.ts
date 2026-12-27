@@ -77,7 +77,7 @@ function stage(
   const tall = to - from;
   for (const q of [0, 1, 2, 3]) {
     const yaw = (q * Math.PI) / 2;
-    const glass = kit.near(window > 3 ? "warmWindow" : "black").place([0, 0, 0], yaw);
+    const glass = kit.near(window > 3 ? "roomWarm" : "black").place([0, 0, 0], yaw);
     const frame = kit.near("floodStoneMid").place([0, 0, 0], yaw);
     for (const x of [-half * 0.36, half * 0.36]) {
       const ring = pointed(x, from + 1.5, window / 2, to - 3);
@@ -130,7 +130,7 @@ function tower(kit: Kit): void {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    const glass = kit.near("warmWindow").place([0, 0, 0], -a - Math.PI / 2);
+    const glass = kit.near("roomWarm").place([0, 0, 0], -a - Math.PI / 2);
     glass.bar([0, 78, -3.95], [0, 89, -3.45], 1.3, 0.1, true);
     glass.place();
     kit.near("floodCream").bar([c * 4.3, 87, s * 4.3], [c * 3, 99, s * 3], 0.3);

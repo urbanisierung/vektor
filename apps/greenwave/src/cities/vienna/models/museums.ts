@@ -38,7 +38,7 @@ function dome(kit: Kit): void {
     const face = 9.7 * Math.cos(Math.PI / 8);
     // A tall round-headed window in each face, a round one over it.
     kit
-      .near("warmWindow")
+      .near("roomWarm")
       .plate(opening(0, 34, 2.4, 38.6), [], on(0, face + 0.04, 0), u, [0, 1, 0], 0.08);
     pale.bars(
       opening(0, 34, 2.9, 38.85).map(([x, y]) => on(x, face + 0.1, y)),
@@ -83,7 +83,7 @@ function dome(kit: Kit): void {
     const u: V3 = [-Math.sin(a), 0, Math.cos(a)];
     kit.near("floodStone").plate(circle(0, 45.6, 1.15, 10), [], at, u, [0, 1, 0], 0.7);
     kit
-      .near("warmWindow")
+      .near("roomWarm")
       .plate(
         circle(0, 45.6, 0.65, 10),
         [],
@@ -176,7 +176,7 @@ function pavilion(kit: Kit): void {
     [5.05, 3.2],
   ] as const) {
     kit
-      .near("warmWindow")
+      .near("roomWarm")
       .plate(opening(x, 11.5, w, 21.5, 8), [], [0, 0, -16.35], [1, 0, 0], [0, 1, 0], 0.08);
     stone.box([x, 16.5, -16.45], [w, 0.3, 0.1]);
   }

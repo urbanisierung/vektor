@@ -130,7 +130,7 @@ export const secession: Model = {
     block(kit, [-0.6, 14.6], [13.6, 5], 5.8, "floodStoneMid", false);
     for (const x of [-11.6, 10.4, -0.4])
       block(kit, [x, 2.4], [x === -0.4 ? 7 : 3.6, 12], x === -0.4 ? 11 : 9, "floodStoneMid", false);
-    kit.near("lampWindow").box([-0.4, 11.15, 2.4], [4.6, 0.1, 9]);
+    kit.near("roomWarm").box([-0.4, 11.15, 2.4], [4.6, 0.1, 9]);
     // Slim pilasters along the hall's sides.
     for (const x of [-15.45, 14.65])
       for (let z = -6; z <= 11; z += 3.4) pale.box([x, 3.9, z], [0.3, 7.6, 0.55]);
@@ -203,7 +203,7 @@ export const secession: Model = {
     );
     block(kit, [X, -11.6], [9.5, 7.6], 13, "floodCream", false);
     const back = FRONT + 1.35;
-    kit.near("warmWindow").box([X, 4.3, back], [4.4, 6.2, 0.05]);
+    kit.near("roomWarm").box([X, 4.3, back], [4.4, 6.2, 0.05]);
     for (const side of [-1, 1]) {
       kit.near("bronze").box([X + side * 0.75, 3.1, back - 0.1], [1.4, 3.8, 0.12]);
       for (const y of [2.2, 3.6, 4.6]) gold.box([X + side * 0.75, y, back - 0.18], [1, 0.06, 0.04]);

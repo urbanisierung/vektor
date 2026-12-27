@@ -122,7 +122,7 @@ export const opera: Model = {
     );
     for (const x of BAYS) {
       kit
-        .near("warmWindow")
+        .near("roomWarm")
         .plate(opening(X + x, FLOOR, 3.6, 15), [], [0, 0, WALL - 0.35], [1, 0, 0], [0, 1, 0], 0.05);
       kit.near("lampWarm").box([X + x, 5.6, -51], [0.45, 0.6, 0.25]);
       // The Muse in her arch, on a plinth.

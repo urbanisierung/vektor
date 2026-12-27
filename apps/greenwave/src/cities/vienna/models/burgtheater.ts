@@ -48,7 +48,21 @@ function segment(kit: Kit, [ax, az]: P2, [bx, bz]: P2, bays: number): void {
     );
     for (let i = 0; i < bays; i++) {
       const s = (i + 0.5) * bay;
-      kit.near("warmWindow").bar(at(s, foot + 0.6, 0.38), at(s, top - 1.2, 0.38), bay * 0.7, 0.08);
+      // A plate, not a bar: a standing bar turns with the world, and its edge came through the sashes.
+      kit
+        .near("roomWarm")
+        .plate(opening(s, foot + 0.5, bay * 0.7, top - 1, 4), [], at(0, 0, 0.38), u, FACE_Y, 0.06);
+      // Sashes: tall windows of many panes.
+      for (const d of [-0.18, 0, 0.18])
+        kit
+          .near("black")
+          .bar(at(s + d * bay, foot + 0.6, 0.3), at(s + d * bay, top - 1.2, 0.3), 0.09, 0.06);
+      for (const y of [0.38, 0.72]) {
+        const rung = foot + 0.6 + y * (top - foot - 1.8);
+        kit
+          .near("black")
+          .bar(at(s - bay * 0.33, rung, 0.28), at(s + bay * 0.33, rung, 0.28), 0.06, 0.12);
+      }
       kit.near("floodCream").bar(at(s, top - 1.5, -0.3), at(s, top - 0.8, -0.3), 0.5, 0.3, true);
     }
     kit.both("floodCream").bar(at(-0.2, top + 0.3), at(long + 0.2, top + 0.3), 1.2, 0.6, true);
@@ -70,7 +84,7 @@ function wing(kit: Kit, side: number): void {
   kit.near("floodStoneMid").box([x(50.6), 3.7, front], [23, 7.4, 0.8]);
   for (let i = 0; i < 8; i++) {
     const at = x(41 + i * 2.75);
-    kit.near("warmWindow").box([at, 3.4, front - 0.43], [1.3, 3.6, 0.05]);
+    kit.near("roomWarm").box([at, 3.4, front - 0.43], [1.3, 3.6, 0.05]);
   }
   cream.walls(rect(x(50.6), front, 23.6, 1.8), { from: 15.6, to: 16.8, bottom: true });
   balustrade(kit, [x(39.5), 19, front], [x(61.8), 19, front], "floodStone");
@@ -87,7 +101,7 @@ function wing(kit: Kit, side: number): void {
     "floodStone",
     10,
   );
-  kit.near("warmWindow").box([c, 11, -18.6], [1.8, 5, 0.1]);
+  kit.near("roomWarm").box([c, 11, -18.6], [1.8, 5, 0.1]);
   cream.walls(rect(c, -18.9, 8.2, 2), { from: 15.6, to: 17.2, bottom: true });
   pediment(kit, [c, 17.3, -19.4], 7.8, 2.4, 1.2, 3);
   figure(kit, [c, 19.8, -19.4], 2.8, "floodMarble", 7);

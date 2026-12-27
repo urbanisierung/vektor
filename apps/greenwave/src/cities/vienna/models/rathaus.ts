@@ -10,7 +10,7 @@ const FRONT = 3.7;
 /** A lit pointed window with frame and mullions on the tower face turned by `quarter`. */
 function lancet(kit: Kit, quarter: number, x: number, foot: number, w: number, top: number): void {
   const yaw = (quarter * Math.PI) / 2;
-  const glass = kit.near("warmWindow").place([0, 0, 0], yaw);
+  const glass = kit.near("roomWarm").place([0, 0, 0], yaw);
   const frame = kit.near("floodCream").place([0, 0, 0], yaw);
   const ring = pointed(x, foot, w, top, 5);
   glass.plate(ring, [], [0, 0, -4.27], FACE_X, FACE_Y, 0.1);
@@ -106,7 +106,7 @@ function tower(kit: Kit): void {
     clock(kit, q, 61.2);
   }
   // The great rose.
-  kit.near("warmWindow").plate(disc(0, 30.5, 3.1, 28), [], [0, 0, -4.27], FACE_X, FACE_Y, 0.1);
+  kit.near("roomWarm").plate(disc(0, 30.5, 3.1, 28), [], [0, 0, -4.27], FACE_X, FACE_Y, 0.1);
   for (let i = 0; i < 24; i++) {
     for (const r of [1.3, 3.2, 3.7])
       kit
@@ -134,7 +134,7 @@ function tower(kit: Kit): void {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    const glass = kit.near("warmWindow").place([0, 0, 0], -a - Math.PI / 2);
+    const glass = kit.near("roomWarm").place([0, 0, 0], -a - Math.PI / 2);
     glass.plate(pointed(0, 65.5, 1.5, 73.5), [], [0, 0, -3.15], FACE_X, FACE_Y, 0.1);
     glass.place();
     const corner = Math.PI / 8;
@@ -201,7 +201,7 @@ function arcade(
     0.7,
   );
   kit
-    .near("warmWindow")
+    .near("roomWarm")
     .box([(from + to) / 2, foot + high / 2 - 0.3, FRONT - 0.35], [to - from, high - 0.8, 0.1]);
   for (let i = 0; i <= bays; i++)
     pinnacle(kit, [from + i * bay, foot + high - 2, FRONT - 1.75], 4.2, 0.32);
@@ -254,7 +254,7 @@ function lowerTower(kit: Kit, x: number): void {
     6,
   );
   for (const y of [30, 40]) {
-    kit.near("warmWindow").box([x, y + 1.6, y < 37 ? 2.55 : z - 3.05], [1.2, 3.2, 0.1]);
+    kit.near("roomWarm").box([x, y + 1.6, y < 37 ? 2.55 : z - 3.05], [1.2, 3.2, 0.1]);
   }
 }
 

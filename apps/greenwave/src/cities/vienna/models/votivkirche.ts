@@ -12,7 +12,7 @@ function lancet(
   [foot, w, top]: V3,
 ): void {
   const yaw = (quarter * Math.PI) / 2;
-  const glass = kit.near("warmWindow").place([x, 0, z], yaw);
+  const glass = kit.near("roomWarm").place([x, 0, z], yaw);
   const frame = kit.near("floodCream").place([x, 0, z], yaw);
   const ring = pointed(0, foot, w, top);
   glass.plate(ring, [], [0, 0, -away - 0.05], FACE_X, FACE_Y, 0.1);
@@ -76,7 +76,7 @@ function tower(kit: Kit, x: number): void {
   );
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const glass = kit.near("warmWindow").place([x, 0, z], -a - Math.PI / 2);
+    const glass = kit.near("roomWarm").place([x, 0, z], -a - Math.PI / 2);
     glass.plate(pointed(0, 51, 1.7, 63.5), [], [0, 0, -3.62], FACE_X, FACE_Y, 0.1);
     glass.place();
     const d = a + Math.PI / 8;
@@ -118,7 +118,7 @@ function portal(kit: Kit, x: number, w: number, top: number, peak: number): void
   }
   figure(kit, [x, peak - 0.2, f - 0.6], 1.8, "floodMarble");
   kit
-    .near("warmWindow")
+    .near("roomWarm")
     .plate(
       disc(x, top + (peak - top) * 0.35, w * 0.14, 12),
       [],
@@ -156,7 +156,7 @@ export const votivkirche: Model = {
       0.7,
     );
     for (const x of [-10.2, 0, 10.2])
-      kit.near("warmWindow").box([x, 5, -8.3], [x ? 3.6 : 5, 10, 0.06]);
+      kit.near("roomWarm").box([x, 5, -8.3], [x ? 3.6 : 5, 10, 0.06]);
     portal(kit, 0, 5, 10.5, 18.5);
     for (const x of [-10.2, 10.2]) portal(kit, x, 3.6, 8.5, 15);
     kit.both("floodCream").walls(rect(0, -8.8, 30.6, 1.2), { from: 12, to: 12.7, bottom: true });
@@ -178,7 +178,7 @@ export const votivkirche: Model = {
       FACE_Y,
       0.5,
     );
-    kit.near("warmWindow").plate(disc(0, 23, 3.6, 24), [], [0, 0, -4.42], FACE_X, FACE_Y, 0.08);
+    kit.near("roomWarm").plate(disc(0, 23, 3.6, 24), [], [0, 0, -4.42], FACE_X, FACE_Y, 0.08);
     for (let i = 0; i < 24; i++) {
       for (const r of [1.4, 3.7, 4.3])
         kit

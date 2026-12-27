@@ -1,11 +1,15 @@
+import { readFileSync } from "node:fs";
 import { Kit, placer } from "@vektor/hudson/landmarks/model";
 import { describe, expect, it } from "vite-plus/test";
 import places from "../../../../../packages/cities/places/vienna.json";
 import file from "../../../data/vienna.json";
 import { readCourse } from "../../course/course";
 import { MODELS } from "./models";
+import { offTracks, RING, SIGNALS, TRAMS } from "./street";
+import trees from "./trees.json";
 
-const { points } = readCourse(file);
+const course = readCourse(file);
+const { points } = course;
 
 describe.each(MODELS.map((m) => [m.id, m] as const))("%s", (_, model) => {
   const kit = new Kit();
@@ -50,4 +54,29 @@ describe.each(MODELS.map((m) => [m.id, m] as const))("%s", (_, model) => {
 it("has a model for every mark", () => {
   const drawn = MODELS.flatMap((m) => m.marks ?? []);
   expect(drawn.toSorted((a, b) => a - b)).toEqual(places.landmarks.map((l) => l.id));
+});
+it("plants no tree on the road, and none on the tracks of the trams", () => {
+  const { count, places: left } = offTracks(trees, course);
+  const at = new Int16Array(Uint8Array.from(Buffer.from(left, "base64")).buffer);
+  expect(count).toBeGreaterThan(1000);
+  expect(at.length).toBe(count * 3);
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, z] = [at[i]! / 4, at[i + 2]! / 4];
+    const reach = (p: (typeof points)[number], from: number): number =>
+      p.half + (from >= RING[0] / 4 && from < RING[1] / 4 ? 4.5 : 0.8);
+    expect(points.some((p, k) => Math.hypot(p.x - x, p.z - z) < reach(p, k))).toBe(false);
+  }
+});
+it("lets trams stand on the Ring only, where their tracks are", () => {
+  for (const [s] of TRAMS) {
+    expect(s).toBeGreaterThan(RING[0] + 12);
+    expect(s).toBeLessThan(RING[1] - 12);
+  }
+});
+it("has signals with lamps in each head", () => {
+  expect(SIGNALS.parts().every(([mesh]) => mesh.triangles > 0)).toBe(true);
+});
+it("writes fronts for the kinds that the houses are given", () => {
+  const wgsl = readFileSync(new URL("fronts.wgsl", import.meta.url), "utf8");
+  for (const name of ["own_grid", "own_pane", "own_front"]) expect(wgsl).toContain(`fn ${name}(`);
 });

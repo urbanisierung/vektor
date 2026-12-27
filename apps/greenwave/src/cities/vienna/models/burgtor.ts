@@ -119,7 +119,7 @@ export const burgtor: Model = {
           if (i === 5) continue;
           const c = x + (w - 1.2) / 10;
           kit.near("black").box([c, 4.2, face + side * 0.03], [2, 4.6, 0.06]);
-          kit.near("warmWindow").box([c, 4.2, face + side * 0.07], [0.12, 4.4, 0.02]);
+          kit.near("roomWarm").box([c, 4.2, face + side * 0.07], [0.12, 4.4, 0.02]);
           pale.box([c, 6.75, face + side * 0.12], [2.6, 0.4, 0.24]);
           dark.box([c, 7.9, face + side * 0.04], [2.2, 0.9, 0.08]);
         }

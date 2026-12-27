@@ -31,7 +31,7 @@ export const boerse: Model = {
         0.5,
       );
       for (const x of xs)
-        kit.near("warmWindow").box([x, (from + to) / 2, -48], [3.4, to - from - 1, 0.1]);
+        kit.near("roomWarm").box([x, (from + to) / 2, -48], [3.4, to - from - 1, 0.1]);
       kit.far(stuff).box([0, (from + to) / 2, -48.6], [36, to - from, 0.5], false);
     }
     cream.walls(rect(0, -48.7, 38, 2.4), { from: 8.2, to: 9, bottom: true });
@@ -58,7 +58,7 @@ export const boerse: Model = {
         kit
           .near("black")
           .plate(opening(x + d, 0.05, 1.9, 6), [], [0, 0, -42.85], FACE_X, FACE_Y, 0.08);
-        kit.near("warmWindow").box([x + d, 12.5, -42.75], [1.4, 5, 0.06]);
+        kit.near("roomWarm").box([x + d, 12.5, -42.75], [1.4, 5, 0.06]);
       }
       balustrade(kit, [x - 5.3, 24.2, -42.6], [x + 5.3, 24.2, -42.6], "floodStone");
       for (const d of [-5, 5]) group(kit, [x + d, 24.2, -42.4], [1.6, 3.4, 1], 1, "floodCream");

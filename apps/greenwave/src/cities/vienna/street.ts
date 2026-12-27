@@ -220,14 +220,27 @@ export function createRopes({ engine, course }: Stage): Part {
   };
 }
 
-/** The map's trees without those that would stand on the tracks. */
+/** The great wheel, and from where to where on the course nothing may hide it: x, z and the wheel's radius. */
+const WHEEL = [3256.6, -1515.4, 34] as const;
+const SEEN = 8900;
+
+/** The map's trees without those that would stand on the tracks or between the finish and the great wheel. */
 export function offTracks({ places }: Planted, { points }: Course): Planted {
   const at = new Int16Array(Uint8Array.from(atob(places), (c) => c.charCodeAt(0)).buffer);
   const near = points.slice(RING[0] / SPACING, RING[1] / SPACING);
+  const last = points.slice(SEEN / SPACING);
+  const hides = (x: number, z: number): boolean =>
+    last.some((p) => {
+      const [vx, vz] = [WHEEL[0] - p.x, WHEEL[1] - p.z];
+      const long = Math.hypot(vx, vz);
+      const share = ((x - p.x) * vx + (z - p.z) * vz) / long / long;
+      const beside = Math.abs((x - p.x) * vz - (z - p.z) * vx) / long;
+      return share > 0 && share < 0.9 && beside < WHEEL[2] * share + 5;
+    });
   const left: number[] = [];
   for (let i = 0; i < at.length; i += 3) {
     const [x, z] = [at[i]! / 4, at[i + 2]! / 4];
-    if (near.every((p) => Math.hypot(p.x - x, p.z - z) > p.half + TRACK + 2.2))
+    if (near.every((p) => Math.hypot(p.x - x, p.z - z) > p.half + TRACK + 2.2) && !hides(x, z))
       left.push(at[i]!, at[i + 1]!, at[i + 2]!);
   }
   const bytes = new Uint8Array(Int16Array.from(left).buffer);

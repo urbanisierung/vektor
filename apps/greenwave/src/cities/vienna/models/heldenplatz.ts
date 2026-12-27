@@ -132,7 +132,7 @@ export const neueBurg: Model = {
       [18.5, 2.4],
     ] as const) {
       kit
-        .near("warmWindow")
+        .near("roomWarm")
         .plate(opening(z, 17, w, 26.6), [], [-28.55, 0, 0], [0, 0, 1], [0, 1, 0], 0.08);
       pale.box([-28.8, 21.6, z], [0.4, 0.4, w + 0.5]);
     }

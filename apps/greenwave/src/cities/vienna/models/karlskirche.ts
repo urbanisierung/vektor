@@ -46,7 +46,7 @@ function dome(kit: Kit): void {
     const { p, u } = on(a, 12.25, 0);
     const out: V3 = [u[2], 0, -u[0]];
     const at = (deep: number): V3 => [p[0] + out[0] * deep, 0, p[2] + out[2] * deep];
-    kit.near("warmWindow").plate(opening(0, 26.5, 2.5, 35.5), [], at(0.08), u, [0, 1, 0], 0.06);
+    kit.near("roomWarm").plate(opening(0, 26.5, 2.5, 35.5), [], at(0.08), u, [0, 1, 0], 0.06);
     pale.bars(
       opening(0, 26.5, 3, 35.8).map(([x, y]): V3 => {
         const q = at(0.15);
@@ -96,7 +96,7 @@ function dome(kit: Kit): void {
       return [p[0] + u[0] * Math.cos(t), p[1] + Math.sin(t) * 1.4, p[2] + u[2] * Math.cos(t)];
     });
     gold.bars(ring, 0.22);
-    kit.near("warmWindow").face(ring.slice(1).toReversed());
+    kit.near("roomWarm").face(ring.slice(1).toReversed());
   }
   // The lantern with its tall openings, its own cupola, ball and cross.
   pale.walls(oval(4.2, 16), { from: 59.5, to: 60.3, bottom: true });
@@ -255,9 +255,7 @@ function portico(kit: Kit): void {
     "floodCream",
     12,
   );
-  kit
-    .near("warmWindow")
-    .plate(opening(0, 1.5, 3, 8), [], [0, 0, -32.45], [1, 0, 0], [0, 1, 0], 0.08);
+  kit.near("roomWarm").plate(opening(0, 1.5, 3, 8), [], [0, 0, -32.45], [1, 0, 0], [0, 1, 0], 0.08);
   kit.both("floodStone").walls(rect(0, -33.4, 19.6, 2), { from: 15.2, to: 17.6, bottom: true });
   pale.walls(rect(0, -33.5, 20.6, 2.6), { from: 17.6, to: 18.3, bottom: true });
   kit.both("floodStoneMid").plate(

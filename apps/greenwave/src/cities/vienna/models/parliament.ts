@@ -14,13 +14,13 @@ function portico(kit: Kit): void {
   stone.walls(rect(CX, -48.4, 29, 5.4), { from: 0, to: 7.6 });
   cream.walls(rect(CX, -48.5, 30, 6), { from: 7.6, to: 8.3, bottom: true });
   for (let i = -3; i <= 3; i++) {
-    kit.near("lampWindow").box([CX + i * 3.5, 2.6, -51.15], [1.5, 3.8, 0.1]);
+    kit.near("roomWarm").box([CX + i * 3.5, 2.6, -51.15], [1.5, 3.8, 0.1]);
     kit.near("floodCream").box([CX + i * 3.5, 4.8, -51.3], [2.2, 0.45, 0.4]);
   }
   kit.near("floodStoneDim").box([CX, 13.8, MID - 0.4], [27, 11, 0.2]);
   for (let i = -3; i <= 3; i++) {
     const high = i ? 6 : 7.6;
-    kit.near("warmWindow").box([CX + i * 3.5, 8.4 + high / 2, MID - 0.55], [1.7, high, 0.1]);
+    kit.near("roomWarm").box([CX + i * 3.5, 8.4 + high / 2, MID - 0.55], [1.7, high, 0.1]);
     kit.near("floodStoneMid").box([CX + i * 3.5, 8.7 + high, MID - 0.6], [2.4, 0.5, 0.3]);
   }
   const feet = Array.from({ length: 8 }, (_, i): V3 => [CX + (i - 3.5) * 3.6, 8.3, -49.6]);
@@ -78,9 +78,10 @@ function wings(kit: Kit, side: number): void {
   const feet = Array.from({ length: 12 }, (_, i): V3 => [x(16 + i * 3.55), 6, WING - 1.2]);
   columns(kit, feet, 8.4, 0.46, "floodMarble", 10);
   cream.walls(rect(x(35.5), WING - 0.9, 43, 2), { from: 14.4, to: 15.4, bottom: true });
+  kit.both("floodStoneMid").walls(rect(x(35.5), WING - 0.7, 43, 1.8), { from: 15.4, to: 17.6 });
   cream.walls(rect(x(35.5), WING - 0.9, 43.4, 2.4), { from: 17.6, to: 18.2, bottom: true });
   for (let i = 0; i < 11; i++)
-    kit.near("warmWindow").box([x(17.8 + i * 3.55), 10, WING - 0.35], [1.5, 4.6, 0.1]);
+    kit.near("roomWarm").box([x(17.8 + i * 3.55), 10, WING - 0.35], [1.5, 4.6, 0.1]);
   row(kit, [x(16), 18.2, WING - 1], [x(55), 18.2, WING - 1], 11, 2.5);
   // The corner pavilion with its small temple front.
   const at = x(64.4);
@@ -94,7 +95,7 @@ function wings(kit: Kit, side: number): void {
     10,
   );
   for (const d of [-3.55, 0, 3.55])
-    kit.near("warmWindow").box([at + d, 10, END - 0.35], [1.6, 4.6, 0.1]);
+    kit.near("roomWarm").box([at + d, 10, END - 0.35], [1.6, 4.6, 0.1]);
   cream.walls(rect(at, END - 1, 13.6, 2.2), { from: 14.4, to: 16, bottom: true });
   pediment(kit, [at, 16.1, END - 2], 13.4, 3.4, 1.8, 7);
   for (const d of [-6.6, 0, 6.6])
