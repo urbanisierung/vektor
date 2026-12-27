@@ -7,6 +7,9 @@ import { operaHouse } from "./opera-house";
 import { barracks, landsDepartment, queenVictoriaBuilding, townHall } from "./sandstone";
 import { fair, goldenTop, petals } from "./towers";
 
+/** Three seconds and a half at full speed: phones hold the close shapes of less of the city, and a whole race stays under 160 MB. */
+const AHEAD = 300;
+
 export const MODELS: readonly Model[] = [
   harbourBridge,
   anzacBridge,
@@ -20,4 +23,4 @@ export const MODELS: readonly Model[] = [
   barracks,
   petals,
   fair,
-];
+].map((model) => ({ ahead: AHEAD, ...model }));
