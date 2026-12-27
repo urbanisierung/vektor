@@ -7,7 +7,12 @@ import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
 import gold from "../../stills/gallery-gold.webp";
 import hero from "../../stills/gallery-hero.webp";
+import desk from "../../stills/gallery-desk.webp";
+import lake from "../../stills/gallery-lake.webp";
 import long from "../../stills/gallery-long.webp";
+import quarry from "../../stills/gallery-quarry.webp";
+import reef from "../../stills/gallery-reef.webp";
+import ring from "../../stills/gallery-ring.webp";
 import valley from "../../stills/gallery-valley.webp";
 
 const walking: [string, string[], string][] = [
@@ -21,6 +26,7 @@ const art: [string, string[], string][] = [
   ["Detail hunt", ["H"], "Y"],
   ["Day, evening, night", ["N"], "In the menu"],
   ["Torch", ["F"], "Up on the pad"],
+  ["In the lift: choose a floor", ["0", "to", "5"], "In the lift's list"],
 ];
 const questions: Question[] = [
   [
@@ -29,7 +35,7 @@ const questions: Question[] = [
   ],
   [
     "Is the art real?",
-    "Yes. The paintings, screens and scanned sculptures are works in the Smithsonian's museums, published for everybody under Smithsonian Open Access (CC0). The building is invented, and so is the voice of the guide.",
+    "Yes. The paintings, screens and scanned sculptures are works in the Smithsonian's museums, published for everybody under Smithsonian Open Access (CC0). The buildings are invented, and so is the voice of the guide.",
   ],
   [
     "Is there something to win?",
@@ -45,11 +51,11 @@ const questions: Question[] = [
 <GamePage
   game="gallery"
   title="After Hours: walk through a museum at night, in your browser"
-  description="A museum to yourself: eight rooms with real paintings, gold screens and sculptures from the Smithsonian's open collection. Stand as close as you like. For one visitor."
+  description="A museum to yourself: eight rooms of real art from the Smithsonian's open collection, and a lift to five places where no museum has ever been. For one visitor."
   color="#0f0d0b"
   hero={{ src: hero, alt: "A long marble hall under a glass vault, stripes of sun on the floor and a seated marble figure at the end" }}
   name={["After", "Hours"]}
-  lead="The museum has closed, the guards have gone home, and somebody forgot you. Eight rooms of real art, and nobody to tell you to step back."
+  lead="The museum has closed, the guards have gone home, and somebody forgot you. Eight rooms of real art, a lift that goes to stranger places, and nobody to tell you to step back."
   level={1}
   controls={[
     { title: "Walking", rows: walking },
@@ -70,7 +76,39 @@ const questions: Question[] = [
     </div>
   </Deck>
 
-  <Deck level={3} id="views" title="Inside">
+  <Deck level={3} id="elsewhere" title="And a lift">
+    <div class="modes">
+      <p><b>The Reef.</b> Sculpture twelve metres down, among corals, with fish that have seen it all before.</p>
+      <p><b>The Ring.</b> A station in orbit. The floor bends upwards, and the first flying machine hangs over your head.</p>
+      <p><b>Lantern Lake.</b> Walk on still water between Japanese prints that are lanterns. Some of them let go.</p>
+      <p><b>The Quarry.</b> Paintings as large as cliffs, on real rock. They take off when the next one comes.</p>
+      <p><b>The Collector's Desk.</b> You are two centimetres tall. The stamps are as large as walls.</p>
+    </div>
+    <div class="views">
+      <figure>
+        <Picture src={ring} alt="A round space station from inside: an oak floor bends up out of sight, trees and paintings along the walls, the Earth outside" {...wide} />
+        <figcaption>The Ring, with the Earth in the window.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={quarry} alt="A hall cut from rock whose walls and pillars are covered by a painted canyon, mirrored in water" {...wide} />
+        <figcaption>Moran's canyon, twenty-six metres wide.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={reef} alt="Large white sculptures on the sand of a sea floor, jellyfish above them and light in ripples" {...wide} />
+        <figcaption>The Reef.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={lake} alt="Lit paper lanterns with Japanese landscapes float on dark water under stars, some rise into the sky" {...wide} />
+        <figcaption>Hiroshige by candlelight.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={desk} alt="A telegraph key as large as a car on a green leather desk, piles of pennies, a tin and a portrait beside it" {...wide} />
+        <figcaption>The key of the first telegram, from below.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+
+  <Deck level={4} id="views" title="Inside">
     <div class="views">
       <figure>
         <Picture src={long} alt="A long room with dark green damask walls, gilded frames, oak parquet and benches under a skylight" {...wide} />
@@ -87,7 +125,6 @@ const questions: Question[] = [
     </div>
   </Deck>
   <Fragment slot="footer">
-    After Hours runs on Vektor, a WebGPU engine. All works: Smithsonian American Art Museum, National Museum of Asian Art and
-    National Portrait Gallery, <a href="https://www.si.edu/openaccess">Smithsonian Open Access</a> (CC0). The museums have no part in this page.
+    After Hours runs on Vektor, a WebGPU engine. All works and scans: museums of the Smithsonian, <a href="https://www.si.edu/openaccess">Smithsonian Open Access</a> (CC0). The museums have no part in this page.
   </Fragment>
 </GamePage>

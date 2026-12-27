@@ -1034,6 +1034,8 @@ export interface Lights {
 export interface Camera {
   readonly position: Float32Array<ArrayBuffer>;
   readonly target: Float32Array<ArrayBuffer>;
+  /** Where the head points: +y, also when left out, unless somebody walks on something round. Not parallel to the view. */
+  readonly up?: Float32Array<ArrayBuffer>;
   /** Vertical, radians. */
   fov: number;
   near: number;
@@ -1406,7 +1408,7 @@ export interface Stats {
 
 export interface Engine {
   readonly context: EngineContext;
-  readonly camera: Camera;
+  readonly camera: Camera & Required<Pick<Camera, "up">>;
   readonly lights: Lights;
   readonly environment: Environment;
   readonly effects: OutdoorEffects;

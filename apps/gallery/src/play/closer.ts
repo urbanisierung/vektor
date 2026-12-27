@@ -11,7 +11,7 @@ const FILL = 0.86;
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 
-export const flat = (stop: Stop): boolean => !("plinth" in stop.work);
+export const flat = (stop: Stop): boolean => !stop.round;
 
 /** From where the whole work fits. */
 export function whole(half: readonly [number, number], fov: number, aspect: number): number {
@@ -31,6 +31,13 @@ export function createCloser() {
   return {
     get stop() {
       return leaving ? null : stop;
+    },
+    /** The work even while leaving it, and how much of the way there: 0 in the head. */
+    get at() {
+      return stop;
+    },
+    get near() {
+      return t * t * (3 - 2 * t);
     },
     get busy() {
       return stop !== null;
