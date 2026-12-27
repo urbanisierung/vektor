@@ -1,0 +1,83 @@
+# Surfaces
+
+Textures for materials, painted by code or your own, and pictures on things.
+
+## Painted by code
+
+All textures of a scene lie in two arrays, one layer per surface. `paintSurfaces` fills them on the GPU from a function in WGSL that you
+write, so nothing has to be downloaded:
+
+```ts
+import { paintSurfaces } from "vektor-engine/surfaces";
+
+const PLASTER = 0;
+const TILES = 1;
+const wgsl = /* wgsl */ `
+fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
+  if layer == ${PLASTER}u {
+    let grain = fbm(uv, vec2i(24), 4u, 1u);
+    return Surf(vec3f(0.92 + 0.06 * grain), 0.5 + 0.3 * grain, 1.2 * grain, 0.85, 1.0);
+  }
+  let cell = fract(uv * 4.0);
+  let edge = min(min(cell.x, 1.0 - cell.x), min(cell.y, 1.0 - cell.y));
+  let tile = smoothstep(0.01, 0.03, edge);
+  return Surf(mix(vec3f(0.25), vec3f(0.85), tile), tile, 2.0 * tile, mix(0.9, 0.2, tile), mix(0.6, 1.0, tile));
+}`;
+const metres = [2, 1.2]; // that one repeat of each layer covers
+engine.setMaterialTextures(await paintSurfaces(engine.context.device, [{ wgsl, sizes: metres }]));
+
+const wall = engine.addMaterial({
+  baseColor: [0.8, 0.78, 0.72],
+  roughness: 1,
+  layer: PLASTER,
+  tiling: 1 / 2,
+});
+const floor = engine.addMaterial({
+  baseColor: [0.7, 0.72, 0.75],
+  roughness: 1,
+  layer: TILES,
+  tiling: 1 / 1.2,
+});
+```
+
+`uv` runs from 0 to 1 over the layer and has to wrap around; `px` is a texel in millimetres. `Surf` is, in this order:
+
+| Field    | Meaning                                                            |
+| -------- | ------------------------------------------------------------------ |
+| `tint`   | linear colour, multiplied with the material's `baseColor`          |
+| `height` | 0..1, where puddles fill first, and what `cutout` cuts away        |
+| `relief` | millimetres; the engine makes normals and dark corners from it     |
+| `rough`  | multiplied with the material's `roughness`, so give the material 1 |
+| `occ`    | 0..1, 1 open: how much light from around gets there                |
+
+Ready functions, all of them wrapping: `noise(uv, period, seed)`, `fbm(uv, period, octaves, seed)`, `worley(uv, period, seed)`, `scratches`,
+`cover`, and `linear` and `srgb` to convert colours.
+
+`tiling` is repeats per metre and needs no uv: the texture comes from three sides. With `tiling` 0 the mesh's uv count.
+
+## Your own textures
+
+`setMaterialTextures` takes any two array textures: `albedo` in `rgba8unorm-srgb` with the height in alpha, and `surface` in `rgba8unorm` with
+the normal's x and y, roughness and occlusion. Both need all their mip levels. They stay yours, the engine never destroys them.
+
+## Pictures and screens
+
+For one image on one thing, such as a poster, a painting or a monitor. It lies on the mesh's uv, v down:
+
+```ts
+const board = new OffscreenCanvas(512, 256);
+const ink = board.getContext("2d")!;
+ink.fillStyle = "white";
+ink.fillRect(0, 0, 512, 256);
+ink.fillStyle = "black";
+ink.font = "64px sans-serif";
+ink.fillText("Hello", 40, 150);
+
+const picture = engine.createPicture(512, 256);
+picture.update(board); // again whenever the image changed
+const poster = engine.addMaterial({ baseColor: [1, 1, 1], roughness: 0.8, picture });
+const screen = engine.addMaterial({ baseColor: [0.01, 0.01, 0.01], emissive: [2, 2, 2], picture });
+```
+
+`update` takes an `ImageBitmap` as well, so a downloaded image is `await createImageBitmap(blob)`. The mesh of a picture has at most 4096 triangles.
+All pictures share a fixed amount of memory, `picturePages` of `createEngine`.

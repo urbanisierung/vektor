@@ -14,6 +14,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `pnpm --filter @vektor/client play out/`. A page that really draws runs at about 1 fps in software, so
   the script skips drawing except for its pictures.
 - Speed test: `apps/longshadow` with `?bench` (real GPU, 40 s, report to copy); `... bench out.png` checks headless that it runs, `src/bench.ts`.
+- The engine is the npm package `vektor-engine` (`packages/engine`, not published yet: `RELEASING.md` there), in here under the alias `@vektor/engine`: a new package
+  takes `"@vektor/engine": "workspace:vektor-engine@*"`. It has users outside: what `src/api.ts` and the four entry points export is a contract, its guides are
+  `README.md`, `AGENTS.md` and `docs/`, also shown on the site. After a change there `pnpm --filter vektor-engine try` (`PICTURES=0`: 10 s; whole: some minutes) packs it and runs every example.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
