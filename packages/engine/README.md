@@ -10,7 +10,7 @@ A WebGPU engine for realistic 3D in the browser: a few hundred lines of your cod
 - **Phones too.** A tier of its own that saves memory first.
 - **Typed, with every unit written down**, so that people and coding agents need not guess.
 
-Thirteen games and a museum run on it: <https://vektor-deck9.pages.dev>.
+Twelve games and a museum run on it: <https://vektor-deck9.pages.dev>.
 
 ## Install
 
@@ -113,3 +113,7 @@ try {
   canvas.replaceWith("This page needs a browser with WebGPU.");
 }
 ```
+
+## License
+
+MIT, see `LICENSE`.

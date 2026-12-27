@@ -6,7 +6,8 @@ For the owner; not part of the package. Nothing is published until a human does 
 
 ## Once
 
-1. The license: `LICENSE` in this folder, `"license"` in `package.json`. Then take out `"private": true`. Merge that.
+1. Take out `"private": true`. In `apps/landing/src/lib/engine.ts` set `PUBLISHED`, so that the site no longer says that the package is not on npm;
+   merge that when step 2 is done.
 2. The first version goes by hand, because npm lets a workflow publish only a package that exists. In this folder, with the npm
    account that is to own it:
 
@@ -37,4 +38,5 @@ For the owner; not part of the package. Nothing is published until a human does 
 ## Another name
 
 `name` in `package.json`, `vektor-engine` in `README.md`, `AGENTS.md`, `docs/`, `scripts/try.mjs` and here, and
+`PACKAGE` in `apps/landing/src/lib/engine.ts`, and
 `workspace:vektor-engine@*` in the `package.json` of what uses it. Imports in the repository stay `@vektor/engine`.

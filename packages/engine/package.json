@@ -13,6 +13,7 @@
     "graphics",
     "typescript"
   ],
+  "license": "MIT",
   "homepage": "https://vektor-deck9.pages.dev/engine/",
   "repository": {
     "type": "git",
