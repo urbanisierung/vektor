@@ -870,6 +870,8 @@ export class World {
       return;
     }
     if (kind === "louse" && s[o + F.mood] === 1) return;
+    // A gull sits behind the way.
+    if (kind === "gull" && s[o + F.mood] === 0) return;
     this.hurt(x < fx ? -1 : 1);
   }
 

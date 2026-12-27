@@ -46,9 +46,9 @@ const ALWAYS: readonly Texture[] = ["enamel", "clay", "board", "metal", "brick"]
 const USED: Readonly<Record<Level["id"], readonly Texture[]>> = {
   garden: [...ALWAYS, "turf", "leaves", "limestone", "trodden", "twigs", "brush", "beechbark"],
   cellar: [...ALWAYS, "flags", "cloth", "limestone", "gravel"],
-  glass: [...ALWAYS, "flags", "leaves", "limestone", "trodden", "twigs", "brush", "turf"],
-  clock: [...ALWAYS, "limestone", "cloth"],
-  harbour: [...ALWAYS, "flags", "cloth", "limestone"],
+  glass: [...ALWAYS, "limestone", "trodden", "twigs", "brush", "turf", "own_leaf", "own_pinna"],
+  clock: [...ALWAYS, "limestone"],
+  harbour: [...ALWAYS, "cloth"],
   frost: [...ALWAYS, "cloth", "limestone", "beechbark"],
   train: [...ALWAYS, "cloth", "gravel"],
   roof: [...ALWAYS, "cloth", "limestone", "turf"],

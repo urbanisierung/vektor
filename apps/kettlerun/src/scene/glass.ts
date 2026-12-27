@@ -1,1 +1,23 @@
-export { plain as glass } from "./plain";
+/** A palm house at noon: white iron, wet panes, leaves as big as boats, and a kettle that is on its way home. */
+import { buildBeds } from "./glass/beds";
+import { stove } from "./glass/goal";
+import { buildHouse } from "./glass/house";
+import { buildLight } from "./glass/light";
+import { gates, pads, pots, springs, thorns } from "./glass/parts";
+import { plant } from "./glass/planting";
+import { basket } from "./glass/props";
+import { createStock, floorOf } from "./glass/stock";
+import type { Theme } from "./types";
+
+export const glass: Theme = {
+  carrier: (kit, mover) => basket(createStock(kit), mover),
+  parts: { gates, pads, pots, springs, stove, thorns },
+  build(kit, level) {
+    const s = createStock(kit);
+    const floor = floorOf(level);
+    buildHouse(kit, level, s, floor);
+    buildBeds(kit, level, s);
+    plant(kit, level, s, floor);
+    return buildLight(kit, level, s, floor);
+  },
+};
