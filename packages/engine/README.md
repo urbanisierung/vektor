@@ -1,4 +1,4 @@
-# Vektor engine
+# Vektorama
 
 A WebGPU engine for realistic 3D in the browser: a few hundred lines of your code, no other dependency.
 
@@ -10,12 +10,12 @@ A WebGPU engine for realistic 3D in the browser: a few hundred lines of your cod
 - **Phones too.** A tier of its own that saves memory first.
 - **Typed, with every unit written down**, so that people and coding agents need not guess.
 
-Thirteen games and a museum run on it: <https://vektor-deck9.pages.dev>.
+Twelve games and a museum run on it: <https://vektor-deck9.pages.dev>.
 
 ## Install
 
 ```bash
-npm install vektor-engine
+npm install vektorama
 ```
 
 ES modules only, for any bundler. The types need TypeScript 6 or newer; with an older one add `@webgpu/types`.
@@ -44,9 +44,9 @@ The canvas gets its size from CSS:
 
 ```ts
 // main.ts
-import { compose, createEngine } from "vektor-engine";
-import { startLoop } from "vektor-engine/loop";
-import { box, plane, sphere } from "vektor-engine/meshes";
+import { compose, createEngine } from "vektorama";
+import { startLoop } from "vektorama/loop";
+import { box, plane, sphere } from "vektorama/meshes";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
 const engine = await createEngine({ canvas });
@@ -104,7 +104,7 @@ stand in `src/api.ts` in the package.
 ## When there is no WebGPU
 
 ```ts
-import { createEngine, WebGpuUnavailable } from "vektor-engine";
+import { createEngine, WebGpuUnavailable } from "vektorama";
 
 try {
   await createEngine({ canvas });
@@ -113,3 +113,7 @@ try {
   canvas.replaceWith("This page needs a browser with WebGPU.");
 }
 ```
+
+## License
+
+MIT, see `LICENSE`.

@@ -48,7 +48,7 @@ engine.bend.set([0, 0, 0, 0.6]); // x, y, z, radius of who walks through it
 clips it.
 
 ```ts
-import { plane } from "vektor-engine/meshes";
+import { plane } from "vektorama/meshes";
 
 const lake = plane(400, 400);
 for (let i = 0; i < lake.vertices.length; i += 8) {
@@ -65,7 +65,7 @@ engine.addWater({ mesh: lake, kind: "still" });
 Draw trees as meshes near the camera, and as pictures of themselves behind that:
 
 ```ts
-import { box } from "vektor-engine/meshes";
+import { box } from "vektorama/meshes";
 
 const trunk = engine.addMesh(box(0.3, 6, 0.3));
 const bark = engine.addMaterial({ baseColor: [0.12, 0.08, 0.05] });

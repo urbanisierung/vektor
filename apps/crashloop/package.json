@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@vektor/cluster": "workspace:*",
-    "@vektor/engine": "workspace:vektor-engine@*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/incidents": "workspace:*",
     "@vektor/kubectl": "workspace:*",
     "@vektor/shell": "workspace:*",

@@ -17,7 +17,7 @@
     "@cascivo/react": "catalog:",
     "@cascivo/themes": "catalog:",
     "@preact/signals-react": "catalog:",
-    "@vektor/engine": "workspace:vektor-engine@*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/newyork": "workspace:*",
     "@vektor/shell": "workspace:*",
     "@vektor/wayleave-wasm": "workspace:*",

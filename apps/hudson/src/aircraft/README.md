@@ -2,19 +2,19 @@
 
 Kite (light aircraft), Heron (seaplane), Wasp (helicopter): own designs, no maker's model. The brief is `docs/plan/hudson/aircraft.md`.
 
-| File                             | What it does                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `index.ts`                       | puts it together; `Making` is what a machine is made with                                          |
-| `craft.ts`                       | `Craft`: all that models and cameras know of the flight; the only reader of the sim                |
-| `camera/`                        | the views; `craft.view.inside` and `.eye` tell the rig that one sits in the cockpit                |
-| `rig.ts`                         | joints, their matrices, batches (`always`, `inside`, `outside`), panes                             |
-| `shape.ts`                       | `Skin.patch`: a surface sampled into a mesh, cut along smooth lines by `Cut` functions; `airfoil`  |
+| File                             | What it does                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `index.ts`                       | puts it together; `Making` is what a machine is made with                                            |
+| `craft.ts`                       | `Craft`: all that models and cameras know of the flight; the only reader of the sim                  |
+| `camera/`                        | the views; `craft.view.inside` and `.eye` tell the rig that one sits in the cockpit                  |
+| `rig.ts`                         | joints, their matrices, batches (`always`, `inside`, `outside`), panes                               |
+| `shape.ts`                       | `Skin.patch`: a surface sampled into a mesh, cut along smooth lines by `Cut` functions; `airfoil`    |
 | `surfaces.*`                     | texture layers of the outside, painted in WGSL (`packages/engine/src/surfaces.wgsl` has the helpers) |
-| `cockpit/`                       | shared by all cockpits: `surfaces.*`, instruments                                                  |
-| `kite/shape.ts`                  | the Kite's lines and windows, for outside and cabin alike                                          |
-| `kite/index.ts`, `kite/cabin.ts` | its outside; its inside                                                                            |
-| `heron/`, `wasp/`                | the same for the two others: `shape.ts`, `outside.ts` or `index.ts`, `cabin*.ts`                   |
-| `effects/`                       | wake, spray, mist, dust, tyre smoke                                                                |
+| `cockpit/`                       | shared by all cockpits: `surfaces.*`, instruments                                                    |
+| `kite/shape.ts`                  | the Kite's lines and windows, for outside and cabin alike                                            |
+| `kite/index.ts`, `kite/cabin.ts` | its outside; its inside                                                                              |
+| `heron/`, `wasp/`                | the same for the two others: `shape.ts`, `outside.ts` or `index.ts`, `cabin*.ts`                     |
+| `effects/`                       | wake, spray, mist, dust, tyre smoke                                                                  |
 
 - Axes of the aircraft: x right, y up, z back; metres; 0 at the centre of gravity. The sim's wheels, tips and tail fix the sizes.
 - Meshes are made once while loading. `update` runs every frame and must not allocate.

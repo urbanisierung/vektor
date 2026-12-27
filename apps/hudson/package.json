@@ -26,7 +26,7 @@
     "test": "vp test run --passWithNoTests"
   },
   "dependencies": {
-    "@vektor/engine": "workspace:vektor-engine@*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/hudson-wasm": "workspace:*",
     "@vektor/newyork": "workspace:*",
     "@vektor/shell": "workspace:*",

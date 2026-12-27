@@ -8,7 +8,9 @@ All textures of a scene lie in two arrays, one layer per surface. `paintSurfaces
 write, so nothing has to be downloaded:
 
 ```ts
-import { paintSurfaces } from "vektor-engine/surfaces";
+import { compose } from "vektorama";
+import { box } from "vektorama/meshes";
+import { paintSurfaces } from "vektorama/surfaces";
 
 const PLASTER = 0;
 const TILES = 1;
@@ -37,6 +39,25 @@ const floor = engine.addMaterial({
   roughness: 1,
   layer: TILES,
   tiling: 1 / 1.2,
+});
+
+const places = engine.createTransforms(2);
+const matrices = new Float32Array(32);
+compose(matrices, 0, [0, 1.5, -2], [0, 0, 0, 1], [1, 1, 1]);
+compose(matrices, 16, [0, 0.05, 1], [0, 0, 0, 1], [1, 1, 1]);
+places.write(matrices);
+const [first, second] = [new Uint32Array([0]), new Uint32Array([1])];
+engine.addBatch({
+  mesh: engine.addMesh(box(6, 3, 0.2)),
+  material: wall,
+  transforms: places,
+  instances: first,
+});
+engine.addBatch({
+  mesh: engine.addMesh(box(6, 0.1, 6)),
+  material: floor,
+  transforms: places,
+  instances: second,
 });
 ```
 

@@ -1,5 +1,5 @@
 {
-  "name": "vektor-engine",
+  "name": "vektorama",
   "version": "0.1.0",
   "private": true,
   "description": "A WebGPU engine for realistic 3D in the browser: physically based light, real shadows, whole landscapes, no dependencies.",
@@ -13,6 +13,7 @@
     "graphics",
     "typescript"
   ],
+  "license": "MIT",
   "homepage": "https://vektor-deck9.pages.dev/engine/",
   "repository": {
     "type": "git",

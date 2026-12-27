@@ -1,6 +1,6 @@
 // Tries the package as a stranger gets it: packs it, installs it with npm into an empty project outside the repository,
 // checks the types of all code in the README and the guides, builds it with Vite and runs it in headless Chromium.
-//   pnpm --filter vektor-engine try [out/]      pictures go to out/, default: the project
+//   pnpm --filter vektorama try [out/]      pictures go to out/, default: the project
 // Needs the network. TYPESCRIPT=6 tries another version, PICTURES=0 leaves out the browser (and Playwright, which is
 // not a dependency of this repository; PLAYWRIGHT is its path if it lies elsewhere). ONLY=light runs one page.
 import { execFileSync } from "node:child_process";
@@ -62,7 +62,7 @@ write("index.html", blocks("README.md", "html")[0]);
 write("main.ts", first);
 write(
   "globals.d.ts",
-  `declare const engine: import("vektor-engine").Engine;\ndeclare const canvas: HTMLCanvasElement;\n`,
+  `declare const engine: import("vektorama").Engine;\ndeclare const canvas: HTMLCanvasElement;\n`,
 );
 rest.forEach((code, i) => write(`blocks/readme-${i}.ts`, `${code}\nexport {};\n`));
 const pages = ["index"];
@@ -78,9 +78,9 @@ for (const file of readdirSync(join(root, "docs"))) {
   write(`${name}.html`, blocks("README.md", "html")[0].replace("/main.ts", `/${name}.ts`));
   write(
     `${name}.ts`,
-    `import { createEngine } from "vektor-engine";
-import { startLoop } from "vektor-engine/loop";
-import { box, plane } from "vektor-engine/meshes";
+    `import { createEngine } from "vektorama";
+import { startLoop } from "vektorama/loop";
+import { box, plane } from "vektorama/meshes";
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
 const engine = await createEngine({ canvas, quality: { tier: "medium" } });
 Object.assign(globalThis, { canvas, engine });
