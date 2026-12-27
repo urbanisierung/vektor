@@ -409,7 +409,7 @@ function obelisk(kit: Kit): void {
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     // The faces towards the church and the sides bright or dim in turn.
-    const stuff = i % 2 ? "floodOchre" : "floodOchreDim";
+    const stuff = i % 2 ? "floodBrick" : "floodStoneMid";
     const [a, b, c, d] = [low[i]!, low[j]!, high[j]!, high[i]!];
     const out: V3 = [a[0] + b[0], 0, a[1] + b[1]];
     kit.both(stuff).facing(

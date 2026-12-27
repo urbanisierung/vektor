@@ -327,7 +327,12 @@ export const dress: Dress = (tile, column, row) => {
       b.roof[i] = Shape.flat;
       continue;
     }
-    if (high < 5.5 || area < 25 || kind === Building.shed || kind === Building.garage) {
+    // The map calls some great houses sheds.
+    if (
+      high < 5.5 ||
+      area < 25 ||
+      (area < 400 && (kind === Building.shed || kind === Building.garage))
+    ) {
       b.colour[i] = pickOf(PLASTERS, own(2));
       continue;
     }

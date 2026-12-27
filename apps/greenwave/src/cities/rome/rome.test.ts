@@ -5,6 +5,9 @@ import places from "../../../../../packages/cities/places/rome.json";
 import file from "../../../data/rome.json";
 import { readCourse } from "../../course/course";
 import { MODELS } from "./models";
+import pines from "./pines.json";
+import planes from "./planes.json";
+import { SIGNALS } from "./street";
 
 const { points } = readCourse(file);
 
@@ -55,4 +58,15 @@ it("has a model for every mark", () => {
 it("writes fronts for the kinds that the houses are given", () => {
   const wgsl = readFileSync(new URL("fronts.wgsl", import.meta.url), "utf8");
   for (const name of ["own_grid", "own_pane", "own_front"]) expect(wgsl).toContain(`fn ${name}(`);
+});
+it.each([planes, pines])("plants no tree on the road", ({ count, places: packed }) => {
+  const at = new Int16Array(Uint8Array.from(Buffer.from(packed, "base64")).buffer);
+  expect(at.length).toBe(count * 3);
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, z] = [at[i]! / 4, at[i + 2]! / 4];
+    expect(points.some((p) => Math.hypot(p.x - x, p.z - z) < p.half + 0.8)).toBe(false);
+  }
+});
+it("has signals with lamps in each head", () => {
+  expect(SIGNALS.parts().every(([mesh]) => mesh.triangles > 0)).toBe(true);
 });

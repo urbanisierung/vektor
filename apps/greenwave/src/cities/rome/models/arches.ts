@@ -337,7 +337,7 @@ const maxentius: Model = {
       ] as const)
         for (const x of [-6.2, 0, 6.2]) {
           archFill(kit, "floodBrick", back, [BAY / 2 + x, 4.2, y - 0.6, y + h + 0.7], 0.08, 6);
-          archFill(kit, "warmWindow", back, [BAY / 2 + x, 2.8, y, y + h], 0.14, 6);
+          archFill(kit, "black", back, [BAY / 2 + x, 2.8, y, y + h], 0.14, 6);
         }
       cornice(kit, "floodBrick", back, [0, BAY], [HIGH - 1.5, HIGH - 0.6], 0.6);
       cornice(kit, "floodBrick", front, [0, BAY], [HIGH - 0.8, HIGH], 0.6);

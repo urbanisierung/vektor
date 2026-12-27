@@ -130,7 +130,7 @@ function innerBay(kit: Kit, f: Frame, i: number, south: boolean): void {
   const w = f.long;
   const storeys = [
     [0, 11.6, 0, 8, "floodStoneMid"],
-    [11.6, 22, 13, 19, "floodBrick"],
+    [11.6, 22, 13, 19, "floodStoneMid"],
   ] as const;
   for (const [y0, y1, sill, top, wall] of storeys) {
     archWall(kit, f, {
@@ -160,7 +160,7 @@ function innerBay(kit: Kit, f: Frame, i: number, south: boolean): void {
   // The broken top: long waves of what still stands, ragged at the edge, with small square windows in the high parts.
   const [l, r] = [height(i), height(i + 1)];
   for (const [stuff, d, out] of [
-    ["floodBrick", 0, f.n],
+    ["floodStoneMid", 0, f.n],
     ["floodBrickDim", -1, [-f.n[0], 0, -f.n[2]]],
   ] as const)
     kit

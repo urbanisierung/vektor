@@ -1,7 +1,8 @@
 /** The bridges of the Tiber, and the white walls that hold it. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import type { P2, V3 } from "@vektor/shell/shape";
-import { balustrade, group } from "../../paris/models/parts";
+import { balustrade } from "../../paris/models/parts";
+import { figure } from "./figure";
 
 /** A point of a bridge's line: x, the height of its road, z, and half the width to its outer faces. */
 type Row = readonly [number, number, number, number];
@@ -149,8 +150,32 @@ function parapets(kit: Kit, { all, point }: ReturnType<typeof line>, lamps = 16)
   }
   for (let s = lamps / 2; s < all; s += lamps)
     for (const side of [-1, 1]) {
-      kit.near("bronzeDark").bar(point(s, side, 0, 1), point(s, side, 0, 4.2), 0.18);
-      kit.near("lampAmber").box(point(s, side, 0, 4.45), [0.45, 0.55, 0.45]);
+      kit.near("bronzeDark").lathe(
+        point(s, side, 0, 1.05),
+        [
+          [0, 0.17],
+          [0.35, 0.15],
+          [0.45, 0.08],
+          [1.5, 0.06],
+          [1.6, 0.11],
+          [1.7, 0.05],
+          [2.7, 0.045],
+          [2.8, 0.13],
+          [2.86, 0.13],
+        ],
+        8,
+      );
+      kit.near("lampAmber").lathe(
+        point(s, side, 0, 3.9),
+        [
+          [0, 0.1],
+          [0.08, 0.19],
+          [0.2, 0.23],
+          [0.33, 0.18],
+          [0.43, 0],
+        ],
+        8,
+      );
     }
 }
 
@@ -218,47 +243,6 @@ const VITTORIO = beside([
   [-1204.7, 17.7, -480.1, 5.6],
 ]);
 
-/** A winged figure in bronze or stone: body and two raised wings. Its feet at `at`, its wings across `u`. */
-function winged(
-  kit: Kit,
-  [x, y, z]: V3,
-  [ux, uz]: P2,
-  high: number,
-  stuff: "floodCopper" | "floodWhite",
-): void {
-  const k = high / 4;
-  kit.near(stuff).lathe(
-    [x, y, z],
-    [
-      [0, 0.75 * k],
-      [1.6 * k, 0.55 * k],
-      [2.5 * k, 0.68 * k],
-      [3 * k, 0.22 * k],
-      [3.5 * k, 0.36 * k],
-      [3.9 * k, 0],
-    ],
-    7,
-  );
-  const wing: P2[] = [
-    [0.3, 1.6],
-    [0.9, 1.9],
-    [1.35, 3],
-    [1.45, 4.2],
-    [0.8, 3.6],
-    [0.3, 2.9],
-  ];
-  for (const s of [-1, 1])
-    kit.near(stuff).plate(
-      wing.map(([a, h]): P2 => [s * a * k, h * k]),
-      [],
-      [x, y, z],
-      [ux, 0, uz],
-      [0, 1, 0],
-      0.2,
-    );
-  kit.far(stuff).box([x, y + 2 * k, z], [1, 3.6 * k, 1]);
-}
-
 /** Ponte Vittorio Emanuele: three flat arches, groups of marble over the piers, winged bronzes on four tall plinths. */
 const vittorio: Model = {
   id: "ponte-vittorio",
@@ -277,7 +261,17 @@ const vittorio: Model = {
       for (const s of [91.5, 130.5]) {
         const p = point(s, side, 1.6, 0);
         kit.both("floodStone").box([p[0], p[1] - 1.4, p[2]], [2.8, 2.8, 2.8]);
-        group(kit, [p[0], p[1], p[2]], [3.2, 4.4, 1.6], 3, "floodCream");
+        const q = point(s + 1, side, 1.6, 0);
+        const [ux, uz] = [q[0] - p[0], q[2] - p[2]];
+        const turn = Math.atan2(-uz, ux) + (side > 0 ? 0 : Math.PI);
+        for (const [k, high] of [3.4, 4.6, 3.2].entries())
+          figure(kit, [p[0] + ux * (k - 1) * 0.85, p[1], p[2] + uz * (k - 1) * 0.85], {
+            high,
+            light: "floodCream",
+            dark: "floodStoneMid",
+            turn: turn + (k - 1) * 0.5,
+            pose: k === 1 ? 1 : 0.35 * k,
+          });
       }
       for (const s of [44, Math.min(178, all - 8)]) {
         const p = point(s, side, 1.9, 0);
@@ -289,14 +283,14 @@ const vittorio: Model = {
         box(2.2, p[1] + 1.4, p[1] + 7.6, "floodStone");
         box(3, p[1] + 7.6, p[1] + 8.4, "floodStone");
         const q = point(s + 2, side, 1.9, 0);
-        const d = Math.hypot(q[0] - p[0], q[2] - p[2]);
-        winged(
-          kit,
-          [p[0], p[1] + 8.4, p[2]],
-          [(q[0] - p[0]) / d, (q[2] - p[2]) / d],
-          5,
-          "floodCopper",
-        );
+        figure(kit, [p[0], p[1] + 8.4, p[2]], {
+          high: 4.6,
+          light: "floodCopper",
+          dark: "floodCopperMid",
+          turn: Math.atan2(p[2] - q[2], q[0] - p[0]),
+          wings: true,
+          pose: 1,
+        });
       }
     }
   },
@@ -339,7 +333,14 @@ const santAngelo: Model = {
         kit.near("floodStone").box([p[0], p[1] + 1, p[2]], [1.4, 2.2, 1.4]);
         kit.near("floodStoneMid").box([p[0], p[1] + 2.3, p[2]], [1.8, 0.4, 1.8]);
         kit.near("lampAmber").box([p[0], p[1] + 0.3, p[2]], [1.6, 0.2, 1.6]);
-        winged(kit, [p[0], p[1] + 2.5, p[2]], [0, 1], 3.6, "floodWhite");
+        figure(kit, [p[0], p[1] + 2.5, p[2]], {
+          high: 3.4,
+          light: "floodCream",
+          dark: "floodStoneMid",
+          turn: (side * Math.PI) / 2,
+          wings: true,
+          pose: (s % 10) / 10,
+        });
       }
   },
 };

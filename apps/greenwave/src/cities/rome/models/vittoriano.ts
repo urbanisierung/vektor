@@ -17,9 +17,9 @@ function block(kit: Kit, stuff: StuffName, [x0, x1]: P2, [y0, y1]: P2, [z0, z1]:
 }
 /** A block with a bright crown and a shade under it, a foot, and on its front shallow pilasters. */
 function terrace(kit: Kit, x: P2, y: P2, z: P2, bays = 0): void {
-  block(kit, "floodMarble", x, y, z);
+  block(kit, "floodMarbleDim", x, y, z);
   const wide: P2 = [x[0] - 0.5, x[1] + 0.5];
-  block(kit, "floodWhite", wide, [y[1] - 0.6, y[1] + 0.15], [z[0] - 0.5, z[1]]);
+  block(kit, "floodMarble", wide, [y[1] - 0.6, y[1] + 0.15], [z[0] - 0.5, z[1]]);
   block(
     kit,
     "floodStoneDim",
@@ -27,7 +27,7 @@ function terrace(kit: Kit, x: P2, y: P2, z: P2, bays = 0): void {
     [y[1] - 1.1, y[1] - 0.6],
     [z[0] - 0.12, z[1]],
   );
-  block(kit, "floodWhite", wide, [y[0], y[0] + 0.7], [z[0] - 0.4, z[1]]);
+  block(kit, "floodMarble", wide, [y[0], y[0] + 0.7], [z[0] - 0.4, z[1]]);
   const long = x[1] - x[0];
   // The flanks, which one sees from the street: the same pilasters and panels.
   const deep = z[1] - z[0];
@@ -42,17 +42,17 @@ function terrace(kit: Kit, x: P2, y: P2, z: P2, bays = 0): void {
         Math.min(face, face + d * out),
         Math.max(face, face + d * out),
       ];
-      block(kit, "floodWhite", slab(0.3), [y[0] + 0.7, y[1] - 1.1], [at - 0.45, at + 0.45]);
+      block(kit, "floodMarble", slab(0.3), [y[0] + 0.7, y[1] - 1.1], [at - 0.45, at + 0.45]);
       if (i === sides) continue;
       const c = at + (deep - 1.4) / sides / 2;
       const [w, h] = [((deep - 1.4) / sides) * 0.26, (y[1] - y[0]) * 0.2];
       const m = (y[0] + y[1]) / 2;
       block(kit, "floodStoneDim", slab(0.06), [m - h, m + h], [c - w, c + w]);
-      block(kit, "floodWhite", slab(0.25), [m + h, m + h + 0.4], [c - w - 0.2, c + w + 0.2]);
+      block(kit, "floodMarble", slab(0.25), [m + h, m + h + 0.4], [c - w - 0.2, c + w + 0.2]);
     }
   for (let i = 0; i <= (bays || -1); i++) {
     const at = x[0] + 0.7 + (i / bays) * (long - 1.4);
-    block(kit, "floodWhite", [at - 0.45, at + 0.45], [y[0] + 0.7, y[1] - 1.1], [z[0] - 0.3, z[0]]);
+    block(kit, "floodMarble", [at - 0.45, at + 0.45], [y[0] + 0.7, y[1] - 1.1], [z[0] - 0.3, z[0]]);
     if (i < bays) {
       const c = at + (long - 1.4) / bays / 2;
       const [w, h] = [((long - 1.4) / bays) * 0.28, (y[1] - y[0]) * 0.2];
@@ -60,7 +60,7 @@ function terrace(kit: Kit, x: P2, y: P2, z: P2, bays = 0): void {
       block(kit, "floodStoneDim", [c - w, c + w], [m - h, m + h], [z[0] - 0.06, z[0]]);
       block(
         kit,
-        "floodWhite",
+        "floodMarble",
         [c - w - 0.2, c + w + 0.2],
         [m + h, m + h + 0.4],
         [z[0] - 0.25, z[0]],
@@ -82,7 +82,7 @@ function stairs(kit: Kit, [x0, x1]: P2, [y0, y1]: P2, [z0, z1]: P2, steps: numbe
       ],
       [0, 0, -1],
     );
-    kit.near("floodWhite").facing(
+    kit.near("floodMarble").facing(
       [
         [x0, y + h, z],
         [x1, y + h, z],
@@ -93,7 +93,7 @@ function stairs(kit: Kit, [x0, x1]: P2, [y0, y1]: P2, [z0, z1]: P2, steps: numbe
     );
   }
   for (const x of [x0 - 0.9, x1 + 0.9])
-    kit.near("floodWhite").bar([x, y0 + 0.5, z0], [x, y1 + 0.5, z1], 1.6, 1.2, true);
+    kit.near("floodMarble").bar([x, y0 + 0.5, z0], [x, y1 + 0.5, z1], 1.6, 1.2, true);
 }
 
 /** A horse walking or rearing towards -z, its hooves at `at`, `k` times life size. */
@@ -198,7 +198,7 @@ function portico(kit: Kit): void {
     }
   };
   // Floor, the dim wall behind with its glow and doors, the ceiling's edge.
-  band("floodWhite", 34.2, 35.2, 1.4, 9);
+  band("floodMarble", 34.2, 35.2, 1.4, 9);
   for (let i = 0; i < parts; i++) {
     const [a, b] = [x0 + ((x1 - x0) * i) / parts, x0 + ((x1 - x0) * (i + 1)) / parts];
     const [za, zb] = [45.5 + bend(a), 45.5 + bend(b)];
@@ -224,12 +224,12 @@ function portico(kit: Kit): void {
   });
   columns(kit, at, 14.8, 0.95, "floodMarble", 10);
   for (const [x, y, z] of at)
-    block(kit, "floodWhite", [x - 1.3, x + 1.3], [y + 14.2, y + 14.8], [z - 1.3, z + 1.3]);
-  band("floodWhite", 50, 51.2, 1.1);
+    block(kit, "floodMarble", [x - 1.3, x + 1.3], [y + 14.2, y + 14.8], [z - 1.3, z + 1.3]);
+  band("floodMarble", 50, 51.2, 1.1);
   band("floodStoneMid", 51.2, 52.6, 0.8);
-  band("floodWhite", 52.6, 53.8, 1.8);
-  band("floodMarble", 53.8, 57.4, 0.6, 6);
-  band("floodWhite", 57.4, 58.4, 1.2, 6.5);
+  band("floodMarble", 52.6, 53.8, 1.8);
+  band("floodMarbleDim", 53.8, 57.4, 0.6, 6);
+  band("floodMarble", 57.4, 58.4, 1.2, 6.5);
   // The attic's panels, and the statues of the sixteen regions.
   for (let i = 0; i < 16; i++) {
     const x = MID - 32.25 + i * 4.3;
@@ -238,8 +238,8 @@ function portico(kit: Kit): void {
     group(kit, [x, 58.4, z + 0.2], [1.5, 3.6, 1], 1, "floodCream");
   }
   kit.far("floodStoneDim").box([MID, 43, 47], [x1 - x0, 16, 2]);
-  for (const [x] of at) kit.far("floodWhite").box([x, 42.6, 39 + bend(x)], [2, 15, 2], false);
-  kit.far("floodWhite").box([MID, 54.5, 45], [x1 - x0, 8.5, 9]);
+  for (const [x] of at) kit.far("floodMarble").box([x, 42.6, 39 + bend(x)], [2, 15, 2], false);
+  kit.far("floodMarble").box([MID, 54.5, 45], [x1 - x0, 8.5, 9]);
 }
 
 function pavilion(kit: Kit, side: -1 | 1): void {
@@ -255,18 +255,18 @@ function pavilion(kit: Kit, side: -1 | 1): void {
   for (const d of [-9, 9]) for (const z of [36.5, 43]) at.push([x + d, 35.2, z]);
   columns(kit, at, 14.8, 1.05, "floodMarble", 10);
   for (const d of [-9.6, 9.6])
-    block(kit, "floodMarble", [x + d - 1.2, x + d + 1.2], [35, 50], [49, 54]);
+    block(kit, "floodMarbleDim", [x + d - 1.2, x + d + 1.2], [35, 50], [49, 54]);
   // Entablature, the pediment, the attic, and the pedestal of the bronze.
-  block(kit, "floodWhite", x2(10.9), [50, 51.4], [28.4, 54.6]);
+  block(kit, "floodMarble", x2(10.9), [50, 51.4], [28.4, 54.6]);
   block(kit, "floodStoneDim", x2(10.2), [51.4, 51.9], [29, 54]);
-  block(kit, "floodMarble", x2(10.5), [51.9, 53], [28.8, 54.3]);
-  block(kit, "floodWhite", x2(11.8), [53, 54.2], [27.4, 55.4]);
+  block(kit, "floodMarbleDim", x2(10.5), [51.9, 53], [28.8, 54.3]);
+  block(kit, "floodMarble", x2(11.8), [53, 54.2], [27.4, 55.4]);
   const gable: P2[] = [
     [x - 11.4, 54.2],
     [x + 11.4, 54.2],
     [x, 59],
   ];
-  kit.near("floodMarble").plate(gable, [], [0, 0, 29.2], [1, 0, 0], [0, 1, 0], 2);
+  kit.near("floodMarbleDim").plate(gable, [], [0, 0, 29.2], [1, 0, 0], [0, 1, 0], 2);
   kit.near("floodStoneDim").facing(
     [
       [x - 8.4, 54.6, 28.1],
@@ -278,17 +278,17 @@ function pavilion(kit: Kit, side: -1 | 1): void {
   group(kit, [x, 54.6, 28], [9, 3, 0.3], 5, "floodCream");
   for (const i of [0, 1])
     kit
-      .near("floodWhite")
+      .near("floodMarble")
       .bar([x - 11.6 * (1 - 2 * i), 54.4, 28.4], [x, 59.4, 28.4], 1.4, 0.8, true);
-  block(kit, "floodMarble", x2(10), [54.2, 60], [31, 52]);
-  block(kit, "floodWhite", x2(10.8), [60, 61], [30.2, 52.8]);
-  block(kit, "floodMarble", x2(8), [61, 63.4], [34, 49]);
-  block(kit, "floodWhite", x2(8.7), [63.4, 64.2], [33.3, 49.7]);
+  block(kit, "floodMarbleDim", x2(10), [54.2, 60], [31, 52]);
+  block(kit, "floodMarble", x2(10.8), [60, 61], [30.2, 52.8]);
+  block(kit, "floodMarbleDim", x2(8), [61, 63.4], [34, 49]);
+  block(kit, "floodMarble", x2(8.7), [63.4, 64.2], [33.3, 49.7]);
   for (const d of [-9.6, 9.6]) group(kit, [x + d, 61, 31.5], [1.6, 4, 1], 1, "floodCream");
   quadriga(kit, [x, 64.2, 40]);
   kit.far("floodStoneMid").box([x, 27.5, 42], [23, 15, 27], false);
-  kit.far("floodMarble").box([x, 42.5, 43], [20, 15, 20], false);
-  kit.far("floodWhite").box([x, 58.5, 41], [22, 11, 24]);
+  kit.far("floodMarbleDim").box([x, 42.5, 43], [20, 15, 20], false);
+  kit.far("floodMarble").box([x, 58.5, 41], [22, 11, 24]);
 }
 
 /** Once for each side of the middle. */
@@ -308,11 +308,11 @@ export const vittoriano: Model = {
     both((s) => {
       // Gate piers with their fountains, the lower terrace.
       const x = MID + s * 19;
-      block(kit, "floodMarble", [x - 1.8, x + 1.8], [0, 4], [-62, -57]);
+      block(kit, "floodMarbleDim", [x - 1.8, x + 1.8], [0, 4], [-62, -57]);
       group(kit, [x, 4, -59.5], [3, 4.5, 2], 3, "floodCream");
     });
     both((s) => terrace(kit, s < 0 ? [-12, MID - 18] : [MID + 18, 62], [0, 6], [-45, -30], 4));
-    block(kit, "floodMarble", [MID - 18, MID + 18], [0, 6], [-47, -30]);
+    block(kit, "floodMarbleDim", [MID - 18, MID + 18], [0, 6], [-47, -30]);
     // The great wings step up to both sides of the stairs.
     both((s) => {
       const span = (a: number, b: number): P2 => (s < 0 ? [MID - b, MID - a] : [MID + a, MID + b]);
@@ -321,7 +321,7 @@ export const vittoriano: Model = {
       terrace(kit, span(34, 56), [0, 16], [-9, 6], 5);
       // The winged figures on columns that flank the foot.
       const x = MID + s * 19;
-      block(kit, "floodMarble", [x - 1.6, x + 1.6], [6, 9], [-45, -42]);
+      block(kit, "floodMarbleDim", [x - 1.6, x + 1.6], [6, 9], [-45, -42]);
       columns(kit, [[x, 9, -43.5]], 12, 0.7, "floodMarble", 10);
       group(kit, [x, 21, -43.5], [3, 5, 1], 1, "floodGold");
       // Big groups on the wings.
@@ -341,7 +341,7 @@ export const vittoriano: Model = {
           "floodCream",
         );
     });
-    block(kit, "floodWhite", [MID - 3.6, MID + 3.6], [12, 19.6], [-20.8, -20]);
+    block(kit, "floodMarble", [MID - 3.6, MID + 3.6], [12, 19.6], [-20.8, -20]);
     block(kit, "floodOchre", [MID - 2.6, MID + 2.6], [12.6, 18.6], [-21, -20.8]);
     group(kit, [MID, 13, -21.6], [2.4, 5.4, 1], 1, "floodGold");
     block(kit, "floodStoneDim", [MID - 2, MID + 2], [9.5, 11.6], [-21.2, -20.8]);
@@ -357,12 +357,12 @@ export const vittoriano: Model = {
     terrace(kit, [-32, 82], [0, 25], [8, 32], 24);
     terrace(kit, [-45.5, -32], [0, 20], [28, 80], 3);
     terrace(kit, [82, 99.5], [0, 20], [30, 80], 4);
-    block(kit, "floodMarble", [-32, 82], [0, 25], [32, 84]);
+    block(kit, "floodMarbleDim", [-32, 82], [0, 25], [32, 84]);
     terrace(kit, [MID - 35, MID + 35], [25, 35], [31, 58], 18);
     // The king on his horse, gilded bronze, on a plinth with the cities around it.
     terrace(kit, [MID - 6, MID + 6], [20, 24], [-16, 3], 0);
-    block(kit, "floodMarble", [MID - 3.6, MID + 3.6], [24, 31.5], [-12, 0]);
-    block(kit, "floodWhite", [MID - 4.3, MID + 4.3], [31.5, 32.4], [-12.8, 0.8]);
+    block(kit, "floodMarbleDim", [MID - 3.6, MID + 3.6], [24, 31.5], [-12, 0]);
+    block(kit, "floodMarble", [MID - 4.3, MID + 4.3], [31.5, 32.4], [-12.8, 0.8]);
     for (let i = 0; i < 6; i++)
       group(kit, [MID - 3 + i * 1.2, 24.4, -12.3], [1.1, 4.2, 0.4], 1, "floodCream");
     horse(kit, "floodOchre", [MID, 32.4, -6], 5.2, 0.1);
@@ -401,14 +401,14 @@ export const vittoriano: Model = {
           false,
         );
     };
-    far([-32, 82], [0, 25], [8, 80], "floodMarble");
-    far([-32, 82], [23.8, 25.2], [7.6, 80], "floodWhite");
-    far([-10, 60], [25, 35], [32, 56], "floodMarble");
-    far([-45, 99], [0, 16], [-8, 8], "floodMarble");
-    far([-12, 62], [0, 6], [-46, -8], "floodMarble");
-    far([MID - 17, MID + 17], [6, 20], [-20, 6], "floodMarble");
+    far([-32, 82], [0, 25], [8, 80], "floodMarbleDim");
+    far([-32, 82], [23.8, 25.2], [7.6, 80], "floodMarble");
+    far([-10, 60], [25, 35], [32, 56], "floodMarbleDim");
+    far([-45, 99], [0, 16], [-8, 8], "floodMarbleDim");
+    far([-12, 62], [0, 6], [-46, -8], "floodMarbleDim");
+    far([MID - 17, MID + 17], [6, 20], [-20, 6], "floodMarbleDim");
     far([MID - 17, MID + 17], [0, 6], [-68, -46], "floodStoneMid");
-    far([MID - 4, MID + 4], [20, 32], [-12, 0], "floodWhite");
+    far([MID - 4, MID + 4], [20, 32], [-12, 0], "floodMarble");
     far([MID - 1.5, MID + 1.5], [32, 46], [-13, 0], "floodOchre");
   },
 };
