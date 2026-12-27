@@ -47,8 +47,8 @@ export const isModelled = (kind: number, height: number, x: number, z: number): 
   height !== 0 &&
   (kind === RAIL ? TRACKS.some((b) => inside(b, x, z)) : kind >= 2 && inside(BRIDGE, x, z));
 
-/** Metres that a road of the map keeps below the course's own. */
-const BELOW = 0.4;
+/** Metres that a road of the map keeps below the course's own: beside it, and where it reaches into it, with its parapets. */
+const [BESIDE, WITHIN] = [0.4, 1.5];
 /** What hangs so low over the course, or stands so high on it, is left out; what is lower is pressed under it. Metres over the course. */
 const [STEP, FREE] = [1.6, 5.7];
 interface Near {
@@ -82,18 +82,19 @@ function deckAt(x: number, z: number): Near | null {
 /** Leaves out the roads that models have, and those that would stand in the course on Wacker Drive and Lake Shore Drive. */
 function clear(roads: Tile["roads"], x0: number, z0: number): void {
   const { points, height, kind, width, bridge } = roads;
+  const at = (k: number): [number, number, number] => [
+    x0 + points[k * 2]! / UNIT,
+    z0 + points[k * 2 + 1]! / UNIT,
+    height[k]! / 10,
+  ];
   let from = 0;
   roads.sizes.forEach((size, r) => {
-    const at = (k: number): [number, number, number] => [
-      x0 + points[k * 2]! / UNIT,
-      z0 + points[k * 2 + 1]! / UNIT,
-      height[k]! / 10,
-    ];
     const modelled = Array.from({ length: size }, (_, i) => from + i).some((k) => {
       const [x, z] = at(k);
       return isModelled(kind[r]!, height[k]!, x, z);
     });
     let over = modelled;
+    let below = BESIDE;
     const half = width[r]! / 8;
     for (let k = from; k < from + size - 1 && !over; k++) {
       if (!height[k] && !height[k + 1]) continue;
@@ -102,7 +103,9 @@ function clear(roads: Tile["roads"], x0: number, z0: number): void {
       for (let i = 0; i <= n; i++) {
         const deck = deckAt(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n);
         const up = ay + ((by - ay) * i) / n - (deck?.y ?? 0);
-        if (deck && deck.off < half + 0.8 && up > STEP && up < FREE) over = true;
+        if (!deck || deck.off > half + 0.8) continue;
+        if (up > STEP && up < FREE) over = true;
+        if (up > -WITHIN && up <= STEP) below = WITHIN;
       }
     }
     if (over) bridge[r] = 255;
@@ -111,8 +114,8 @@ function clear(roads: Tile["roads"], x0: number, z0: number): void {
         if (!height[k]) continue;
         const [x, z, y] = at(k);
         const deck = deckAt(x, z);
-        if (deck && deck.off < half + 12 && y > deck.y - BELOW && y < deck.y + STEP)
-          height[k] = Math.round((deck.y - BELOW) * 10);
+        if (deck && deck.off < half + 12 && y > deck.y - below && y < deck.y + STEP)
+          height[k] = Math.round((deck.y - below) * 10);
       }
     from += size;
   });

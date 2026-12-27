@@ -260,6 +260,17 @@ fn own_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     let cloth = step(head - drop, above) * (0.75 + 0.25 * covered(above / 0.06, w.y / 0.06, 0.6));
     let view = mix(into, light * 0.42 * night, cloth);
     shown = mix(shown, mix(view, light * 0.10 * night, hidden), near);
+    if on_ground && !steel {
+      // What a shop shows: things on boards behind the pane, bright spots over them.
+      let p = vec2f(behind.x + ray.x / ray.z * 0.7, behind.y + ray.y / ray.z * 0.7);
+      let thing = vec2i(floor(p / vec2f(0.42, 0.62)));
+      let f = fract(p / vec2f(0.42, 0.62));
+      let kind_of = city_hash(u32(thing.x + 512) + u32(cell.x + 64) * 41u, u32(thing.y + 64), seed + 71u);
+      let tone = 0.5 + 0.5 * cos(6.283 * (kind_of * 3.0 + vec3f(0.0, 0.3, 0.55)));
+      let there = step(0.3, kind_of) * step(p.y, 0.62 * floor(2.0 + 3.0 * own)) * band(f.x, 0.12, 0.88, w.x / 0.42) * band(f.y, 0.06, 0.35 + 0.55 * kind_of, w.y / 0.62);
+      let spots = pow(saturate(1.0 - length2(vec2f(fract(p.x / 1.1) - 0.5, (head - 0.25 - p.y) * 0.55))), 3.0);
+      shown = mix(shown, mix(shown * (0.6 + 1.1 * spots), light * night * (0.06 + 0.4 * tone), there), near * (1.0 - hidden));
+    }
   }
   if on_ground && street && !steel {
     // The board over the shop: a plain lit field, colour by the shop.

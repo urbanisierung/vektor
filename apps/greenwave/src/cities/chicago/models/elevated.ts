@@ -3,7 +3,7 @@ import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import type { V3 } from "@vektor/shell";
 import { BAY, isFree, LINE_COUNT, stationAt, type Step, steps, TRACK } from "../street/rail";
 
-const PIECE = 20;
+const PIECE = 10;
 /** Posts stand so far from the middle of the course below, metres. */
 const POST = 7.85;
 /** Heights under the top of the rails. */
@@ -170,7 +170,7 @@ function made(line: number, from: number, all: readonly Step[]): Model {
   return {
     id: `elevated-${line}-${from / PIECE}`,
     at,
-    far: 380,
+    far: 240,
     build(kit) {
       mine.forEach((step, i) => {
         const put = place(here(step));

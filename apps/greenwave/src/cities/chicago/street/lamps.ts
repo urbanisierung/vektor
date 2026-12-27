@@ -18,9 +18,9 @@ function globe(m: Mesher, [x, y, z]: V3, r: number): void {
   m.append(ball, { at: [x, y, z] });
 }
 const GLOBES: LampLook = {
-  every: 26,
+  every: 23,
   light: [0.6, 5.5],
-  colour: [92, 66, 38],
+  colour: [128, 92, 54],
   post() {
     const m = new Mesher();
     m.box([0, 0.45, 0], [0.24, 0.45, 0.24], 0.08);
