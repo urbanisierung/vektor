@@ -70,6 +70,12 @@ In `/mnt/project-files/greenwave/tools/` (paths inside point to `/home/claude/ve
 - `near.mts`, `bend.mts`, `prof.mts`, `decks.mts`: houses in tight spots, tight bends, a profile, stretches on a deck.
 - `still.sh <name> "<query>"`: a still from `/tmp/gw/dist` (a copy of `apps/greenwave/dist`) at tier low, a minute and a half.
 
+## Ready to use
+
+- Trees along the course: `src/street/trees.ts` and `tool/plant.ts <city>`; fronts, models, own lamps and traffic as in `cities/paris/`; motorways overhead as in `cities/tokyo/overhead/`;
+  a roadway for decks: `street/deck.ts`.
+- Memory on phones, `DRY=1 DPR=2`: at most 160 MB. Tokyo has 152; every chimney and every word of a house costs.
+
 ## Traps found so far
 
 - `ground` in `places` was made by hand and rule for Hong Kong, Rome and Sydney, where the height data has roofs in it; it covers the course and about 100 m beside it.
