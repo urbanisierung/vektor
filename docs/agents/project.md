@@ -71,7 +71,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Wayleave, the city builder (`crates/wayleave`, `packages/wayleave-wasm`, `apps/wayleave`): plan, commands and contracts in `docs/plan/wayleave/README.md`. Every command has a preview through the same code
   (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
-  `scripts/assets/works.txt`, only with a CC0 record.
+  `scripts/assets/works.txt`, only with a CC0 record. The five places that its lift goes to: `src/places/`, stills with `place=reef&shot=reef`.
 - Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No wasm, no server.
 - Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and

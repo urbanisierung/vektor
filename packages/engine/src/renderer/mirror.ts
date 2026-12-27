@@ -226,7 +226,7 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
       eye.set(camera.position);
       eye[1] = 2 * mirror.height - eye[1]!;
       mirrorMatrix(viewProj, host.viewProj, mirror.height);
-      lookAt(view, camera.position, camera.target, camera.roll);
+      lookAt(view, camera.position, camera.target, camera.roll, camera.up);
       // A little more than needed, for the jitter.
       const rise = 1.02 * steepest(view, camera.fov, width / height) + 0.01;
       clipBelow(viewProj, mirror.height + LIFT, rise);

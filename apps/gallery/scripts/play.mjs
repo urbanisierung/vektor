@@ -5,6 +5,8 @@ import { preview } from "vite-plus";
 import { launch, mute } from "./browser.mjs";
 import { WAY } from "./way.mjs";
 
+/** `LIFT=1`: starts in the lift, for the places only. */
+const only = Boolean(process.env.LIFT);
 const server = await preview({ root: process.cwd(), preview: { port: 0 } });
 const browser = await launch();
 const failures = [];
@@ -21,7 +23,9 @@ try {
     if (m.type() === "warning") console.log(`     ${m.text().slice(0, 200)}`);
   });
   await page.addInitScript(mute);
-  await page.goto(`${server.resolvedUrls.local[0]}?tier=low&tex=64&tour`);
+  await page.goto(
+    `${server.resolvedUrls.local[0]}?tier=low&tex=64&tour${only ? "&place=desk" : ""}`,
+  );
   await page.locator(".menu .enter:enabled").waitFor();
   await page.keyboard.press("Enter");
   await page.locator(".menu[inert]").waitFor({ state: "attached" });
@@ -77,76 +81,144 @@ try {
       )
       .then(() => true)
       .catch(() => false);
-  for (const [room, points] of WAY) {
-    for (const [x, z] of points) await walk(x, z);
-    const there = await shown(".room", room);
-    const at = await page.evaluate(() => Array.from(window.tour.floats.slice(0, 3), Math.round));
-    check(there, `walks into ${room}, stands at ${at}`);
-  }
+  const rooms = async () => {
+    for (const [room, points] of WAY) {
+      for (const [x, z] of points) await walk(x, z);
+      const there = await shown(".room", room);
+      const at = await page.evaluate(() => Array.from(window.tour.floats.slice(0, 3), Math.round));
+      check(there, `walks into ${room}, stands at ${at}`);
+    }
 
-  const fps = await page.evaluate(
-    () =>
-      new Promise((done) => {
-        const from = performance.now();
-        let n = 0;
-        const next = () => {
-          n++;
-          if (performance.now() - from > 2000) done(n / 2);
-          else requestAnimationFrame(next);
-        };
-        next();
-      }),
-  );
-  console.log(`     ${fps} frames a second without drawing`);
-
-  // Up to a painting with a detail in it.
-  const face = (id, metres) =>
-    page.evaluate(
-      ([wanted, out]) => {
-        const stop = window.tour.stops.find((s) => s.work.id === wanted);
-        const [nx, nz] = [Math.sin(stop.yaw), Math.cos(stop.yaw)];
-        return [stop.at[0] + nx * out, stop.at[2] + nz * out, stop.yaw, stop.work.title];
-      },
-      [id, metres],
-    );
-  for (const [x, z] of [
-    [13, -9],
-    [11, -6],
-    [7, -6],
-  ])
-    await walk(x, z);
-  const [x, z, yaw, title] = await face("mancat", 2);
-  await walk(x, z);
-  await page.evaluate((y) => (window.tour.look.yaw = y), yaw);
-  check(await shown(".caption", title), `stands before "${title}"`);
-  await page.keyboard.press("KeyE");
-  check(await shown(".label", title), "E shows its label");
-  await page.keyboard.press("KeyG");
-  check(
-    await page.evaluate(
+    const fps = await page.evaluate(
       () =>
-        new Promise((d) =>
-          setTimeout(() => d(!document.querySelector(".words").classList.contains("away")), 600),
-        ),
-    ),
-    "G: the guide has something to say",
-  );
-  // To the cat in charge, as the mouse would.
-  await page.waitForTimeout(1500);
-  await page.evaluate(() => {
-    const { closer } = window.tour;
-    closer.zoom(20);
-  });
-  await page.keyboard.press("KeyE");
-  await page.keyboard.press("KeyH");
-  check(await page.locator(".hunt:not(.away)").isVisible(), "H lists the details");
-  await page.keyboard.press("KeyH");
-  for (const hour of ["evening", "night", "day"]) {
-    await page.keyboard.press("KeyN");
-    await page.waitForTimeout(200);
-    check((await page.evaluate(() => window.tour.gallery.hours.hour)) === hour, `N: ${hour}`);
+        new Promise((done) => {
+          const from = performance.now();
+          let n = 0;
+          const next = () => {
+            n++;
+            if (performance.now() - from > 2000) done(n / 2);
+            else requestAnimationFrame(next);
+          };
+          next();
+        }),
+    );
+    console.log(`     ${fps} frames a second without drawing`);
+
+    // Up to a painting with a detail in it.
+    const face = (id, metres) =>
+      page.evaluate(
+        ([wanted, out]) => {
+          const stop = window.tour.stops.find((s) => s.work.id === wanted);
+          const [nx, nz] = [Math.sin(stop.yaw), Math.cos(stop.yaw)];
+          return [stop.at[0] + nx * out, stop.at[2] + nz * out, stop.yaw, stop.work.title];
+        },
+        [id, metres],
+      );
+    for (const [x, z] of [
+      [13, -9],
+      [11, -6],
+      [7, -6],
+    ])
+      await walk(x, z);
+    const [x, z, yaw, title] = await face("mancat", 2);
+    await walk(x, z);
+    await page.evaluate((y) => (window.tour.look.yaw = y), yaw);
+    check(await shown(".caption", title), `stands before "${title}"`);
+    await page.keyboard.press("KeyE");
+    check(await shown(".label", title), "E shows its label");
+    await page.keyboard.press("KeyG");
+    check(
+      await page.evaluate(
+        () =>
+          new Promise((d) =>
+            setTimeout(() => d(!document.querySelector(".words").classList.contains("away")), 600),
+          ),
+      ),
+      "G: the guide has something to say",
+    );
+    // To the cat in charge, as the mouse would.
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => {
+      const { closer } = window.tour;
+      closer.zoom(20);
+    });
+    await page.keyboard.press("KeyE");
+    await page.keyboard.press("KeyH");
+    check(await page.locator(".hunt:not(.away)").isVisible(), "H lists the details");
+    await page.keyboard.press("KeyH");
+    for (const hour of ["evening", "night", "day"]) {
+      await page.keyboard.press("KeyN");
+      await page.waitForTimeout(200);
+      check(
+        (await page.evaluate(() => window.tour.world.gallery.hours.hour)) === hour,
+        `N: ${hour}`,
+      );
+    }
+    await page.keyboard.press("KeyF");
+  };
+  if (!only) await rooms();
+
+  // By lift to each of the other places, up to the work that is nearest there, and home.
+  for (const [px, pz] of [
+    [7, -6],
+    [0, -5],
+    [0, 2],
+    [-4, 5],
+    [-7.6, 4.6],
+    [-10.4, 4.6],
+  ])
+    if (!only) await walk(px, pz);
+  for (const [floor, name] of [
+    [1, "The Reef"],
+    [2, "The Ring"],
+    [3, "Lantern Lake"],
+    [4, "The Quarry"],
+    [5, "The Collector's Desk"],
+    [0, "After Hours"],
+  ]) {
+    await page.keyboard.press(`Digit${floor}`);
+    const there = await page
+      .waitForFunction(
+        (w) => document.querySelector(".lift:not(.away) .here")?.textContent.includes(w),
+        name,
+        { timeout: 90_000, polling: 100 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(there, `${floor}: the lift goes to ${name}`);
+    if (!there || floor === 0) continue;
+    const spot = (out) =>
+      page.evaluate((o) => {
+        const { spot: s } = window.tour.world.lift;
+        return [s.at[0] + Math.sin(s.yaw) * o, s.at[2] + Math.cos(s.yaw) * o];
+      }, out);
+    await walk(...(await spot(1.6)));
+    const [tx, tz, label] = await page.evaluate(() => {
+      const [px, , pz] = window.tour.floats;
+      const [best] = window.tour.stops.toSorted(
+        (a, b) => Math.hypot(a.at[0] - px, a.at[2] - pz) - Math.hypot(b.at[0] - px, b.at[2] - pz),
+      );
+      const reach = best.half[0] + 2;
+      const d = Math.hypot(best.at[0] - px, best.at[2] - pz);
+      const k = Math.max(0, d - reach) / d;
+      return [px + (best.at[0] - px) * k, pz + (best.at[2] - pz) * k, best.work.title];
+    });
+    console.log(`     nearest: ${label}`);
+    await walk(tx, tz);
+    await page.evaluate((w) => {
+      const [px, , pz] = window.tour.floats;
+      const s = window.tour.stops.find((one) => one.work.title === w);
+      window.tour.look.yaw = Math.atan2(px - s.at[0], pz - s.at[2]);
+    }, label);
+    await page.keyboard.press("KeyE");
+    // In the Quarry it may have become another one on the way.
+    const seen = await page.evaluate(() => window.tour.closer.stop?.work.title);
+    check(seen && (await shown(".label", seen)), `${name}: a closer look at "${seen}"`);
+    await page.keyboard.press("KeyE");
+    await page.waitForTimeout(1300);
+    await walk(...(await spot(1.6)));
+    await walk(...(await spot(-1.3)));
   }
-  await page.keyboard.press("KeyF");
   await page.keyboard.press("Escape");
   await page.keyboard.press("KeyP");
 } catch (e) {

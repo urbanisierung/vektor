@@ -16,8 +16,10 @@ export function perspective(out: Mat4, fov: number, aspect: number, near: number
   return out;
 }
 
-/** World to view: the camera looks along -Z. `eye` and `target` must not be vertical neighbours. */
-export function lookAt(out: Mat4, eye: Vec, target: Vec, roll = 0): Mat4 {
+const UP = [0, 1, 0] as const;
+
+/** World to view: the camera looks along -Z. The way from `eye` to `target` must not be parallel to `up`. */
+export function lookAt(out: Mat4, eye: Vec, target: Vec, roll = 0, up: Vec = UP): Mat4 {
   let zx = at(eye, 0) - at(target, 0);
   let zy = at(eye, 1) - at(target, 1);
   let zz = at(eye, 2) - at(target, 2);
@@ -25,13 +27,17 @@ export function lookAt(out: Mat4, eye: Vec, target: Vec, roll = 0): Mat4 {
   zx /= zl;
   zy /= zl;
   zz /= zl;
-  // right = up x back, with up = +Y
-  const rl = Math.hypot(zz, zx) || 1;
-  const rx = zz / rl;
-  const rz = -zx / rl;
-  const ux = zy * rz;
+  // right = up x back
+  let rx = at(up, 1) * zz - at(up, 2) * zy;
+  let ry = at(up, 2) * zx - at(up, 0) * zz;
+  let rz = at(up, 0) * zy - at(up, 1) * zx;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  rx /= rl;
+  ry /= rl;
+  rz /= rl;
+  const ux = zy * rz - zz * ry;
   const uy = zz * rx - zx * rz;
-  const uz = -zy * rx;
+  const uz = zx * ry - zy * rx;
   const c = Math.cos(roll);
   const s = Math.sin(roll);
   const row = (o: number, x: number, y: number, z: number): void => {
@@ -40,8 +46,8 @@ export function lookAt(out: Mat4, eye: Vec, target: Vec, roll = 0): Mat4 {
     out[o + 8] = z;
     out[o + 12] = -(x * at(eye, 0) + y * at(eye, 1) + z * at(eye, 2));
   };
-  row(0, c * rx + s * ux, s * uy, c * rz + s * uz);
-  row(1, c * ux - s * rx, c * uy, c * uz - s * rz);
+  row(0, c * rx + s * ux, c * ry + s * uy, c * rz + s * uz);
+  row(1, c * ux - s * rx, c * uy - s * ry, c * uz - s * rz);
   row(2, zx, zy, zz);
   out[3] = 0;
   out[7] = 0;

@@ -141,6 +141,7 @@ export async function createEngine({
   const camera = {
     position: new Float32Array([0, 2, 6]),
     target: new Float32Array([0, 1, 0]),
+    up: new Float32Array([0, 1, 0]),
     fov: 1.05,
     near: 0.1,
     roll: 0,
