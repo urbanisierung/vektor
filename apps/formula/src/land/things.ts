@@ -1,5 +1,5 @@
 /** Country roads, water and bales. */
-import { type Engine, isLean, type MaterialId, type MeshData } from "@vektor/engine";
+import { type Engine, isLean, type MaterialId, type MeshData, type Rgb } from "@vektor/engine";
 import { GROUND } from "../road/surfaces";
 import { SURFACES } from "../surfaces";
 import { type Country, FIELDS, FIRST_FIELD, type Land } from "./read";
@@ -170,6 +170,8 @@ export function createWater(
   { points, triangles }: Country["water"],
   /** Phones, too, draw waves and what it mirrors. */
   always = false,
+  /** What a metre of it lets through. */
+  clarity: Rgb = [0.5, 0.66, 0.55],
 ): void {
   if (!triangles.length) return;
   const vertices = new Float32Array((points.length / 3) * 8);
@@ -196,7 +198,7 @@ export function createWater(
   engine.addWater({
     mesh,
     kind: "still",
-    clarity: [0.5, 0.66, 0.55],
+    clarity,
   });
 }
 

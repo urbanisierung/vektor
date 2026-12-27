@@ -440,6 +440,20 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Evening burns the masts at 0.12 only, or the road glows against the sun.
 - Measured: 77 to 213 draws and 0.1 to 0.75 million triangles a view at `medium`; emulated iPhone 155 MB, peak 164. Never run on a real graphics card or phone.
 - Open: the frame time of a hundred spots on a real phone; the far town and the refinery are small.
+## Notes: northsea
+
+- Land: `country` in `tracks/zandvoort.json` takes `ocean` (how far the open sea goes), `beach` (its width), `dunes` (`high`, `front`, `at`: length of
+  a wave, `from`: metres from the road) and `tall` (from this height on a large building is a flat-roofed block). `country.py zandvoort /tmp/map` again after a change, then delete `__pycache__`.
+- `land/sea.ts`: the engine's sea with swell from tier `medium` on, a flat sheet and ribbons of surf on phones; wind turbines and freighters by `look.offshore`.
+- Sand has no texture of its own. The terrain has 16 layers at most, so `look.sand` replaces the painter of crops (`land/sand.wgsl`), and
+  covers 10, 11, 12 become beach, open dune and marram through `look.ground`. A circuit can have crops or sand, not both.
+- Optional for every circuit: `look.sand`, `look.ponds` (colour of still water), `look.wind`, `look.offshore`, `venue.flares`.
+- `venue/flares.ts`: orange smoke in front of the lights, 25 s into the race and from the flag on, not in rain, thinner on phones.
+- The banked bends got `apron` 8 and `far` asphalt, so `zandvoort.bin` differs in its surface columns from 831b4728; the line and the heights do not.
+- `arrange.ts` is Paulista's, for the narrow paddock. No stand fits at 3110 (road below) and no bank on the right from 1090 to 1240 (crest); the tests say so.
+- Phone, emulated: 176 MB, at the peak 182 (limit 205). Eight races of the computer: nobody off the road, best lap 75.5 s.
+- Stills: a second view needs `at@s:side:height:ahead:aside:over`; `eye=&at=` never ended here. Smoke shows only after about 50 drawn frames.
+- Open: never on a real graphics card or phone, not driven by hand; the smoke never seen at full length.
 
 ## Notes: paulista
 
@@ -451,6 +465,7 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Pits with `back` under 90: `arrange.ts` places only what fits on the paved ground, or the paddock floats over the falling hill. On five other circuits single things at the paddock's ends stand 1.7 to 8 m off the land (left as it was).
 - South of the equator the noon sun stands in the north: `look.hours`.
 - Emulated phone: 194 MB, peak 199. Never run on a real graphics card or phone.
+
 ## Notes: hillcountry
 
 - `circuits/austin.ts`: 21 stands, 15 banks with people, pits under the silver blade, straw-coloured land, the evening sun behind the grid so that hill and cars are lit. Stills: `/mnt/project-files/formula/austin/`.
@@ -462,6 +477,7 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - The colours of turf and meadow in `look.ground` are times a texture with hardly any blue: dry grass needs two to three times the blue, or it is mustard.
 - The hill's stand has `turn: 0.4`, so it looks down the straight at the grid. The region within the long right (4176 to 4568) is outside of the lap: `infield` does not count there.
 - Emulated phone: 183 MB, 189 at its peak (182 before). Road, walls and sim untouched. Never seen on a real graphics card or phone.
+
 ## Notes: saintlawrence
 
 - Water: `country` in `tracks/montreal.json` has `sea` (metres past the 4 km square up to which rivers, lakes and the ocean go on; the far land sinks under them), `calm` (one level a

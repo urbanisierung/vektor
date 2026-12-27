@@ -10,7 +10,7 @@
   "leafy": 10,
   "alone": 260,
   "bushes": 520,
-  "country": { "most houses": 2300, "ocean": 40000, "beach": 72, "dunes": { "high": 7, "front": 9, "at": 112, "from": 5 } },
+  "country": { "most houses": 2300, "ocean": 40000, "beach": 72, "tall": 10, "dunes": { "high": 9, "front": 10, "at": 112, "from": 5 } },
   "round": 6,
   "tight": 0.5,
   "soften": [

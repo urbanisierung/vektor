@@ -152,7 +152,7 @@ export function createSea(
         mesh: engine.addMesh({ vertices, indices }),
         material: engine.addMaterial(as),
         transforms,
-        instances: Uint32Array.from({ length: spots.length }, (_, i) => i),
+        instances: Uint32Array.from({ length: spots.length }, (_x, i) => i),
         castsShadow: false,
       });
     }

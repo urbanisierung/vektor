@@ -60,7 +60,7 @@ export async function createLand(stage: Stage): Promise<Part> {
   const { city } = all;
   if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
   make("roads", () => createRoads(engine, all.roads, height, free));
-  make("water", () => createWater(engine, all.water, look?.water));
+  make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
   let sea: Part | null = null;
   make("sea", () => {
     if (all.sea !== undefined)
