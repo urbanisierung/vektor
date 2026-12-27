@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { coarsen, Mesher, type V3 } from "./mesh";
-import { meshProblem } from "./mesh.check";
+import { box as boxMesh, coarsen, cylinder, Mesher, plane, sphere, type V3 } from "./meshes";
+import { meshProblem } from "./meshcheck";
 
 /** Signed volume: positive when a closed surface faces outward. */
 function volume(m: Mesher): number {
@@ -146,4 +146,23 @@ test("coarse meshes have fewer sides and no tiny bevels, squares stay square", (
     coarsen(false);
   }
   expect(box(0.002)).toBe(fine);
+});
+
+const extent = (v: Float32Array): number[] =>
+  [0, 1, 2].flatMap((axis) => {
+    const all = Array.from(v).filter((_, i) => i % 8 === axis);
+    return [Math.min(...all), Math.max(...all)];
+  });
+
+test("the ready shapes are sound, as large as asked and centred", () => {
+  for (const [mesh, size] of [
+    [boxMesh(2, 4, 6), [-1, 1, -2, 2, -3, 3]],
+    [boxMesh(2, 4, 6, 0.1), [-1, 1, -2, 2, -3, 3]],
+    [sphere(2), [-2, 2, -2, 2, -2, 2]],
+    [cylinder(1, 3), [-1, 1, -1.5, 1.5, -1, 1]],
+    [plane(4, 6), [-2, 2, 0, 0, -3, 3]],
+  ] as const) {
+    expect(meshProblem(mesh)).toBeNull();
+    extent(mesh.vertices).forEach((v, i) => expect(v).toBeCloseTo(size[i]!, 5));
+  }
 });

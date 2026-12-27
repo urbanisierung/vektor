@@ -35,7 +35,7 @@ surfaces and leaves, three pages of pictures: near the largest canvases one tile
 The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of "after". What is left over 250 is content: `outdoor/city*`, `streets`, `suncity` and landmarks to Hudson's thread, `terrain`, `sunland`,
 `impostor` and geometry to Longshadow's. Both can set `phone: { shadowSize: 512 }`.
 
-What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/shell/src/etc2.ts`), one texel for targets
+What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/engine/src/etc2.ts`), one texel for targets
 that nothing writes, light cells in a quarter, buffers of the right size, fewer views and pieces per frame while shadows and bounce light are made. The JS heap no longer keeps every mesh.
 
 **What an iPhone allows:** iOS ends the process that draws a page at about 300 MB (measured by others on an iPhone 13; a newer one may allow more). Not only what we ask for counts:

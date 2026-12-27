@@ -16,7 +16,7 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@vektor/engine": "workspace:*",
+    "@vektor/engine": "workspace:vektorama@*",
     "earcut": "catalog:"
   },
   "devDependencies": {
