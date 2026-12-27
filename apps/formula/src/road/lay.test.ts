@@ -56,7 +56,13 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", (folder, i
   });
 
   test("what is seen beside the road is what cars feel there", () => {
-    const cover = layCover(road, CIRCUITS[index]!.painted);
+    const cover = layCover(
+      road,
+      CIRCUITS[index]!.painted,
+      false,
+      undefined,
+      CIRCUITS[index]!.look?.closed,
+    );
     const sides = sidesOf(road);
     const names = [Surface.asphalt, Surface.gravel, Surface.paint, Surface.concrete] as number[];
     let [same, all] = [0, 0];
@@ -77,6 +83,23 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", (folder, i
         }
       }
     expect(same / all).toBeGreaterThan(0.97);
+  });
+
+  /** Texels where no ground has half. */
+  const gaps = (closed: boolean): number => {
+    const { data } = layCover(road, CIRCUITS[index]!.painted, false, undefined, closed);
+    let count = 0;
+    for (let o = 0; o < data.length; o += 4) {
+      const hard = data[o]! + data[o + 2]! + data[o + 3]!;
+      const gravel = data[o + 1]!;
+      if (Math.max(hard, gravel, 255 - hard - gravel) < 122) count++;
+    }
+    return count;
+  };
+
+  test.runIf(CIRCUITS[index]!.look?.closed)("one ground always has half", () => {
+    expect(gaps(false)).toBeGreaterThan(20);
+    expect(gaps(true)).toBe(0);
   });
 
   test.runIf(index === 0)("the facts follow the ideal line", () => {

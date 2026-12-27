@@ -81,6 +81,12 @@ export interface Look {
   readonly crowns?: number;
   /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
   readonly water?: boolean;
+  /** No black gap where asphalt, gravel and grass meet beside the road. */
+  readonly closed?: boolean;
+  /** A coping of stone in this colour all round ponds and lakes; its json has "edge", too. */
+  readonly edge?: Colour;
+  /** Trees of the kind larch are eucalypts here: pale trunks, these leaves. Its json has "gums", too. */
+  readonly gums?: Colour;
   /** How the high buildings of its `city` look, by day and at night. Without it: plaster, and warm lamps behind the windows. */
   readonly towers?: Towers;
 }
@@ -94,6 +100,8 @@ export interface Towers {
   readonly edges?: readonly Colour[];
   /** Street lamps along all roads of the map, HDR, about [9, 6, 3], and the roads in their light. */
   readonly streets?: Colour;
+  /** Towers of glass end in steps, slopes and crowns, not all of them flat. */
+  readonly tops?: boolean;
 }
 export interface Medals {
   readonly gold: number;

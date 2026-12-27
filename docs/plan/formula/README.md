@@ -564,3 +564,18 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Races of the computer: 3 of 6 laps, no hard touch, nobody off the road, best lap 94.3 s. Emulated phone: 118 MB.
 - Open: never seen on a real graphics card or phone, not driven by hand; no headlights on the freeway (from the road one cannot see it).
   Stills: `/mnt/project-files/formula/lasvegas/`.
+## Notes: portphillip
+
+- Everything of the place is in `circuits/melbourne.ts`; what stands and floats there in `venue/models/portphillip.ts`: dinghies, rowing eights, black swans, a clubhouse with verandas, jetty, cricket ground (its origin is its middle), marquees,
+  food trucks, a foot bridge (not placed yet). Stills: `/mnt/project-files/formula/melbourne/`.
+- New in the json under `country`: `edge` (the ground crosses a calm water exactly on its outline, by the distance to the line and not to the 4 m samples), `flat` (metres from the road, metres: takes away hills that the radar measured over crowns of trees;
+  there was one of 5 m in the park), `gums` (share of large trees that become the kind `larch`). Without the keys nothing changes. `lone` takes the map's 2,500 trees of the park.
+- New in `look`: `edge`, a coping of stone all round still water, made in the page from the water's own triangles (`land/edge.ts`); `gums`, eucalypts in place of larches; `towers.tops`, steps, slopes and crowns on the towers of glass.
+  The glass is Las Vegas' (`bec8a02c`, merged here).
+- `look.closed`: where asphalt, gravel and grass meet and none has half, the engine draws nothing, which was a small black patch at the end of gravel beds. The map of grounds (`road/lay.ts`) closes it; on here only,
+  but the fault is in the shared shader, so the other circuits should turn it on, too.
+- What floats must lie 7 m from the shore. A pad of `things` is level around the origin of its model, also under a stand on the other side of the road: a large pad with its origin at the edge buried one.
+- The afternoon sun stands at 297 degrees, 21 high: from 274 the main stand put the whole grid into its shade.
+- Banks need trees behind them (`belts` from 43 m on), or the park looks like a meadow. No boards along the lake: they hide it from the car.
+- Emulated phone 135.5 MB, also at its peak (125 before). Road, walls and sim untouched; three races of the computer: 0.3 hard touches, nobody off the road, best lap 86.9 s.
+- Open: never run on a real graphics card or phone, not driven by hand; the boats stand still; `tier=high` was not looked at.

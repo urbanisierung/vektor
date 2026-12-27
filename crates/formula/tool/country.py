@@ -23,7 +23,11 @@ What is special about the country stands there under "country", all of it option
   sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
   the land beside it stands above that; shore: metres of stones along the water;
   quay: metres beside the road that stay dry though the map has the ocean there;
-  bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
+  bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show;
+  edge: how steep the ground crosses a calm water's outline, metres a metre: the land meets it on the line, for a coping of stone (`look.edge` of the page);
+  flat: [metres from the road, metres]: up to there nothing stands more than so much above or below the ground around it, where the heights
+    were measured over the crowns of trees;
+  gums: share of the large trees within 700 m of the road that are eucalypts (`look.gums` of the page): the kind `larch`.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -496,6 +500,13 @@ def main():
             shore = shored(land, away, tide, special.get("beach", 60))
             land = np.where(past < 0, np.minimum(shore, land), shore) if made else shore
 
+    if "flat" in special:
+        reach, most = special["flat"]
+        around_it = ndimage.gaussian_filter(land, 45, mode="nearest")
+        t = np.clip((reach - middle) / 120, 0, 1) * np.clip((past + 4) / 40, 0, 1)
+        calm_ = around_it + most * np.tanh((ndimage.gaussian_filter(land, 6, mode="nearest") - around_it) / most)
+        land = land + (calm_ - land) * t
+
     use, wild = {}, {}
     for row, shape in chart.rows("land_use"):
         use.setdefault(row["class"], []).append(shape)
@@ -673,6 +684,15 @@ def main():
             level = level[near_z, near_x]
             land = np.where(~wet & (shore < 40) & (past > 0), np.maximum(land, level + np.minimum(shore * 0.22, 1.5)), land)
         inside = ndimage.distance_transform_edt(wet) * SPACING
+        if "edge" in special:
+            # Metres from the outline itself, not from the samples: between two of them the ground crosses the water where the outline runs.
+            rim = shapely.union_all(ponds).simplify(1.5)
+            close = (inside < 14) & (ndimage.distance_transform_edt(~wet) * SPACING < 14) & (past > 0)
+            spots = shapely.points(gx[close], gz[close])
+            off = shapely.distance(rim.boundary, spots) * np.where(shapely.contains(rim, spots), -1, 1)
+            meets = level[close] + np.clip(off * special["edge"], -1.6, 0.4)
+            land[close] = np.where(off < 3.2, meets, np.maximum(land[close], meets))
+            wet &= ~close | (land < level - 0.3)
         land = np.where(wet, np.minimum(land, level - np.clip(inside * 0.25, 0.3, 1.6)), land)
         cover[wet] = COVER.index("stones")
         if "shore" in special:
@@ -928,6 +948,13 @@ def main():
             for kind, size, x, z in found
         ]
         outer["size"] = outer["size"] * 0.62
+
+    if "gums" in special:
+        own = np.random.default_rng(1956)
+        found = [
+            (np.where((kind == S["beech"]) & (tree.query(np.stack([x, z], -1))[0] < 700) & (own.random(len(x)) < special["gums"]), S["larch"], kind).astype(np.uint8), size, x, z)
+            for kind, size, x, z in found
+        ]
 
     trees = np.zeros(sum(len(f[0]) for f in found), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2")])
     for i, key in enumerate(("kind", "size", "x", "z")):

@@ -65,6 +65,26 @@ test("towers get their glass and lines of light, houses stay", () => {
   }
 });
 
+test("glass towers may end in steps, slopes and crowns, as high as before", () => {
+  const some = dressed({ glass: [[1, 1, 1]], tops: true })
+    .flat()
+    .filter(({ top }) => top);
+  expect(new Set(some.map(({ top }) => top)).size).toBe(3);
+  for (const shape of some) {
+    let [low, high] = [0, 0];
+    for (const mesher of buildShape(shape, 1).values()) {
+      const { vertices } = mesher.build([0, 0, 0]);
+      expect(vertices.every(Number.isFinite)).toBe(true);
+      for (let i = 1; i < vertices.length; i += 8) {
+        low = Math.min(low, vertices[i]!);
+        high = Math.max(high, vertices[i]!);
+      }
+    }
+    expect(low).toBeLessThan(-3);
+    expect(high).toBeCloseTo(shape.storeys * 2.8, 1);
+  }
+});
+
 const cities = CIRCUITS.filter(({ look }) => look?.city);
 describe.each(cities.map(({ folder }) => [folder]))("%s", (folder) => {
   const bytes = gunzipSync(
