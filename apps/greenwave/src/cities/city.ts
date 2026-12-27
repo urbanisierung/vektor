@@ -12,6 +12,8 @@ export interface Way {
   waypoints: readonly Waypoint[];
   /** Straight over a square, where the map leads around its islands: from one of its points to another. */
   links: readonly (readonly [Waypoint, Waypoint])[];
+  /** Streets that the map has only for people on foot, or not at all: each begins and ends at the nearest point of the map's roads. */
+  streets?: readonly (readonly Waypoint[])[];
   /** Buildings of the map that stand in the way, by the first point of the outline: left out of the picture. */
   passages: readonly Waypoint[];
   /** In the middle between the fronts where the map's line runs close to one of them. */

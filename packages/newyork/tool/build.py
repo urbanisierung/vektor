@@ -104,8 +104,8 @@ def heights():
     with ThreadPoolExecutor(8) as pool:
         made = list(pool.map(one, at))
     w = x1 - x0 + 1
-    # Holes in the measurement are far below the sea.
-    whole = np.maximum(np.vstack([np.hstack(made[i : i + w]) for i in range(0, len(made), w)]), -6)
+    # Holes in the measurement are far below the sea. A lake or river that lies high is the sea of its city: the picture has water at 0.
+    whole = np.maximum(np.vstack([np.hstack(made[i : i + w]) for i in range(0, len(made), w)]) - PLACE.get("sea", 0), -6)
     # Where the measurement took roofs for land: only what is wider than a block stays. Pixels of some 25 m.
     if size := PLACE.get("smooth"):
         whole = gaussian_filter(grey_opening(whole, (size, size)), size / 3)
@@ -190,8 +190,13 @@ def opened(line):
     """A tunnel that lies on the ground here: a course needs it."""
     if line.length == 0:
         return False
+    return within(line, "open")
+
+
+def within(line, places):
+    """Whether its middle lies in one of the circles (x, z, metres) of the city's `places`."""
     c = line.interpolate(0.5, normalized=True)
-    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get("open", []))
+    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get(places, []))
 
 
 def one_way(rule):
@@ -224,7 +229,8 @@ def roads():
             part = shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line
             if (inside(tunnels, t) or high < 0) and not opened(part):
                 continue
-            high = max(high, 0)
+            # A roof over a railway, an underpass: no bridge that one sees.
+            high = 0 if within(part, "flat") else max(high, 0)
             lines.append(part)
             kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
