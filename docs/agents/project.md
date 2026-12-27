@@ -77,7 +77,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.
-- Purple Sector, the formula game (`formula`), five circuits (`?track=0..4`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
+- Purple Sector, the formula game (`formula`), ten circuits (`?track=0..9`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
   and no names in them. In CI its tests run in `.github/workflows/formula.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FORMULA` is set, too.
   Played whole by keys or thumbs, about a minute a part: `[THUMBS=1] PICTURES=0 pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage]`.
 - Green Wave, the street race through New York (`greenwave`): plan and commands in `docs/plan/greenwave/README.md`. Whole races of the computer:

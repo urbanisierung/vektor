@@ -2,6 +2,7 @@
 import type { BarrierPlaces, Span, Side } from "../road/barriers";
 import type { Crossing } from "../road/bridge";
 import type { Painted } from "../road/lay";
+import type { MoodName } from "../part";
 import type { Hours } from "../sky";
 import type { Dress, Rows } from "../land/ground";
 import type { LeafTints } from "../land/trees";
@@ -32,6 +33,8 @@ export interface Circuit {
   readonly look?: Look;
 }
 export interface Look {
+  /** The hour at which its races are driven; evening unless it says so. */
+  readonly first?: MoodName;
   /** Light and haze by hour. */
   readonly hours?: Hours;
   /** By the names of `STUFF` in land/ground.ts: fields, meadows, the floor of the woods. */

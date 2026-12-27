@@ -337,7 +337,8 @@ export function createShow(stage: Stage): Broadcast {
     let to = wrap(box - floats[o + Car.s]!, road.length);
     if (to > road.length / 2) to -= road.length;
     if (to > 45 || to < -14) return false;
-    const found = road.at([wrap(box + 7.5, road.length), pit.wallD + 0.6, box, pit.boxD]);
+    const eye = pit.wallD + 0.6 * Math.sign(pit.wallD);
+    const found = road.at([wrap(box + 7.5, road.length), eye, box, pit.boxD]);
     // It comes closer while they work.
     const near = at === Pit.standing ? Math.min(1, floats[o + Car.stood]! / 3) : 0;
     for (let k = 0; k < 3; k++) {

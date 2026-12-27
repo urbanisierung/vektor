@@ -55,7 +55,7 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", async (fol
     }
     const { pits } = venue;
     for (let s = pits.from + 5; s < pits.to; s += 15)
-      for (const d of [18, 40, 80, pits.back - 5]) {
+      for (const d of [18, 40, 80, pits.back - 5].filter((far) => far <= pits.back - 5)) {
         const paved = spotAt(road, s, sign(pits.side) * 13);
         const { x, z } = spotAt(road, s, sign(pits.side) * d);
         const under = paved.y - heightAt(file, x, z);

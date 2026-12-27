@@ -1,0 +1,83 @@
+/** Austin: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Circuit } from "./circuit";
+
+export const AUSTIN: Circuit = {
+  folder: "austin",
+  name: "Hill Country",
+  laps: 5,
+  medals: { gold: 97.5, silver: 102.5, bronze: 110 },
+  venue: {
+    pits: {
+      side: "left",
+      from: -140,
+      to: 110,
+      lane: 17,
+      doors: 27,
+      back: 118,
+      first: -105,
+      bay: 18,
+    },
+    tribunes: [
+      { kind: "main", s: 8, side: "right", behind: 5, bays: 22 },
+      { kind: "roofed", s: 350, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 580, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1300, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1530, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1810, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 2260, side: "right", behind: 6, bays: 6 },
+    ],
+    banks: [],
+    things: [],
+    bridges: [],
+    boards: [],
+    posts: [
+      [60, "right"],
+      [342, "right"],
+      [574, "left"],
+      [878, "right"],
+      [1062, "left"],
+      [1430, "right"],
+      [1694, "left"],
+      [1886, "right"],
+      [2254, "right"],
+      [3454, "right"],
+      [3670, "left"],
+      [3842, "left"],
+      [4146, "left"],
+      [4358, "left"],
+      [4686, "right"],
+      [4986, "right"],
+    ],
+    fields: [],
+    helipad: { s: -205, side: "left", behind: 95 },
+  },
+  barriers: {
+    left: {
+      base: [
+        { from: 5214, to: 5310, kind: "concrete" },
+        { from: 5310, to: 88, kind: "none" },
+        { from: 88, to: 310, kind: "concrete" },
+        { from: 310, to: 5214, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    right: {
+      base: [
+        { from: 5214, to: 310, kind: "concrete" },
+        { from: 310, to: 5214, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    braking: [
+      { s: 367, side: "right" },
+      { s: 2279, side: "right" },
+      { s: 3479, side: "right" },
+      { s: 5011, side: "right" },
+    ],
+    boards: [150, 100, 50],
+  },
+  painted: [],
+  humps: [],
+};

@@ -10,7 +10,7 @@ What is special about the country stands there under "country", all of it option
   open: square metres of a field, where the map says nothing about the land; sown: shares of FIELDS on farmland, and on open land;
   hedges: metres from the road up to which every field has a hedge; industrial: what covers its ground;
   meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
-  circuit; strips: old runways [width, x, z, x, z] in metres.
+  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -224,13 +224,14 @@ class Wide(Heights):
         return ndimage.map_coordinates(sheet, [y - y0 * 256, x - x0 * 256], order=1)
 
 
-def far(name, where, chart, out):
+def far(name, where, chart, out, highest):
     angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
     row = np.arange(ROWS)[:, None]
     r = ring_radius(angle[None], row)
     x, z = np.sin(angle) * r, -np.cos(angle) * r
     lon, lat = where["lon"] + x / where["metresEast"], where["lat"] - z / where["metresNorth"]
     h = Wide().many(lon, lat) - where["height"] - r * r / (2 * EARTH)
+    h = np.minimum(h, highest)
     # The mesh has every fifth row: a summit between two of them counts for both, more so where they lie far apart.
     k = np.exp(-0.5 * (np.arange(-4, 5) / 1.8) ** 2)[:, None]
     soft = 40.0
@@ -282,7 +283,7 @@ def main():
     # Metres of water that a stream shows, where the map has only its line. None by default.
     stream_width = how.get("streams", 0)
     near_houses = how.get("houses", 12)  # metres behind the wall
-    far_heights, far_wood = far(name, where, chart, out)
+    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000))
 
     grid = Raster(SIDE, SPACING, -HALF)
     square = shapely.box(-HALF, -HALF, HALF, HALF)
@@ -354,7 +355,11 @@ def main():
         if row["class"] == "military_airport":
             cover[grid.mask([shape])] = COVER.index("turf")
     for kind, size in ploughed:
-        whole = shapely.union_all(use.get(kind, [])).intersection(square).difference(cuts)
+        whole = shapely.union_all(use.get(kind, [])).intersection(square)
+        try:
+            whole = whole.difference(cuts)
+        except shapely.errors.GEOSException:  # a crossing finer than floats can tell: on a grid of a centimetre
+            whole = shapely.difference(whole, cuts, grid_size=0.01)
         for piece in parts(whole):
             for field in strips(piece.buffer(-0.5), size, rng):
                 for f in parts(field):
@@ -595,7 +600,7 @@ def main():
         at = rng.uniform(0, border.length)
         for _ in range(int(rng.integers(0, 5))):
             lone.append(border.interpolate((at + rng.uniform(0, 60)) % border.length).coords[0])
-    x, z = np.array(lone).T
+    x, z = np.array(lone).reshape(-1, 2).T
     ok = look(free & ~wood, x, z) & (look(past, x, z) > 70)
     dice = rng.random(ok.sum())
     add(np.where(dice < 0.45, S["small"], np.where(dice < 0.75, S["bush"], S["beech"])), rng.uniform(75, 115, ok.sum()), x[ok], z[ok])

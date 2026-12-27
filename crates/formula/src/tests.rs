@@ -146,6 +146,11 @@ fn every_circuit_can_be_raced() {
         (79.0, 87.0),
         (88.0, 97.0),
         (103.0, 112.0),
+        (69.0, 78.0),
+        (69.0, 78.0),
+        (73.0, 82.0),
+        (89.0, 98.0),
+        (95.0, 105.0),
     ];
     std::thread::scope(|scope| {
         for (track, (fast, slow)) in laps.into_iter().enumerate() {

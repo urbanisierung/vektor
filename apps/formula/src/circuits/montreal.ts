@@ -1,0 +1,78 @@
+/** Montreal: our own arrangement. A first sketch: pits, stands, walls. */
+import type { Circuit } from "./circuit";
+
+export const MONTREAL: Circuit = {
+  folder: "montreal",
+  name: "Saint Lawrence",
+  laps: 6,
+  medals: { gold: 71.5, silver: 75, bronze: 81 },
+  venue: {
+    pits: {
+      side: "right",
+      from: -140,
+      to: 110,
+      lane: 17,
+      doors: 27,
+      back: 118,
+      first: -105,
+      bay: 18,
+    },
+    tribunes: [
+      { kind: "main", s: 8, side: "left", behind: 5, bays: 22 },
+      { kind: "roofed", s: 250, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 510, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 760, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1230, side: "right", behind: 6, bays: 6 },
+      { kind: "roofed", s: 1500, side: "left", behind: 6, bays: 6 },
+      { kind: "roofed", s: 2000, side: "left", behind: 6, bays: 6 },
+    ],
+    banks: [],
+    things: [],
+    bridges: [],
+    boards: [],
+    posts: [
+      [60, "right"],
+      [238, "right"],
+      [470, "left"],
+      [698, "left"],
+      [969, "right"],
+      [1221, "right"],
+      [1600, "left"],
+      [1985, "left"],
+      [2320, "left"],
+      [2648, "left"],
+      [2784, "left"],
+      [3050, "left"],
+      [3320, "left"],
+      [3590, "left"],
+      [3852, "left"],
+      [4060, "right"],
+    ],
+    fields: [],
+    helipad: { s: -205, side: "right", behind: 95 },
+  },
+  barriers: {
+    left: {
+      base: [
+        { from: 4132, to: 210, kind: "concrete" },
+        { from: 210, to: 4132, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    right: {
+      base: [
+        { from: 4132, to: 4228, kind: "concrete" },
+        { from: 4228, to: 88, kind: "none" },
+        { from: 88, to: 210, kind: "concrete" },
+        { from: 210, to: 4132, kind: "rail" },
+      ],
+      tyres: [],
+      openings: [],
+    },
+    braking: [{ s: 2673, side: "left" }],
+    boards: [150, 100, 50],
+  },
+  painted: [],
+  humps: [],
+};

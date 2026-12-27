@@ -1,4 +1,9 @@
 import type { Circuit } from "./circuit";
+import { SAOPAULO } from "./saopaulo";
+import { MONTREAL } from "./montreal";
+import { ZANDVOORT } from "./zandvoort";
+import { SAKHIR } from "./sakhir";
+import { AUSTIN } from "./austin";
 import { MONZA } from "./monza";
 import { SILVERSTONE } from "./silverstone";
 import { SPA } from "./spa";
@@ -14,4 +19,9 @@ export const CIRCUITS: readonly [Circuit, ...Circuit[]] = [
   MONZA,
   SUZUKA,
   SPA,
+  SAOPAULO,
+  MONTREAL,
+  ZANDVOORT,
+  SAKHIR,
+  AUSTIN,
 ];
