@@ -271,6 +271,13 @@ const table = {
     atNight: true,
     emissive: [3.2, 2.2, 1.1],
   },
+  /** Rooms behind tall windows on a grand evening, for a game by night: the glow takes the base colour, so that is bright. */
+  roomWarm: {
+    baseColor: [0.6, 0.5, 0.36],
+    roughness: 0.3,
+    atNight: true,
+    emissive: [1.5, 1.15, 0.7],
+  },
   /** Red glass steps, lit from below at night. */
   floodRed: {
     baseColor: [0.55, 0.03, 0.03],
