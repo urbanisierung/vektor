@@ -33,6 +33,8 @@ import sunShader from "./terrain_sun.wgsl?raw";
 import { flood, surfaceAt } from "./waterplan";
 import { createNodes, measureNodes, type Nodes, patchIndices } from "./terrainplan";
 
+/** The finest level reaches at least so many samples. */
+const SAMPLES = 16;
 /** `finest`: how far the finest level reaches, metres; `far`: where the painted patterns end. */
 const TIERS: Record<Tier, { finest: number; far: number; relief: number; detail: number }> = {
   phone: { finest: 80, far: 170, relief: 0, detail: 0 },
@@ -460,7 +462,8 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     info.set([min[0], min[1], spacing]);
     infoWords[3] = side;
     // Hills seen from above show every coarse triangle, and the sun's shade over the land (suncity.ts) knows the true height.
-    info[4] = tier.finest * (terrain.streets?.natural ? 3 : 1);
+    // Land with samples far apart needs few triangles, and one step coarser it would swallow roads and walls that lie on it.
+    info[4] = Math.max(tier.finest * (terrain.streets?.natural ? 3 : 1), SAMPLES * spacing);
     infoWords[5] = nodes.levels;
     info[6] = tier.far;
     info[7] = tier.relief;
