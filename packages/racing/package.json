@@ -14,7 +14,7 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@vektor/engine": "workspace:*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

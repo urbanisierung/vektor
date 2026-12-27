@@ -14,6 +14,7 @@ runGame({
     return createWalk(solids, spotOf("desk", "start"), passableDoors(solids));
   },
   views: VIEWS,
+  phone: { lean: true },
   tier: () => loadSettings().tier,
   create,
 });

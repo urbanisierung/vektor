@@ -15,6 +15,14 @@ needs to `dist/`, the game included.
   them when rules or controls change.
 - **Phones and tablets** (`HANDHELD` in `lib/phone.ts`) open the game's own page instead of the iframe. `scripts/game.mjs`
   gives each `play/` folder a manifest, Apple's tags and icons from `src/icons/` (made once from the stills with sharp).
+- **The engine's own page**, Vektorama, is `/engine/` (`pages/engine/`, `components/engine/`, `layouts/EnginePage.astro`, `styles/engine.css`; it shares no
+  style with the games' pages). The page takes its colours from the hour on the slider (`data-light`).
+  - The docs are `README.md`, `AGENTS.md` and `docs/*.md` of `packages/engine`, rendered at `/engine/docs/<name>/` and served as Markdown at
+    `<name>.md`, in `llms.txt` and `llms-full.txt`; `src/api.ts` is `api.txt`. Change them there, never here.
+  - `src/engine/scene.ts` is the live scene, and the page prints that file: keep it short, and only on the engine's public entry points. Its stills
+    `engine-{noon,evening,night}[-tall].webp` show `setHour(11 | 17.3 | 21)`, `turn(0)`, `look(shape)` at 1600x900 and 780x1400 after ten frames:
+    retake them when the scene changes.
+  - Name, address and whether npm has the package: `src/lib/engine.ts`. The size of 390 kB is that scene with the engine, built and gzipped.
 - **Solo** passes `?offline`, so a static host never sees a connection attempt. **Online** is offered
   once `/ws/info` answers on the same host, or at once when there is a `PUBLIC_GAME_SERVER`
   (`wss://host/ws`, read at build time). That server must list the page's origin in

@@ -89,12 +89,16 @@ const PANEL = 200;
 
 export function createPictures(ctx: EngineContext, options: PictureOptions, pages?: number) {
   const { device } = ctx;
-  const limit = Math.min(pages ?? PAGES[ctx.quality.tier], device.limits.maxTextureArrayLayers);
-  /** `data` until it is in the buffer here. */
-  const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
   const phone = ctx.quality.tier === "phone";
   const less = ctx.quality.lean ? 1 : 0;
   const PAGE = SIDE >> less;
+  // Halved, small pictures take more room for their edges: two pages of a quarter hold what one held.
+  const limit = Math.min(
+    pages ?? PAGES[ctx.quality.tier] << less,
+    device.limits.maxTextureArrayLayers,
+  );
+  /** `data` until it is in the buffer here. */
+  const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
   const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();

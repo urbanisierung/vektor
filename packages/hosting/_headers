@@ -91,3 +91,8 @@
 /greenwave/play/index.json
   ! Cache-Control
   Cache-Control: public, max-age=86400
+# Browsers show the engine's docs instead of saving them, and read them as UTF-8.
+/engine/docs/*.md
+  Content-Type: text/plain; charset=utf-8
+/engine/*.txt
+  Content-Type: text/plain; charset=utf-8
