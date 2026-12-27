@@ -246,6 +246,16 @@ def main():
                 elif key in ("camber", "kerb"):
                     e[key][span] = value
 
+    for b in how.get("banked", []):
+        # A bend that leans in: `slope` over the whole width, level again within 60 m before and after `half`.
+        far = np.abs((s - b["s"] + length / 2) % length - length / 2)
+        share = np.clip((b["half"] + 60 - far) / 60, 0, 1)
+        share = share * share * (3 - 2 * share)
+        turns = np.sign(bend[round(b["s"] / STEP) % n])
+        for side, sign in (("left", -1), ("right", 1)):
+            e = sides[side]
+            e["camber"] += (-sign * turns * b["slope"] - e["camber"]) * share
+
     # How near a wall comes to the centre of a bend, as a share of its radius. `round`: how softly walls change, in nodes.
     tight = how.get("tight", 0.9)
     between = 6 if "tight" in how else 1.5  # metres between the walls of two parts of the road, halved

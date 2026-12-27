@@ -77,9 +77,9 @@ export async function create(
     ground: null,
     growth: null,
     show: null,
-    mood: { name: "evening", lamps: 0 },
+    mood: { name: CIRCUITS[track]!.look?.first ?? "evening", lamps: 0 },
   };
-  await loadSurfaces(engine, Number(params.get("texels")));
+  await loadSurfaces(engine, Number(params.get("texels")), all.circuit.look);
   const show = (all.show = createShow(all));
   const feel = createFeel(all);
   const play = createPlay(all);

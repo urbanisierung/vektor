@@ -60,6 +60,19 @@ export interface Session {
   party?: Party;
   /** Talking to each other in a private room; there wherever `party` is. */
   voice?: Voice;
+  /**
+   * Set it to leave this world for another: after the frame the engine is destroyed with all it holds, a new one is
+   * made on the same canvas, and frames go on once `arrive` has filled it. Two worlds never need memory at once.
+   */
+  move?: Move;
+}
+
+export interface Move {
+  arrive(engine: Engine): Promise<void>;
+  /** Its first picture comes now. */
+  arrived?(): void;
+  /** Default: the setup's. */
+  picturePages?: EngineOptions["picturePages"];
 }
 
 export interface Pose {
@@ -263,17 +276,18 @@ async function start(setup: GameSetup): Promise<void> {
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
   const quality = qualityFrom(params, setup);
+  const onLost = onGpuLost(() => parts?.save?.());
   sizeCanvas(canvas);
-  const [engine, sim] = await Promise.all([
+  const open = (picturePages: EngineOptions["picturePages"]): Promise<Engine> =>
     createEngine({
       canvas,
       quality,
-      onLost: onGpuLost(() => parts?.save?.()),
+      onLost,
       onError: trouble.add,
-      ...(setup.picturePages && { picturePages: setup.picturePages }),
-    }),
-    simOf(setup),
-  ]);
+      ...(picturePages && { picturePages }),
+    });
+  const [first, sim] = await Promise.all([open(setup.picturePages), simOf(setup)]);
+  let engine = first;
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const { socket } = setup;
   if (!still && socket !== undefined && !params.has("offline")) {
@@ -281,7 +295,14 @@ async function start(setup: GameSetup): Promise<void> {
     session.voice = createVoice(session.party, socketAddress(params, socket));
   }
   const made = (parts = await setup.create(engine, sim, session, still));
-  const frame: GameFrame = { engine, sim, dt: 0, time: 0, cues: 0, drawn: still };
+  const frame: { -readonly [K in keyof GameFrame]: GameFrame[K] } = {
+    engine,
+    sim,
+    dt: 0,
+    time: 0,
+    cues: 0,
+    drawn: still,
+  };
   const fit = (): void => {
     const scale = pixelRatio();
     engine.resize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale));
@@ -319,7 +340,7 @@ async function start(setup: GameSetup): Promise<void> {
     params.has("offline") || socket === undefined
       ? null
       : createOnline(sim, session, socketAddress(params, socket));
-  const scaling =
+  const makeScaling = async () =>
     made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
@@ -328,6 +349,7 @@ async function start(setup: GameSetup): Promise<void> {
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
   await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
+  let scaling = await makeScaling();
   overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
@@ -354,6 +376,25 @@ async function start(setup: GameSetup): Promise<void> {
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
+    if (!session.move) return void requestAnimationFrame(loop);
+    move(session.move).catch(fail);
+    delete session.move;
+  };
+  const move = async ({
+    arrive,
+    arrived,
+    picturePages = setup.picturePages,
+  }: Move): Promise<void> => {
+    engine.destroy();
+    engine = frame.engine = await open(picturePages);
+    fit();
+    await arrive(engine);
+    frame.drawn = false;
+    await whenReady(engine, () => advance(0, 0, 1));
+    scaling = await makeScaling();
+    arrived?.();
+    last = performance.now();
+    owed = 0;
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -444,11 +485,13 @@ async function shoot(
 
 /** Needs `<canvas id="view">` and `<div id="fatal" hidden>` in the page. */
 export function runGame(setup: GameSetup): void {
-  start(setup).catch((error: unknown) => {
-    console.error(error);
-    const fatal = document.getElementById("fatal");
-    if (!fatal) return;
-    fatal.textContent = error instanceof Error ? error.message : String(error);
-    fatal.hidden = false;
-  });
+  start(setup).catch(fail);
+}
+
+function fail(error: unknown): void {
+  console.error(error);
+  const fatal = document.getElementById("fatal");
+  if (!fatal) return;
+  fatal.textContent = error instanceof Error ? error.message : String(error);
+  fatal.hidden = false;
 }

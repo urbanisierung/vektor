@@ -9,17 +9,18 @@ function joined(bytes: Uint8Array, at: number, count: number, size: 2 | 4): Uint
   return out;
 }
 
-/** `at`, `yaw`: where it stands. */
+/** `at`, `yaw`: where it stands. `size` 1 is life-size. */
 export function unpack(
   bytes: Uint8Array,
   [ax, ay, az]: readonly [number, number, number],
   yaw: number,
+  size = 1,
 ): MeshData {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = view.getUint32(0, true);
   const corners = view.getUint32(4, true);
-  const min = [8, 12, 16].map((o) => view.getFloat32(o, true));
-  const extent = view.getFloat32(20, true);
+  const min = [8, 12, 16].map((o) => view.getFloat32(o, true) * size);
+  const extent = view.getFloat32(20, true) * size;
   let o = 24;
   const streams = Array.from({ length: 5 }, () => {
     const s = joined(bytes, o, count, 2);

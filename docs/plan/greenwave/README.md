@@ -21,6 +21,8 @@ Columbus Circle, Times Square, 42nd Street, Fifth Avenue, Flatiron, Broadway, Ca
 One-way rules do not count, the streets are closed. `apps/greenwave/tool/course.ts` finds it in the map of `packages/newyork` and writes
 `apps/greenwave/data/new-york.json`; heights are the land's, or the deck's on the bridge.
 
+Four more cities since 2026-12-27, each with a course of its own: [cities.md](cities.md).
+
 ## Pieces
 
 | Piece                                                               | Where                                         |
@@ -34,23 +36,23 @@ One-way rules do not count, the streets are closed. `apps/greenwave/tool/course.
 
 ## See and check it
 
-- Whole races of the computer, with times, greens and put-backs: `cargo run --release -p greenwave --example races`.
+- Whole races of the computer, with times, greens and put-backs: `cargo run --release -p greenwave --example races [races] [level] [city 0..4]`.
 - In the page: `node scripts/play.mjs out/` in `apps/greenwave` (after `pnpm --filter '@vektor/greenwave...' build`) drives a race at six times the speed, makes the
   link and races against the ghost, about 3 min. `node scripts/play.mjs out/ fingers` drives the first 1500 m by two thumbs on the emulated iPhone.
 - Stills: `pnpm shot out.png "shot=own&s=1000&speed=40&ticks=40&settle=2&tier=medium&reach=1200"`. The computer drives from metre `s`; `hud` shows
   the display, `camera=cockpit` looks over the bonnet, `shot=at:<metres>` stands on the course. Two to ten minutes each without a graphics card.
 - The landing page's pictures: hero `shot=own&ticks=900`, start `shot=own&ticks=290`, square `shot=own&s=1000&speed=40&ticks=40`, bridge
   `shot=own&s=7760&speed=60&ticks=40`, all with `settle=2&tier=medium&reach=1200&hud=0`.
-- What the map has in the way of the course is left out by `PASSAGES` (buildings) and `strip` in `packages/newyork/src/bare.ts` (raised roads and rails).
+- What the map has in the way of the course is left out by `passages` in the city's `way.ts` (buildings) and `strip` in `packages/newyork/src/bare.ts` (raised roads and rails).
   The physics knows none of it, so tests stay green while a post stands in the road: look at stills with `reach=1200`.
-- A new course: `pnpm --filter @vektor/greenwave course`, then build the wasm package.
+- A new course: `pnpm --filter @vektor/greenwave course [city ...]`, then build the wasm package.
 - Tuning: rivals by level and rubber band in `crates/greenwave/src/lib.rs`, the lights' times in `wave.rs`, the car in `STREET`.
 
 ## State
 
 Built and tested: course, rules, rivals, street, cars, sound, menu, ghost link, phone controls, page on the site. Level "Fair" takes the
 rivals about 205 s. Never measured: a real graphics card, a real phone, how it feels in the hands.
-Open: smoke and skid marks (from the shared base), shop signs are blank, rooms, more cars, San Francisco, Vienna.
+Open: smoke and skid marks (from the shared base), shop signs are blank, rooms, more cars.
 
 ## Review focus
 

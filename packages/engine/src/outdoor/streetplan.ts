@@ -7,7 +7,7 @@ export const PAGE = 256;
 /** Texels around a page that repeat its neighbours, for filtering. */
 export const BORDER = 8;
 export const FINEST = 1 / 16;
-export const LEVELS = 10;
+export const LEVELS = 12;
 /** Entries a side of a level's part of the table; pages lie in it modulo this. */
 export const TABLE = 64;
 export const NONE = 0xffffffff;
@@ -60,7 +60,10 @@ export const STRETCH = 4;
 const PATIENCE = 24;
 
 export function createPages(slots: number, half: number, base = 1) {
-  const roots = Math.ceil((2 * half) / pageSize(LEVELS - 1));
+  // The coarsest pages are always here: four at most, or a wide world fills a phone's slots with them alone.
+  let coarsest = 9;
+  while (coarsest < LEVELS - 1 && half > pageSize(coarsest)) coarsest++;
+  const roots = Math.ceil((2 * half) / pageSize(coarsest));
   const table = new Uint32Array(LEVELS * TABLE * TABLE).fill(NONE);
   const pages = Array.from({ length: slots }, (_, slot) => ({
     slot,
@@ -141,7 +144,7 @@ export function createPages(slots: number, half: number, base = 1) {
       let top = 0;
       for (let z = 0; z < roots; z++) {
         for (let x = 0; x < roots; x++) {
-          stack[top++] = LEVELS - 1;
+          stack[top++] = coarsest;
           stack[top++] = x;
           stack[top++] = z;
         }
@@ -166,6 +169,11 @@ export function createPages(slots: number, half: number, base = 1) {
             b * (floor + (b > 0 ? 60 : -60));
           seen = far + planes[p + 3]! >= 0;
         }
+        const across = away * pixel;
+        const texel =
+          Math.max(across, (across * away) / above / STRETCH) * bias * (seen ? 1 : UNSEEN);
+        // The page above is fine enough here, and the shader reads it where this one is missing.
+        if (level < coarsest && FINEST * 2 ** (level + 1) <= texel) continue;
         wanted++;
         const slot = find(level, x, z);
         const near = level * 1e6 - away;
@@ -178,9 +186,6 @@ export function createPages(slots: number, half: number, base = 1) {
           if (page.dirty && (level < 7 || frame - page.painted >= PATIENCE))
             want(level, x, z, slot, seen ? 1e7 - near : -1e7 - near);
         }
-        const across = away * pixel;
-        const texel =
-          Math.max(across, (across * away) / above / STRETCH) * bias * (seen ? 1 : UNSEEN);
         if (level === 0 || FINEST * 2 ** level <= texel) continue;
         for (let child = 0; child < 4; child++) {
           stack[top++] = level - 1;

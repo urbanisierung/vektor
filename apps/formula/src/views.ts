@@ -24,7 +24,7 @@ export const mark = (sim: Sim, says: string): void => {
   road ??= openRoad(sim, Number(new URLSearchParams(location.search).get("track") ?? 0));
   spot = says.split(":").map(Number);
 };
-export const arrived = ({ camera }: Engine): void => {
+export const arrived = ({ camera, lens }: Engine): void => {
   if (!spot || !road) return;
   const [s = 0, d = 0, up = 1.6, ahead = 60, aside = 0, over = 1] = spot;
   const found = road.at([s, d, s + ahead, aside]);
@@ -32,6 +32,8 @@ export const arrived = ({ camera }: Engine): void => {
   camera.target.set([found[ANSWER]!, found[ANSWER + 1]! + over, found[ANSWER + 2]!]);
   camera.roll = 0;
   spot = null;
+  // Another place: nothing of the picture before it stays, not even in water.
+  lens.cut = true;
 };
 
 /**

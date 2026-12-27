@@ -7,6 +7,11 @@ pub extern "C" fn prepare() {
     with(|_| ());
     drop(std::hint::black_box(vec![1_u8; 1 << 20]));
 }
+/// Which city, see `Course::of`: before `solo`, and never within a race.
+#[unsafe(no_mangle)]
+pub extern "C" fn city(i: usize) {
+    with(|s| s.client.level = greenwave::course::Course::of(i));
+}
 /// See `Command::from_raw`. Unknown ones do nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn command(kind: u32, a: f32, b: f32) {

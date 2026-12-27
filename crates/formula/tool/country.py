@@ -5,12 +5,24 @@
 
 What the json of a circuit may say about its woods: `leafy` trees of ten with leaves (10: no conifer at all); `grown` times the usual size of those, that much
 further apart; `clear` metres behind the wall without trees; `belts` [from, to, side, near, deep] of trees behind the wall that the map lacks;
-`oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one; `crops` shares of FIELDS.
+`oval` the file with the line of an old track, kept free and overgrown at its edges; `lone` trees of the map one by one (true, or metres from the road up to which); `crops` shares of FIELDS.
 What is special about the country stands there under "country", all of it optional:
   open: square metres of a field, where the map says nothing about the land; sown: shares of FIELDS on farmland, and on open land;
   hedges: metres from the road up to which every field has a hedge; industrial: what covers its ground;
   meadow parks: square metres from which on a car park is grass; infield: metres from the road from which on buildings stand within the
-  circuit; strips: old runways [width, x, z, x, z] in metres.
+  circuit; highest: metres above the start line that nothing passes, against single wrong heights far away; strips: old runways [width, x, z, x, z] in metres;
+  ocean: metres from the circuit up to which the open sea counts: its bed sinks, dry land rises over it, "sea" in country.bin is its height, its coast in
+  far.bin is bare as rock; beach: metres of it; tall: metres from which on a large building is a block of flats; dunes: hills of sand where the map has scrub, sand or nothing, see `dunes`; `spare`: kinds of land use they leave alone.
+  city: {"most": buildings, "towers": of them high ones far away (fetch.py .. tower)}: all buildings in the list below instead of `houses`,
+    yards and red earth between them, trees in the yards;
+  spikes: metres over all that lies around, from which on a height far away is a mistake;
+  lakes: true where the far land has no bare rock but water (fetch.py .. lake): it goes where rock is in far.bin, and `rock` of the page looks like water.
+  unbuilt: circles [x, z, metres] without houses, where the venue puts something of its own;
+  low trees: broad low ones of so many times the usual size take the place of tall ones with leaves, as live oaks do; savanna: [metres from tree to tree, how
+  much of the open land has some, 0 half of it, 1 a sixth], loose clumps of them where nobody ploughs.
+  sea: metres past the square up to which rivers, lakes and the ocean go on, 200 square metres of them and more; calm: every water has one level all over, and
+  the land beside it stands above that; shore: metres of stones along the water;
+  bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
 
@@ -18,9 +30,11 @@ country.bin: "CTY1", u32 length of the JSON, the JSON, then
   SIDE * SIDE u8: what covers the ground, a `COVER`, from 16 on the field `fields[v - 16]`;
   `trees` times u8 kind (`TREES`), u8 size (100: full grown), i16 x, i16 z (eighths of a metre), sorted by kind;
   `outer` times the same and i16 decimetres above the start line: trees past the edge of land.bin.
+  `city` times, one array after the other, the most important ones first: i32 x, i32 z, i16 height of the ground (`ON_LAND`: ask the land), u16 half
+  length, u16 half width, u16 height, all decimetres, u8 degrees, u8 kind in `CITY`.
 JSON: fields [kind in FIELDS, degrees of its rows], houses [kind in HOUSES, x, z, half length, half width, degrees, height
 of the eaves] in decimetres, roads [kind in ROADS, width, x, z, x, z ..] in decimetres, water {points [x, y, z ..] in decimetres,
-triangles}, pylons [x, z], hedges [x, z, x, z].
+triangles}, pylons [x, z], hedges [x, z, x, z], sea: metres, its height, if there is one, surf [width, x, z, x, z ..] in decimetres.
 
 far.bin: "FAR1", u32 columns, u32 rows, f32 reach, then i16 heights in half metres, delta coded along a row, then per
 place u8 wood, u8 crops, u8 town, u8 bare rock. Places as `map_point` in packages/engine/src/outdoor/beyond.wgsl has them. What lies far
@@ -49,7 +63,11 @@ from land import SIDE, SPACING, make, save
 
 COVER = ["turf", "meadow", "wood", "gravel", "asphalt", "stones", "soil"]
 FIELDS = ["mown", "hay", "grass", "wheat", "barley", "maize", "soil"]
-TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches"]
+TREES = ["spruce", "larch", "beech", "small", "bush", "spruces", "mixed", "beeches", "palm"]
+CITY = ["villa", "house", "bare", "hall", "flats"]
+ON_LAND = 0x7FFF
+# Layers of the page (`STUFF` in land/ground.ts) that a city has instead of fields.
+YARDS, RED_SOIL = 7, 8
 HOUSES = ["house", "farm", "shed", "hall", "flats", "church", "hangar"]
 ROADS = {"motorway": 11, "secondary": 6.8, "tertiary": 5.6, "unclassified": 4.6, "residential": 4.8, "service": 3.6, "track": 2.8, "cycleway": 2.4, "concrete": 42}
 HALF = (SIDE - 1) * SPACING / 2
@@ -122,6 +140,40 @@ def longest(shape):
         a, b = b, a
     long = max(np.hypot(*a), 0.1)
     return c.mean(0), a / long, long / 2, np.hypot(*b) / 2
+
+
+def open_sea(chart, reach):
+    """The sea out to `reach` metres. Lagoons and basins are ponds."""
+    return shapely.union_all([shapely.clip_by_rect(s, -reach, -reach, reach, reach) for r, s in chart.rows("water") if r["subtype"] in ("ocean", "physical")])
+
+
+def shored(land, away, level, shore):
+    """`away`: metres from the sea, negative in it. A flat bed off a flat beach; what is dry lies over the water."""
+    # Two bars off the beach, on which the swell breaks.
+    out = np.clip(-away, 0, None)
+    bed = level - np.minimum(0.1 + out * 0.017, 7) + 0.75 * np.exp(-(((out - 62) / 13) ** 2)) + 0.8 * np.exp(-(((out - 128) / 18) ** 2))
+    beach = level + 0.02 + np.clip(away, 0, shore * 1.25) * 0.026
+    rest = np.maximum(land, level + 0.9)
+    t = np.clip((away - shore * 0.75) / (shore * 0.5), 0, 1)
+    return np.where(away < 0, np.minimum(bed, level - 0.1), beach + (np.maximum(rest, beach) - beach) * t * t * (3 - 2 * t))
+
+
+def dunes(how, land, open_, past, away, rng):
+    """Hills of sand on `open_` ground: `high` metres on average, `front` metres of the ridge behind the beach. Heights, and 0..1 how bare each place is."""
+    free = ndimage.gaussian_filter(open_.astype(float), 3.5)
+    free = np.clip((free - 0.45) / 0.4, 0, 1) * np.clip((past - 4) / 24, 0, 1)
+    warp = noise(land.shape, 9, rng) * 3
+    folds = 1 - np.abs(ndimage.map_coordinates(noise(land.shape, 11, rng), np.indices(land.shape) + warp, order=1, mode="wrap")) * 1.25
+    hills = np.clip(folds, 0, 1) ** 1.6 * (0.75 + 0.35 * noise(land.shape, 34, rng)).clip(0.15) + 0.13 * noise(land.shape, 2.6, rng)
+    top = hills * how["high"]
+    if away is not None:
+        # The ridge that the wind heaps up behind the beach, with gaps.
+        crest = np.exp(-(((away - how["at"]) / 34) ** 2)) * (0.72 + 0.3 * noise(land.shape, 10, rng)).clip(0.1, 1.2)
+        top = np.maximum(top, crest * how["front"])
+        top *= np.clip((away - how["at"] + 45) / 40, 0, 1)
+    top = top * free
+    bare = noise(land.shape, 5, rng) * 0.6 + noise(land.shape, 17, rng) * 0.7 + top / how["high"] * 0.55
+    return land + top, bare
 
 
 def strips(shape, size, rng):
@@ -197,6 +249,61 @@ def boxes(shape, depth=0):
     return [b for p in best[1] if p.area > 12 for b in boxes(p, depth + 1)]
 
 
+def crowd(folder, chart, how, beside, around, near_houses, far_heights, rng):
+    """The buildings of a city as boxes: the arrays of `city`, and the outlines of those on the land. All of them near the road, then what shows most."""
+    kept = []
+    for kind in ("building", "tower"):
+        for row, shape in chart.rows(kind):
+            c = shape.centroid
+            within = max(abs(c.x), abs(c.y)) < HALF
+            # Towers come from a file of their own, the nearer ones are in both.
+            if (kind == "tower") == (max(abs(c.x), abs(c.y)) < 3300) or row["class"] in ("grandstand", "roof", "parking") or shape.area < 20:
+                continue
+            kept.append((row, shape, c, within))
+    spot = np.array([(c.x, c.y) for _, _, c, _ in kept])
+    past, pit, far_off = beside(spot[:, 0], spot[:, 1])
+    out, outlines = [], []
+    for (row, shape, c, within), past_, pit_, far_ in zip(kept, past, pit, far_off):
+        if within:
+            outlines.append(shape)
+        if pit_ or past_ < near_houses or (past_ < 90 and shape.area > 900) or around.contains(c):
+            continue
+        high = row.get("height") or 3.4
+        if high < 8:
+            # Measured from above roofs that touch each other: too low, and too much alike.
+            high *= rng.uniform(1, 1.75)
+        for at, way, long, wide in [longest(shape)] if shape.area < 350 or not within else boxes(shape):
+            if not within and shape.area < 55:
+                continue
+            fill = min(1, math.sqrt(shape.area / max(4 * long * wide, 1))) if shape.area < 350 else 1
+            long, wide = long * fill, wide * fill
+            if min(long, wide) < 1.4:
+                continue
+            area = 4 * long * wide
+            kind = "flats" if high > 11.5 and area < 2500 else "hall" if area > 520 else "villa" if area > 150 else "house" if area > 75 else "bare"
+            if kind in ("villa", "house", "bare") and rng.random() < 0.25:
+                kind = ["villa", "house", "bare"][int(rng.integers(3))]
+            y = math.nan
+            if not within:
+                angle, r = math.atan2(at[0], -at[1]) % (2 * math.pi), math.hypot(*at)
+                edge = ring_radius(np.array(angle), np.array(1.0))
+                ring = 1 + math.log(1 + (r - edge) / (REACH - edge) * (SPREAD - 1)) / math.log(SPREAD) * (ROWS - 2)
+                y = ndimage.map_coordinates(far_heights, [[ring], [angle / (2 * math.pi) * COLUMNS]], order=1, mode="nearest")[0] - 1
+            degrees = round(math.degrees(math.atan2(way[1], way[0]))) % 180
+            # Seen from the road: a high one shows over the others.
+            shows = far_ / (math.sqrt(area) * max(high - 2, 1) ** 1.4) ** 0.5 if far_ > 260 else far_ / 1000
+            out.append((shows, at[0], at[1], y, long, wide, max(high, 2.7), degrees, CITY.index(kind)))
+    out.sort()
+    out = np.array(out[: how["most"]])
+    on_land = np.isnan(out[:, 3])
+    d = lambda v, kind: np.round(v * 10).astype(kind)
+    y = np.where(on_land, ON_LAND, np.round(np.where(on_land, 0, out[:, 3]) * 10))
+    arrays = [d(out[:, 1], "<i4"), d(out[:, 2], "<i4"), y.astype("<i2"), d(out[:, 4], "<u2"), d(out[:, 5], "<u2"), d(out[:, 6], "<u2")]
+    arrays += [out[:, 7].astype("u1"), out[:, 8].astype("u1")]
+    print(f"{len(out)} buildings, {on_land.sum()} on the land, {(out[:, 6] > 27).sum()} towers, out to {np.hypot(out[:, 1], out[:, 2]).max():.0f} m")
+    return arrays, outlines
+
+
 def ring_radius(angle, row):
     square = 1 / np.maximum(np.abs(np.sin(angle)), np.abs(np.cos(angle)))
     edge = HALF * square
@@ -224,20 +331,47 @@ class Wide(Heights):
         return ndimage.map_coordinates(sheet, [y - y0 * 256, x - x0 * 256], order=1)
 
 
-def far(name, where, chart, out):
+def beyond_edge(x, z):
+    """How far the earth has bent away from the square's edge on, in metres."""
+    past = np.maximum(np.maximum(np.abs(x), np.abs(z)) - HALF, 0)
+    return past * (past + 2 * HALF) / (2 * EARTH)
+
+
+def far(name, where, chart, out, highest, sea, lakes=False, spikes=0, ocean=None, tide=0.0):
     angle = np.arange(COLUMNS) / COLUMNS * 2 * math.pi
     row = np.arange(ROWS)[:, None]
     r = ring_radius(angle[None], row)
     x, z = np.sin(angle) * r, -np.cos(angle) * r
     lon, lat = where["lon"] + x / where["metresEast"], where["lat"] - z / where["metresNorth"]
     h = Wide().many(lon, lat) - where["height"] - r * r / (2 * EARTH)
+    h = np.minimum(h, highest)
+    if spikes:
+        around = ndimage.median_filter(h, 31, mode="nearest")
+        h = np.where(h > around + spikes, around, h)
+    flooded = np.zeros_like(h, bool)
+    if sea:
+        # Whoever stands on the shore looks over the water, not over the land that the pictures of the heights make of it.
+        coast = Raster(4096, 8.0, -8.0 * 2048)
+        i = np.clip(np.round((np.stack([z, x]) - coast.low) / coast.spacing).astype(int), 0, coast.side - 1)
+        for level, shape in sea:
+            wet = coast.mask([shape.buffer(6)])[i[0], i[1]] & (np.maximum(np.abs(x), np.abs(z)) < 16000)
+            flooded |= wet
+            h = np.where(wet, np.minimum(h, level - 5 - beyond_edge(x, z)), h)
     # The mesh has every fifth row: a summit between two of them counts for both, more so where they lie far apart.
     k = np.exp(-0.5 * (np.arange(-4, 5) / 1.8) ** 2)[:, None]
     soft = 40.0
     top = np.exp((h - h.max()) / soft)
     top = np.log(ndimage.convolve(top, k / k.sum(), mode="nearest")) * soft + h.max()
     share = np.clip((np.gradient(r, axis=0) * MESH_ROWS - 60) / 200, 0, 1)
-    h = h + (top - h) * share
+    h = np.where(flooded, h, h + (top - h) * share)
+    wet = None
+    if ocean is not None:
+        # No polder lies under the water of one sheet.
+        coast = Raster(4096, 20.0, -20.0 * 2048).mask(parts(ocean))
+        at = [(z + 20.0 * 2048) / 20.0, (x + 20.0 * 2048) / 20.0]
+        wet = ndimage.map_coordinates(ndimage.gaussian_filter(coast.astype(np.float32), 0.7), at, order=1, mode="nearest")
+        sand = np.clip(ndimage.map_coordinates(ndimage.gaussian_filter(coast.astype(np.float32), 4), at, order=1, mode="nearest") * 5, 0, 1)
+        h = np.where(wet > 0.5, tide - 9, np.maximum(h, tide + 1.6))
     grid = Raster(4096, 20.0, -20.0 * 2048)
     wanted = {"forest": "wood", "crop": "crops", "grass": "crops", "urban": "town", "barren": "rock", "snow": "rock", "moss": "rock"}
     shapes = {"wood": [], "crops": [], "town": [], "rock": []}
@@ -245,6 +379,8 @@ def far(name, where, chart, out):
         # The same land is in there once more for each scale of a map, ever coarser.
         if land["subtype"] in wanted and land["cartography"]["max_zoom"] >= 15:
             shapes[wanted[land["subtype"]]].append(shape)
+    if lakes:
+        shapes["rock"] = [s for r, s in chart.rows("lake") if parts(s) and s.area > 40000]
     bytes_ = []
     for kind in shapes:
         mask = grid.mask(shapes[kind]).astype(np.float32)
@@ -254,11 +390,34 @@ def far(name, where, chart, out):
         t = np.clip((r - 6000) / 14000, 0, 1)
         v = ndimage.map_coordinates(near, at, order=1) * (1 - t) + ndimage.map_coordinates(wide, at, order=1) * t
         bytes_.append(np.round(np.clip(v, 0, 1) * 255).astype(np.uint8))
+    if wet is not None:
+        dry = [np.round(b * (1 - sand)).astype(np.uint8) for b in bytes_[:3]]
+        bytes_ = [*dry, np.maximum(bytes_[3], np.round(sand * 255).astype(np.uint8))]
     steps = np.round(h * 2).astype(np.int64)
     delta = np.diff(steps, axis=1, prepend=0).astype("<i2")
     data = b"FAR1" + struct.pack("<IIf", COLUMNS, ROWS, REACH) + delta.tobytes() + np.stack(bytes_, 2).tobytes()
     (out / "far.bin").write_bytes(gzip.compress(data, 9, mtime=0))
     return h, bytes_[0]
+
+
+def calm_level(land, wet):
+    """Of a water whose heights are no more than noise."""
+    return float(np.percentile(land[wet], 25)) - 0.5
+
+
+def seas(chart, reach, land, grid, square):
+    """[height, shape] of all water past the square's edge, up to `reach` metres from it."""
+    out = []
+    ring = HALF + reach
+    for _, shape in chart.rows("water"):
+        around = shapely.clip_by_rect(shape, -ring, -ring, ring, ring)
+        inside = grid.mask(parts(around.intersection(square)))
+        if inside.sum() < 12:
+            continue
+        rest = around.difference(square).simplify(6)
+        level = calm_level(land, inside)
+        out += [(level, q) for q in parts(rest) if q.area > 200]
+    return out
 
 
 def main():
@@ -281,15 +440,20 @@ def main():
     larches = how.get("larches", True)
     # Metres of water that a stream shows, where the map has only its line. None by default.
     stream_width = how.get("streams", 0)
+    how_all = how
     near_houses = how.get("houses", 12)  # metres behind the wall
-    far_heights, far_wood = far(name, where, chart, out)
-
+    # One sheet of water at the height of the sea, out to the horizon.
+    ocean = open_sea(chart, special["ocean"]) if "ocean" in special else None
+    tide = -where["height"]
     grid = Raster(SIDE, SPACING, -HALF)
     square = shapely.box(-HALF, -HALF, HALF, HALF)
+    sea = seas(chart, special["sea"], land, grid, square) if "sea" in special else []
+    far_heights, far_wood = far(name, where, chart, out, special.get("highest", 9000), sea, special.get("lakes", False), special.get("spikes", 0), ocean, tide)
+
     axis = np.arange(SIDE) * SPACING - HALF
     gx, gz = np.meshgrid(axis, axis)
 
-    # The road: metres past its wall, and what the pits need, right of the start straight.
+    # The road: metres past its wall, and what the pits need, beside the start straight.
     grown, lone_ones = how.get("grown", 1), how.get("lone")
     oval = None
     if "oval" in how:
@@ -309,10 +473,18 @@ def main():
         ox, oz = x - p[i, 0], z - p[i, 1]
         right = -ahead[i, 1] * ox + ahead[i, 0] * oz > 0
         wall = np.where(right, nodes[i, 11 + 5], nodes[i, 3 + 5])
-        pits = right & (d < 95) & ((along[i] > start["from"] - 14) | (along[i] < start["to"] + 20))
+        pits = (right == (start["side"] == "right")) & (d < 95) & ((along[i] > start["from"] - 14) | (along[i] < start["to"] + 20))
         return d - wall, pits, d
 
     past, pits, middle = beside(gx, gz)
+    away = None
+    if ocean is not None:
+        wet = grid.mask(parts(ocean))
+        # A coast past the square leaves the land as it is.
+        if wet.any():
+            away = (ndimage.distance_transform_edt(~wet) - ndimage.distance_transform_edt(wet)) * SPACING
+            away = ndimage.gaussian_filter(away, 1.5)
+            land = shored(land, away, tide, special.get("beach", 60))
 
     use, wild = {}, {}
     for row, shape in chart.rows("land_use"):
@@ -326,7 +498,7 @@ def main():
             lines.setdefault(row["class"], []).append(shape)
     streams, ponds = [], []
     for row, shape in chart.rows("water"):
-        if row["class"] == "swimming_pool":
+        if row["class"] == "swimming_pool" or ocean is not None and row["subtype"] in ("ocean", "physical"):
             continue
         (ponds if parts(shape) else streams).append(shape)
     ponds = [q for s in ponds for q in parts(s.intersection(square)) if q.area > 150]
@@ -354,7 +526,11 @@ def main():
         if row["class"] == "military_airport":
             cover[grid.mask([shape])] = COVER.index("turf")
     for kind, size in ploughed:
-        whole = shapely.union_all(use.get(kind, [])).intersection(square).difference(cuts)
+        whole = shapely.union_all(use.get(kind, [])).intersection(square)
+        try:
+            whole = whole.difference(cuts)
+        except shapely.errors.GEOSException:  # a crossing finer than floats can tell: on a grid of a centimetre
+            whole = shapely.difference(whole, cuts, grid_size=0.01)
         for piece in parts(whole):
             for field in strips(piece.buffer(-0.5), size, rng):
                 for f in parts(field):
@@ -408,6 +584,30 @@ def main():
         idle &= steep * 9 + noise(idle.shape, 14, np.random.default_rng(7)) > how["overgrown"]["least"]
         wood |= ndimage.binary_opening(idle, iterations=3)
     wood &= ~clear
+    if "dunes" in special:
+        how_dunes = special["dunes"]
+        lived = [s.buffer(9) for _, s in chart.rows("building") if square.contains(s.centroid)]
+        lived += [w.buffer(ROADS[k] / 2 + 5) for k, ways in lines.items() if k not in ("track", "cycleway") for w in ways]
+        lived += [s.buffer(6) for s in ponds] + [s.buffer(4) for row, s in things if row["class"] in ("parking", "apron") and parts(s)]
+        lived += [s for k in ("residential", "static_caravan", "industrial", "camp_site", "pitch", "allotments", *how_dunes.get("spare", [])) for s in use.get(k, [])]
+        idle = ~grid.mask(lived) & ~pits
+        land, bare = dunes(how_dunes, land, idle, past, away, np.random.default_rng(1948))
+        # From bare sand over tufts and moss to thickets; people keep the strip behind the wall short.
+        name_of = lambda kind: len(COVER) + FIELDS.index(kind)
+        sandy = grid.mask(wild.get("sand", []))
+        idle &= past > how_dunes.get("from", 6)
+        cover[idle & ~wood] = name_of("barley")
+        cover[idle & ~wood & (bare < -0.75)] = COVER.index("meadow")
+        cover[idle & (bare > 1.2) | sandy & (past > 2) & (bare > -0.4) & ~pits] = name_of("wheat")
+        scrub &= (bare < -0.15) & (noise(bare.shape, 6, np.random.default_rng(5)) > 0.35)
+        scrub &= idle & (past > 12)
+        cover[scrub] = name_of("maize")
+        wood &= ~sandy
+    if away is not None:
+        beach = away < special.get("beach", 60)
+        cover[beach] = len(COVER) + FIELDS.index("wheat")
+        wood &= ~beach
+        scrub &= ~beach
     cover[wood] = COVER.index("wood")
 
     roads = []
@@ -453,9 +653,20 @@ def main():
         wet = grid.mask(ponds)
         weight = ndimage.gaussian_filter(wet.astype(float), 12)
         level = ndimage.gaussian_filter(np.where(wet, land, 0), 12) / np.maximum(weight, 1e-6) - 0.5
+        if special.get("calm"):
+            for pond in ponds:
+                if (own := grid.mask([pond])).any():
+                    level[own] = calm_level(land, own)
+            # On land: the level of the nearest water.
+            shore, (near_z, near_x) = ndimage.distance_transform_edt(~wet, return_indices=True)
+            shore = shore * SPACING
+            level = level[near_z, near_x]
+            land = np.where(~wet & (shore < 40) & (past > 0), np.maximum(land, level + np.minimum(shore * 0.22, 1.5)), land)
         inside = ndimage.distance_transform_edt(wet) * SPACING
         land = np.where(wet, np.minimum(land, level - np.clip(inside * 0.25, 0.3, 1.6)), land)
         cover[wet] = COVER.index("stones")
+        if "shore" in special:
+            cover[(ndimage.distance_transform_edt(~wet) * SPACING <= special["shore"]) & (past > 1) & ~paved] = COVER.index("stones")
         for pond in ponds:
             for t in parts(shapely.constrained_delaunay_triangles(shapely.segmentize(pond.simplify(1.5), 40))):
                 c = np.array(t.exterior.coords)[:3]
@@ -464,6 +675,13 @@ def main():
                 y = ndimage.map_coordinates(level, [(c[:, 1] + HALF) / SPACING, (c[:, 0] + HALF) / SPACING], order=1, mode="nearest")
                 for (a, b), v in zip(c, y):
                     points.append((round(a * 10), round(v * 10), round(b * 10)))
+        for height, shape in sea:
+            for t in parts(shapely.constrained_delaunay_triangles(shapely.segmentize(shape, 400))):
+                c = np.array(t.exterior.coords)[:3]
+                if t.exterior.is_ccw:
+                    c = c[::-1]
+                for a, b in c:
+                    points.append((round(a * 10), round((height - beyond_edge(a, b)) * 10), round(b * 10)))
         index = {q: i for i, q in enumerate(dict.fromkeys(points))}
         triangles, points = [index[q] for q in points], [v for q in index for v in q]
 
@@ -473,12 +691,33 @@ def main():
     buildings = [(row, shape) for row, shape in chart.rows("building") if square.contains(shape.centroid)]
     spot = np.array([shape.centroid.coords[0] for _, shape in buildings])
     away = beside(spot[:, 0], spot[:, 1])[2] / np.array([max(shape.area, 40) for _, shape in buildings]) ** 0.25
-    for row, shape in [buildings[i] for i in np.sort(np.argsort(away, kind="stable")[:MOST_HOUSES])]:
+    if "city" in special:
+        rows, built = crowd(folder, chart, special["city"], beside, around, near_houses, far_heights, rng)
+        buildings, away = [], away[:0]
+        # Between houses: concrete, dust, asphalt; here and there a garden or bare red earth.
+        full = grid.mask(built)
+        dense = ndimage.gaussian_filter(full.astype(float), 5)
+        town = (dense > 0.13) & (past > 12) & ~grid.mask(use.get("park", []) + use.get("grass", []))
+        kinds_of = noise(town.shape, 7, np.random.default_rng(4))
+        open_ = np.isin(cover, [COVER.index("turf"), COVER.index("meadow")])
+        cover[town & open_ & (kinds_of < 0.75)] = YARDS
+        cover[town & open_ & (kinds_of >= 0.75) & (kinds_of < 1.05)] = RED_SOIL
+        # Slopes that slid, paths that people trod.
+        steep = np.hypot(*np.gradient(ndimage.gaussian_filter(land, 2), SPACING))
+        worn = (past > 14) & open_ & ~town & (noise(town.shape, 5, np.random.default_rng(5)) + 3 * steep > 1.75)
+        cover[worn] = RED_SOIL
+    else:
+        rows, town = None, None
+    for row, shape in [buildings[i] for i in np.sort(np.argsort(away, kind="stable")[:special.get("most houses", MOST_HOUSES)])]:
         c = shape.centroid
         if not square.contains(c) or row["class"] in ("grandstand", "roof", "parking"):
             continue
+        if any(math.hypot(c.x - x, c.y - z) < r for x, z, r in special.get("bare", [])):
+            continue
         away, pit, _ = beside(np.array(c.x), np.array(c.y))
         if pit or away < 90 and (shape.area > 500 or away < near_houses) or around.contains(c) and away < special.get("infield", math.inf):
+            continue
+        if any(math.hypot(c.x - x, c.y - z) < r for x, z, r in special.get("unbuilt", [])):
             continue
         for polygon in parts(shape):
             for at, way, long, wide in boxes(polygon):
@@ -490,14 +729,31 @@ def main():
                 if row["subtype"] == "religious":
                     kind = "church"
                 kind = kind or ("shed" if area < 45 else "house" if area < 330 else "farm" if area < 900 and wide < 9 else "hall")
+                if area > 230 and kind != "church" and (row.get("height") or 0) >= special.get("tall", math.inf):
+                    kind = "flats"
                 eaves = {"house": 5.6, "farm": 5.2, "shed": 2.5, "hall": 7, "flats": 11, "church": 7, "hangar": 8}[kind]
                 if row.get("height"):
-                    eaves = max(2.4, row["height"] * (0.95 if kind == "hall" else 0.7))
+                    eaves = max(2.4, row["height"] * (0.95 if kind == "hall" or kind == "flats" and "tall" in special else 0.7))
                 eaves *= rng.uniform(0.92, 1.1)
                 angle = round(math.degrees(math.atan2(way[1], way[0])) % 180)
                 houses.append([HOUSES.index(kind), *(round(v * 10) for v in (*at, long, wide)), angle, round(eaves * 10)])
             built.append(polygon)
-    occupied = grid.mask([shapely.union_all(built).buffer(4)])
+    # Where the swell breaks: a line over each bar, in pieces, for those who see no real waves.
+    surf = []
+    if ocean is not None:
+        foam = np.random.default_rng(12)
+        for out_, wide in ((9, 3.5), (58, 5), (122, 4)):
+            for line in parts(ocean.buffer(-out_).boundary, "LineString"):
+                line = line.intersection(square.buffer(-8))
+                for piece in parts(line, "LineString"):
+                    d = foam.uniform(0, 60)
+                    while d < piece.length - 30:
+                        run = foam.uniform(40, 170)
+                        c = np.array([piece.interpolate(v).coords[0] for v in np.arange(d, min(d + run, piece.length), 12)])
+                        if len(c) > 2 and np.hypot(*c.T).min() < 2600:
+                            surf.append([round(wide * foam.uniform(0.6, 1.3) * 10), *np.round(c * 10).astype(int).ravel().tolist()])
+                        d += run + foam.uniform(6, 70)
+    occupied = grid.mask([shapely.union_all(built).buffer(4)]) if rows is None else grid.mask([b.buffer(1) for b in built])
 
     # Trees.
     stand = noise((SIDE, SIDE), 22, rng)
@@ -547,6 +803,8 @@ def main():
     ok = look(scrub & free, x, z) & (rng.random(len(x)) < 0.62)
     x, z = x[ok], z[ok]
     dice = rng.random(len(x))
+    if "dunes" in special:
+        dice *= 0.62
     add(np.where(dice < 0.55, S["bush"], np.where(dice < 0.8, S["small"], S["spruce"])), np.where(dice < 0.8, rng.uniform(70, 130, len(x)), rng.uniform(18, 50, len(x))), x, z)
     banks = []
     for s in streams:
@@ -584,9 +842,24 @@ def main():
         ok = look(grid.mask(polygons) & free & ~wood, x, z) & (rng.random(len(x)) < 0.7)
         x, z = x[ok], z[ok]
         add(rng.choice(kinds, len(x)), rng.uniform(45, 100, len(x)), x, z)
+    if rows is not None:
+        x, z = sow(special["city"].get("trees", 11))
+        ok = look(town & free & ~wood, x, z) & (look(middle, x, z) < special["city"].get("shade", 1500)) & (rng.random(len(x)) < 0.8)
+        x, z = x[ok], z[ok]
+        add(rng.choice([S["small"], S["small"], S["beech"], S["bush"], S["palm"]], len(x), p=[0.3, 0.3, 0.16, 0.16, 0.08]), rng.uniform(45, 95, len(x)), x, z)
+    for a, b, side, near, deep, count in how_all.get("palms", []):
+        # Groups of palms that a gardener set.
+        at, off = rng.uniform(a, b, count), rng.uniform(near, near + deep, count)
+        i = np.searchsorted(along, at) - 1
+        sign = 1 if side == "right" else -1
+        d = nodes[i, 16 if side == "right" else 8] + off
+        x, z = p[i, 0] - ahead[i, 1] * d * sign, p[i, 1] + ahead[i, 0] * d * sign
+        ok = look(free, x, z)
+        add(S["palm"], rng.uniform(75, 125, ok.sum()), x[ok], z[ok])
     if lone_ones:
         b = np.array([s.coords[0] for s in wild.get("tree", []) if s.geom_type == "Point" and square.contains(s)])
-        x, z = b[look(free & ~wood, b[:, 0], b[:, 1])].T
+        nearest = look(middle, b[:, 0], b[:, 1]) < (math.inf if lone_ones is True else lone_ones)
+        x, z = b[look(free & ~wood, b[:, 0], b[:, 1]) & nearest].T
         dice = rng.random(len(x))
         add(np.where(dice < 0.7, S["beech"], S["small"]), rng.uniform(75, 110, len(x)) * np.where(dice < 0.7, grown, 1), x, z)
     borders = [f.exterior for _, f in taken[:239]]
@@ -595,7 +868,7 @@ def main():
         at = rng.uniform(0, border.length)
         for _ in range(int(rng.integers(0, 5))):
             lone.append(border.interpolate((at + rng.uniform(0, 60)) % border.length).coords[0])
-    x, z = np.array(lone).T
+    x, z = np.array(lone).reshape(-1, 2).T
     ok = look(free & ~wood, x, z) & (look(past, x, z) > 70)
     dice = rng.random(ok.sum())
     add(np.where(dice < 0.45, S["small"], np.where(dice < 0.75, S["bush"], S["beech"])), rng.uniform(75, 115, ok.sum()), x[ok], z[ok])
@@ -624,6 +897,28 @@ def main():
         found = [(broad[kind].astype(np.uint8), *rest) for kind, *rest in found]
         outer["kind"] = broad[outer["kind"]]
 
+    if "savanna" in special:
+        gap, least = special["savanna"]
+        meadow = [COVER.index("meadow"), *(16 + i for i, (kind, _) in enumerate(fields) if FIELDS[kind] in ("grass", "mown", "hay"))]
+        loose = (np.isin(cover, meadow) | (cover == COVER.index("turf")) & (past > 45)) & free & ~wood
+        loose &= noise((SIDE, SIDE), 9, rng) + 0.7 * stand > least
+        x, z = sow(gap)
+        ok = look(loose, x, z) & (look(middle, x, z) < 600)
+        x, z = x[ok], z[ok]
+        dice = rng.random(len(x))
+        add(np.where(dice < 0.62, S["small"], S["bush"]), np.where(dice < 0.4, rng.uniform(125, 190, len(x)), rng.uniform(70, 120, len(x))), x, z)
+        # Further away six of them share a picture.
+        x, z = sow(gap * 2.2)
+        ok = look(loose, x, z) & (look(middle, x, z) >= 600)
+        add(S["beeches"], rng.uniform(80, 120, int(ok.sum())), x[ok], z[ok])
+    if "low trees" in special:
+        low = special["low trees"]
+        found = [
+            (np.where(kind == S["beech"], S["small"], kind).astype(np.uint8), np.clip(np.where(kind == S["beech"], size * low, np.where(kind == S["beeches"], size * 0.62, size)), 5, 250).astype(np.uint8), x, z)
+            for kind, size, x, z in found
+        ]
+        outer["size"] = outer["size"] * 0.62
+
     trees = np.zeros(sum(len(f[0]) for f in found), [("kind", "u1"), ("size", "u1"), ("x", "<i2"), ("z", "<i2")])
     for i, key in enumerate(("kind", "size", "x", "z")):
         v = np.concatenate([f[i] for f in found])
@@ -644,10 +939,14 @@ def main():
             "pylons": [[round(s.x), round(s.y)] for r_, s in things if r_["class"] == "power_tower" and square.contains(s)],
             "trees": len(trees),
             "outer": len(outer),
+            **({"sea": round(tide, 2), "surf": surf} if ocean is not None else {}),
+            **({} if rows is None else {"city": len(rows[0])}),
         },
         separators=(",", ":"),
     ).encode()
     data = b"CTY1" + struct.pack("<I", len(text)) + text + cover.tobytes() + trees.tobytes() + outer.tobytes()
+    if rows is not None:
+        data += b"".join(a.tobytes() for a in rows)
     (out / "country.bin").write_bytes(gzip.compress(data, 9, mtime=0))
     save(name, land)
     count = dict(zip(TREES, np.bincount(trees["kind"], minlength=len(TREES)).tolist()))

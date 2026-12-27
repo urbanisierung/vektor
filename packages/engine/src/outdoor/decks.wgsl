@@ -53,6 +53,7 @@ struct DeckVertex {
 }
 
 const RAISED = 0x100000u; // `StreetFlag.raised`, as it lies in a piece
+const HANGS = 0x800000u; // `StreetFlag.hangs`
 const PAVED = 5u;
 fn walk_wide(own: u32) -> f32 { // `walk_of` of streets_europe.wgsl
   switch own {
@@ -174,8 +175,10 @@ fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
   var across = vec2f(-half, half);
   var rise = vec2f(-thick, 0.0);
   var post = false;
+  let hangs = (pieces[at + 4u] & HANGS) != 0u;
   if box > 0u && box < 3u {
-    if hidden {
+    // Too low to pass under: whoever it hangs over drives across it, and a parapet would stand in the way.
+    if hidden || (hangs && max(over.x, over.y) < 3.5) {
       return none;
     }
     part = select(PARAPET, GIRDER, rail);
@@ -187,7 +190,7 @@ fn deck_vertex(vertex: u32, instance: u32) -> DeckVertex {
     across = vec2f(min(flip * edge.x, flip * edge.y), max(flip * edge.x, flip * edge.y));
     rise = select(vec2f(-0.05, select(0.9, 0.16, own)), vec2f(-1.2, 0.08), rail);
   } else if box >= 3u {
-    if own {
+    if own || hangs {
       return none;
     }
     // One support every 24 m of the stretch.

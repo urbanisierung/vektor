@@ -7,7 +7,7 @@ import { type Model, placer, yawOf } from "./kit/model";
 import { type StuffName, STUFFS } from "./kit/stuffs";
 import { MODELS } from "./models";
 import { nearWanted } from "./near";
-import type { Made, Order } from "./worker";
+import type { Made, Order } from "./serve";
 
 const FAR = 1600;
 const nothing = (): void => {};
@@ -29,10 +29,24 @@ interface Held {
   live: boolean;
 }
 
+/** The models of a city, and the worker that makes them (`serve`). */
+export interface LandmarkSet {
+  models: readonly Model[];
+  worker(): Worker;
+}
+const NEW_YORK: LandmarkSet = {
+  models: MODELS,
+  worker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+};
+
 /** `?only=empire-state,chrysler` makes only these. */
-export function createLandmarks(engine: Engine, params: URLSearchParams): Landmarks {
+export function createLandmarks(
+  engine: Engine,
+  params: URLSearchParams,
+  city: LandmarkSet = NEW_YORK,
+): Landmarks {
   const only = params.get("only")?.split(",");
-  const wanted = MODELS.filter(({ id }) => !only || only.includes(id));
+  const wanted = city.models.filter(({ id }) => !only || only.includes(id));
   // The close shapes of all together take 25 MB.
   const comeAndGo = engine.context.quality.tier === "phone";
   const materials = new Map<StuffName, MaterialId>();
@@ -108,7 +122,7 @@ export function createLandmarks(engine: Engine, params: URLSearchParams): Landma
   const ready = new Promise<void>((done) => (resolve = done));
   if (left === 0) resolve();
   const still = params.has("shot") || params.has("bench");
-  const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  const worker = city.worker();
   worker.addEventListener("message", ({ data }: MessageEvent<Made>) => {
     waiting.push(data);
     if (!still || left === 0) return;

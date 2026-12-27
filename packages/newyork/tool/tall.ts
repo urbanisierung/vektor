@@ -1,9 +1,12 @@
-/** Makes data/tall.bin from the tiles, after build.py: `node packages/newyork/tool/tall.ts` */
+/** Makes data/tall.bin from the tiles, after build.py: `node packages/newyork/tool/tall.ts`, or with `CITY=paris` */
 import { readFile, writeFile } from "node:fs/promises";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { cutTile, pack } from "../src/tall.ts";
 
-const data = new URL("../data/", import.meta.url);
+const data = new URL(
+  process.env.CITY ? `../../cities/data/${process.env.CITY}/` : "../data/",
+  import.meta.url,
+);
 const { columns, sizes } = JSON.parse(await readFile(new URL("index.json", data), "utf8")) as {
   columns: number;
   sizes: number[];

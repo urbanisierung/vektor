@@ -20,15 +20,14 @@ import shapely
 import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import gaussian_filter, grey_opening, map_coordinates
 from scipy.spatial import cKDTree
 
-from decks import LANDMARKS, cut_at_bridges, raise_decks
+from decks import cut_at_bridges, raise_decks
+from place import CITY, LANDMARKS, LAT0, LON0, PLACE, REACH
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
 MAGIC = 0x3243594E  # "NYC2"
-# The origin lies between Midtown and Queens; x points east, z south, metres.
-LON0, LAT0 = -73.9700, 40.7300
 KX = 111320 * math.cos(math.radians(LAT0))
 KZ = 111050.0
 TILE, COLUMNS = 1024, 40
@@ -54,6 +53,8 @@ TOWERS = [
     (-5757, 1390, 62, 21, 8, 191),  # Haus25
     (-6037, 1049, 34, 24, 8, 140),  # The Hendrix
 ]
+if CITY:
+    NOT_BUILT, HEIGHTS, TOWERS = set(PLACE["notBuilt"]), PLACE["heights"], PLACE["towers"]
 
 
 def project(g):
@@ -105,6 +106,9 @@ def heights():
     w = x1 - x0 + 1
     # Holes in the measurement are far below the sea.
     whole = np.maximum(np.vstack([np.hstack(made[i : i + w]) for i in range(0, len(made), w)]), -6)
+    # Where the measurement took roofs for land: only what is wider than a block stays. Pixels of some 25 m.
+    if size := PLACE.get("smooth"):
+        whole = gaussian_filter(grey_opening(whole, (size, size)), size / 3)
 
     def sample(x, z):
         px = (column(LON0 + np.asarray(x) / KX) - x0) * 256 - 0.5
@@ -112,7 +116,24 @@ def heights():
         py = ((1 - np.arcsinh(np.tan(la)) / math.pi) / 2 * n - y0) * 256 - 0.5
         return map_coordinates(whole, [py, px], order=1, mode="nearest")
 
-    return sample
+    known = np.array(PLACE.get("ground", []), float)
+    if len(known) == 0:
+        return sample
+    # Heights somebody knows better than the measurement: around each of them, x, z, metres, the land is shifted to it.
+    off = known[:, 2] - sample(known[:, 0], known[:, 1])
+
+    def shifted(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        sum_, weight = np.zeros(x.shape), np.full(x.shape, 0.02)
+        for (kx, kz, _), o in zip(known, off):
+            w = np.exp(-((x - kx) ** 2 + (z - kz) ** 2) / (2 * 70**2))
+            # Far from all of them slowly back to what was measured.
+            w += 0.01 * np.exp(-((x - kx) ** 2 + (z - kz) ** 2) / (2 * 220**2))
+            sum_ += w * o
+            weight += w
+        return sample(x, z) + sum_ / weight
+
+    return shifted
 
 
 height_at = heights()
@@ -165,6 +186,14 @@ def spans(rules, value):
             yield a or 0, 1 if b is None else b, v
 
 
+def within(line, places):
+    """Whether a road's middle lies in one of the place's circles: `open`, a tunnel that lies on the ground here since a course needs it; `flat`, no bridge."""
+    if line.length == 0:
+        return False
+    c = line.interpolate(0.5, normalized=True)
+    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get(places, []))
+
+
 def one_way(rule):
     when = rule.get("when") or {}
     modes = when.get("mode")
@@ -192,16 +221,18 @@ def roads():
         for t0, t1 in zip(cuts, cuts[1:]):
             t = (t0 + t1) / 2
             high = max(inside(level, t), 1) if inside(bridges, t) else inside(level, t)
-            if inside(tunnels, t) or high < 0:
+            part = shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line
+            if (inside(tunnels, t) or high < 0) and not within(part, "open"):
                 continue
-            lines.append(shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line)
+            high = 0 if within(part, "flat") else max(high, 0)
+            lines.append(part)
             kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
     for line, cls in zip(more, b["class"]):
         if cls in ("runway", "taxiway") and shapely.get_dimensions(line) == 1:
             lines.append(line), kinds.append(ROAD[cls]), levels.append(0), ways.append(0)
     g, kinds, levels, ways = pieces(np.array(lines), kinds, levels, ways)
-    g, i, bridge = cut_at_bridges(g, levels)
+    g, i, bridge = cut_at_bridges(g, levels, kinds)
     keep = shapely.length(g) > 1
     g, i, bridge = g[keep], i[keep], bridge[keep]
     decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)
@@ -360,10 +391,16 @@ class Tiles:
         self.sections[tile][name] = value
 
 
+def near(i, j):
+    """A tile with houses and streets."""
+    middle = lambda k: np.abs((k + 0.5) * TILE - HALF)
+    return (middle(i) < REACH) & (middle(j) < REACH)
+
+
 def tile_of(x, z):
     i = np.floor((x + HALF) / TILE).astype(int)
     j = np.floor((z + HALF) / TILE).astype(int)
-    inside = (i >= 0) & (j >= 0) & (i < COLUMNS) & (j < COLUMNS)
+    inside = (i >= 0) & (j >= 0) & (i < COLUMNS) & (j < COLUMNS) & near(i, j)
     return np.where(inside, j * COLUMNS + i, -1)
 
 
@@ -465,9 +502,11 @@ def main():
         strip = shapely.clip_by_rect(ag[in_row], -HALF, z, HALF, z + TILE)
         boxes = shapely.bounds(strip)
         for i, x in enumerate(rows):
-            near = np.flatnonzero((boxes[:, 0] < x + TILE) & (boxes[:, 2] > x))
-            cut = shapely.clip_by_rect(strip[near], x, z, x + TILE, z + TILE)
-            parts, ks = pieces(shapely.make_valid(cut), ak[in_row][near])
+            if not near(i, j):
+                continue
+            close = np.flatnonzero((boxes[:, 0] < x + TILE) & (boxes[:, 2] > x))
+            cut = shapely.clip_by_rect(strip[close], x, z, x + TILE, z + TILE)
+            parts, ks = pieces(shapely.make_valid(cut), ak[in_row][close])
             ok = (shapely.get_type_id(parts) == 3) & (shapely.area(parts) > 10)
             if not ok.any():
                 continue

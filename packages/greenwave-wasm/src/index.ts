@@ -63,7 +63,7 @@ export const Word = {
   carsAt: 9 + NEAR,
 } as const;
 /** `Host` in draw.rs. */
-export const LAYOUT: Layout = { abi: 901, floats: Own.finish + CARS, words: Word.carsAt + CARS };
+export const LAYOUT: Layout = { abi: 902, floats: Own.finish + CARS, words: Word.carsAt + CARS };
 
 export const Phase = { countdown: 0, race: 1, finished: 2 } as const;
 export const Light = { red: 0, amber: 1, green: 2 } as const;
@@ -107,6 +107,11 @@ export const lightAt = (late: number, tick: number): number => {
 export function openLate(sim: Pick<Sim, "exports">, count: number): number[] {
   const { late } = sim.exports as unknown as { late(i: number): number };
   return Array.from({ length: count }, (_, i) => late(i));
+}
+
+/** Which city, a number of `FILES` in crates/greenwave/src/course.rs: before `sim.solo`. */
+export function chooseCity(sim: Pick<Sim, "exports">, city: number): void {
+  (sim.exports as unknown as { city(i: number): void }).city(city);
 }
 
 /** `Command` in crates/greenwave/src/command.rs. */

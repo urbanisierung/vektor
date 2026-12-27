@@ -506,7 +506,7 @@ export function createWater(
         ground.flood(all.filter((e) => e.wet && e.kind !== "fall").map((e) => e.mesh));
         flooded = ground.version;
       }
-      lookAt(view, camera.position, camera.target, camera.roll);
+      lookAt(view, camera.position, camera.target, camera.roll, camera.up);
       perspective(proj, camera.fov, targets.width / targets.height, camera.near);
       frustumPlanes(planes, 0, multiply(viewProj, proj, view));
       sea = -1;

@@ -2,7 +2,6 @@
 import type { MaterialId, MeshData } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import type { Kit, RoomKit } from "../look/kit";
-import { layerOf, SIZES } from "../look/materials";
 import { local, onWall, type RoomId, roomIndex, YAW } from "../plan";
 import { type Painting, PAINTINGS, SCREENS, SCULPTURES, type Work } from "./catalogue";
 import { Frames, reach } from "./frames";
@@ -40,14 +39,14 @@ export function pictureMaterial(
   mean: readonly [number, number, number],
   more: { relief?: number; gilding?: number; roughness?: number; paper?: boolean } = {},
 ): MaterialId {
-  const layer = layerOf("canvas");
+  const { weave } = kit;
   // Something to hold on to until the first picture is there.
   const picture = kit.blank;
   return kit.engine.addMaterial({
     baseColor: mean,
     roughness: more.roughness ?? 0.5,
     picture,
-    ...(more.paper ? {} : { layer, tiling: 1 / SIZES[layer]! }),
+    ...(more.paper || !weave ? {} : weave),
     ...(more.relief ? { relief: more.relief } : {}),
     ...(more.gilding ? { gilding: more.gilding } : {}),
   });
@@ -166,6 +165,10 @@ export interface Stop {
   yaw: number;
   /** Half its width and height. */
   half: readonly [number, number];
+  /** Stands free, one can go around it. */
+  round?: boolean;
+  /** From this many metres more than usual it can be seen. Default: half its width. */
+  far?: number;
 }
 export function stops(): Stop[] {
   return [
@@ -200,6 +203,7 @@ export function stops(): Stop[] {
         at: [s.x, s.plinth[0] + tall / 2, s.z] as V3,
         yaw: s.yaw,
         half: [s.plinth[1], tall / 2] as const,
+        round: true,
       };
     }),
   ];

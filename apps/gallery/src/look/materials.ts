@@ -16,13 +16,34 @@ const SURFACES = [
   ["canvas", 0.2],
   ["damask", 1.3],
   ["limestone", 2.4],
+  // Only in the places that the lift goes to.
+  ["sand", 3],
+  ["rock", 5],
+  ["hewn", 5],
+  ["hull", 2.4],
+  ["leather", 0.4],
+  ["ripples", 5],
 ] as const;
 export type Surface = (typeof SURFACES)[number][0];
-export const SIZES: readonly number[] = SURFACES.map(([, size]) => size);
-export const layerOf = (surface: Surface): number =>
-  SURFACES.findIndex(([name]) => name === surface);
+/** What the museum needs. Each place paints its own few, which is what fits into a phone. */
+export const MUSEUM: readonly Surface[] = SURFACES.slice(0, 13).map(([name]) => name);
+/** The number that `paint` knows a surface by, and the metres that one repeat of it covers. */
+export const paintOf = (surface: Surface): { index: number; size: number } => {
+  const index = SURFACES.findIndex(([name]) => name === surface);
+  return { index, size: SURFACES[index]![1] };
+};
 
-export function createMaterials(engine: Engine) {
+/** Where a surface lies in the textures of a world that has `surfaces`; nothing when it has not. */
+export function weaveOf(
+  surfaces: readonly Surface[],
+  surface: Surface,
+): { layer: number; tiling: number } | undefined {
+  const layer = surfaces.indexOf(surface);
+  return layer < 0 ? undefined : { layer, tiling: 1 / paintOf(surface).size };
+}
+
+/** Materials whose surface is not among `surfaces` are plain. */
+export function createMaterials(engine: Engine, surfaces: readonly Surface[]) {
   const plain = (material: Material): MaterialId => engine.addMaterial(material);
   /** `roughness` multiplies the texture's own. */
   const tex = (
@@ -33,8 +54,11 @@ export function createMaterials(engine: Engine) {
     roughness = 1,
     metallic = 0,
   ): MaterialId => {
-    const layer = layerOf(surface);
-    return plain({ baseColor: [r, g, b], roughness, metallic, layer, tiling: 1 / SIZES[layer]! });
+    const weave = weaveOf(surfaces, surface);
+    // Without its texture: the average of what is painted there.
+    return weave
+      ? plain({ baseColor: [r, g, b], roughness, metallic, ...weave })
+      : plain({ baseColor: [r * 0.85, g * 0.85, b * 0.85], roughness: 0.6 * roughness, metallic });
   };
   return {
     // Floors.

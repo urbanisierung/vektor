@@ -49,6 +49,9 @@ export const mute = () => {
   let spare;
   GPUCanvasContext.prototype.configure = function (c) {
     config = c;
+    // The lift changes the engine, and with it the device.
+    spare = undefined;
+    loading = true;
     configure.call(this, c);
   };
   GPUCanvasContext.prototype.getCurrentTexture = function () {

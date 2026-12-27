@@ -28,8 +28,9 @@ impl Track {
         let p = &self.facts.pit;
         let slow = self.lane(p.slow[0]);
         let (wall, exit) = (self.lane(p.wall[1]), self.lane(p.exit));
-        let onto = 4.0 + (p.lane_d - 4.0) * smooth(0.0, slow, x);
-        let d = onto + (3.5 - p.lane_d) * smooth(wall + 2.0, exit + 10.0, x);
+        let out = p.lane_d.signum();
+        let onto = 4.0 * out + (p.lane_d - 4.0 * out) * smooth(0.0, slow, x);
+        let d = onto + (3.5 * out - p.lane_d) * smooth(wall + 2.0, exit + 10.0, x);
         stop.map_or(d, |at| {
             let near = smooth(at - 20.0, at - 4.0, x) * (1.0 - smooth(at + 3.0, at + 18.0, x));
             d + (p.box_d - p.lane_d) * near
@@ -98,7 +99,7 @@ impl World {
             track.way(x + look, own)
         };
         if x < 0.0 {
-            // Still on the road: over to the right by and by.
+            // Still on the road: over to its side by and by.
             d = me.car.d + (d - me.car.d) * smooth(-TAKES, 20.0, x + look);
         }
         let car = me.car;

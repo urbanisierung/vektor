@@ -12,12 +12,17 @@ const file = async (name: string) => unpack(await fetch(new URL(name, document.b
 export async function createGround(
   engine: Engine,
   city: Pick<City, "land" | "landmarks">,
+  /** Another city than New York: where its files are. Nobody flies there, so it has no solid landmarks. */
+  base = "",
 ): Promise<Uint8Array> {
-  const [bytes, boxes] = await Promise.all([file("land.bin"), file("landmarks.bin")]);
+  const [bytes, boxes] = await Promise.all([
+    file(`${base}land.bin`),
+    base ? null : file("landmarks.bin"),
+  ]);
   city.land(bytes);
-  city.landmarks(boxes);
+  if (boxes) city.landmarks(boxes);
   const { heights, cover } = readLand(bytes);
-  coverBeach(cover);
+  if (!base) coverBeach(cover);
   for (let i = 0; i < heights.length; i++) heights[i] = Math.max(heights[i]!, QUAY);
   engine.setTerrain({
     side: LAND_SIDE,
