@@ -20,6 +20,8 @@ export interface Way {
   centred?: boolean;
   /** Lines that the course is moved onto where it runs within 12 m of them: the middle of a bridge that the map has as two carriageways. */
   axes?: readonly (readonly Waypoint[])[];
+  /** Less room than between the fronts, metres to each side: where posts stand in the street. Within 15 m of the line from one place to the other. */
+  narrow?: readonly { from: Waypoint; to: Waypoint; half: number }[];
   /** Nowhere below the land, for a city of hills whose road is drawn once more by `build`. */
   above?: boolean;
 }

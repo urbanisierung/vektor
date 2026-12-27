@@ -41,7 +41,7 @@ export function chance(x: number, z: number, salt: number): number {
 
 const key = (x: number, z: number): number => (x >> 8) * 4096 + (z >> 8);
 /** The streets of a tile by squares of 32 m, to ask which walls face one. */
-function facing({ sizes, points, kind, level, width }: Tile["roads"]) {
+export function facing({ sizes, points, kind, level, width }: Tile["roads"]) {
   const cells = new Map<number, number[]>();
   let at = 0;
   sizes.forEach((size, r) => {
