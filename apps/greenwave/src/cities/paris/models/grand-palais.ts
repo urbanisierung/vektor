@@ -43,7 +43,7 @@ export const grandPalais: Model = {
   marks: [5],
   at: [-708.4, 37.4, -496.6],
   bearing: 4.4,
-  far: 1300,
+  far: 800,
   build(kit) {
     vault(kit, 188, false);
     vault(kit, 96, true);

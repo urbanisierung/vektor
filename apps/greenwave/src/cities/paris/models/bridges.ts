@@ -127,7 +127,7 @@ function bridge({ id, a, b, high, wide, arches, iron, road }: Span): Model {
     at: [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2],
     // Its front looks along it to b.
     bearing: (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI,
-    far: 700,
+    far: 500,
     build(kit) {
       const stone = iron ? "steelGreen" : "floodStoneMid";
       const pier = iron ? 5 : Math.min(6, (long / arches) * 0.2);

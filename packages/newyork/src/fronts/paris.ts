@@ -223,8 +223,8 @@ export const dress: Dress = (tile, column, row) => {
       dormers(things, b.roofHeight[i]!, top, [ax, az], [ux, uz], most, style);
     }
     if (high < 11) continue;
-    // Walls with a row of clay pots, at one end or both.
-    for (const end of own(6) < 0.5 ? [0] : [0, 1]) {
+    // Walls with a row of clay pots, at one end or both; fewer in side streets: every one costs memory.
+    for (const end of best < 2 ? (own(6) < 0.5 ? [] : [0]) : own(6) < 0.6 ? [0] : [0, 1]) {
       const along = end ? most - 0.45 : 0.45;
       const inward = Math.min(deep * 0.42, 6);
       const [x, z] = [ax + ux * along - nx * inward, az + uz * along - nz * inward];
@@ -281,7 +281,7 @@ function dormers(
   long: number,
   style: number,
 ): void {
-  const many = Math.min(5, Math.floor(long / (style === Kind.stone ? 3.4 : 4.2)));
+  const many = Math.min(4, Math.floor(long / (style === Kind.stone ? 3.4 : 4.2)));
   const foot = top - rise;
   for (let k = 0; k < many; k++) {
     const along = ((k + 0.5) * long) / many;
