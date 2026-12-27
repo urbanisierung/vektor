@@ -1,15 +1,25 @@
+/** An old vaulted cellar: candles, a little cool day through barred windows, and all that a house keeps down there. */
+import { buildGround } from "./cellar/ground";
+import { buildLight } from "./cellar/light";
+import { buildPieces, tray } from "./cellar/pieces";
+import { createPalette } from "./cellar/plan";
+import { buildProps } from "./cellar/props";
+import { buildWalls } from "./cellar/walls";
 import type { Theme } from "./types";
-import { plain, plainCarrier } from "./plain";
 
 export const cellar: Theme = {
-  carrier: plainCarrier,
+  carrier: (kit, mover) => tray(createPalette(kit), mover),
   build(kit, level) {
-    plain(kit, level);
-    const { environment } = kit.engine;
-    environment.sun.direction = [0.4, 0.7, 0.59];
-    environment.sun.color = [3, 2.8, 2.5];
-    environment.sky = 3.2;
-    environment.exposure = 1;
-    return { update() {} };
+    const p = createPalette(kit);
+    buildWalls(kit, level, p);
+    buildGround(kit, level, p);
+    buildPieces(kit, level, p);
+    buildProps(kit, level, p);
+    const light = buildLight(kit, level);
+    return {
+      update(_dt, time, x) {
+        light(time, x);
+      },
+    };
   },
 };

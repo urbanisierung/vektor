@@ -1,8 +1,12 @@
-/** What lies and hangs about: drops, sugar, tea lights, pots, pads, gates, warm air, thorns, the stove. */
+/** What lies and hangs about: drops, sugar, tea lights, pots, pads, gates, warm air, thorns, the stove. Built in `things/`. */
 import type { Event, World } from "../core/world";
-import { S } from "../core/world";
-import { ball } from "../look/forms";
-import { type Kit, Model } from "../look/kit";
+import type { Kit } from "../look/kit";
+import { drafts } from "./things/air";
+import { drops, sugar } from "./things/drops";
+import { candles, stove } from "./things/fire";
+import { gates } from "./things/gates";
+import { pads, thorns } from "./things/green";
+import { pots } from "./things/pots";
 
 export interface Things {
   show(event: Event): void;
@@ -10,24 +14,15 @@ export interface Things {
 }
 
 export function createThings(kit: Kit, world: World): Things {
-  const { level, at } = world;
-  const drop = new Model();
-  ball(
-    drop.round(kit.stuff.plain({ baseColor: [0.3, 0.6, 0.9], roughness: 0.1 })),
-    [0, 0, 0],
-    [0.2, 0.26, 0.2],
-    14,
+  const parts = [drops, sugar, candles, stove, pots, gates, pads, thorns, drafts].map((make) =>
+    make(kit, world),
   );
-  const drops = kit.mover(drop, level.drops.length);
   return {
-    show() {},
-    update() {
-      const { state } = world;
-      void S;
-      level.drops.forEach(([x, y], i) => {
-        if (state[at.drops + i]) kit.hide(drops + i);
-        else kit.put(drops + i, x, y, 0);
-      });
+    show(event) {
+      for (const part of parts) part.show?.(event);
+    },
+    update(dt, time) {
+      for (const part of parts) part.update(dt, time);
     },
   };
 }
