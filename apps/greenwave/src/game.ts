@@ -114,6 +114,10 @@ export async function create(
           free: course.points
             .filter((p, i) => (!p.deck || ownBridges) && i % 2 === 0)
             .map(({ x, z, half }) => [x, z, half + 1] as const),
+          // Some rivers of the map reach under the streets beside them.
+          dry: course.points
+            .filter((p, i) => !p.deck && i % 2 === 0)
+            .map(({ x, z, half }) => [x, z, half + 1] as const),
         },
       }),
       ...(reach && { reach }),
