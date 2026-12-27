@@ -304,6 +304,35 @@ function centre(
   });
 }
 
+/** From here on a line is no longer moved onto an axis. */
+const OFF_AXIS = 12;
+/** Moves a line, a point a metre, onto the axes that it runs beside. */
+function straighten(xs: number[], zs: number[], axes: NonNullable<Way["axes"]>): void {
+  for (const axis of axes) {
+    const shifts = xs.map((x, i): [number, number] => {
+      let [best, dx, dz] = [OFF_AXIS, 0, 0];
+      axis.slice(1).forEach(([bx, bz], k) => {
+        const [ax, az] = axis[k]!;
+        const [ux, uz] = [bx - ax, bz - az];
+        const t = ((x - ax) * ux + (zs[i]! - az) * uz) / (ux * ux + uz * uz);
+        if (t < 0 || t > 1) return;
+        const [ox, oz] = [ax + ux * t - x, az + uz * t - zs[i]!];
+        if (Math.hypot(ox, oz) < best) [best, dx, dz] = [Math.hypot(ox, oz), ox, oz];
+      });
+      return [dx, dz];
+    });
+    for (const [line, k] of [
+      [xs, 0],
+      [zs, 1],
+    ] as const)
+      smooth(
+        shifts.map((s) => s[k]!),
+        1,
+        ROUND,
+      ).forEach((d, i) => (line[i] = line[i]! + d));
+  }
+}
+
 /** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
 function heights(raw: readonly { y: number; deck: number }[]): number[] {
   const y = raw.map((p) => p.y);
@@ -354,7 +383,7 @@ function beside(roads: readonly Raised[], x: number, y: number, z: number): numb
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
-  { waypoints, links, passages, centred }: Way,
+  { waypoints, links, passages, centred, axes }: Way,
   /** Marks of buildings that a model draws. */
   modelled: ReadonlySet<number> = MARKED,
 ): Course {
@@ -456,6 +485,7 @@ export function courseFrom(
       zs,
       raw.map(({ deck }) => deck > 0),
     );
+  if (axes) straighten(xs, zs, axes);
   const ys = heights(raw);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
