@@ -9,6 +9,7 @@ import type { Dress, Rows } from "../land/ground";
 import type { LeafTints } from "../land/trees";
 import type { WallColours } from "../land/houses";
 import type { Stuff as Mould } from "../venue/kit";
+import type { Town } from "../land/city";
 import type { Venue } from "../venue/plan";
 
 export interface Circuit {
@@ -81,6 +82,10 @@ export interface Look {
   readonly crowns?: number;
   /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
   readonly water?: boolean;
+  /** Metres above the start line from which snow lies far away. Default Styria's. */
+  readonly snow?: number;
+  /** Colours of a city's walls and tanks, linear, and whether all its roofs are flat. */
+  readonly town?: Town;
 }
 export interface Medals {
   readonly gold: number;

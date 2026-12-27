@@ -1,6 +1,7 @@
 /** Where every model stands: from the circuit's data to matrices. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
+import { bowlsIn, shellsOf } from "./bowl";
 import { groupsIn, heightAt } from "./ground";
 import { mastsOf } from "./masts";
 import { PADDOCK_LAYOUT } from "./models/paddock";
@@ -68,6 +69,9 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     const spot = behindWall(road, s, side, behind, turn);
     put(model, { ...spot, y: heightAt(ground, spot.x, spot.z) });
   }
+  for (const [model, x, z, yaw] of venue.placed ?? [])
+    put(model, { x, z, yaw, y: heightAt(ground, x, z) });
+  for (const bowl of bowlsIn(ground)) for (const spot of shellsOf(bowl)) put("shell", spot);
   venue.posts.forEach(([s, side], i) => {
     const spot = behindWall(road, s, side, 1.2);
     put("marshal-post", spot);

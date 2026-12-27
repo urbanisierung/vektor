@@ -22,9 +22,13 @@ const PLASTER = {
   mortar: [0.47, 0.44, 0.4],
 } as const satisfies Record<string, Rgb>;
 type Paint = keyof typeof PLASTER | "brick";
+export type Town = Partial<Record<keyof typeof PLASTER | "tank", Rgb>> & { flat?: boolean };
 type Stuff = Paint | "tiles" | "slab" | "tin" | "rust" | "tank" | "dark" | "metal";
 
-function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Material> {
+function materials(
+  surfaces: Readonly<Record<string, number>>,
+  town: Town,
+): Record<Stuff, Material> {
   const wall = (layer: string, baseColor: Rgb): Material => ({
     baseColor,
     roughness: 1,
@@ -41,14 +45,17 @@ function materials(surfaces: Readonly<Record<string, number>>): Record<Stuff, Ma
   });
   return {
     ...(Object.fromEntries(
-      Object.entries(PLASTER).map(([name, colour]) => [name, wall("facade", [...colour])]),
+      (Object.keys(PLASTER) as (keyof typeof PLASTER)[]).map((name) => [
+        name,
+        wall("facade", [...(town[name] ?? PLASTER[name])]),
+      ]),
     ) as Record<keyof typeof PLASTER, Material>),
     brick: wall("boards", [1, 1, 1]),
     tiles: plain("tiles", [0.38, 0.175, 0.105]),
     slab: plain("concrete", [0.72, 0.68, 0.62], { tiling: 1 / 3 }),
     tin: plain("sheet", [0.5, 0.5, 0.49], { metallic: 0.2 }),
     rust: plain("sheet", [0.36, 0.25, 0.18]),
-    tank: { baseColor: [0.03, 0.16, 0.42], roughness: 0.55 },
+    tank: { baseColor: town.tank ?? [0.03, 0.16, 0.42], roughness: 0.55 },
     dark: { baseColor: [0.05, 0.055, 0.06], roughness: 0.5 },
     metal: plain("sheet", [0.62, 0.63, 0.62], { metallic: 0.3 }),
   };
@@ -419,11 +426,12 @@ const chance = (x: number, z: number): number => {
   const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-export function shapeOf(kind: number, high: number, x: number, z: number): number {
+export function shapeOf(kind: number, high: number, x: number, z: number, flat = false): number {
   const shapes = SHAPES[kind]!;
   const off = (s: Shape): number => Math.abs(Math.log((s.storeys * FLOOR) / high));
-  const best = Math.min(...shapes.map(off));
-  const fits = shapes.flatMap((s, i) => (off(s) < best + 0.02 ? [i] : []));
+  const may = shapes.filter((s) => !flat || s.roof !== "tiles");
+  const best = Math.min(...may.map(off));
+  const fits = shapes.flatMap((s, i) => (off(s) < best + 0.02 && may.includes(s) ? [i] : []));
   return FIRST[kind]! + fits[Math.floor(chance(x, z) * fits.length)]!;
 }
 
@@ -438,6 +446,7 @@ export function createCity(
   heightAt: (x: number, z: number) => number,
   free: (x: number, z: number, reach: number) => boolean,
   surfaces: Readonly<Record<string, number>>,
+  town: Town = {},
 ): void {
   const lean = isLean(engine.context.quality.tier);
   const flat = SHAPES.flat();
@@ -447,12 +456,12 @@ export function createCity(
   for (let i = 0; i < count; i++) {
     const [x, z] = [city.x[i]!, city.z[i]!];
     if (Number.isNaN(city.y[i]!) && !free(x, z, Math.min(city.long[i]!, 9) + 3)) continue;
-    groups[shapeOf(city.kind[i]!, city.high[i]!, x, z)]!.push(i);
+    groups[shapeOf(city.kind[i]!, city.high[i]!, x, z, town.flat)]!.push(i);
   }
   const standing = groups.reduce((n, g) => n + g.length, 0);
   const transforms = engine.createTransforms(standing);
   const matrices = new Float32Array(standing * 16);
-  const stuffs = materials(surfaces);
+  const stuffs = materials(surfaces, town);
   const ids = new Map<Stuff, MaterialId>();
   const idOf = (stuff: Stuff): MaterialId => {
     let id = ids.get(stuff);

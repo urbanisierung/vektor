@@ -3,6 +3,7 @@ import { type Fans, FanSeat, FanState, isLean } from "@vektor/engine";
 import { Car, CAR_STRIDE, Course, type Road, Word } from "@vektor/formula-wasm";
 import { packPoses, poseIndex, sewBodies } from "@vektor/people/fans";
 import type { Ground, Part, Stage } from "../part";
+import { bowlsIn, seatsOf } from "./bowl";
 import { groupsIn, heightAt } from "./ground";
 import { SEATS, stepsOf } from "./places";
 import { BAY, behindWall, dice, outOf, sign, type Spot, spotAt, type Venue, wallAt } from "./plan";
@@ -63,6 +64,16 @@ export function seatPeople(road: Road, ground: Ground, venue: Venue): People {
         }
     });
   });
+
+  for (const bowl of bowlsIn(ground))
+    seatsOf(bowl, (x, y, z, yaw, row, bay) => {
+      if (roll() < 0.04) return;
+      const camp = bay % 7 === 2 ? Camp.home : bay % 7 === 5 ? Camp.away : Camp.mixed;
+      const mine =
+        camp === Camp.mixed && roll() < 0.4 ? (roll() < 0.5 ? Camp.home : Camp.away) : camp;
+      const flags = (row === 0 ? front : 0) | (roll() < 0.012 ? flag : 0);
+      list.add({ x, y: bowl.y + y, z, yaw }, mine, flags);
+    });
 
   // On the hills they sit in groups, thick near the fence, thinner up the slope, with ways between them.
   for (const { from, to, side, near, deep, crowd } of venue.banks)
