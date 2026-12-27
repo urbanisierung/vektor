@@ -25,6 +25,8 @@ What is special about the country stands there under "country", all of it option
   quay: metres beside the road that stay dry though the map has the ocean there;
   bare: [x, z, radius] in metres of places without buildings, for landmarks that are not ours to show;
   edge: how steep the ground crosses a calm water's outline, metres a metre: the land meets it on the line, for a coping of stone (`look.edge` of the page);
+  flat: [metres from the road, metres]: up to there nothing stands more than so much above or below the ground around it, where the heights
+    were measured over the crowns of trees;
   gums: share of the large trees within 700 m of the road that are eucalypts (`look.gums` of the page): the kind `larch`.
 
 Run it after build.py. Everything is gzipped but land.bin, metres from the circuit's middle, x east, z south, heights above the start line.
@@ -495,6 +497,13 @@ def main():
             away = ndimage.gaussian_filter(away, 1.5)
             shore = shored(land, away, tide, special.get("beach", 60))
             land = np.where(past < 0, np.minimum(shore, land), shore) if made else shore
+
+    if "flat" in special:
+        reach, most = special["flat"]
+        around_it = ndimage.gaussian_filter(land, 45, mode="nearest")
+        t = np.clip((reach - middle) / 120, 0, 1) * np.clip((past + 4) / 40, 0, 1)
+        calm_ = around_it + most * np.tanh((ndimage.gaussian_filter(land, 6, mode="nearest") - around_it) / most)
+        land = land + (calm_ - land) * t
 
     use, wild = {}, {}
     for row, shape in chart.rows("land_use"):

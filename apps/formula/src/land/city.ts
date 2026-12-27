@@ -399,7 +399,7 @@ export function buildShape(
     // The blue tank that every house has, a gate of steel, a little roof over the door.
     if (roof !== "tiles") {
       const at = [l * 0.45, -w * 0.4] as const;
-      const [r, top] = [0.62, high + 1.35];
+      const [r, brim] = [0.62, high + 1.35];
       const n = 8;
       for (let i = 0; i < n; i++) {
         const [a, b] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
@@ -416,12 +416,12 @@ export function buildShape(
           [0, 0],
         ] as const;
         of("tank").face(
-          [on(a, high - 0.6, 0.85), on(b, high - 0.6, 0.85), on(b, top, 1), on(a, top, 1)],
+          [on(a, high - 0.6, 0.85), on(b, high - 0.6, 0.85), on(b, brim, 1), on(a, brim, 1)],
           flat,
           [Math.cos(m), 0, Math.sin(m)],
         );
         of("tank").face(
-          [on(a, top, 1), on(b, top, 1), [at[0], top + 0.22, at[1]]],
+          [on(a, brim, 1), on(b, brim, 1), [at[0], brim + 0.22, at[1]]],
           flat.slice(0, 3),
           [0, 1, 0],
         );

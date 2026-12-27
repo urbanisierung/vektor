@@ -122,6 +122,11 @@ const venue: Venue = {
     { from: 4190, to: 4270, side: "left", near: 6, deep: 32, crowd: 0.24, high: 2.8 },
     { from: 4440, to: 4540, side: "right", near: 6, deep: 30, crowd: 0.24, high: 2.6 },
     { from: 4860, to: 5030, side: "left", near: 6, deep: 34, crowd: 0.24, high: 2.8 },
+    // Families on the lawn between road and lake.
+    { from: 2268, to: 2400, side: "right", near: 5, deep: 9, crowd: 0.16 },
+    { from: 2760, to: 2880, side: "right", near: 4, deep: 7, crowd: 0.16 },
+    { from: 3480, to: 3600, side: "right", near: 6, deep: 14, crowd: 0.16 },
+    { from: 3820, to: 3960, side: "right", near: 6, deep: 14, crowd: 0.14 },
   ],
   things: [
     ...LAKE,
