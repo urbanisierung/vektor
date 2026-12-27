@@ -6,7 +6,7 @@ import {
   displayInterval,
   hideMenu,
   isPhone,
-  loadsLess,
+  lostBefore,
   onGpuLost,
   pixelRatio,
   type Overlay,
@@ -98,7 +98,7 @@ async function start(): Promise<void> {
   if (tour) hideMenu();
   const phone = isPhone();
   readyPhone();
-  if (loadsLess()) sayLess();
+  if (lostBefore()) sayLess();
   const solo = params.has("offline");
   const online = solo ? null : createOnline(sim, socketAddress(params, "/ws"));
   const devices = createDevices();

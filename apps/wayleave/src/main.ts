@@ -25,6 +25,7 @@ runGame({
   // The same object: some towns add views of their own.
   views: Object.assign(VIEWS, posesFrom(params)),
   // The saved choice of picture quality; a still is what its address says.
+  phone: { lean: true },
   tier: () => {
     const { quality } = loadSettings();
     return params.has("shot") || quality === "auto" ? null : quality;
