@@ -375,6 +375,19 @@ const table = {
     atNight: true,
     emissive: [16, 7.5, 1.8],
   },
+  /** Windows of a church with light behind them, the same everywhere. */
+  leadedAmber: {
+    baseColor: [0.2, 0.12, 0.06],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [3.4, 1.7, 0.6],
+  },
+  leadedBlue: {
+    baseColor: [0.04, 0.07, 0.2],
+    roughness: 0.4,
+    atNight: true,
+    emissive: [0.3, 0.6, 2.4],
+  },
   jade: { baseColor: [0.03, 0.2, 0.13], roughness: 0.4 },
   /** Paris: brown iron that sodium lamps light from inside by night. */
   eiffelIron: {

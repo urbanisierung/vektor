@@ -1,7 +1,7 @@
 /** On top of Nob Hill, all beside California Street: the cathedral, the great hotels, and at its foot the old church and Chinatown's corner. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { arch, circle, cut, type P2, rect } from "@vektor/shell/shape";
-import { column, gable, GRID, spire } from "./parts";
+import { column, gable, GRID, spire, windows } from "./parts";
 
 /** Grace Cathedral: French Gothic in pale concrete, its two towers and the rose window look east, down the hill. */
 export const graceCathedral: Model = {
@@ -83,13 +83,51 @@ export const graceCathedral: Model = {
     const face = front - 2.62;
     for (const [r, stuff] of [
       [4.9, "floodStone"],
-      [4.1, "warmWindow"],
+      [4.1, "leadedAmber"],
     ] as const)
       kit.near(stuff).face(
         circle(0, 20, r, 24)
           .map(([u, v]) => [u, v, face - (r < 4.5 ? 0.12 : 0.02)] as const)
           .toReversed(),
       );
+    // Buttresses in steps, ledges across the front, small arches in a row over the portals.
+    for (const x of [-15.9, -5.3, 5.3, 15.9])
+      for (const [from, to, deep] of [
+        [-8, 13, 2.6],
+        [13, 26, 1.9],
+        [26, 40, 1.2],
+      ] as const)
+        kit
+          .near(stone)
+          .walls(rect(x, front - 5.4 - deep / 2, 1.7, deep + 0.6), {
+            from,
+            to,
+            into: rect(x, front - 5.4 - deep / 2 + 0.3, 1.7, deep),
+          });
+    for (const [y, high] of [
+      [12.6, 0.8],
+      [26.4, 0.9],
+      [31.6, 1.1],
+    ] as const) {
+      for (const x of [-10.4, 10.4]) kit.near("floodStone").box([x, y, front], [12, high, 12]);
+      kit.near("floodStone").box([0, y, front], [11, high, 5.6]);
+    }
+    for (const x of [-10.4, 10.4])
+      for (let i = -2; i <= 2; i++)
+        for (const y of [14.4, 21.4])
+          kit.near(i % 2 ? "leadedAmber" : "leadedBlue").face(
+            arch(x + i * 1.5, y, 0.8, y + 2.6, y + 3.9, 4)
+              .map(([u, v]) => [u, v, front - 5.56] as const)
+              .toReversed(),
+          );
+    for (let i = 0; i < 13; i++) {
+      const [a, r] = [(i / 12 + 1 / 24) * Math.PI * 2, i < 12 ? 2.9 : 0];
+      kit.near("leadedBlue").face(
+        circle(Math.cos(a) * r, 20 + Math.sin(a) * r, i < 12 ? 0.55 : 0.95, 10)
+          .map(([u, v]) => [u, v, face - 0.16] as const)
+          .toReversed(),
+      );
+    }
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       kit.near("lineWhite").line(
@@ -134,7 +172,18 @@ function body(
   to: number,
   stuff: "decoCream" | "terracotta" | "brickPale",
 ): void {
-  kit.both(stuff).walls(outline, { from, to });
+  if (stuff === "decoCream") {
+    kit.far(stuff).walls(outline, { from, to });
+    kit.near("floodStoneMid").walls(outline, { from, to });
+    outline.forEach((a, i) =>
+      windows(kit, outline[(i + 1) % outline.length]!, a, {
+        from: to - 34,
+        to: to - 1.4,
+        bay: 3.3,
+        storey: 4.1,
+      }),
+    );
+  } else kit.both(stuff).walls(outline, { from, to });
   const [xs, zs] = [outline.map((p) => p[0]), outline.map((p) => p[1])];
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   kit.near("floodCream").walls(rect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 1.4, z1 - z0 + 1.4), {
@@ -272,7 +321,7 @@ export const oldSaintMarys: Model = {
       ],
       0.08,
     );
-    kit.near("warmWindow").face(flat(arch(0, 20, 2.4, 23.4, 25.6, 5), 0.05));
+    kit.near("leadedAmber").face(flat(arch(0, 20, 2.4, 23.4, 25.6, 5), 0.05));
     kit.near("bronzeDark").face(flat(arch(0, 0, 3, 3.4, 5.6, 6), 0.07));
     kit.near("floodStone").face(flat(arch(0, 0, 4.2, 3.6, 6.8, 6), 0.03));
     for (let i = 0; i < 6; i++)

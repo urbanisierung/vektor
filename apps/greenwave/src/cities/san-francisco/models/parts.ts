@@ -125,3 +125,35 @@ export function spire(
     into: foot.map(([a, b]): P2 => [x + (a - x) * 0.02, z + (b - z) * 0.02]),
   });
 }
+
+/** Windows with sills on the wall from `a` to `b`, seen with the wall running to the right: four in ten are lit. */
+export function windows(
+  kit: Kit,
+  a: P2,
+  b: P2,
+  { from, to, bay, storey }: { from: number; to: number; bay: number; storey: number },
+): void {
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [ux, uz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  const [nx, nz] = [-uz, ux];
+  const [across, up] = [Math.floor(long / bay), Math.floor((to - from) / storey)];
+  for (let i = 0; i < across; i++)
+    for (let k = 0; k < up; k++) {
+      const s = (long * (i + 0.5)) / across;
+      const y = from + k * storey + 0.9;
+      const at = (u: number, v: number, out: number): V3 => [
+        a[0] + ux * (s + u) + nx * out,
+        y + v,
+        a[1] + uz * (s + u) + nz * out,
+      ];
+      const [w, h] = [bay * 0.2, storey * 0.56];
+      const chance = Math.abs(Math.sin(i * 12.9 + k * 78.2 + long) * 4375.8) % 1;
+      kit
+        .near(chance < 0.4 ? "leadedAmber" : "glass")
+        .facing([at(-w, 0, 0.05), at(w, 0, 0.05), at(w, h, 0.05), at(-w, h, 0.05)], [nx, 0, nz]);
+      const line = kit.near("floodCream");
+      line.bar(at(-w - 0.25, -0.14, 0.15), at(w + 0.25, -0.14, 0.15), 0.3, 0.2);
+      line.bar(at(-w - 0.25, h + 0.2, 0.15), at(w + 0.25, h + 0.2, 0.15), 0.3, 0.36);
+      kit.near("lineWhite").line([at(0, 0, 0.08), at(0, h, 0.08)], 0.05);
+    }
+}

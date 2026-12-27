@@ -291,11 +291,14 @@ const bothSides = (m: Mesher, rows: V3[][]): void => {
 };
 /** A cable car of the California line, the same at both ends: open benches, a closed middle, a roof with a lantern along it. */
 function cableCar(): readonly (readonly [Mesher, Material])[] {
-  const [red, cream, wood, dark, lit, brass, front] = Array.from(
-    { length: 7 },
+  const [red, cream, wood, dark, lit, brass, front, bed] = Array.from(
+    { length: 8 },
     () => new Mesher(),
-  ) as [Mesher, Mesher, Mesher, Mesher, Mesher, Mesher, Mesher];
+  ) as [Mesher, Mesher, Mesher, Mesher, Mesher, Mesher, Mesher, Mesher];
   dark.box([0, 0.34, 0], [0.95, 0.16, 3.4], 0.04);
+  // A piece of its track.
+  bed.box([0, 0, 0], [1.4, 0.05, 9]);
+  for (const x of [-RAIL, RAIL]) brass.box([x, 0.05, 0], [0.034, 0.02, 9]);
   red.box([0, 0.72, 0], [1.18, 0.13, 4.3], 0.05);
   // The closed middle: panels, posts, windows with light behind them.
   red.box([0, 1.12, 0], [1.16, 0.32, 1.75], 0.04);
@@ -342,6 +345,7 @@ function cableCar(): readonly (readonly [Mesher, Material])[] {
     [dark, { baseColor: [0.012, 0.012, 0.012], roughness: 0.7 }],
     [lit, { baseColor: [0.4, 0.35, 0.25], emissive: [3.2, 2.2, 1.05] }],
     [brass, { baseColor: [0.75, 0.5, 0.18], roughness: 0.25, metallic: 1 }],
+    [bed, { baseColor: [0.2, 0.19, 0.175], roughness: 0.9 }],
     [front, { baseColor: [0.5, 0.5, 0.45], emissive: [16, 13, 8.5] }],
   ];
 }
