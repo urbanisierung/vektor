@@ -5,6 +5,11 @@ import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
+import clock from "../../stills/kettlerun-clock.webp";
+import frost from "../../stills/kettlerun-frost.webp";
+import glass from "../../stills/kettlerun-glass.webp";
+import harbour from "../../stills/kettlerun-harbour.webp";
+import train from "../../stills/kettlerun-train.webp";
 import cellar from "../../stills/kettlerun-cellar.webp";
 import hero from "../../stills/kettlerun-hero.webp";
 import pond from "../../stills/kettlerun-pond.webp";
@@ -32,7 +37,7 @@ const questions: Question[] = [
   ],
   [
     "How long is it?",
-    "Three levels, as a first test. Three sugar cubes are hidden in each of them.",
+    "Eight levels in two stories: the way home, and the way to fetch tea. Three sugar cubes are hidden in each level.",
   ],
   [
     "What does it need?",
@@ -44,7 +49,7 @@ const questions: Question[] = [
 <GamePage
   game="kettlerun"
   title="Kettle Run: a jump-and-run with a tin kettle, in your browser"
-  description="A small tin kettle was left out in the garden after a picnic and wants to be back on the stove by tea time. Jump, puff steam and find the sugar cubes in three levels."
+  description="A small tin kettle was left out in the garden after a picnic and wants to be back on the stove by tea time. Jump, puff steam and find the sugar cubes in eight levels."
   color="#120d0b"
   hero={{ src: hero, alt: "A small tin kettle with a blue lid in the grass, between poppies as tall as trees" }}
   name={["Kettle", "Run"]}
@@ -77,6 +82,32 @@ const questions: Question[] = [
       <figure>
         <Picture src={roofs} alt="The kettle on a washing line over the roofs of an old town in the evening" {...wide} />
         <figcaption>The Roofs: evening, wind, washing lines and jackdaws.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+
+  <Deck level={4} id="tea" title="The way to the tea">
+    <p>The water is hot, but the tea tin is empty. So the kettle goes out again.</p>
+    <div class="views">
+      <figure>
+        <Picture src={glass} alt="The kettle on giant leaves over a basin in a glasshouse full of palms" {...wide} />
+        <figcaption>The Glasshouse: snapping plants, chameleons and buds that throw you up.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={clock} alt="The kettle rides a cog wheel in front of a glowing clock dial" {...wide} />
+        <figcaption>The Clock Tower: ride the cogs, dodge the pendulums.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={harbour} alt="The kettle on a jetty in the rain, behind it ships and lit houses" {...wide} />
+        <figcaption>The Harbour: a rainy night with rocking boats, crabs and gulls.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={frost} alt="The kettle on a block of ice in a winter market at dusk" {...wide} />
+        <figcaption>The Frost: slippery ice, icicles and snowballs.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={train} alt="The kettle on the roof of a steam train by moonlight, a red signal comes past" {...wide} />
+        <figcaption>The Night Train: over the roofs of the wagons, back home.</figcaption>
       </figure>
     </div>
   </Deck>

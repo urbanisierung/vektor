@@ -13,7 +13,7 @@ export async function findWays(sugar, only) {
   });
   const { LEVELS } = await server.ssrLoadModule("/src/core/levels/index.ts");
   const { solve } = await server.ssrLoadModule("/src/core/solve.ts");
-  const ways = LEVELS.filter((level) => !only || level.id === only).map((level) => {
+  const ways = LEVELS.filter((level) => !only || only === level.id).map((level) => {
     const way = sugar
       ? [...level.route, ...level.sugar].toSorted((a, b) => a[0] - b[0])
       : level.route;
@@ -60,5 +60,7 @@ export async function playWay(page, { moves }, press, at = {}) {
   }
   return page.evaluate(() => Array.from(window.tour.game.world.state));
 }
-/** Same place, water, sugar and time as in the rules alone. */
-export const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+/**
+ * Same place, water, sugar and time as in the rules alone. Not to the last bit: the browser may round a sine differently from Node.
+ */
+export const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
