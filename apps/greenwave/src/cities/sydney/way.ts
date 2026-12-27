@@ -22,7 +22,7 @@ export const WAY: Way = {
     [-556, 73], // Hickson Road
     [-527, 535], // Erskine Street
     [-325, 197], // York Street
-    [327.5, -1420.9], // Harbour Bridge, the north end
+    [322.5, -1420.9], // Harbour Bridge, the north end
   ],
   links: [],
   streets: [
@@ -46,8 +46,8 @@ export const WAY: Way = {
       [-1906, 871],
     ],
     [
-      [-19.2, -730],
-      [328.9, -1397],
+      [-25.9, -733.5],
+      [322.7, -1400.2],
     ],
   ],
   centred: true,

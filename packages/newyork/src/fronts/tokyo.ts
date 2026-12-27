@@ -82,7 +82,7 @@ export function facing({ sizes, points, kind, level, width }: Tile["roads"]) {
 }
 
 /** The hut of stairs and lift, a tank on legs, machines: what a roof there carries. */
-function roofed(
+export function roofed(
   things: Thing[],
   at: { x: number; z: number; ux: number; uz: number; long: number; deep: number },
   top: number,
