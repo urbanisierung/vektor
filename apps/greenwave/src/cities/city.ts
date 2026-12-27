@@ -17,6 +17,8 @@ export interface Way {
   centred?: boolean;
   /** Lines that the course is moved onto where it runs within 12 m of them: the middle of a bridge that the map has as two carriageways. */
   axes?: readonly (readonly Waypoint[])[];
+  /** Nowhere below the land, for a city of hills whose road is drawn once more by `build`. */
+  above?: boolean;
 }
 
 export interface City {

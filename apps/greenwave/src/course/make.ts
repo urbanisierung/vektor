@@ -1,15 +1,8 @@
 /** Makes a course out of the map: the way through its roads, rounded, with heights, room to both sides and signals. Used by `tool/course.ts` only. */
-import {
-  cornerOf,
-  HALF,
-  type Land,
-  LAND_SIDE,
-  MARKED,
-  type Tile,
-  UNIT,
-} from "@vektor/newyork/tile";
+import { cornerOf, type Land, MARKED, type Tile, UNIT } from "@vektor/newyork/tile";
 import type { Way, Waypoint } from "../cities/city.ts";
 import { type Course, type CoursePoint, SPACING } from "./course.ts";
+import { heightOf } from "./land.ts";
 
 export interface PlacedTile {
   column: number;
@@ -52,19 +45,6 @@ const LEVELLED = 1.8;
 const APART = 60;
 /** Service roads and paths make no junction. */
 const STREET = 6;
-
-const heightOf = (land: Land, x: number, z: number): number => {
-  const spacing = (2 * HALF) / (LAND_SIDE - 1);
-  const [u, v] = [(x + HALF) / spacing, (z + HALF) / spacing];
-  const [i, j] = [Math.floor(u), Math.floor(v)];
-  const [a, b] = [u - i, v - j];
-  const h = (di: number, dj: number): number =>
-    Math.max(1, land.heights[(j + dj) * LAND_SIDE + i + di]!);
-  // Two triangles, as the picture has them.
-  return a > b
-    ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(1, 1) - h(1, 0)) * b
-    : h(0, 0) + (h(0, 1) - h(0, 0)) * b + (h(1, 1) - h(0, 1)) * a;
-};
 
 function graphOf(tiles: readonly PlacedTile[]): Node[] {
   const nodes: Node[] = [];
@@ -334,7 +314,7 @@ function straighten(xs: number[], zs: number[], axes: NonNullable<Way["axes"]>):
 }
 
 /** Heights along the way: on the land as it lies, on ramps smooth and nowhere below the map's. */
-function heights(raw: readonly { y: number; deck: number }[]): number[] {
+function heights(raw: readonly { y: number; deck: number }[], above = false): number[] {
   const y = raw.map((p) => p.y);
   const [near, soft] = [smooth(y, 1, LEVEL), smooth(y, 1, RAMP_LEVEL)];
   // 1 on ramps, going over within some 20 m.
@@ -344,7 +324,9 @@ function heights(raw: readonly { y: number; deck: number }[]): number[] {
     8,
   );
   const mixed = near.map((v, i) => v + (soft[i]! - v) * share[i]!);
-  const under = raw.map(({ deck }, i) => (deck ? Math.max(0, y[i]! + LIFT - mixed[i]!) : 0));
+  const under = raw.map(({ deck }, i) =>
+    deck || above ? Math.max(0, y[i]! + (deck ? LIFT : 0) - mixed[i]!) : 0,
+  );
   const wide = under.map((_, i) => Math.max(...under.slice(Math.max(0, i - 20), i + 21)));
   return smooth(wide, 1, 12).map((lift, i) => mixed[i]! + lift);
 }
@@ -383,7 +365,7 @@ function beside(roads: readonly Raised[], x: number, y: number, z: number): numb
 export function courseFrom(
   tiles: readonly PlacedTile[],
   land: Land,
-  { waypoints, links, passages, centred, axes }: Way,
+  { waypoints, links, passages, centred, axes, above }: Way,
   /** Marks of buildings that a model draws. */
   modelled: ReadonlySet<number> = MARKED,
 ): Course {
@@ -486,7 +468,7 @@ export function courseFrom(
       raw.map(({ deck }) => deck > 0),
     );
   if (axes) straighten(xs, zs, axes);
-  const ys = heights(raw);
+  const ys = heights(raw, above);
   // Rounding made it shorter: measured anew, a point every `SPACING`.
   const along = [0];
   for (let i = 1; i < xs.length; i++)

@@ -1,5 +1,5 @@
 /** The road over the Manhattan Bridge and its ramps: the city's own model has steel beams in the middle, where the course runs. */
-import type { MaterialId, MeshData } from "@vektor/engine";
+import type { Material, MaterialId, MeshData } from "@vektor/engine";
 import { SURFACES } from "@vektor/hudson/surfaces";
 import { extrude, strip } from "@vektor/racing";
 import { SPACING } from "../course/course";
@@ -10,7 +10,14 @@ import { along, merge, wide } from "./along";
 const REPEAT = 14.4;
 const STEP = 4;
 
-export function createDeck({ engine, course }: Stage): void {
+const BLUE_STEEL: Material = {
+  baseColor: [0.12, 0.2, 0.3],
+  roughness: 1,
+  layer: SURFACES["lm-steel"]!,
+  tiling: 0.5,
+};
+
+export function createDeck({ engine, course }: Stage, girders: Material = BLUE_STEEL): void {
   const first = course.points.findIndex((p) => p.deck);
   const last = course.points.findLastIndex((p) => p.deck);
   if (first < 0) return;
@@ -25,12 +32,7 @@ export function createDeck({ engine, course }: Stage): void {
     layer: SURFACES["lm-road"]!,
     porosity: 1,
   });
-  const steel = engine.addMaterial({
-    baseColor: [0.12, 0.2, 0.3],
-    roughness: 1,
-    layer: SURFACES["lm-steel"]!,
-    tiling: 0.5,
-  });
+  const steel = engine.addMaterial(girders);
   const add = (mesh: MeshData, material: MaterialId): void => {
     engine.addBatch({
       mesh: engine.addMesh(mesh),
