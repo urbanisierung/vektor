@@ -5,6 +5,7 @@
 import type { MaterialId } from "@vektor/engine";
 import { SURFACES } from "@vektor/hudson/surfaces";
 import { Shape, type P2, type V3 } from "@vektor/shell/shape";
+import { SPACING } from "../../../course/course";
 import { type Part, shine, type Stage } from "../../../part";
 import { along } from "../../../street/along";
 import { strokes } from "./script";
@@ -35,7 +36,7 @@ const FRONTS: readonly Front[] = [
   [[-2599.3, -20.4], [-2571.1, -23.4], 16.8, 24.1, [[1, 13, 8, 21], [15, 27, 8, 21]]],
   [[-2603.6, -19.5], [-2600.9, -47.4], 17.3, 37.8, [[3, 25, 21, 35]]],
   [[-2573.4, -51.9], [-2568.1, -65], 17.1, 24.2, [[1, 13, 10, 23]]],
-  [[-2486.8, 18.4], [-2481, 65.1], 14.1, 10.9, [[5, 25, 12.2, 20], [28, 44, 12.2, 20]]],
+  [[-2486.8, 18.4], [-2481, 65.1], 14.1, 10.9, [[5, 25, 12.2, 20], [28, 44, 12.2, 20], [5, 25, 3.6, 9.4], [28, 44, 3.6, 9.4]]],
   [[-2446, 14.4], [-2486.8, 18.4], 14.1, 10.9, [[8, 34, 12.2, 19.5]]],
   [[-2527.3, 66.1], [-2577.9, 72.1], 15.7, 18.9, [[4, 23, 8.5, 17.5], [27, 46, 8.5, 17.5]]],
   [[-2580, 62], [-2613.3, 71.6], 19.7, 38.9, [[4, 31, 20, 34]]],
@@ -100,17 +101,22 @@ function uvs(shape: number, pick: number): P2[] {
   ];
 }
 
-/** Where people cross from every corner at once: stripes over both ends of the crossing and along its diagonals. Along the course, metres. */
-const [NEAR, FAR] = [322, 362];
+/** Where people cross from every corner at once: stripes over both ends of the crossing and along its diagonals; so many metres before and behind its middle. */
+const REACH = 20;
 function zebra(course: Stage["course"]): Shape {
   const shape = new Shape();
+  const from = (i: number): number =>
+    Math.hypot(course.points[i]!.x - MIDDLE[0], course.points[i]!.z - MIDDLE[1]);
+  let middle = 0;
+  for (let i = 0; i < course.points.length; i++) if (from(i) < from(middle)) middle = i;
+  const [near, far] = [middle * SPACING - REACH, middle * SPACING + REACH];
   const road = along(course).lifted(0.03);
   const quad = (corners: readonly P2[]): void => {
     const p = road.at(corners.flat());
     const at = (i: number): V3 => [p[i * 8]! - MIDDLE[0], p[i * 8 + 1]!, p[i * 8 + 2]! - MIDDLE[1]];
     shape.facing([at(0), at(1), at(2), at(3)], [0, 1, 0]);
   };
-  for (const s of [NEAR, FAR])
+  for (const s of [near, far])
     for (let d = -8.1; d <= 8.2; d += 0.9)
       quad([
         [s - 2, d - 0.22],
@@ -118,12 +124,12 @@ function zebra(course: Stage["course"]): Shape {
         [s + 2, d + 0.22],
         [s - 2, d + 0.22],
       ]);
-  const [ds, dd] = [FAR - NEAR - 9, 16];
+  const [ds, dd] = [far - near - 9, 16];
   const long = Math.hypot(ds, dd);
   for (const side of [-1, 1])
     for (let t = 1; t < long; t += 0.9) {
       const [us, ud] = [ds / long, (dd * side) / long];
-      const [s, d] = [NEAR + 4.5 + us * t, -8 * side + ud * t];
+      const [s, d] = [near + 4.5 + us * t, -8 * side + ud * t];
       // Where the two meet only one is painted.
       if (side > 0 && Math.abs(t - long / 2) < 4.4) continue;
       const corner = (u: number, v: number): P2 => [s + us * u - ud * v, d + ud * u + us * v];

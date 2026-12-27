@@ -342,17 +342,17 @@ const table = {
   /** Towers in the colours that warn aircraft, under warm floodlights at night. */
   floodOrange: {
     ...plain("lm-steel", 2),
-    baseColor: [0.62, 0.13, 0.015],
+    baseColor: [0.62, 0.17, 0.018],
     lit: true,
     atNight: true,
-    emissive: [2.6, 1.7, 0.9],
+    emissive: [2.1, 2.1, 1.1],
   },
   lineFloodOrange: {
     ...LINE,
-    baseColor: [0.62, 0.13, 0.015],
+    baseColor: [0.62, 0.17, 0.018],
     lit: true,
     atNight: true,
-    emissive: [2.6, 1.7, 0.9],
+    emissive: [2.1, 2.1, 1.1],
   },
   lineFloodCream: {
     ...LINE,

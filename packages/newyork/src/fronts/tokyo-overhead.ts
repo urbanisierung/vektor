@@ -28,3 +28,13 @@ const beside = (x: number, z: number): boolean =>
 /** Whether the model has this piece of a road: only raised motorways. */
 export const isOverhead = (kind: number, height: number, x: number, z: number): boolean =>
   kind === 1 && height !== 0 && beside(x, z);
+
+/** What hangs too low over the course, or stands in it, is left out: kind of road, a point of it, how near. */
+const LEFT_OUT: readonly (readonly [number, number, number, number])[] = [
+  [4, -495, -20, 150], // The flyover at Nishi-Azabu
+  [9, 2650, 1960, 30], // Footbridges at the foot of the loop
+  [9, 2596, 1450, 40],
+  [10, 2655, 2303, 2], // A track that crosses the end of the bridge
+];
+export const isLeftOut = (kind: number, height: number, x: number, z: number): boolean =>
+  height !== 0 && LEFT_OUT.some(([k, a, b, d]) => k === kind && Math.hypot(x - a, z - b) < d);

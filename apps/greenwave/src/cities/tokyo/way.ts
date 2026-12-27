@@ -3,8 +3,7 @@ import type { Way } from "../city";
 
 export const WAY: Way = {
   waypoints: [
-    [-2860, 95], // Dogenzaka, from the top of the hill
-    [-2741, 38],
+    [-2650, 7.5], // The foot of Dogenzaka
     [-2526, 2], // The crossing
     [-2354, -6], // Below the railway
     [-2136, -52], // Miyamasuzaka
@@ -22,10 +21,15 @@ export const WAY: Way = {
     [2574, 1348], // Shibaura
     [2641, 2005], // The loop
     [2505, 2338], // Rainbow Bridge, the lower deck
-    [3630, 2742], // Rainbow Bridge
-    [4350, 2650], // Odaiba
+    [3630, 2742], // The way down to Odaiba
   ],
   links: [],
   centred: true,
-  passages: [],
+  passages: [
+    [2491.6, 1290.9],
+    [2468, 1281.1],
+    [2459, 1826.4],
+    [2747.1, 2406.1],
+    [2672.4, 2377.8],
+  ],
 };
