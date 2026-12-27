@@ -458,6 +458,43 @@ const table = {
     atNight: true,
     emissive: [0.42, 0.47, 0.52],
   },
+  /** Rome: ancient brick, the lead of its domes, clay tiles, and the light inside the arches of the Colosseum. */
+  floodBrick: {
+    ...plain("lm-granite", 3),
+    baseColor: [0.46, 0.25, 0.145],
+    lit: true,
+    atNight: true,
+    emissive: [1.15, 0.85, 0.55],
+  },
+  floodBrickDim: {
+    ...plain("lm-granite", 3),
+    baseColor: [0.46, 0.25, 0.145],
+    lit: true,
+    atNight: true,
+    emissive: [0.3, 0.21, 0.13],
+  },
+  floodLead: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.36, 0.4, 0.42],
+    lit: true,
+    atNight: true,
+    emissive: [0.62, 0.56, 0.46],
+  },
+  floodLeadDim: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.36, 0.4, 0.42],
+    lit: true,
+    atNight: true,
+    emissive: [0.24, 0.21, 0.17],
+  },
+  clayRoof: { ...plain("lm-granite", 2.5), baseColor: [0.34, 0.15, 0.085] },
+  archGlow: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.42, 0.26],
+    lit: true,
+    atNight: true,
+    emissive: [3.4, 2.2, 1.15],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
