@@ -31,3 +31,12 @@ build `greenwave-wasm`, then `npx vp test run src/cities/chicago`.
   slabs of the map stood in the lanes.
 - On the slope of the avenue's bridge the slab must follow the course every 4 m; ten points in all left it standing over the road.
 - Tracks of the map over the two streets are hidden by boxes (`TRACKS`): a line moved there needs its box moved.
+- The front's shader calls the house's width `length`: the function of that name is `length2` there. Tests don't compile shaders, a still does.
+
+## State
+
+2026-12-27: whole. Raced from start to finish in the page with result, link and ghost (3:51); the computers need 228 to 266 s. Stills of every kilometre with `reach=1200` looked at, the lanes are free.
+Graphics memory on the emulated phone 153 MB at most, under the railway. All of the course's raised roads were checked by number against the map's.
+
+Open: in software stills at `tier=low` a dark rectangle lies on the bridge asphalt some 4 m ahead of the camera, in New York just the same (`shot=at:7800`): not of this city, cause unknown.
+Never measured: a real graphics card, a real phone, how it feels in the hands, flicker of the two-storey streets while driving.
