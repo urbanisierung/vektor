@@ -8,6 +8,7 @@ import { NORTHSEA } from "./northsea";
 import { HILL_COUNTRY } from "./hillcountry";
 import { PADDOCK } from "./paddock";
 import { PALM } from "./palm";
+import { PORT_PHILLIP } from "./portphillip";
 import { PITS } from "./pits";
 import { RIVER } from "./river";
 import { TRIBUNES } from "./tribunes";
@@ -26,4 +27,5 @@ export const MODELS: Readonly<Record<string, Model>> = {
   ...NORTHSEA,
   ...HILL_COUNTRY,
   ...RIVER,
+  ...PORT_PHILLIP,
 };

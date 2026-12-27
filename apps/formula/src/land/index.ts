@@ -5,6 +5,7 @@ import { layPoints, sinkUnder } from "../road/lay";
 import { SURFACES } from "../surfaces";
 import { heightAt, prepare, Taken } from "../venue/ground";
 import { createCity } from "./city";
+import { createEdge } from "./edge";
 import { createGround } from "./ground";
 import { createHouses } from "./houses";
 import { fetchFile, readCountry, readFar, readLand } from "./read";
@@ -61,6 +62,7 @@ export async function createLand(stage: Stage): Promise<Part> {
   if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
   make("roads", () => createRoads(engine, all.roads, height, free));
   make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
+  if (look?.edge) make("water", () => createEdge(engine, all.water, look.edge!));
   let sea: Part | null = null;
   make("sea", () => {
     if (all.sea !== undefined)
