@@ -2,7 +2,7 @@ import "@vektor/shell/shell.css";
 import { LAYOUT } from "@vektor/greenwave-wasm";
 import wasm from "@vektor/greenwave-wasm/sim.wasm?url";
 import { runGame } from "@vektor/shell";
-import { CITY, create, retune, stage } from "./game";
+import { CITY, create, relight, retune, stage } from "./game";
 import { viewsAlong } from "./views";
 
 runGame({
@@ -16,4 +16,5 @@ runGame({
   create,
   stage,
   mark: (_sim, says) => retune(says),
+  arrived: () => relight(),
 });
