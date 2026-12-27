@@ -14,6 +14,8 @@ export interface Way {
   passages: readonly Waypoint[];
   /** In the middle between the fronts where the map's line runs close to one of them. */
   centred?: boolean;
+  /** Lines that the course is moved onto where it runs within 12 m of them: the middle of a bridge that the map has as two carriageways. */
+  axes?: readonly (readonly Waypoint[])[];
 }
 
 export interface City {
