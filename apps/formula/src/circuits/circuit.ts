@@ -62,6 +62,8 @@ export interface Look {
   readonly far?: string;
   /** How much broader the crowns of its trees are; 1.3 makes umbrellas. */
   readonly crowns?: number;
+  /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
+  readonly water?: boolean;
 }
 export interface Medals {
   readonly gold: number;

@@ -165,7 +165,12 @@ export function createRoads(
   lines.build(engine, engine.addMaterial({ baseColor: [0.6, 0.6, 0.58], roughness: 0.6 }), 500);
 }
 
-export function createWater(engine: Engine, { points, triangles }: Country["water"]): void {
+export function createWater(
+  engine: Engine,
+  { points, triangles }: Country["water"],
+  /** Phones, too, draw waves and what it mirrors. */
+  always = false,
+): void {
   if (!triangles.length) return;
   const vertices = new Float32Array((points.length / 3) * 8);
   for (let i = 0; i < points.length / 3; i++) {
@@ -175,7 +180,7 @@ export function createWater(engine: Engine, { points, triangles }: Country["wate
     );
   }
   const mesh: MeshData = { vertices, indices: new Uint32Array(triangles) };
-  if (isLean(engine.context.quality.tier)) {
+  if (isLean(engine.context.quality.tier) && !always) {
     // Real water keeps a copy of the picture and its waves, 8 MB of a phone, for a stream seen from afar.
     const transforms = engine.createTransforms(1);
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));

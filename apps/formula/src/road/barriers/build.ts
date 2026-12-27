@@ -11,6 +11,7 @@ export type Look =
   | "steelDull"
   | "bolt"
   | "concrete"
+  | "limewash"
   | "hole"
   | "rubber"
   | "tyre"
@@ -231,7 +232,8 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
           (high[2] - low[2]) / PANEL,
         ];
         const flat = Math.hypot(x[0], x[2]);
-        put("block", [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], x, [
+        const name = side.white?.some((w) => inside(middle, w, length)) ? "blockWhite" : "block";
+        put(name, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], x, [
           -x[2] / flat,
           0,
           x[0] / flat,
@@ -385,8 +387,14 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
   copy("gate", "gate", shape.gate(), 300);
   copy("block", "concrete", shape.block(PANEL));
   copy("block", "hole", shape.drains(), 90, 0, false);
+  copy("blockWhite", "limewash", shape.block(PANEL));
+  copy("blockWhite", "hole", shape.drains(), 90, 0, false);
   // The fence stands on the blocks.
-  matrices.set("fence", matrices.get("block")!);
+  const painted = copies.get("blockWhite");
+  matrices.set(
+    "fence",
+    painted ? new Float32Array([...copies.get("block")!, ...painted]) : matrices.get("block")!,
+  );
   copy("fence", "steelDull", shape.fencePost(), 350);
   copy("fence", "cable", shape.cables(), lean ? 120 : 220, 0, false);
   if (!lean) copy("fence", "wire", shape.netting(), 55, 0, false);
