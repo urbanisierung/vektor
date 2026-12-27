@@ -74,7 +74,7 @@ const saturn: Model = {
   id: "forum-saturn",
   at: [470, 18, 300],
   bearing: 40,
-  far: 700,
+  far: 500,
   build(kit) {
     const at: P2[] = [-10, -6, -2, 2, 6, 10].map((x): P2 => [x, -5]);
     at.push([-10, 0], [10, 0]);
@@ -97,7 +97,7 @@ const castor: Model = {
   id: "forum-castor",
   at: [540, 18, 350],
   bearing: 30,
-  far: 700,
+  far: 500,
   build(kit) {
     const at: P2[] = [
       [-4, 0],
@@ -113,7 +113,7 @@ const antoninus: Model = {
   id: "forum-antoninus",
   at: [482, 18.4, 262],
   bearing: 40,
-  far: 700,
+  far: 500,
   build(kit) {
     const at: P2[] = [-10, -6, -2, 2, 6, 10].map((x): P2 => [x, -7]);
     at.push([-10, -3], [10, -3]);
@@ -144,7 +144,7 @@ const venusRoma: Model = {
   marks: [4],
   at: [771, 22, 546],
   bearing: 21,
-  far: 900,
+  far: 500,
   build(kit) {
     // The platform, its edge and the steps.
     kit.both("floodStoneDim").walls(rect(0, 0, 112, 68), { from: -3, to: 2.4 });
@@ -259,7 +259,7 @@ const trajan: Model = {
   marks: [7],
   at: [354.1, 22.6, 21.3],
   bearing: 45,
-  far: 900,
+  far: 500,
   build(kit) {
     // The pedestal with its eagles' garlands and the door.
     kit.near("floodStone").box([0, 0, 0], [7.6, 6, 7.6]);
@@ -330,7 +330,7 @@ const ulpia: Model = {
   id: "forum-ulpia",
   at: [373, 20.6, 45],
   bearing: 45,
-  far: 700,
+  far: 500,
   build(kit) {
     kit.near("floodStoneDim").walls(rect(0, 3, 46, 26), { from: -1, to: 1.2 });
     for (let row = 0; row < 3; row++)

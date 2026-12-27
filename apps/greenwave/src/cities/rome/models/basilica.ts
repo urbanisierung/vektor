@@ -796,7 +796,7 @@ export const BASILICA: Model = {
   // The wall of the front; the ground before it.
   at: [-2069.5, 34, -684.5],
   bearing: 90,
-  far: 1500,
+  far: 700,
   build(kit) {
     const close = lifted(kit, 0);
     front(close);

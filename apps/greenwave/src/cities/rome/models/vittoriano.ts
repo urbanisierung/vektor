@@ -302,6 +302,7 @@ export const vittoriano: Model = {
   marks: [6],
   at: [225, 19.8, 148],
   bearing: 342,
+  far: 700,
   build(kit) {
     // The railing and the steps before it all.
     stairs(kit, [MID - 17, MID + 17], [0, 6], [-70, -47], 12);

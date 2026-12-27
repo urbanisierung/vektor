@@ -371,7 +371,7 @@ export const CASTEL: Model = {
   id: "castel-sant-angelo",
   marks: [10],
   at: AT,
-  far: 700,
+  far: 400,
   build(kit) {
     curtain(kit);
     drum(kit);

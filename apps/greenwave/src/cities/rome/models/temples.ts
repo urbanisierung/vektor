@@ -8,7 +8,7 @@ const round: Model = {
   id: "round-temple",
   marks: [8],
   at: [63.2, 11.9, 806.3],
-  far: 700,
+  far: 400,
   build(kit) {
     for (const [from, to, r] of [
       [-1.5, 0.6, 9],
@@ -79,7 +79,7 @@ const portunus: Model = {
   marks: [9],
   at: [75.2, 13, 751.1],
   bearing: 343,
-  far: 700,
+  far: 400,
   build(kit) {
     const [W, D] = [11.2, 19.4];
     kit.both("floodStoneMid").walls(rect(0, 1.2, W, D - 2.4), { from: -2, to: 3 });

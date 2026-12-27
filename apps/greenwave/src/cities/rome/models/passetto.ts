@@ -61,8 +61,22 @@ function bay(kit: Kit, a: V3, b: V3, number: number): void {
       a[1] + h,
       a[2] + u[2] * s + nz[2] * side * (THICK / 2 + 0.05),
     ];
+    // Flat, for nobody sees how thick it is and there are hundreds.
+    const middle: P2 = [long / 2, top - w / 2];
+    const outer = hole.map(([s, h]): P2 => {
+      const [ds, dh] = [s - middle[0], h - middle[1]];
+      const k = 1 + 0.5 / Math.hypot(ds, dh);
+      return h < middle[1] - 0.5
+        ? [s + Math.sign(ds) * 0.5, h]
+        : [middle[0] + ds * k, middle[1] + dh * k];
+    });
     for (let i = 2; i < hole.length; i++)
-      kit.near("floodOchreDim").bar(p(hole[i - 1]!), p(hole[i]!), 0.2, 0.5);
+      kit
+        .near("floodOchreDim")
+        .facing(
+          [p(hole[i - 1]!), p(hole[i]!), p(outer[i]!), p(outer[i - 1]!)],
+          [nz[0] * side, 0, nz[2] * side],
+        );
     if (!open) {
       const inner = hole.map(([s, h]): P2 => [s, h]);
       const points = inner.map(([s, h]): V3 => {
@@ -90,10 +104,10 @@ function walk(kit: Kit, a: V3, b: V3): void {
   kit.near("floodStoneMid").bar(at(0, 0, HIGH + 0.2), at(1, 0, HIGH + 0.2), THICK + 0.7, 0.45);
   for (const side of [-THICK / 2, THICK / 2]) {
     kit.near("floodBrick").bar(at(0, side, HIGH + 0.8), at(1, side, HIGH + 0.8), 0.4, 0.8);
-    const count = Math.floor(long / 2.2);
+    const count = Math.floor(long / 2.8);
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
-      const half = 0.55 / long;
+      const half = 0.75 / long;
       kit
         .near("floodBrick")
         .bar(at(t - half, side, HIGH + 1.6), at(t + half, side, HIGH + 1.6), 0.45, 0.8, true);
@@ -104,7 +118,7 @@ function walk(kit: Kit, a: V3, b: V3): void {
 export const PASSETTO: Model = {
   id: "passetto",
   at: AT,
-  far: 900,
+  far: 400,
   build(kit) {
     let number = 0;
     for (let i = 1; i < LINE.length; i++) {

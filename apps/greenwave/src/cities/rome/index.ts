@@ -6,6 +6,7 @@ import { createSignals } from "../../street/signals";
 import { createTrees } from "../../street/trees";
 import type { City } from "../city";
 import { createBridges } from "../paris/street";
+import bare from "./bare.json";
 import fronts from "./fronts.wgsl?raw";
 import { MODELS } from "./models";
 import pines from "./pines.json";
@@ -17,6 +18,7 @@ export const CITY: City = {
   base: "cities/rome/",
   course: readCourse(file),
   passages: WAY.passages,
+  bare: bare as [number, number][],
   town: { front: "rome", white: true },
   reach: 6144,
   landmarks: {

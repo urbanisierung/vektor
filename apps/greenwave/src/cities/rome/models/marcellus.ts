@@ -21,7 +21,7 @@ export const marcellus: Model = {
   id: "marcellus",
   marks: [5],
   at: [CX, 16, CZ],
-  far: 1000,
+  far: 400,
   build(kit) {
     for (let i = 0; i < BAYS; i++) {
       const f = frame(on(i), on(i + 1));

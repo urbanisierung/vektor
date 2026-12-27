@@ -29,4 +29,13 @@ An evening after sunset: what is old stands under warm floodlights, houses in oc
 - `createBridges` of Paris lays the road over both bridges.
 - No figures or signs of the church beyond the buildings, nobody on foot, no real names on shops.
 
+- `make-bare.ts` finds raised roads of the map in the lanes (the ramps of Ponte Umberto stood there) and writes `bare.json`: run it after every new map or course.
+- Rome is small: with a `far` of 1,000 m and more nearly every model is held in its fine shape at once. The short ones here keep the race under the limit of memory.
+- A still with `shot=at:` from exactly above a row of the setts (4300) shows a flat patch at the bottom; one metre on (4301) it is gone.
+
 ## State
+
+Built 2026-12-27: all of the table above. Raced whole in the page: 255 s, 43 greens, link and ghost included.
+Graphics memory on the emulated phone: at most 147 MB in dry runs of stills, during a whole race 147.7 MB and at most 159.7 MB (limit 160): nothing more fits in.
+Every kilometre was looked at; pictures in `/mnt/project-files/greenwave/rome/`. Never measured: a real graphics card, a real phone, how the course feels in the hands.
+Could be better: the walls of the Palatine are plain up close, the fountains stand still, parked cars and scooters are missing.

@@ -530,7 +530,7 @@ export const SQUARE: Model = {
   id: "st-peters-square",
   marks: [12],
   at: AT,
-  far: 800,
+  far: 450,
   build(kit) {
     arms(kit);
     corridors(kit);

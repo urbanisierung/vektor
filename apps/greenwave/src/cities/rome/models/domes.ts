@@ -248,7 +248,7 @@ const model = (
   roof: number,
   build: (kit: Kit) => void,
   bearing = 0,
-): Model => ({ id, at: [x, roof, z], bearing, far: 900, build });
+): Model => ({ id, at: [x, roof, z], bearing, far: 400, build });
 const single = (id: string, at: P2, roof: number, d: Dome): Model =>
   model(id, at, roof, (kit) => dome(kit, 0, 0, d));
 

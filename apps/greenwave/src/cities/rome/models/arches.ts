@@ -160,7 +160,7 @@ const constantine: Model = {
   marks: [2],
   at: [884.1, 20.6, 692.7],
   bearing: 12.6,
-  far: 1100,
+  far: 600,
   build(kit) {
     const [WIDE, DEEP] = [25.7, 7.4];
     // Three passages: the middle 6.5 wide and 11.5 high, the sides 3.4 and 7.4.
@@ -271,7 +271,7 @@ const maxentius: Model = {
   marks: [3],
   at: [699.5, 20.6, 447],
   bearing: 22,
-  far: 1200,
+  far: 600,
   build(kit) {
     const [BAY, SPAN, DEPTH, HIGH] = [27, 21, 17, 24.5];
     const [SPRING, R] = [12, SPAN / 2];
@@ -397,7 +397,7 @@ const palatine: Model = {
   id: "palatine-severan",
   at: [562, 18, 1024],
   bearing: 213,
-  far: 900,
+  far: 600,
   build(kit) {
     const BAY = 10;
     const tiers = [

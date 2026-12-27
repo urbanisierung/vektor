@@ -242,7 +242,7 @@ export const colosseum: Model = {
   marks: [1],
   at: [1020.3, 21.4, 645.5],
   bearing: 20,
-  far: 1100,
+  far: 700,
   build(kit) {
     const outer = ring(OUTER);
     const inner = ring(INNER);

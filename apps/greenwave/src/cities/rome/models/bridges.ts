@@ -216,7 +216,7 @@ const CAVOUR = beside([
 const cavour: Model = {
   id: "ponte-cavour",
   at: middle(CAVOUR),
-  far: 600,
+  far: 320,
   build(kit) {
     // The five arches over the river, plain ramps before and behind.
     const spans = Array.from({ length: 5 }, (_, i): P2 => [56 + i * 23.6, 56 + i * 23.6 + 20]);
@@ -247,7 +247,7 @@ const VITTORIO = beside([
 const vittorio: Model = {
   id: "ponte-vittorio",
   at: middle(VITTORIO),
-  far: 700,
+  far: 320,
   build(kit) {
     const spans: P2[] = [
       [60, 89],
@@ -309,7 +309,7 @@ const ANGELS: Row[] = Array.from({ length: 13 }, (_, i): Row => {
 const santAngelo: Model = {
   id: "ponte-sant-angelo",
   at: [-1128.5, 0, -656],
-  far: 700,
+  far: 320,
   build(kit) {
     const spans: P2[] = [
       [27, 40],
@@ -356,7 +356,7 @@ const UMBERTO: Row[] = [
 const umberto: Model = {
   id: "ponte-umberto",
   at: [-718, 0, -742],
-  far: 600,
+  far: 320,
   build(kit) {
     const spans: P2[] = [
       [14, 37],
@@ -431,7 +431,7 @@ const AT: V3 = [-900, 0, -720];
 const walls: Model = {
   id: "muraglioni",
   at: AT,
-  far: 900,
+  far: 320,
   build(kit) {
     BANKS.forEach((bank, side) => {
       let number = 0;
