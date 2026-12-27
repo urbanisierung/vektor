@@ -56,6 +56,9 @@ export interface Country {
   roads: number[][];
   water: { points: number[]; triangles: number[] };
   pylons: number[][];
+  /** The height of the sea, where there is one, and where its waves break: width, x, z, x, z .. in decimetres. */
+  sea?: number;
+  surf?: number[][];
   cover: Uint8Array<ArrayBuffer>;
   trees: Trees;
   /** Past the edge of the land; `y` is where they stand. */

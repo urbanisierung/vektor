@@ -23,7 +23,7 @@ interface Stuff {
   /** How large its pattern is. */
   size?: number;
   roughness?: number;
-  grass?: GrassKind;
+  grass?: GrassKind | undefined;
   /** 0..255 */
   dense?: number;
 }
