@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@vektor/heist-wasm": "workspace:*",
-    "@vektor/engine": "workspace:*",
+    "@vektor/engine": "workspace:vektorama@*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

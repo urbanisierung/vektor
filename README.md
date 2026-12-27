@@ -27,7 +27,7 @@ A small WebGPU engine and thirteen games and a museum made for it:
 - `crates/sim`: deterministic 60 Hz physics, rules, wire protocol and prediction (Rust, `no_std`)
 - `crates/sim-wasm` + `packages/sim-wasm`: the same sim in the browser, read through shared memory
 - `crates/server`: authoritative server
-- `packages/engine`: the renderer, raw WebGPU, no dependencies
+- `packages/engine`: the renderer, raw WebGPU, no dependencies; for other products it is the npm package `vektorama`, [how to use it](packages/engine/README.md), MIT license
 - `apps/client`: Deck 9
 - `crates/{tag,heist}`, `apps/{tag,heist}`: rules and screen of these two games
 - `crates/longshadow`, `apps/longshadow`: rules and screen of Longshadow, which needs no server
@@ -59,6 +59,8 @@ cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests
 ```
+
+Only the engine has a license for others: MIT, `packages/engine/LICENSE`. The games and their contents have none.
 
 The city's data (`packages/newyork/data`) holds data © OpenStreetMap contributors and Overture Maps Foundation under the ODbL, see
 [its README](packages/newyork/README.md).

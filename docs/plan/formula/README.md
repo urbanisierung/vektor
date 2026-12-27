@@ -444,3 +444,38 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Phone, emulated: 176 MB, at the peak 182 (limit 205). Eight races of the computer: nobody off the road, best lap 75.5 s.
 - Stills: a second view needs `at@s:side:height:ahead:aside:over`; `eye=&at=` never ended here. Smoke shows only after about 50 drawn frames.
 - Open: never on a real graphics card or phone, not driven by hand; the smoke never seen at full length.
+
+## Notes: paulista
+
+- Everything of the place is in `circuits/saopaulo.ts`; its city is `land/city.ts` (`look.city`): every building of the map an instance of 40 shapes, stretched to its size, 24,000 of them, on phones the 13,000 that show most.
+  Tools: `fetch.py saopaulo /tmp/map`, then once more with `tower lake`; `"city"` in the json (`crowd` in `country.py`). A city has no `houses`; `land/city.wgsl` takes the places of the village's three surfaces, so no layer more.
+- `YARDS` and `RED_SOIL` in `country.py` are the layers `mown` and `hay` of the page, dressed by `look.ground` as yards and red earth: a city has no fields. `look.far` says what lies far away.
+- `lakes` puts far water where far rock is in `far.bin`, and `look.ground.rock` looks like water. `spikes` takes wrong single summits out of the far heights.
+- Palms: `land/palm.ts`, kind `palm`, no texture and no picture; groups by `palms` in the json. `look.crowns` makes umbrellas of beeches.
+- Pits with `back` under 90: `arrange.ts` places only what fits on the paved ground, or the paddock floats over the falling hill. On five other circuits single things at the paddock's ends stand 1.7 to 8 m off the land (left as it was).
+- South of the equator the noon sun stands in the north: `look.hours`.
+- Emulated phone: 194 MB, peak 199. Never run on a real graphics card or phone.
+
+## Notes: hillcountry
+
+- `circuits/austin.ts`: 21 stands, 15 banks with people, pits under the silver blade, straw-coloured land, the evening sun behind the grid so that hill and cars are lit. Stills: `/mnt/project-files/formula/austin/`.
+- Models in `venue/models/hillcountry.ts`: lookout, stage, water tower, windpump, cattle fence, and `skyline`, the city in its true size 18 km away. It is an ordinary thing with `behind: 17850`:
+  any circuit can have a skyline so, at the `s` where the road's side looks at the city.
+- New for every circuit: `marks`, rows of large arrows on the asphalt outside of bends in red, white and blue (`road/marks.ts`); `painted` has only two colours for the whole circuit. They want 12 m of asphalt, a test looks.
+- `country` in the json: `low trees` (live oaks instead of tall trees), `savanna` (loose clumps on open land; from 600 m on six trees share a picture), `unbuilt` (circles without houses). The map had the real tower as a house 57 m high: look for such.
+  `country.py` now keeps the pits free on the side where they are (Paulista should run it once more).
+- The colours of turf and meadow in `look.ground` are times a texture with hardly any blue: dry grass needs two to three times the blue, or it is mustard.
+- The hill's stand has `turn: 0.4`, so it looks down the straight at the grid. The region within the long right (4176 to 4568) is outside of the lap: `infield` does not count there.
+- Emulated phone: 183 MB, 189 at its peak (182 before). Road, walls and sim untouched. Never seen on a real graphics card or phone.
+
+## Notes: saintlawrence
+
+- Water: `country` in `tracks/montreal.json` has `sea` (metres past the 4 km square up to which rivers, lakes and the ocean go on; the far land sinks under them), `calm` (one level a
+  water, the shore above it), `shore` (metres of stones along it), `bare` (places without buildings, for landmarks that are not ours to show). `lone` may be metres from the road.
+- `look.water: true` draws real water on phones, too: 6 MB. Without it their water is a flat dark sheet.
+- `venue/models/river.ts`: a pavilion, the steel bridge, the skyline, silos, cranes, a freighter, sailing boats, buoys. What floats stands on the bed, `DEEP` under the surface, so put it
+  where the water is deeper than 7 m from the shore. The skyline is one model 3 km long; its place is the middle of its front.
+- The white wall: `white` in a side of `barriers` paints concrete. It stands 2.4 m from the road there, 4 m elsewhere (`room`); races are as before: walls 0.2 a race.
+- After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
+- Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
+- Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.

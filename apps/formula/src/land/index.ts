@@ -4,6 +4,7 @@ import { carve, createBridge, planBridge } from "../road/bridge";
 import { layPoints, sinkUnder } from "../road/lay";
 import { SURFACES } from "../surfaces";
 import { heightAt, prepare, Taken } from "../venue/ground";
+import { createCity } from "./city";
 import { createGround } from "./ground";
 import { createHouses } from "./houses";
 import { fetchFile, readCountry, readFar, readLand } from "./read";
@@ -45,7 +46,7 @@ export async function createLand(stage: Stage): Promise<Part> {
   stage.growth = { trees: all.trees, free };
 
   const { look } = circuit;
-  createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows);
+  createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows, look?.far);
   // For stills: `without=trees,houses` finds out what costs or hides something.
   const without = stage.params.get("without")?.split(",") ?? [];
   const make = (name: string, by: () => void): void => {
@@ -56,8 +57,10 @@ export async function createLand(stage: Stage): Promise<Part> {
   make("houses", () =>
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
   );
+  const { city } = all;
+  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
   make("roads", () => createRoads(engine, all.roads, height, free));
-  make("water", () => createWater(engine, all.water, look?.ponds));
+  make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
   let sea: Part | null = null;
   make("sea", () => {
     if (all.sea !== undefined)

@@ -17,6 +17,6 @@ runGame({
   },
   picturePages: PAGES,
   // Many lamps with shadows, a small screen.
-  phone: { shadowSize: 1024 },
+  phone: { shadowSize: 1024, lean: true },
   create,
 });

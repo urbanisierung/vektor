@@ -6,11 +6,12 @@ import {
   displayInterval,
   hideMenu,
   isPhone,
-  loadsLess,
+  lostBefore,
   onGpuLost,
   pixelRatio,
   type Overlay,
   qualityFrom,
+  sizeCanvas,
   readyPhone,
   sayLess,
   socketAddress,
@@ -43,10 +44,12 @@ async function start(): Promise<void> {
   const bench = params.has("bench");
   if (bench && typeof GPUDevice !== "undefined")
     (await import("@vektor/shell/memory")).countMemory();
+  const quality = qualityFrom(params, { tier: () => loadSettings().tier });
+  sizeCanvas(canvas);
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
-      quality: qualityFrom(params, { tier: () => loadSettings().tier }),
+      quality,
       onLost: onGpuLost(() => keepMatch(ui.playing)),
     }),
     loadSim(fetch(wasmUrl)),
@@ -98,7 +101,7 @@ async function start(): Promise<void> {
   if (tour) hideMenu();
   const phone = isPhone();
   readyPhone();
-  if (loadsLess()) sayLess();
+  if (lostBefore()) sayLess();
   const solo = params.has("offline");
   const online = solo ? null : createOnline(sim, socketAddress(params, "/ws"));
   const devices = createDevices();

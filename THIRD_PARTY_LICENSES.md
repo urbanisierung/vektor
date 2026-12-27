@@ -6,7 +6,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | License | Packages |
 | ------- | -------- |
 | (MIT OR Apache-2.0) AND Unicode-3.0 | 1 |
-| Apache-2.0 | 35 |
+| Apache-2.0 | 36 |
 | Apache-2.0 AND ISC | 1 |
 | Apache-2.0 OR ISC OR MIT | 3 |
 | Apache-2.0 OR MIT | 10 |
@@ -14,9 +14,10 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | BSD-2-Clause | 2 |
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 |
 | BSD-3-Clause | 2 |
+| BlueOak-1.0.0 | 1 |
 | CDLA-Permissive-2.0 | 1 |
-| ISC | 5 |
-| MIT | 198 |
+| ISC | 8 |
+| MIT | 206 |
 | MIT AND BSD-3-Clause | 1 |
 | MIT OR Apache-2.0 | 119 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 |
@@ -242,6 +243,8 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | cargo | zerovec | 0.11.9 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
 | cargo | zerovec-derive | 0.11.7 | Unicode-3.0 | no | no | https://github.com/unicode-org/icu4x |
 | cargo | zmij | 1.0.23 | MIT | no | no | https://github.com/dtolnay/zmij |
+| npm | @andrewbranch/untar.js | 1.0.4 | MIT | no | yes | https://github.com/andrewbranch/untar.js#readme |
+| npm | @arethetypeswrong/core | 0.18.5 | MIT | no | yes | https://github.com/arethetypeswrong/arethetypeswrong.github.io#readme |
 | npm | @astrojs/compiler-binding-android-arm64 | 0.6.0 | UNKNOWN | no | yes | platform build of @astrojs/compiler-binding |
 | npm | @astrojs/compiler-binding-darwin-arm64 | 0.6.0 | UNKNOWN | no | yes | platform build of @astrojs/compiler-binding |
 | npm | @astrojs/compiler-binding-darwin-x64 | 0.6.0 | UNKNOWN | no | yes | platform build of @astrojs/compiler-binding |
@@ -351,6 +354,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | @jridgewell/resolve-uri | 3.1.3 | MIT | no | yes | https://github.com/jridgewell/resolve-uri#readme |
 | npm | @jridgewell/sourcemap-codec | 1.6.0 | MIT | no | yes | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
 | npm | @jridgewell/trace-mapping | 0.3.31 | MIT | no | yes | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
+| npm | @loaderkit/resolve | 1.0.7 | ISC | no | yes | https://github.com/laverdet/loaderkit/blob/main/packages/resolve/README.md |
 | npm | @opentelemetry/api | 1.9.1 | Apache-2.0 | no | yes | https://github.com/open-telemetry/opentelemetry-js/tree/main/api |
 | npm | @oxc-project/runtime | 0.162.0 | MIT | no | yes | https://oxc.rs |
 | npm | @oxc-project/types | 0.162.0 | MIT | no | yes | https://oxc.rs |
@@ -394,6 +398,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | @oxlint/binding-win32-x64-msvc | 1.97.0 | MIT | no | yes | platform build of oxlint |
 | npm | @oxlint/plugins | 1.97.0 | MIT | no | yes | https://oxc.rs/docs/guide/usage/linter/js-plugins |
 | npm | @polka/url | 1.0.0-next.29 | MIT | no | yes | https://github.com/lukeed/polka#readme |
+| npm | @publint/pack | 0.1.7 | MIT | no | yes | https://github.com/publint/publint#readme |
 | npm | @rolldown/binding-android-arm-eabi | 1.4.0 | UNKNOWN | no | yes | platform build of rolldown |
 | npm | @rolldown/binding-android-arm64 | 1.4.0 | UNKNOWN | no | yes | platform build of rolldown |
 | npm | @rolldown/binding-darwin-arm64 | 1.4.0 | UNKNOWN | no | yes | platform build of rolldown |
@@ -482,6 +487,7 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | assertion-error | 2.0.1 | MIT | no | yes | https://github.com/chaijs/assertion-error#readme |
 | npm | buffer-image-size | 0.6.4 | MIT | no | yes | https://github.com/evidentpoint/buffer-image-size#readme |
 | npm | chai | 6.3.0 | MIT | no | yes | http://chaijs.com |
+| npm | cjs-module-lexer | 1.4.3 | MIT | no | yes | https://github.com/nodejs/cjs-module-lexer#readme |
 | npm | convert-source-map | 2.0.0 | MIT | no | yes | https://github.com/thlorenz/convert-source-map |
 | npm | dequal | 2.0.3 | MIT | no | yes | https://github.com/lukeed/dequal#readme |
 | npm | detect-libc | 2.1.2 | Apache-2.0 | no | yes | https://github.com/lovell/detect-libc#readme |
@@ -509,21 +515,27 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | no | yes | platform build of lightningcss |
 | npm | lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | no | yes | platform build of lightningcss |
 | npm | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | no | yes | platform build of lightningcss |
+| npm | lru-cache | 11.6.3 | BlueOak-1.0.0 | no | yes | https://github.com/isaacs/node-lru-cache#readme |
 | npm | lz-string | 1.5.0 | MIT | no | yes | http://pieroxy.net/blog/pages/lz-string/index.html |
 | npm | magic-string | 1.5.1 | MIT | no | yes | https://github.com/made-in-common/magic-string#readme |
+| npm | mri | 1.2.0 | MIT | no | yes | https://github.com/lukeed/mri#readme |
 | npm | mrmime | 2.0.1 | MIT | no | yes | https://github.com/lukeed/mrmime#readme |
 | npm | nanoid | 3.3.20 | MIT | no | yes | https://github.com/ai/nanoid#readme |
 | npm | napi-windows-process-start-time | 0.1.0 | MIT | no | yes | platform build of @voidzero-dev/vite-plus-core |
 | npm | obug | 3.0.0 | MIT | no | yes | https://github.com/sxzz/obug#readme |
 | npm | oxfmt | 0.82.0 | MIT | no | yes | https://oxc.rs/docs/guide/usage/formatter |
 | npm | oxlint | 1.97.0 | MIT | no | yes | https://oxc.rs/docs/guide/usage/linter |
+| npm | package-manager-detector | 1.10.0 | MIT | no | yes | https://github.com/made-in-common/package-manager-detector#readme |
 | npm | pathe | 2.0.3 | MIT | no | yes | https://github.com/unjs/pathe#readme |
 | npm | picocolors | 1.1.1 | ISC | no | yes | https://github.com/alexeyraspopov/picocolors#readme |
 | npm | picomatch | 4.0.7 | MIT | no | yes | https://github.com/micromatch/picomatch |
 | npm | pngjs | 7.0.0 | MIT | no | yes | https://github.com/lukeapage/pngjs |
 | npm | postcss | 8.5.35 | MIT | no | yes | https://postcss.org/ |
 | npm | pretty-format | 27.5.1 | MIT | no | yes | https://github.com/facebook/jest#readme |
+| npm | publint | 0.3.25 | MIT | yes | yes | https://publint.dev |
 | npm | react-is | 17.0.2 | MIT | no | yes | https://reactjs.org/ |
+| npm | sade | 1.8.1 | MIT | no | yes | https://github.com/lukeed/sade#readme |
+| npm | semver | 7.8.6 | ISC | no | yes | https://github.com/npm/node-semver#readme |
 | npm | sirv | 3.0.2 | MIT | no | yes | https://github.com/lukeed/sirv#readme |
 | npm | source-map-js | 1.3.0 | BSD-3-Clause | no | yes | https://github.com/7rulnik/source-map-js |
 | npm | std-env | 4.3.0 | MIT | no | yes | https://github.com/unjs/std-env#readme |
@@ -535,8 +547,10 @@ Machine-readable: `third-party-licenses.json`. Dev: only needed to build or test
 | npm | totalist | 3.0.1 | MIT | no | yes | https://github.com/lukeed/totalist#readme |
 | npm | tsrs | 7.1.0-rc.1 | Apache-2.0 | no | yes | https://github.com/oxc-project/tsrs#readme |
 | npm | turbo | 2.11.14 | MIT | yes | yes | https://turborepo.dev |
+| npm | typescript | 5.6.1-rc | Apache-2.0 | no | yes | https://www.typescriptlang.org/ |
 | npm | typescript | 7.0.2 | Apache-2.0 | yes | yes | https://www.typescriptlang.org/ |
 | npm | undici-types | 7.24.6 | MIT | no | yes | https://undici.nodejs.org |
+| npm | validate-npm-package-name | 5.0.1 | ISC | no | yes | https://github.com/npm/validate-npm-package-name |
 | npm | vite-plus | 1.10.0 | MIT | yes | yes | https://viteplus.dev/guide |
 | npm | vitest | 5.1.2 | MIT | no | yes | https://vitest.dev |
 | npm | whatwg-mimetype | 3.0.0 | MIT | no | yes | https://github.com/jsdom/whatwg-mimetype#readme |
