@@ -180,6 +180,8 @@ export function layCover(
   coarse = false,
   /** What grass is drawn as. */
   verge?: "gravel",
+  /** No gap where hard ground, gravel and grass meet: the engine draws nothing where none of them has half. */
+  closed = false,
 ): TrackDesc["cover"] {
   // Rows for each side; metres along the road for a texel. Phones get a quarter of the memory.
   const HALF = coarse ? 52 : 104;
@@ -241,6 +243,18 @@ export function layCover(
     for (let i = 0; i < width * 4; i++)
       data[o + i] = Math.round(((soft[a + i]! + soft[o + i]! + soft[b + i]!) / 3) * 255);
   }
+  if (closed)
+    for (let o = 0; o < data.length; o += 4) {
+      const gravel = data[o + 1]!;
+      const hard = data[o]! + data[o + 2]! + data[o + 3]!;
+      // The least of the three goes and the other two share its place, so one of them has half.
+      const least = Math.min(hard, gravel, 255 - hard - gravel);
+      if (least <= 0 || 255 - 3 * least <= 0) continue;
+      const grown = 255 / (255 - 3 * least);
+      const kept = ((hard - least) / hard) * grown;
+      for (const k of [0, 2, 3]) data[o + k] = Math.round(data[o + k]! * kept);
+      data[o + 1] = Math.round((gravel - least) * grown);
+    }
   return { width, height: HALF * 2, reach: REACH, data };
 }
 

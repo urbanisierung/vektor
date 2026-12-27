@@ -81,6 +81,8 @@ export interface Look {
   readonly crowns?: number;
   /** Real water on phones, too, for 8 MB: where it is close by and half the picture. */
   readonly water?: boolean;
+  /** No black gap where asphalt, gravel and grass meet beside the road. */
+  readonly closed?: boolean;
   /** A coping of stone in this colour all round ponds and lakes; its json has "edge", too. */
   readonly edge?: Colour;
   /** Trees of the kind larch are eucalypts here: pale trunks, these leaves. Its json has "gums", too. */

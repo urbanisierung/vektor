@@ -72,7 +72,8 @@ const thing = (
 const PALMS: readonly Thing[] = [
   // Thick old ones in rows along the paddock's lawn and the sweep beside the lake.
   ...[4800, 4830, 4860, 4890, 4920, 4950].map((s) => thing("palm", s, "right", 14)),
-  ...[1955, 1985, 2015, 2045, 2255, 2285, 2315].map((s) => thing("palm", s, "right", 3)),
+  ...[1955, 1985, 2015, 2045].map((s) => thing("palm", s, "left", 9)),
+  ...[2255, 2285, 2315].map((s) => thing("palm", s, "right", 3)),
   ...[640, 672, 704, 736, 768, 800, 832].map((s) => thing("palm", s, "right", 11)),
   ...[2900, 2930, 2960, 2990, 3020, 3050].map((s) => thing("palm", s, "left", 9)),
 ];
@@ -123,10 +124,9 @@ const venue: Venue = {
     { from: 4440, to: 4540, side: "right", near: 6, deep: 30, crowd: 0.24, high: 2.6 },
     { from: 4860, to: 5030, side: "left", near: 6, deep: 34, crowd: 0.24, high: 2.8 },
     // Families on the lawn between road and lake.
-    { from: 2268, to: 2400, side: "right", near: 5, deep: 9, crowd: 0.16 },
-    { from: 2760, to: 2880, side: "right", near: 4, deep: 7, crowd: 0.16 },
-    { from: 3480, to: 3600, side: "right", near: 6, deep: 14, crowd: 0.16 },
-    { from: 3820, to: 3960, side: "right", near: 6, deep: 14, crowd: 0.14 },
+    { from: 2334, to: 2410, side: "right", near: 5, deep: 8, crowd: 0.16 },
+    { from: 3480, to: 3600, side: "right", near: 5, deep: 6, crowd: 0.16 },
+    { from: 3820, to: 3960, side: "right", near: 5, deep: 9, crowd: 0.14 },
   ],
   things: [
     ...LAKE,
@@ -186,9 +186,7 @@ const venue: Venue = {
     { from: 1120, to: 1190, side: "left", brand: 0 },
     { from: 1300, to: 1390, side: "right", brand: 3 },
     { from: 1700, to: 1780, side: "right", brand: 7 },
-    { from: 2320, to: 2400, side: "right", brand: 1 },
     { from: 2860, to: 2990, side: "left", brand: 5 },
-    { from: 3480, to: 3560, side: "right", brand: 2 },
     { from: 3950, to: 4030, side: "right", brand: 4 },
     { from: 4500, to: 4570, side: "left", brand: 6 },
     { from: 4840, to: 4930, side: "right", brand: 0 },
@@ -327,6 +325,7 @@ export const MELBOURNE: Circuit = {
       [0.62, 0.7, 0.5],
       [0.4, 0.52, 0.42],
     ],
+    closed: true,
     gums: [0.68, 0.74, 0.68],
     // Green with gold, and orange with navy.
     crowd: [0.05, 0.36, 0.24, 0.95, 0.74, 0.12, 0.95, 0.5, 0.1, 0.9, 0.9, 0.88],
