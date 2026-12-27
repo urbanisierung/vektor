@@ -59,8 +59,8 @@ export async function createLand(stage: Stage): Promise<Part> {
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
   );
   const { city } = all;
-  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
-  make("roads", () => createRoads(engine, all.roads, height, free));
+  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES, look?.towers));
+  make("roads", () => createRoads(engine, all.roads, height, free, look?.towers?.streets));
   make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
   if (look?.edge) make("water", () => createEdge(engine, all.water, look.edge!));
   let sea: Part | null = null;

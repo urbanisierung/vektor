@@ -253,7 +253,7 @@ def boxes(shape, depth=0):
     return [b for p in best[1] if p.area > 12 for b in boxes(p, depth + 1)]
 
 
-def crowd(folder, chart, how, beside, around, near_houses, far_heights, rng):
+def crowd(folder, chart, how, beside, around, near_houses, far_heights, rng, empty=()):
     """The buildings of a city as boxes: the arrays of `city`, and the outlines of those on the land. All of them near the road, then what shows most."""
     kept = []
     for kind in ("building", "tower"):
@@ -262,6 +262,8 @@ def crowd(folder, chart, how, beside, around, near_houses, far_heights, rng):
             within = max(abs(c.x), abs(c.y)) < HALF
             # Towers come from a file of their own, the nearer ones are in both.
             if (kind == "tower") == (max(abs(c.x), abs(c.y)) < 3300) or row["class"] in ("grandstand", "roof", "parking") or shape.area < 20:
+                continue
+            if any(math.hypot(c.x - x, c.y - z) < r for x, z, r in empty):
                 continue
             kept.append((row, shape, c, within))
     spot = np.array([(c.x, c.y) for _, _, c, _ in kept])
@@ -709,7 +711,7 @@ def main():
     spot = np.array([shape.centroid.coords[0] for _, shape in buildings])
     away = beside(spot[:, 0], spot[:, 1])[2] / np.array([max(shape.area, 40) for _, shape in buildings]) ** 0.25
     if "city" in special:
-        rows, built = crowd(folder, chart, special["city"], beside, around, near_houses, far_heights, rng)
+        rows, built = crowd(folder, chart, special["city"], beside, around, near_houses, far_heights, rng, special.get("bare", []) + special.get("unbuilt", []))
         buildings, away = [], away[:0]
         # Between houses: concrete, dust, asphalt; here and there a garden or bare red earth.
         full = grid.mask(built)

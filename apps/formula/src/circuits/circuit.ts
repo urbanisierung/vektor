@@ -85,6 +85,21 @@ export interface Look {
   readonly edge?: Colour;
   /** Trees of the kind larch are eucalypts here: pale trunks, these leaves. Its json has "gums", too. */
   readonly gums?: Colour;
+  /** How the high buildings of its `city` look, by day and at night. Without it: plaster, and warm lamps behind the windows. */
+  readonly towers?: Towers;
+}
+/** For land/city.ts. Windows and lines burn as far as the hour's `lamps` do, not by day. */
+export interface Towers {
+  /** Light behind the windows of all buildings; about [1.5, 1.1, 0.6]. */
+  readonly windows?: Colour;
+  /** Tints of the glass that covers all from nine storeys on. */
+  readonly glass?: readonly Colour[];
+  /** Lines of light along every second high roof and on halls: HDR, about 3 to 8. */
+  readonly edges?: readonly Colour[];
+  /** Street lamps along all roads of the map, HDR, about [9, 6, 3], and the roads in their light. */
+  readonly streets?: Colour;
+  /** Towers of glass end in steps, slopes and crowns, not all of them flat. */
+  readonly tops?: boolean;
 }
 export interface Medals {
   readonly gold: number;
