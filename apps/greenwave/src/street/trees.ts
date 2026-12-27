@@ -1,7 +1,7 @@
 /** Trees along the course, where the map has them: real leaves near by, pictures further out. A city that plants some lists `PLANTS` in its `surfaces`. */
 import { type BatchDesc, isLean, type MaterialId, type Rgb } from "@vektor/engine";
 import { layersWith } from "@vektor/hudson/surfaces";
-import { growTree, PLANTS, type TreeKind } from "@vektor/plants";
+import { growTree, PLANTS, type Tree, type TreeKind } from "@vektor/plants";
 import type { Stage } from "../part";
 
 /** What `tool/plant.ts` writes: x and z in quarters of a metre, y in tenths, as base64. */
@@ -11,6 +11,8 @@ export interface Planted {
 }
 export interface TreeLook {
   kind: TreeKind;
+  /** Grown so instead of as `kind`. */
+  grow?: (shape: number) => Tree;
   /** Times the size it is grown in. */
   size: number;
   /** As `Material.baseColor` over the pictures of leaves and bark. */
@@ -65,29 +67,28 @@ export function createTrees({ engine }: Stage, { count, places }: Planted, look:
     const instances = Uint32Array.from(which);
     const parts: { mesh: BatchDesc["mesh"]; material: MaterialId }[] = [];
     // The finest level has 8,000 triangles: nobody walks up to one.
-    growTree(look.kind, shape)
-      .levels.slice(1)
-      .forEach((level, l) => {
-        const far = ends[l];
-        if (far === undefined) return;
-        for (const [data, material] of [
-          [level.wood, wood],
-          [level.leaves, leaves],
-        ] as const) {
-          if (!data) continue;
-          const mesh = engine.addMesh(data);
-          if (l === 0) parts.push({ mesh, material });
-          engine.addBatch({
-            mesh,
-            material,
-            transforms,
-            instances,
-            near: ends[l - 1] ?? 0,
-            far,
-            castsShadow: false,
-          });
-        }
-      });
+    const tree = look.grow?.(shape) ?? growTree(look.kind, shape);
+    tree.levels.slice(1).forEach((level, l) => {
+      const far = ends[l];
+      if (far === undefined) return;
+      for (const [data, material] of [
+        [level.wood, wood],
+        [level.leaves, leaves],
+      ] as const) {
+        if (!data) continue;
+        const mesh = engine.addMesh(data);
+        if (l === 0) parts.push({ mesh, material });
+        engine.addBatch({
+          mesh,
+          material,
+          transforms,
+          instances,
+          near: ends[l - 1] ?? 0,
+          far,
+          castsShadow: false,
+        });
+      }
+    });
     engine.addImpostor({ parts, transforms, instances, near: ends[1]!, castsShadow: false });
   });
 }
