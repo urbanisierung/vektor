@@ -215,7 +215,8 @@ export const dress: Dress = (tile, column, row) => {
       if (long < 2.5) continue;
       const street = near(ax + dx / 2, az + dz / 2, dz / long, -dx / long);
       if (!street) continue;
-      if (street === 2 ? own(5) < 0.8 : street === 1 && own(5) < 0.22) edges[from + k] = CityWall.shops;
+      if (street === 2 ? own(5) < 0.8 : street === 1 && own(5) < 0.22)
+        edges[from + k] = CityWall.shops;
       if (street > best || (street === best && long > most))
         [front, most, best] = [k, long, street];
     }

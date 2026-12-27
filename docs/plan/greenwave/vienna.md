@@ -38,3 +38,8 @@ The first view takes about 100 seconds, each further one 25 to 40. `at:<metre>:<
 - The course keeps away from Schwedenplatz (attack of 2020) and crosses the canal on the Augartenbrücke.
 
 ## State
+
+Built 2026-12-27: all of the table above. The computer drives the course (9,080 m, 68 signals) in 210 to 258 s, depending on the level. A whole race and
+one against its ghost link work in the page. Graphics memory in the dry run on the emulated phone: 147 MB before the museums, 142 MB at the finish.
+Never measured: a real graphics card, a real phone, how it feels in the hands. Open: small patches of grass on the road near metre 7,330, and bare
+ground around the Praterstern, whose station the map has only as low halls.
