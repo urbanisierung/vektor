@@ -12,7 +12,7 @@ struct Pages {
 @group(3) @binding(2) var<storage, read> page_table: array<u32>;
 @group(3) @binding(3) var<uniform> paging: Pages;
 
-const PAGE_LEVELS = 10u;
+const PAGE_LEVELS = 12u;
 const PAGE_TEXELS = 256.0;
 const PAGE_BORDER = 8.0;
 const FINEST_TEXEL = 0.0625;
