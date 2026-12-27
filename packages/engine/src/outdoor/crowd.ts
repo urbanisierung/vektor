@@ -1,4 +1,5 @@
 /** Things that move by the hundred thousand: records placed and sorted by the GPU (crowd.wgsl), then drawn. */
+import { splitArguments } from "../gpu/indirect";
 import {
   type Camera,
   type Crowd,
@@ -201,7 +202,7 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
 
   function create(desc: CrowdDesc) {
     const { COMPUTE, VERTEX } = GPUShaderStage;
-    const { STORAGE, UNIFORM, INDIRECT, INDEX } = GPUBufferUsage;
+    const { STORAGE, UNIFORM, COPY_SRC, INDEX } = GPUBufferUsage;
     const tables = packCrowd(desc);
     const frame = upload("frame", UNIFORM, new Float32Array(FRAME_FLOATS));
     const lanes = upload("lanes", STORAGE, tables.lanes);
@@ -211,13 +212,14 @@ export function createCrowd(ctx: EngineContext, scene: Scene, camera: Camera, st
     desc.shapes.forEach((s, i) => {
       reset[i * ARGUMENT_WORDS] = s.indices.length;
     });
-    const args = upload("arguments", STORAGE | INDIRECT, reset);
+    const args = upload("arguments", STORAGE | COPY_SRC, reset);
+    const drawn = splitArguments(device, "crowd", args, desc.shapes.length, ARGUMENT_WORDS);
     const instances = device.createBuffer({
       label: "crowd instances",
       size: tables.instances * INSTANCE_BYTES,
       usage: STORAGE,
     });
-    owned.push(frame, lanes, things, shapes, args, instances);
+    owned.push(frame, lanes, things, shapes, args, instances, ...drawn.buffers);
     const meshLayout = device.createBindGroupLayout({
       label: "crowd mesh",
       entries: [
@@ -357,6 +359,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
     return {
       frame,
       args,
+      drawn,
       reset,
       instances,
       meshes,
@@ -407,7 +410,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
       if (pipelines) pass.setPipeline(pipelines[mesh.form]!);
       pass.setBindGroup(1, mesh.group);
       pass.setIndexBuffer(mesh.indices, "uint32");
-      pass.drawIndexedIndirect(state.args, i * ARGUMENT_WORDS * 4);
+      pass.drawIndexedIndirect(state.drawn.buffers[i]!, 0);
       stats.drawCalls++;
     }
   };
@@ -503,6 +506,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
         }
       }
       pass.end();
+      for (const { state } of crowds) state.drawn.split(frame.encoder);
     },
     prepass(pass) {
       for (const own of crowds) {

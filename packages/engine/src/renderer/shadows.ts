@@ -47,7 +47,7 @@ const STATIC_VIEWS = 240;
 /** The same once every light in sight has its map: the others get theirs ahead of time. */
 const SPARE_VIEWS = 24;
 /** On phones a frame tests at most so many pieces, over its views: each takes a word of the list. */
-const LEAN_TESTS = 1 << 21;
+const LEAN_TESTS = 1 << 20;
 const DYNAMIC_LIGHTS = 24;
 /** The dynamic atlas is this many cells wide: a cube face is one. */
 const DYNAMIC_CELLS = 16;

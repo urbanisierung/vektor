@@ -38,6 +38,18 @@ The sharper picture of this tier (scale 0.75, softer shadows) is 12 to 22 MB of 
 What the engine did on tier `phone`: meshes in 16 byte vertices and 16 bit indices (`packmesh.ts`), colours of surfaces in ETC2, packed on the GPU (`packages/shell/src/etc2.ts`), one texel for targets
 that nothing writes, light cells in a quarter, buffers of the right size, fewer views and pieces per frame while shadows and bounce light are made. The JS heap no longer keeps every mesh.
 
+**What an iPhone allows:** iOS ends the process that draws a page at about 300 MB (measured by others on an iPhone 13; a newer one may allow more). Not only what we ask for counts:
+about 110 MB for the process itself, and pipelines. Safari then reports a lost device with the reason "destroyed", which the engine took for its own doing until 2026-12-26: the picture
+stood still or stayed black without a word. `safari.mjs` prints what that process takes ("MEMORY graphics now/peak"). Before and after the cuts of 2026-12-26, peaks in MB:
+
+| Deck 9        | Parkour Tag | Drone Heist | CrashLoop | Longshadow | Purple Sector | Hudson | After Hours | Floodlight | Wayleave | Green Wave |
+| ------------- | ----------- | ----------- | --------- | ---------- | ------------- | ------ | ----------- | ---------- | -------- | ---------- |
+| 4843, leaking | 357         | 473         | 455       | 460        | 458           | 454    | 513         | 380        | 414      | 439        |
+| 238           | 263         | 324         | 382       | 436        | 399           | 382    | 469         | 318        | 341      | 376        |
+
+The cuts: shader modules are let go in WebKit (`gpu/modules.ts`; a megabyte each while the page can reach them), 1.5 pixels per CSS pixel (`pixelRatio`), shadow maps, normals of surfaces in half the
+texels, lists, street pages, no blurs of the page over the picture (`phone.css`; the page is drawn by the same process). After a lost device the page starts with less (`loadsLess`).
+
 **In WebKit itself:** `.github/workflows/safari.yml` runs all games in Playwright's WebKit on a rented Mac (`xcode-27`: real Safari and the simulator have no
 WebGPU there) and prints refused shaders, lost devices and what the picture shows (`packages/shell/safari.mjs`). The virtual GPU translates a shader at its first draw and is reset when
 a frame takes seconds, so the script brings the view's pipelines in one by one. A phone shows the first errors on the screen itself (`packages/shell/src/trouble.ts`), a computer with `?errors`.
@@ -45,7 +57,7 @@ a frame takes seconds, so the script brings the view's pipelines in one by one. 
 Rules for games:
 
 - Impostors come before the first frame: later their meshes are gone from the heap.
-- No indirect draw with vertex buffers: WebKit hangs on Apple's newest GPUs (bug 321876). Read them from storage, as `outdoor/crowd.ts` does.
+- No indirect draw with vertex buffers: WebKit hangs on Apple's newest GPUs (bug 321876). Several indexed indirect draws in a pass need arguments in buffers of their own (`gpu/indirect.ts`). Read them from storage, as `outdoor/crowd.ts` does.
 - No pass that tests against a depth texture and samples it: bind `sampledDepth` (bug 315092), and take `KEEP_DEPTH` and `testedDepth` from `gpu/depth.ts`.
 - `GameSetup.phone` sets what a phone gets instead of its tier's, such as `{ shadowSize: 512 }` for a world without lamps: 16 MB less.
 - `save()` in what `create` returns keeps the game when the GPU is lost; `loadsLess()` says that this is the third try.

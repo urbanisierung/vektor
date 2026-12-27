@@ -42,3 +42,15 @@ html.still body {
   color: inherit;
   font: inherit;
 }
+
+/* An iPhone draws the page in the same process as the game's picture, with one small budget for both: blurs over a
+   moving picture are drawn again each frame, and can cost the game its graphics. */
+@media (pointer: coarse) and (hover: none) {
+  *,
+  *::before,
+  *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+}

@@ -2,6 +2,7 @@
  * Grass, sown on the GPU around the camera each frame (grass_place.wgsl) and drawn inside the scene's passes
  * (grass.wgsl). grassplan.ts holds how thick it grows. Without `set` nothing is made.
  */
+import { splitArguments } from "../gpu/indirect";
 import { type EngineContext, type GrassDesc, type Stats } from "../api";
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer } from "../renderer/drawer";
@@ -131,11 +132,12 @@ export function createGrass(
     };
     const buffer = (label: string, size: number, usage: number): GPUBuffer =>
       device.createBuffer({ label: `grass ${label}`, size, usage });
-    const { STORAGE, UNIFORM, COPY_DST, INDIRECT, INDEX } = GPUBufferUsage;
+    const { STORAGE, UNIFORM, COPY_SRC, COPY_DST, INDIRECT, INDEX } = GPUBufferUsage;
     const field = buffer("field", FIELD_FLOATS * 4, UNIFORM | COPY_DST);
     const kinds = buffer("kinds", 16 * KIND_FLOATS * 4, UNIFORM | COPY_DST);
     const work = buffer("tiles", 48 + 3 * TILE_CAP * 4, STORAGE | INDIRECT);
-    const draws = buffer("draws", 3 * DRAW_WORDS * 4, STORAGE | INDIRECT | COPY_DST);
+    const draws = buffer("draws", 3 * DRAW_WORDS * 4, STORAGE | COPY_SRC | COPY_DST);
+    const drawn = splitArguments(device, "grass", draws, 3, DRAW_WORDS);
     const blades = buffer(
       "blades",
       rings.reduce((sum, r) => sum + r.cap, 0) * BLADE_BYTES,
@@ -159,6 +161,7 @@ export function createGrass(
       kinds,
       work,
       draws,
+      drawn,
       blades,
       indices,
       sampler: device.createSampler({ magFilter: "linear", minFilter: "linear" }),
@@ -186,6 +189,7 @@ export function createGrass(
       ),
       destroy(): void {
         for (const b of [field, kinds, work, draws, blades, ...indices]) b.destroy();
+        drawn.destroy();
       },
     };
   }
@@ -277,7 +281,7 @@ export function createGrass(
       pass.setPipeline(pipelines[i]!);
       pass.setBindGroup(1, made!.draw[i]!);
       pass.setIndexBuffer(shared!.indices[i]!, "uint16");
-      pass.drawIndexedIndirect(shared!.draws, i * DRAW_WORDS * 4);
+      pass.drawIndexedIndirect(shared!.drawn.buffers[i]!, 0);
       stats.drawCalls++;
     }
   };
@@ -324,6 +328,7 @@ export function createGrass(
       pass.setPipeline(s.clamp);
       pass.dispatchWorkgroups(1);
       pass.end();
+      s.drawn.split(frame.encoder);
     },
     prepass(pass) {
       if (made) draw(pass, shared!.prepass);

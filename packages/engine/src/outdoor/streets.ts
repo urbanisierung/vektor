@@ -18,9 +18,11 @@ import pagesShader from "./streets_pages.wgsl?raw";
 import { type Scene } from "./scene";
 import { type Ground } from "./terrain";
 
+/** Of a phone that is short of memory. */
+const LESS = { across: 4, bias: 3, words: 3 * 2 ** 20 };
 /** `across`: pages a side of the texture; `bias`: texels are this much larger than pixels; `words`: of all tiles. */
 const TIERS: Record<Tier, { across: number; bias: number; words: number }> = {
-  phone: { across: 8, bias: 2, words: 3 * 2 ** 20 },
+  phone: { across: 6, bias: 2, words: 3 * 2 ** 20 },
   low: { across: 9, bias: 1.8, words: 2 ** 23 },
   medium: { across: 11, bias: 1.3, words: 2 ** 23 },
   high: { across: 15, bias: 1, words: 2 ** 24 },
@@ -44,7 +46,7 @@ const heightAt = ({ terrain }: Ground, x: number, z: number): number => {
 
 export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) {
   const { device } = ctx;
-  const tier = TIERS[ctx.quality.tier];
+  const tier = ctx.quality.lean ? LESS : TIERS[ctx.quality.tier];
   type Made = ReturnType<typeof create>;
   let made: Made | undefined;
 

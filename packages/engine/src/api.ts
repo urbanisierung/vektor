@@ -1198,6 +1198,8 @@ export interface Quality {
   volumetrics: boolean;
   taa: boolean;
   maxParticles: number;
+  /** Less memory still, at the cost of sharpness: a phone took the graphics away before. */
+  lean?: boolean;
 }
 
 export const ParticleKind = { smoke: 0, spark: 1, splash: 2 } as const;

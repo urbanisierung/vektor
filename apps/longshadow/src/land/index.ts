@@ -37,6 +37,7 @@ export function createLand(
   engine.setTerrain({
     side,
     spacing,
+    halved: engine.context.quality.tier === "phone",
     min: [from, from],
     heights,
     cover,

@@ -58,7 +58,9 @@ export function card(r: RoomKit, work: Work, at: V3, yaw: number, dark = false):
   const { engine } = r.kit;
   const { width: w, height: h, pixels } = CARD;
   const picture = engine.createPicture(pixels[0], pixels[1]);
-  picture.update(drawCard(work, dark));
+  const paper = drawCard(work, dark);
+  picture.update(paper);
+  paper.width = 0; // gives its memory back at once
   const material = engine.addMaterial({ baseColor: [0.7, 0.68, 0.64], roughness: 0.7, picture });
   r.flat(dark ? r.m.paintBlack : r.m.paper, false).box(at, [w / 2, h / 2, 0.002], 0.0006, yaw);
   r.kit.raw(sheet(local(at, yaw, 0, 0, 0.0026), yaw, w, h), material, r.room, false);

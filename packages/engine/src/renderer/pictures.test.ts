@@ -9,6 +9,7 @@ test("a picture without room is halved until it fits, or left out", () => {
   expect(shrinkToFit(100, 50, room(100))).toBe(0);
   expect(shrinkToFit(100, 50, room(30))).toBe(2);
   expect(shrinkToFit(100, 50, room(1))).toBe(-1);
+  expect(shrinkToFit(100, 50, room(100), 1)).toBe(1); // where memory is short
 });
 
 test("the shaders still have the names that the pictures' shader replaces", () => {

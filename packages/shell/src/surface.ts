@@ -168,7 +168,31 @@ function fill(
   encoded.destroy();
   props.destroy();
   for (const number of [...numbers, ...packing]) number.destroy();
-  return { albedo, surface };
+  // Small ones, such as skin, are small enough.
+  return { albedo, surface: isPhone() && size * LAYERS > 4096 ? halved(device, surface) : surface };
+}
+
+/** Without its finest level: a quarter of the memory. For normals and roughness on phones; colours keep all. */
+function halved(device: GPUDevice, from: GPUTexture): GPUTexture {
+  const { width, height, depthOrArrayLayers, mipLevelCount, format, label } = from;
+  const to = device.createTexture({
+    label,
+    format,
+    size: [width / 2, height / 2, depthOrArrayLayers],
+    mipLevelCount: mipLevelCount - 1,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC,
+  });
+  const encoder = device.createCommandEncoder();
+  for (let level = 1; level < mipLevelCount; level++) {
+    encoder.copyTextureToTexture(
+      { texture: from, mipLevel: level },
+      { texture: to, mipLevel: level - 1 },
+      [width >> level, height >> level, depthOrArrayLayers],
+    );
+  }
+  device.queue.submit([encoder.finish()]);
+  from.destroy();
+  return to;
 }
 
 /**

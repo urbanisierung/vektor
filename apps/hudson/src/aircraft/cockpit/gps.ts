@@ -155,7 +155,8 @@ export function createMap(queue: GPUQueue, texture: GPUTexture, layer: number, c
           const above = levels[i - 1]!;
           halve(above.pixels, above.size[0], above.size[1], level.pixels);
         }
-        if (i < skip) continue;
+        // Packed texels come in blocks of 4 x 4: a level that is no whole number of them is left as it is.
+        if (i < skip || (packed && level.size[1] % 4 !== 0)) continue;
         if (packed) packPicture(level.pixels, level.size[0], level.size[1], level.blocks);
         queue.writeTexture(
           level.to,

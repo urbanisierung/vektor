@@ -22,7 +22,8 @@ import { createCuller, type DrawList } from "./cull";
 import { BatchFlag, createGeometry } from "./geometry";
 import uploadShader from "./picture_upload.wgsl?raw";
 
-const PAGE = 2048;
+/** Side of a page; half of it where memory is short, and every picture halved. */
+const SIDE = 2048;
 /** With mips a page takes 21.3 MiB. */
 const PAGES: Readonly<Record<Tier, number>> = { phone: 1, low: 1, medium: 2, high: 3, ultra: 4 };
 const CELL = 16;
@@ -37,6 +38,8 @@ const MAX_TRIANGLES = 4096;
 const FORMAT = "rgba8unorm-srgb";
 /** Uploads wait for each other until they hold this many texels: hundreds of small submits hang some phones. */
 const MOST_WAITING = 1 << 22;
+/** On phones, where the textures that wait count against a page's 300 MB. */
+const FEW_WAITING = 1 << 20;
 /** Reflections and bounced light see a glowing picture as an even glow of this strength. */
 const EVEN_GLOW = 0.25;
 
@@ -45,13 +48,14 @@ export const SURFACE = "fn surface(";
 export const ENTRY =
   "@fragment\nfn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f";
 
-/** How often a picture has to be halved to fit `free`; -1 if it never does. */
+/** How often a picture has to be halved to fit `free`, at least `least` times; -1 if it never does. */
 export function shrinkToFit(
   width: number,
   height: number,
   free: (width: number, height: number) => boolean,
+  least = 0,
 ): number {
-  for (let level = 0; level < MIPS; level++) {
+  for (let level = least; level < MIPS; level++) {
     const [w, h] = [Math.ceil(width / 2 ** level), Math.ceil(height / 2 ** level)];
     if (free(w, h)) return level;
   }
@@ -89,6 +93,8 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
   /** `data` until it is in the buffer here. */
   const meshes = new Map<MeshId, { data: MeshData | null; own?: MeshId }>();
   const phone = ctx.quality.tier === "phone";
+  const less = ctx.quality.lean ? 1 : 0;
+  const PAGE = SIDE >> less;
   const tracked = new WeakMap<Transforms, Tracked>();
   /** Materials of the scene to those here. */
   const materials = new Map<MaterialId, { own: MaterialId; picture: Owned | null }>();
@@ -271,7 +277,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     }
     used.push(from, scratch, size);
     texels += width * height + scratch.width * scratch.height * 1.4;
-    if (texels > MOST_WAITING) flush();
+    if (texels > (phone ? FEW_WAITING : MOST_WAITING)) flush();
   };
 
   const groupOf = (g: NonNullable<typeof gpu>): GPUBindGroup =>
@@ -303,11 +309,16 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
     create(width: number, height: number): Picture {
       const { atlas } = resources();
       let rect: Rect | null = null;
-      const skip = shrinkToFit(width, height, (w, h) => {
-        rect = atlas.alloc(w + 2 * GUTTER, h + 2 * GUTTER);
-        return rect !== null;
-      });
-      if (skip !== 0)
+      const skip = shrinkToFit(
+        width,
+        height,
+        (w, h) => {
+          rect = atlas.alloc(w + 2 * GUTTER, h + 2 * GUTTER);
+          return rect !== null;
+        },
+        less,
+      );
+      if (skip !== less)
         console.warn(
           `pictures: no room for ${width}x${height}, ${skip < 0 ? "left out" : "halved"}`,
         );

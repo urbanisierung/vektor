@@ -34,7 +34,7 @@ export function createSunLand(
 ) {
   const { device } = ctx;
   const { data } = daylight;
-  const side = SIDE[ctx.quality.tier];
+  const side = ctx.quality.lean ? 448 : SIDE[ctx.quality.tier];
   const topSide = TOP_SIDE[ctx.quality.tier];
   const { min, spacing, side: samples } = ground.terrain;
   const extent = (samples - 1) * spacing;

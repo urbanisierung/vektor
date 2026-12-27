@@ -56,18 +56,13 @@ describe("moving map", () => {
 });
 
 /** Mip and width of each write into a texture `width` pixels wide. */
-const written = (width: number): [number | undefined, number][] => {
+const written = (width: number, format = "rgba8unorm-srgb"): [number | undefined, number][] => {
   const calls: [number | undefined, number][] = [];
   const queue = {
     writeTexture: (to: GPUTexelCopyTextureInfo, _: unknown, __: unknown, size: number[]) =>
       calls.push([to.mipLevel, size[0]!]),
   } as unknown as GPUQueue;
-  createMap(queue, { width, format: "rgba8unorm-srgb" } as GPUTexture, 0, land()).update(
-    1,
-    0,
-    0,
-    0,
-  );
+  createMap(queue, { width, format } as GPUTexture, 0, land()).update(1, 0, 0, 0);
   return calls;
 };
 
@@ -83,5 +78,11 @@ it("fills the same part of a texture with half the pixels", () => {
     [1, 64],
     [2, 32],
     [3, 16],
+  ]);
+  // Packed, whole blocks only: the last level would be 8 x 6.
+  expect(written(256, "etc2-rgb8unorm-srgb")).toEqual([
+    [0, 64],
+    [1, 32],
+    [2, 16],
   ]);
 });

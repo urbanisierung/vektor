@@ -312,7 +312,7 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
         const scattering = scene.scatterCount > 0 ? scatter : undefined;
         const pieces = scene.pieceBound;
         if (capacity === undefined && pieces * viewCount > room) {
-          while (room < pieces * viewCount) room *= 2;
+          room = Math.ceil(pieces * viewCount * 1.125);
           visible.destroy();
           visible = createVisible();
           built = -1;
