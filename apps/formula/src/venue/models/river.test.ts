@@ -18,7 +18,7 @@ test("what stands around the river keeps its budget", () => {
   for (const [name, most] of Object.entries({
     pavilion: [8000, 3600],
     "steel-bridge": [13500, 8200],
-    skyline: [3800],
+    "river-skyline": [3800],
     silos: [1700],
     "port-crane": [260],
     freighter: [700, 260],

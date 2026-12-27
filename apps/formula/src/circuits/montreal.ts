@@ -95,7 +95,7 @@ const venue: Venue = {
   things: [
     // Turned so that their x runs from west to east.
     { model: "steel-bridge", s: 2720, side: "left", behind: 400, turn: 2.901 },
-    { model: "skyline", s: 1532, side: "left", behind: 2560 },
+    { model: "river-skyline", s: 1532, side: "left", behind: 2560 },
     { model: "silos", s: 1416, side: "left", behind: 1460 },
     { model: "port-crane", s: 1500, side: "left", behind: 1150, turn: 0.2 },
     { model: "port-crane", s: 1540, side: "left", behind: 1160, turn: -0.1 },

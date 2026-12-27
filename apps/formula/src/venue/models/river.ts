@@ -494,7 +494,7 @@ const distant = (model: Model): Model => ({ ...model, castsShadow: false });
 export const RIVER: Readonly<Record<string, Model>> = {
   pavilion: levels([420, 6000], pavilion),
   "steel-bridge": distant(levels([900, 9000], bridge)),
-  skyline: distant(levels([12000], skyline)),
+  "river-skyline": distant(levels([12000], skyline)),
   silos: distant(levels([7000], silos)),
   "port-crane": distant(levels([6000], crane)),
   freighter: levels([500, 6000], freighter),
