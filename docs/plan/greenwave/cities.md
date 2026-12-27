@@ -17,6 +17,18 @@ five seconds, wherever on the course. All in one pull request. Standing wish: "a
 `?city=paris` picks one. A new page per city, so only one is ever in memory. The number of a city is part of ghost links: never reorder `CITIES`.
 Something several cities need (signals on posts, plane trees, shop signs) belongs in `apps/greenwave/src/street`, with a look given as a parameter.
 
+## A new city
+
+1. `places/<city>.json` with origin and reach, then the commands in `packages/cities/README.md`. The model of the heights takes roofs for hills in dense centres
+   (Paris, Tokyo: `smooth: 9`); `level.py` takes small hills at the shore for ships (not run for San Francisco).
+2. Its id in: `CITIES` of `apps/greenwave/src/cities/index.ts`, `FILES` in `crates/greenwave/src/course.rs` (same order, at the end), `tool/course.ts`,
+   `course.test.ts`, `Town.front` and `FRONTS` in `packages/newyork`. The folder `cities/<city>/` as Paris began (31dac234).
+3. Waypoints every few blocks: the way prefers wide roads and else runs a block beside the street that is meant. Print the street names. Then
+   `course <city>`, `pnpm --filter @vektor/greenwave-wasm build`, `cargo run --release -p greenwave --example races 1 0.5 <number>`: 240 to 250 s are right.
+   Links join two ends that the map leaves apart; `open` keeps a tunnel on the ground; `axes` moves the course onto the middle of a bridge.
+4. Where the course is on a bridge (`deck`), the map's own road is taken away: the city lays one (`createDeck`) and all that carries it.
+5. `node tool/inway.ts <city>`, stills of every kilometre with `reach=1200`, `DRY=1` memory, then the look.
+
 ## The cities
 
 | City          | Course                                                                                                                                                         | Must be there                                                                                                                                     |

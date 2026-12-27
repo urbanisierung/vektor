@@ -783,4 +783,22 @@ describe("free places of a town", () => {
     expect(hanging.length).toBeLessThan(4);
     expect(hanging.every((x) => x > 190 && x < 270)).toBe(true);
   });
+  it("take them from a road that reaches far over the tile's edge", () => {
+    const [column, row] = [20, 20];
+    const [x0, z0] = cornerOf(column, row);
+    const road: Ring = [
+      [900, 100],
+      [1300, 100],
+    ];
+    const { decks } = buildGround(
+      tile({ roads: [[1, 1, 8, road, 0, [100, 100]]] }),
+      column,
+      row,
+      true,
+      undefined,
+      { free: [[x0 + 1250, z0 + 100, 8]] },
+    );
+    const hanging = Array.from({ length: decks.length / 6 }, (_, i) => decks[i * 6 + 4]! >>> 16);
+    expect(hanging.filter((flags) => flags & StreetFlag.hangs).length).toBeGreaterThan(0);
+  });
 });
