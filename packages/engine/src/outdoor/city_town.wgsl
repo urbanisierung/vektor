@@ -432,7 +432,8 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
   }
   let blind = 0.5 * city_hash(u32(cell.x + 4096), u32(cell.y + 64) + key * 57u, seed + 5u);
   var inside = vec3f(0.030, 0.032, 0.034) + vec3f(0.12, 0.115, 0.10) * blind * select(1.0, 0.35, kind == SPIRE);
-  let daylight = day.sky * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
+  // After sunset `day.sky` grows, for the picture's sake: rooms do not get lighter by it.
+  let daylight = min(day.sky, 3.2) * (1.0 - 0.8 * g.lamps) * 0.055 * vec3f(0.95, 1.0, 1.06) + day.sun_color * (0.018 * day.sun_on * max(sun.z, 0.15));
   var light = glow * night * 0.85 * LAMP_LIGHT;
   if near > 0.0 && glazed > 0.0 {
     let half = open * 0.5;

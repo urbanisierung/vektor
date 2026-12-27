@@ -1,6 +1,7 @@
 import type { Engine, Lights } from "@vektor/engine";
 import type { Desk } from "@vektor/greenwave-wasm";
 import type { GameFrame, Session, Sim } from "@vektor/shell";
+import type { Weather } from "@vektor/hudson/weather";
 import type { Course } from "./course/course";
 
 /** What every part of the picture is given. */
@@ -15,6 +16,10 @@ export interface Stage {
   /** Ticks after the start at which the first green reaches each junction. */
   late: readonly number[];
   params: URLSearchParams;
+  /** Hour and sky; a city may let it change along the way. */
+  weather: Weather;
+  /** Metres over the sea of the land that is drawn, for what lies on it: the course is smoother. */
+  ground(x: number, z: number): number;
   /** For pictures: no menu, no sound. */
   still: boolean;
   /** Written by the camera. */
