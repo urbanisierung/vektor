@@ -3,7 +3,13 @@ import type { Way } from "../city";
 
 export const WAY: Way = {
   waypoints: [
-    [-2307, 162], // Shibuya
+    [-2860, 95], // Dogenzaka, from the top of the hill
+    [-2741, 38],
+    [-2526, 2], // The crossing
+    [-2354, -6], // Below the railway
+    [-2136, -52], // Miyamasuzaka
+    [-2029, -71],
+    [-1947, 118], // Down to Roppongi-dori
     [-1100, 60], // Roppongi-dori
     [-480, -20], // Nishi-Azabu
     [362, -409], // Roppongi crossing
@@ -17,7 +23,7 @@ export const WAY: Way = {
     [2641, 2005], // The loop
     [2505, 2338], // Rainbow Bridge, the lower deck
     [3630, 2742], // Rainbow Bridge
-    [4466, 2803], // Odaiba
+    [4350, 2650], // Odaiba
   ],
   links: [],
   centred: true,
