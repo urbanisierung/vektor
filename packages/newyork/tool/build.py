@@ -169,12 +169,12 @@ def spans(rules, value):
             yield a or 0, 1 if b is None else b, v
 
 
-def opened(line):
-    """A tunnel that lies on the ground here: a course needs it."""
+def within(line, places):
+    """Whether a road's middle lies in one of the place's circles: `open`, a tunnel that lies on the ground here since a course needs it; `flat`, no bridge."""
     if line.length == 0:
         return False
     c = line.interpolate(0.5, normalized=True)
-    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get("open", []))
+    return any(math.hypot(c.x - x, c.y - z) < reach for x, z, reach in PLACE.get(places, []))
 
 
 def one_way(rule):
@@ -205,9 +205,9 @@ def roads():
             t = (t0 + t1) / 2
             high = max(inside(level, t), 1) if inside(bridges, t) else inside(level, t)
             part = shapely.ops.substring(line, t0, t1, normalized=True) if (t0, t1) != (0, 1) else line
-            if (inside(tunnels, t) or high < 0) and not opened(part):
+            if (inside(tunnels, t) or high < 0) and not within(part, "open"):
                 continue
-            high = max(high, 0)
+            high = 0 if within(part, "flat") else max(high, 0)
             lines.append(part)
             kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
