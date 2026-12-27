@@ -86,6 +86,11 @@ const STEPS = [
   [162, 195, 5.5, 8.4, "floodOrangeRedMid"],
   [195, TOP, 4.4, 7, "floodOrangeRedDim"],
 ] as const;
+const DARKER = {
+  floodOrangeRed: "floodOrangeRedDim",
+  floodOrangeRedMid: "floodOrangeRedDim",
+  floodOrangeRedDim: "steelOrangeRed",
+} as const;
 /** The portals: foot, top, how thick. */
 const STRUTS = [
   [110, 121.5, 5.4, "floodOrangeRed"],
@@ -105,17 +110,22 @@ function tower(kit: Kit, z: number): void {
       // Corners cut in, two flutes down every broad face, a ledge where it steps back.
       const near = kit.near(stuff);
       near.walls(cut(x, z, wide, deep, 0.75, true), { from, to });
+      // Darker than the wall, or a flat glow swallows them; seams of the plates across.
+      const fold = kit.near(DARKER[stuff]);
       for (const face of [-1, 1]) {
-        near.box(
-          [x, (from + to) / 2, z + (face * (deep + 0.5)) / 2],
-          [wide * 0.36, to - from - 2, 0.7],
-        );
-        for (const dz of [-0.26, 0.26])
-          near.box(
-            [x + (face * (wide + 0.4)) / 2, (from + to) / 2, z + dz * deep],
-            [0.6, to - from - 2, deep * 0.24],
+        for (const dx of [-0.24, 0.24])
+          fold.box(
+            [x + dx * wide, (from + to) / 2, z + (face * (deep + 0.3)) / 2],
+            [wide * 0.2, to - from - 2, 0.5],
+          );
+        for (const dz of [-0.3, 0, 0.3])
+          fold.box(
+            [x + (face * (wide + 0.3)) / 2, (from + to) / 2, z + dz * deep],
+            [0.5, to - from - 2, deep * 0.15],
           );
       }
+      for (let y = from + 3; y < to - 1; y += 5.6)
+        fold.box([x, y, z], [wide + 0.12, 0.16, deep + 0.12]);
       near.box([x, to - 0.35, z], [wide + 0.9, 0.7, deep + 0.9]);
     }
     kit.both("floodOrangeRedDim").box([x, TOP + 1.2, z], [3.6, 2.6, 8.6]);
@@ -142,7 +152,7 @@ function tower(kit: Kit, z: number): void {
       const front = z + (face * thick) / 2 + face * 0.2;
       for (let i = -6; i <= 6; i++)
         kit
-          .near(stuff)
+          .near(DARKER[stuff])
           .box(
             [i * 1.34, (low + high) / 2, front],
             [0.62, high - low - 2.6 - Math.abs(i) * 0.28, 0.5],
@@ -186,14 +196,14 @@ function roadway(kit: Kit): void {
         kit
           .near("lineOrangeRed")
           .line(deck.path(N2, S2, 24, side * x, lift + 0.2), lift === high ? 0.06 : 0.03);
-      deck.path(N2, S2, 3.81, side * x).forEach(([px, y, z], i) =>
+      deck.path(N2, S2, 4.57, side * x).forEach(([px, y, z], i) =>
         kit.near("lineOrangeRed").line(
           [
             [px, y + 0.2, z],
             [px, y + high + 0.2, z],
           ],
           0.04,
-          rank(i, 3.81),
+          rank(i, 4.57),
         ),
       );
     }
