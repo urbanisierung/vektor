@@ -13,6 +13,7 @@ runGame({
   sim: async () => createSim(level),
   views: VIEWS,
   tier: () => null,
+  cost: 60,
   phone: { shadowSize: 1024 },
   create,
 });

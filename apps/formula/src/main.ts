@@ -13,6 +13,7 @@ runGame({
   views: VIEWS,
   tier: () => null,
   // No lamp casts a shadow here; the sun has maps of its own.
+  cost: 80,
   phone: { shadowSize: 512, lean: true },
   create,
   stage,

@@ -9,3 +9,4 @@ checkAbility((_, part) => steps.push(part), new AbortController().signal, { pixe
   (a) => { (globalThis as any).result = { ...a, ms: performance.now() - start, steps: steps.length, worstFrame: Math.max(...long.slice(2)), kept: localStorage.getItem("vektor.ability.1") }; },
   (e) => { (globalThis as any).result = { error: String(e) }; },
 );
+// second round
