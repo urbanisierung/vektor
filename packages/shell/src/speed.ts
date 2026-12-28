@@ -5,8 +5,8 @@
  */
 const BURST = 7; // milliseconds that a burst aims at
 const GROWTH = 4; // at most, from one burst to the next
-const BURSTS = 14; // ...that count, once they are long enough
-const MOST = 40; // bursts in all
+const BURSTS = 40; // ...that count: under a second in all, a card needs some of it to wake up
+const MOST = 80; // bursts in all
 const LONG = 2; // a burst this long can be measured
 const PATIENCE = 2000; // milliseconds without an answer: the card hangs
 /** Groups of 8 x 8 points a millisecond on the reference. Measured with `?check`, `docs/plan/ability.md`. */
@@ -94,7 +94,7 @@ export async function speedOf(
     await within(pause(), signal);
   }
   rates.sort((a, b) => b - a);
-  return rates[Math.min(2, rates.length - 1)]!;
+  return rates[Math.floor(rates.length / 10)]!;
 }
 
 /** Bursts on a real device. */
