@@ -38,22 +38,29 @@ const page = () => {
   const engine = {
     context: { quality: { renderScale: 1 } },
     stats: { gpu: new Map(), gpuSpan: 0 },
+    ready: async () => {},
     resize: vi.fn((w: number, h: number) => void Object.assign(canvas, { width: w, height: h })),
     render: (dt: number) => void rendered.push(dt),
   };
   return { canvas, engine, rendered };
 };
-const start = (
+const start = async (
   { canvas, engine }: ReturnType<typeof page>,
   update: (dt: number, time: number) => void = () => {},
-) =>
-  startLoop(engine as unknown as Engine, canvas as unknown as HTMLCanvasElement, update, {
-    adaptive: false,
-  });
+) => {
+  const loop = startLoop(
+    engine as unknown as Engine,
+    canvas as unknown as HTMLCanvasElement,
+    update,
+    { adaptive: false },
+  );
+  await engine.ready();
+  return loop;
+};
 
-test("sizes the picture before the first frame and when the canvas changes", () => {
+test("sizes the picture before the first frame and when the canvas changes", async () => {
   const p = page();
-  start(p);
+  await start(p);
   expect(p.engine.resize.mock.calls).toEqual([[800, 600]]);
   observed[0]!();
   expect(p.engine.resize).toHaveBeenCalledTimes(1);
@@ -62,10 +69,10 @@ test("sizes the picture before the first frame and when the canvas changes", () 
   expect(p.engine.resize).toHaveBeenLastCalledWith(1000, 600);
 });
 
-test("time never runs back and a hidden tab is no long frame", () => {
+test("time never runs back and a hidden tab is no long frame", async () => {
   const p = page();
   const seen: number[] = [];
-  start(p, (dt) => void seen.push(dt));
+  await start(p, (dt) => void seen.push(dt));
   for (const now of [990, 1020, 9000]) tick(now);
   expect(seen[0]).toBe(0);
   expect(seen[1]).toBeCloseTo(0.03);
@@ -73,16 +80,30 @@ test("time never runs back and a hidden tab is no long frame", () => {
   expect(p.rendered).toEqual(seen);
 });
 
-test("stop inside update draws nothing more", () => {
+test("stop inside update draws nothing more", async () => {
   const p = page();
-  const loop = start(p, () => loop.stop());
+  const loop = await start(p, () => loop.stop());
   tick(1016);
   tick(1032);
   expect(p.rendered).toEqual([]);
 });
 
-test("a canvas without a size in CSS is an error, not a picture that grows for ever", () => {
+test("a canvas without a size in CSS is an error, not a picture that grows for ever", async () => {
   const p = page();
   p.engine.resize.mockImplementation((w) => void (p.canvas.clientWidth = w));
-  expect(() => start(p)).toThrow("CSS");
+  await expect(start(p)).rejects.toThrow("CSS");
+});
+
+test("nothing is drawn before the engine is ready", async () => {
+  const p = page();
+  let resolve!: () => void;
+  const ready = new Promise<void>((done) => (resolve = done));
+  p.engine.ready = () => ready;
+  void start(p);
+  tick(1016);
+  expect(frames).toEqual([]);
+  resolve();
+  await new Promise((next) => setTimeout(next));
+  tick(1032);
+  expect(p.rendered).toHaveLength(1);
 });

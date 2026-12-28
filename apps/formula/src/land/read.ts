@@ -21,6 +21,7 @@ export const TREES = [
   "spruces",
   "mixed",
   "beeches",
+  "palm",
 ] as const;
 export type TreeName = (typeof TREES)[number];
 /** Values of the cover from here on name a field. */
@@ -56,11 +57,32 @@ export interface Country {
   roads: number[][];
   water: { points: number[]; triangles: number[] };
   pylons: number[][];
+  /** The height of the sea, where there is one, and where its waves break: width, x, z, x, z .. in decimetres. */
+  sea?: number;
+  surf?: number[][];
   cover: Uint8Array<ArrayBuffer>;
   trees: Trees;
   /** Past the edge of the land; `y` is where they stand. */
   outer: Trees & { y: Float32Array };
+  /** All of a city's buildings, where a circuit lies in one: in place of `houses`. What shows most comes first. */
+  city: Buildings | null;
 }
+/** Metres and radians. */
+export interface Buildings {
+  count: number;
+  x: Float32Array;
+  z: Float32Array;
+  /** Of the ground under those past the edge of the land; NaN: ask the land. */
+  y: Float32Array;
+  /** Half its sides. */
+  long: Float32Array;
+  wide: Float32Array;
+  high: Float32Array;
+  angle: Float32Array;
+  /** A place in `CITY` of country.py. */
+  kind: Uint8Array;
+}
+const ON_LAND = 0x7fff;
 export interface Trees {
   count: number;
   kind: Uint8Array;
@@ -74,9 +96,19 @@ export function readCountry(file: ArrayBuffer, side: number): Country {
   const view = new DataView(file);
   if (view.getUint32(0, true) !== 0x31595443) throw new Error("not a country file");
   const length = view.getUint32(4, true);
-  const { trees, outer, ...rest } = JSON.parse(
-    new TextDecoder().decode(new Uint8Array(file, 8, length)),
-  ) as Omit<Country, "cover" | "trees" | "outer"> & { trees: number; outer: number };
+  const {
+    trees,
+    outer,
+    city: buildings = 0,
+    ...rest
+  } = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, length))) as Omit<
+    Country,
+    "cover" | "trees" | "outer" | "city"
+  > & {
+    trees: number;
+    outer: number;
+    city?: number;
+  };
   let at = 8 + length;
   const cover = new Uint8Array(file.slice(at, at + side * side));
   at += side * side;
@@ -98,7 +130,36 @@ export function readCountry(file: ArrayBuffer, side: number): Country {
     }
     return out;
   };
-  return { ...rest, cover, trees: read(trees, 6), outer: read(outer, 8) };
+  const [near, far] = [read(trees, 6), read(outer, 8)];
+  /** One array of the city in decimetres. */
+  const tenths = (bytes: 2 | 4, signed = false): Float32Array =>
+    Float32Array.from({ length: buildings }, () => {
+      const v =
+        bytes === 4
+          ? view.getInt32(at, true)
+          : signed
+            ? view.getInt16(at, true)
+            : view.getUint16(at, true);
+      at += bytes;
+      return signed && v === ON_LAND ? Number.NaN : v / 10;
+    });
+  const city: Buildings | null = buildings
+    ? {
+        count: buildings,
+        x: tenths(4),
+        z: tenths(4),
+        y: tenths(2, true),
+        long: tenths(2),
+        wide: tenths(2),
+        high: tenths(2),
+        angle: Float32Array.from(
+          { length: buildings },
+          () => (view.getUint8(at++) * Math.PI) / 180,
+        ),
+        kind: Uint8Array.from({ length: buildings }, () => view.getUint8(at++)),
+      }
+    : null;
+  return { ...rest, cover, trees: near, outer: far, city };
 }
 
 export function readFar(file: ArrayBuffer): BeyondMap & { reach: number } {

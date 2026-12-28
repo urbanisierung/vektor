@@ -1,4 +1,5 @@
 /** The sun's shade over a whole land: a sweep over its heights, for what lies beyond the shadow maps. */
+import { createSteps, LOADED, SAMPLED, SAMPLER, UNIFORM } from "../gpu/steps";
 import { type EngineContext } from "../api";
 import { type Ground } from "../outdoor/terrain";
 import { Day, type Daylight } from "./daylight";
@@ -81,21 +82,25 @@ export function createSunLand(
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const module = device.createShaderModule({ label: "land shade", code: shader });
+  const steps = createSteps(device, "land", module, {
+    0: UNIFORM,
+    1: LOADED,
+    3: SAMPLED,
+    4: SAMPLER,
+    5: { storageTexture: { format: "rgba16float" } },
+    6: SAMPLED,
+    7: SAMPLED,
+  });
   const job = (entryPoint: string, entries: [number, GPUBindingResource][]) => {
-    const pipeline = device.createComputePipeline({
-      label: `land ${entryPoint}`,
-      layout: "auto",
-      compute: { module, entryPoint },
-    });
-    const none = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
-    const group = device.createBindGroup({
-      label: `land ${entryPoint}`,
-      layout: pipeline.getBindGroupLayout(1),
-      entries: entries.map(([binding, resource]) => ({ binding, resource })),
-    });
+    const step = steps.step(
+      entryPoint,
+      entries.map(([binding]) => binding),
+    );
+    const { pipeline } = step;
+    const group = step.group(entries);
     return (pass: GPUComputePassEncoder, x: number, y: number): void => {
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, none);
+      pass.setBindGroup(0, steps.none);
       pass.setBindGroup(1, group);
       pass.dispatchWorkgroups(x, y);
     };

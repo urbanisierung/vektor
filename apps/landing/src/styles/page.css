@@ -317,6 +317,28 @@
     --cascivo-color-accent-active: #ffe6ba;
   }
 
+  /* Evening indoors, warm tin and copper. */
+  [data-mood="kettlerun"] {
+    --deck-blue: #2f5a54;
+    --deck-yellow: #f0a35c;
+    --deck-dark: #14100e;
+    --deck-pillar: linear-gradient(90deg, #1c1613, #34271f 35%, #14100e);
+    --deck-pillar-edge: #6b5040;
+    --deck-number: #fff;
+    --deck-scrim: rgb(20 14 11 / 82%);
+    --cascivo-color-background: #120d0b;
+    --cascivo-color-surface: #1d1612;
+    --cascivo-color-surface-2: #2c211a;
+    --cascivo-color-foreground: #f5ecdc;
+    --cascivo-color-foreground-muted: #c4b39f;
+    --cascivo-color-border: #4a382c;
+    --cascivo-color-accent: #f0a35c;
+    --cascivo-color-accent-foreground: #1d0f04;
+    --cascivo-color-text-on-accent: #1d0f04;
+    --cascivo-color-accent-hover: #f6ba80;
+    --cascivo-color-accent-active: #fbd2a8;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }
@@ -439,7 +461,14 @@
   }
 
   /* Two words stand on two lines. */
-  :is([data-mood="tag"], [data-mood="heist"], [data-mood="formula"], [data-mood="rugrailway"]) h1 {
+  :is(
+      [data-mood="tag"],
+      [data-mood="heist"],
+      [data-mood="formula"],
+      [data-mood="rugrailway"],
+      [data-mood="kettlerun"]
+    )
+    h1 {
     font-size: clamp(4.5rem, 10vw, 9rem);
     line-height: 0.85;
     white-space: normal;
@@ -455,7 +484,13 @@
     display: inline;
   }
 
-  :is([data-mood="tag"], [data-mood="heist"], [data-mood="formula"], [data-mood="rugrailway"])
+  :is(
+      [data-mood="tag"],
+      [data-mood="heist"],
+      [data-mood="formula"],
+      [data-mood="rugrailway"],
+      [data-mood="kettlerun"]
+    )
     h1
     b {
     display: block;

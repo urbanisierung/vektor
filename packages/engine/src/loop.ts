@@ -80,8 +80,11 @@ export function startLoop(
     };
     request = requestAnimationFrame(frame);
   };
-  // An idle page shows how fast the display is, a busy one does not.
-  if (adaptive) void displayInterval().then((s) => run(Math.max(s, phone ? 1 / 60 : 0)));
-  else run(0);
+  const begin = async (): Promise<void> => {
+    await engine.ready();
+    // An idle page shows how fast the display is, a busy one does not.
+    run(adaptive ? Math.max(await displayInterval(), phone ? 1 / 60 : 0) : 0);
+  };
+  void begin();
   return loop;
 }

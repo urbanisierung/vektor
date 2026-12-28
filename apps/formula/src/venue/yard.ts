@@ -17,7 +17,7 @@ const side = (data: MeshData, stuff: Stuff) => ({ ...data, stuff });
 const at = (p: Float32Array, up: number): [number, number, number] => [p[0]!, p[1]! + up, p[2]!];
 
 /** The wall between road and pit lane: concrete with a steel rail, boards towards the road. */
-function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
+function pitWall(road: Road, out: 1 | -1): (MeshData & { stuff: Stuff })[] {
   const { wall, wallD } = road.facts.pit;
   const { length } = road;
   const from = wall[0] > length / 2 ? wall[0] - length : wall[0];
@@ -56,11 +56,11 @@ function pitWall(road: Road): (MeshData & { stuff: Stuff })[] {
       }
   const boards = new Shape([1, 1]);
   for (let s = from + 4, n = 0; s < to - 6; s += 7, n++) {
-    const found = Float32Array.from(
-      road.at([s, wallD - half - 0.02, s + 2.3, wallD - half - 0.02]),
-    );
-    const [a, b] = [found.subarray(0, 3), found.subarray(8, 11)] as [Float32Array, Float32Array];
-    // Seen from the road the way goes to the left.
+    const d = wallD - out * (half + 0.02);
+    const found = Float32Array.from(road.at([s, d, s + 2.3, d]));
+    const ends = [found.subarray(0, 3), found.subarray(8, 11)] as [Float32Array, Float32Array];
+    // Seen from the road the way goes to the left, along pits on the left to the right.
+    const [a, b] = out > 0 ? ends : [ends[1], ends[0]];
     boards.face(
       [at(b, 0.44), at(a, 0.44), at(a, 1.0), at(b, 1.0)],
       printed(Print.sponsor((n * 3) % 8)),
@@ -129,5 +129,5 @@ export function yardOf(road: Road, { pits }: Venue): (MeshData & { stuff: Stuff 
   }
   add(LINE, first - 6, first - 5.7, lane - 2.25, lane + 2.25, 0.3, 0.012);
   add(LINE, last + 24, last + 24.3, lane - 2.25, lane + 2.25, 0.3, 0.012);
-  return [...made, ...pitWall(road)];
+  return [...made, ...pitWall(road, out)];
 }

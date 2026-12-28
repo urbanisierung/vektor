@@ -57,6 +57,7 @@ export async function shoot(
     engine.camera.target.set(pose.slice(3));
   };
   sim.setInput(shot.input);
+  await engine.ready();
   for (let i = 0; i < shot.ticks; i++) {
     advance(1 / TICK_HZ, 1, 1);
     place();

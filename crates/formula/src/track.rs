@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 /// Metres between two places on the grid, and of each from the middle of the road.
 pub const GRID: (f32, f32) = (8.0, 2.9);
 
-/// The pit lane, on the right of the road. `s` and `d` as everywhere; it may go over the start line.
+/// The pit lane, on the right of the road, or on the left with negative `d`. `s` and `d` as everywhere; it may go over the start line.
 #[derive(Clone, Copy, Debug)]
 pub struct PitLane {
     /// Where it leaves the road, and where it is back on it.
@@ -50,7 +50,7 @@ pub struct Facts {
     file: &'static [u8],
 }
 
-pub const FACTS: [Facts; 5] = [
+pub const FACTS: [Facts; 10] = [
     Facts {
         name: "Styria",
         country: "Austria",
@@ -180,6 +180,136 @@ pub const FACTS: [Facts; 5] = [
         ],
         air: 0.95,
         file: include_bytes!("../tracks/spa.bin"),
+    },
+    Facts {
+        name: "Paulista",
+        country: "Brazil",
+        sectors: [1200.0, 2790.0],
+        detection: 3921.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 4123.0,
+            exit: 225.0,
+            slow: [4168.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [4187.0, 175.0],
+            wall_d: -12.0,
+            lane_d: -17.0,
+            box_d: -22.5,
+            doors_d: -27.0,
+            first: 4176.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 242.0, 382.0, 850.0, 1090.0, 1326.0, 1482.0, 1943.0, 2239.0, 2359.0, 2567.0,
+            2823.0, 3163.0, 3307.0, 3543.0, 3880.0,
+        ],
+        air: 0.93,
+        file: include_bytes!("../tracks/saopaulo.bin"),
+    },
+    Facts {
+        name: "Saint Lawrence",
+        country: "Canada",
+        sectors: [1230.0, 2660.0],
+        detection: 3898.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 4164.0,
+            exit: 225.0,
+            slow: [4209.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [4228.0, 175.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 4217.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 238.0, 470.0, 698.0, 969.0, 1221.0, 1600.0, 1985.0, 2320.0, 2648.0, 2784.0,
+            3050.0, 3320.0, 3590.0, 3852.0, 4060.0,
+        ],
+        air: 0.99,
+        file: include_bytes!("../tracks/montreal.bin"),
+    },
+    Facts {
+        name: "North Sea",
+        country: "Netherlands",
+        sectors: [1300.0, 2640.0],
+        detection: 3548.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 4178.0,
+            exit: 190.0,
+            slow: [4223.0, 115.0],
+            limit: 80.0 / 3.6,
+            wall: [4242.0, 140.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 4243.0,
+            step: 15.0,
+        },
+        posts: [
+            60.0, 206.0, 554.0, 698.0, 1000.0, 1310.0, 1526.0, 1730.0, 1934.0, 2140.0, 2354.0,
+            2680.0, 3006.0, 3386.0, 3558.0, 3890.0,
+        ],
+        air: 1.0,
+        file: include_bytes!("../tracks/zandvoort.bin"),
+    },
+    Facts {
+        name: "Gulf",
+        country: "Bahrain",
+        sectors: [1750.0, 3750.0],
+        detection: 4642.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5172.0,
+            exit: 400.0,
+            slow: [5217.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [5236.0, 350.0],
+            wall_d: 12.0,
+            lane_d: 17.0,
+            box_d: 22.5,
+            doors_d: 27.0,
+            first: 5225.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 414.0, 634.0, 920.0, 1202.0, 1549.0, 1673.0, 1917.0, 2277.0, 2680.0, 3077.0,
+            3401.0, 3692.0, 4120.0, 4556.0, 4910.0,
+        ],
+        air: 0.97,
+        file: include_bytes!("../tracks/sakhir.bin"),
+    },
+    Facts {
+        name: "Hill Country",
+        country: "United States",
+        sectors: [1640.0, 3480.0],
+        detection: 4976.0,
+        pole: (9.0, -1.0),
+        pit: PitLane {
+            entry: 5246.0,
+            exit: 325.0,
+            slow: [5291.0, 119.0],
+            limit: 80.0 / 3.6,
+            wall: [5310.0, 275.0],
+            wall_d: -12.0,
+            lane_d: -17.0,
+            box_d: -22.5,
+            doors_d: -27.0,
+            first: 5299.0,
+            step: 18.0,
+        },
+        posts: [
+            60.0, 342.0, 574.0, 878.0, 1062.0, 1430.0, 1694.0, 1886.0, 2254.0, 3454.0, 3670.0,
+            3842.0, 4146.0, 4358.0, 4686.0, 4986.0,
+        ],
+        air: 0.96,
+        file: include_bytes!("../tracks/austin.bin"),
     },
 ];
 

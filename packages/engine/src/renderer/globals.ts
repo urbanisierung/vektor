@@ -156,7 +156,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources, dayli
       taa: boolean,
       sight: Sight,
     ): void {
-      lookAt(view, camera.position, camera.target, camera.roll);
+      lookAt(view, camera.position, camera.target, camera.roll, camera.up);
       perspective(proj, camera.fov, size.width / size.height, camera.near);
       if (frame.index > 0) f.set(unjittered, 64); // last frame's
       multiply(unjittered, proj, view);

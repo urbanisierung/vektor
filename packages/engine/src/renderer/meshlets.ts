@@ -21,7 +21,23 @@ export interface Meshlets {
 // Cones wider than about 84 degrees are not worth testing.
 const MIN_CONE_DOT = 0.1;
 
-export function buildMeshlets({ vertices, indices: source }: MeshData): Meshlets {
+/** Does ahead, in a worker for example, the slow part of `addMesh` and `addSkin`: up to 15 ms for a person. The order of the triangles changes. */
+export function clustered(mesh: MeshData): MeshData {
+  const { indices, clusters: data, min, max } = buildMeshlets(mesh);
+  return { vertices: mesh.vertices, indices, clusters: { data, min, max } };
+}
+
+export function buildMeshlets({ vertices, indices: source, clusters: known }: MeshData): Meshlets {
+  if (known) {
+    const { data, min, max } = known;
+    return {
+      indices: source,
+      clusters: data,
+      count: data.byteLength / (CLUSTER_FLOATS * 4),
+      min,
+      max,
+    };
+  }
   if (source.length % 3 !== 0) throw new RangeError("index count is not a multiple of 3");
   const vertexCount = Math.floor(vertices.length / VERTEX_FLOATS);
   let minX = Infinity;

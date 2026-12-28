@@ -18,6 +18,8 @@ interface Hour {
   exposure: number;
   /** How much of the lamps burns. */
   lamps: number;
+  /** 0..1: stars. The sun may then stand under the horizon, for the last of the dusk; it gives no light, and rain brings it none. */
+  night?: number;
 }
 
 export const HOURS: Readonly<Record<MoodName, Hour>> = {
@@ -131,7 +133,10 @@ export function createSky({ engine, sim, params, mood, still, circuit }: Stage):
     sun.direction[2] = -Math.cos(bearing) * Math.cos(high);
     // Clouds take the sun long before they fill the sky.
     const veiled = Math.min(1, t * 1.6);
-    for (let c = 0; c < 3; c++) sun.color[c] = mix(now.sun[c]!, wet.sun[c]!, veiled);
+    const night = now.night ?? 0;
+    for (let c = 0; c < 3; c++)
+      sun.color[c] = night ? now.sun[c]! : mix(now.sun[c]!, wet.sun[c]!, veiled);
+    environment.night = night;
     environment.sky = mix(now.sky, Math.min(now.sky, wet.sky), t);
     environment.clouds = mix(now.clouds, 1, t);
     environment.fogDensity = mix(now.haze, wet.haze, t);
@@ -143,7 +148,7 @@ export function createSky({ engine, sim, params, mood, still, circuit }: Stage):
   };
   environment.sun.racing = true;
   environment.fogColor = [0, 0, 0];
-  environment.wind = [2.2, 0.9];
+  environment.wind = [...(circuit.look?.wind ?? ([2.2, 0.9] as const))];
 
   return {
     update(dt) {

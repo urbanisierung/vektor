@@ -34,6 +34,7 @@ moment to settle:
 
 ```ts
 engine.resize(640, 360);
+await engine.ready();
 for (let i = 0; i < 12; i++) {
   engine.render(1 / 30);
   await engine.context.device.queue.onSubmittedWorkDone();
