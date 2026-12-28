@@ -211,8 +211,9 @@ export interface Terrain {
    * for where no tile is. A `StreetTileDesc.size` is a power of two from 128 to 1024, its `origin` a multiple of it from
    * -half. To change a square, add its new tile and remove the old one: what lies under it is painted again.
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
+   * `gardens` has them everywhere in a world of that size, too.
    */
-  streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand };
+  streets?: { cover: Uint8Array<ArrayBuffer>; natural?: NaturalLand; gardens?: boolean };
   /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
   fields?: readonly LandField[];
   /**

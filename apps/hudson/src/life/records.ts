@@ -103,7 +103,6 @@ function wet(land: Land, x: number, z: number): boolean {
 
 /** Height of the ground, as `city/ground.ts` draws it. */
 export function groundAt(land: Land, x: number, z: number): number {
-  if (wet(land, x, z)) return 0;
   const u = clamp((x + HALF) / 40, LAND_SIDE - 1);
   const v = clamp((z + HALF) / 40, LAND_SIDE - 1);
   const i = Math.min(Math.floor(u), LAND_SIDE - 2);
@@ -112,7 +111,10 @@ export function groundAt(land: Land, x: number, z: number): number {
   const h = land.heights;
   const top = h[at]! + (h[at + 1]! - h[at]!) * (u - i);
   const bottom = h[at + LAND_SIDE]! + (h[at + LAND_SIDE + 1]! - h[at + LAND_SIDE]!) * (u - i);
-  return Math.max(top + (bottom - top) * (v - j), 0.5);
+  const y = top + (bottom - top) * (v - j);
+  // Ponds and streams of the hills lie as high as their banks.
+  if (y < 2 && wet(land, x, z)) return 0;
+  return Math.max(y, 0.5);
 }
 
 /** 0..1 from a place, the same every time. */
@@ -124,7 +126,32 @@ function hash(x: number, z: number, salt: number): number {
   return ((h ^ (h >>> 16)) >>> 8) / 0x1000000;
 }
 
-/** Midtown and Times Square, where people crowd. */
+/** What the land of a city is like. */
+export interface Country {
+  /** Where people crowd. */
+  crowded(x: number, z: number): boolean;
+  /** Where no tree may stand: around runways. */
+  open?(x: number, z: number): boolean;
+  /** A park that is a forest but for its meadows. */
+  park?: true;
+  growth: readonly Growth[];
+}
+interface Growth {
+  /** See `Area`. */
+  area: number;
+  /** Metres between trees. */
+  apart: number;
+  /** Clearings are where noise of this size in metres falls below `bare`. */
+  size: number;
+  bare: number;
+  /** Share of conifers, and that on the hills, above 120 m. */
+  conifers: number;
+  high?: number;
+  /** How much larger they are than the trees of a street. */
+  grown?: number;
+}
+
+/** Midtown and Times Square. */
 const midtown = (x: number, z: number) => x >= -2000 && x <= -200 && z >= -3500 && z <= -1500;
 
 /** x, z, and the map's height above the sea on bridges and ramps, 0 on the ground. */
@@ -175,6 +202,7 @@ export function trafficOf(
   row: number,
   land: Land,
   major: boolean,
+  { crowded }: Country = NEW_YORK,
 ): Records {
   const out = collector();
   const height = ([x, z, mapped]: Point, level: number) => {
@@ -182,7 +210,7 @@ export function trafficOf(
     const ground = groundAt(land, x, z);
     if (level === 0) return ground + 0.1;
     const up = Math.max(ground, 0) + 7 * level;
-    return wet(land, x, z) ? Math.max(up, 12) : up;
+    return ground < 2 && wet(land, x, z) ? Math.max(up, 12) : up;
   };
   for (const road of roadsOf(tile, column, row)) {
     const id = laneOf(road, major);
@@ -213,8 +241,8 @@ export function trafficOf(
           const dx = (bx - ax) / length;
           const dz = (bz - az) / length;
           s ??= ax * dx + az * dz + 37 * index;
-          const crowded = midtown((ax + bx) / 2, (az + bz) / 2);
-          if (!walk || crowded || road.kind === 8) {
+          const busy = crowded((ax + bx) / 2, (az + bz) / 2);
+          if (!walk || busy || road.kind === 8) {
             const fx = ax - dz * offset;
             const fz = az + dx * offset;
             const tx = bx - dz * offset;
@@ -355,8 +383,8 @@ function noise(x: number, z: number, size: number): number {
   return top * (1 - b) + bottom * b;
 }
 
-/** Trees grown over an area: metres apart, and the clearings (noise below `bare`, `size` metres across). */
-const GROWTH = [
+/** Trees grown over an area. */
+const GROWTH: readonly Growth[] = [
   { area: Area.wood, apart: 9, size: 35, bare: 0.25, conifers: 0.12 },
   { area: Area.grass, apart: 11, size: 70, bare: 0.45, conifers: 0.03 },
   { area: Area.cemetery, apart: 22, size: 1, bare: 0, conifers: 0 },
@@ -384,6 +412,8 @@ export function inCentralPark(x: number, z: number): boolean {
 const inMeadow = (x: number, z: number): boolean =>
   MEADOWS.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r * (0.85 + 0.3 * noise(x, z, 40)));
 
+export const NEW_YORK: Country = { crowded: midtown, park: true, growth: GROWTH };
+
 const TREELESS = new Set<number>([
   Area.water,
   Area.pitch,
@@ -394,20 +424,30 @@ const TREELESS = new Set<number>([
   Area.rail,
 ]);
 
-export function treesOf(tile: Tile, column: number, row: number, land: Land): Records {
+export function treesOf(
+  tile: Tile,
+  column: number,
+  row: number,
+  land: Land,
+  country: Country = NEW_YORK,
+): Records {
+  const wooded = (x: number, z: number) => country.park === true && inCentralPark(x, z);
   const out = collector();
   const [ox, oz] = cornerOf(column, row);
   const { cover, road } = masksOf(tile);
   const cell = (x: number, z: number) =>
     clamp(Math.floor((z - oz) / CELL), SIDE - 1) * SIDE +
     clamp(Math.floor((x - ox) / CELL), SIDE - 1);
-  const plant = (x: number, z: number, conifers = 0) => {
+  const plant = (x: number, z: number, conifers = 0, high = conifers, grown = 1) => {
+    if (country.open?.(x, z)) return;
+    const y = groundAt(land, x, z);
+    const share = conifers + (high - conifers) * clamp((y - 90) / 60, 1);
     out.thing(
-      hash(x, z, 4) < conifers ? Thing.conifer : Thing.tree,
-      [x, groundAt(land, x, z), z],
+      hash(x, z, 4) < share ? Thing.conifer : Thing.tree,
+      [x, y, z],
       hash(x, z, 5),
       hash(x, z, 6) * Math.PI * 2,
-      0.7 + 0.65 * hash(x, z, 7),
+      (0.7 + 0.65 * hash(x, z, 7)) * grown,
     );
   };
 
@@ -416,11 +456,11 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
     plant(ox + tile.trees[i]! / UNIT, oz + tile.trees[i + 1]! / UNIT);
   }
 
-  const park = FIFTHS.some((x) => FIFTHS.some((z) => inCentralPark(ox + x, oz + z)));
+  const park = FIFTHS.some((x) => FIFTHS.some((z) => wooded(ox + x, oz + z)));
   const growth = park
-    ? GROWTH.map((g) => (g.area === Area.grass ? { ...g, apart: PARK_APART } : g))
-    : GROWTH;
-  for (const { area, apart, size, bare, conifers } of growth) {
+    ? country.growth.map((g) => (g.area === Area.grass ? { ...g, apart: PARK_APART } : g))
+    : country.growth;
+  for (const { area, apart, size, bare, conifers, high, grown } of growth) {
     if (!cover.includes(area)) continue;
     // A grid of the world, so that it runs on across tiles.
     for (let j = Math.floor(oz / apart); j * apart < oz + TILE; j++) {
@@ -430,7 +470,7 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
         if (x < ox || x >= ox + TILE || z < oz || z >= oz + TILE) continue;
         const at = cell(x, z);
         if (cover[at] !== area || road[at]! & VERGE || wet(land, x, z)) continue;
-        const forest = area === Area.grass && inCentralPark(x, z);
+        const forest = area === Area.grass && wooded(x, z);
         if (forest ? inMeadow(x, z) || noise(x, z, 45) < 0.27 : noise(x, z, size) < bare) {
           // Somebody out on the lawn.
           if (area === Area.grass && hash(i, j, 11) < 0.12) {
@@ -439,7 +479,7 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
           }
           continue;
         }
-        plant(x, z, conifers);
+        plant(x, z, conifers, high, grown);
       }
     }
   }
@@ -458,7 +498,7 @@ export function treesOf(tile: Tile, column: number, row: number, land: Land): Re
         for (const side of [1, -1]) {
           const x = ax + dx * t - dz * offset * side;
           const z = az + dz * t + dx * offset * side;
-          if (midtown(x, z) || hash(x, z, 10) >= 0.45) continue;
+          if (country.crowded(x, z) || hash(x, z, 10) >= 0.45) continue;
           const at = cell(x, z);
           if (TREELESS.has(cover[at]!) || road[at]! & CARRIAGEWAY || wet(land, x, z)) continue;
           plant(x, z);

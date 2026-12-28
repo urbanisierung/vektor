@@ -1,0 +1,25 @@
+import { KARLSRUHE } from "./karlsruhe";
+import { NEW_YORK } from "./new-york";
+import type { Place } from "./place";
+
+export type { Label, Place } from "./place";
+
+/** In the order of the menu. */
+export const PLACES: readonly Place[] = [NEW_YORK, KARLSRUHE];
+
+export const placeOf = (search: string): Place => {
+  const id = new URLSearchParams(search).get("city");
+  return PLACES.find((p) => p.id === id) ?? NEW_YORK;
+};
+/** Of this page: `?city=karlsruhe`. Workers do not know it; what they need is in their orders. */
+export const HERE: Place = placeOf(typeof location === "undefined" ? "" : location.search);
+
+/** The page's address in another city; all else in it stays. */
+export const addressOf = (place: Place, address: string): string => {
+  const url = new URL(address);
+  if (place === NEW_YORK) url.searchParams.delete("city");
+  else url.searchParams.set("city", place.id);
+  // Of the flight that ends.
+  for (const key of ["start", "put"]) url.searchParams.delete(key);
+  return url.href;
+};

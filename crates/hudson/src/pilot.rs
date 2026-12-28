@@ -186,9 +186,16 @@ fn rotor(city: &City, body: &Body, target: Option<&Step>) -> Stick {
             return stick;
         }
         // Over the roofs, then straight down.
-        let over = city.roof(body.pos.x, body.pos.z).unwrap_or(0.0).max(low);
+        let mut over = city.roof(body.pos.x, body.pos.z).unwrap_or(0.0).max(low);
+        // And over the hills on the way.
+        for share in [0.25, 0.5, 1.0] {
+            let at = body.pos + to.normalize_or_zero() * (far.min(900.0) * share);
+            over = over.max(city.ground(at.x, at.z));
+        }
         height = if far > 4.0 {
-            (step.at.y + 25.0 + far * 0.15).min(200.0).max(over + 20.0)
+            (step.at.y + 25.0 + far * 0.15)
+                .min((step.at.y + 60.0).max(200.0))
+                .max(over + 20.0)
         } else {
             -100.0
         };

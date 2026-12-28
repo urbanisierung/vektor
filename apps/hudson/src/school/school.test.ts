@@ -19,17 +19,26 @@ import { createFollow, frames, WAYS } from "./ways";
 
 const root = new URL("../../../../packages/", import.meta.url);
 const module = readFile(new URL("hudson-wasm/dist/sim.wasm", root));
-const data = async (path: string) =>
-  gunzipSync(await readFile(new URL(`newyork/data/${path}`, root)));
+const data = async (city: string, path: string) =>
+  gunzipSync(await readFile(new URL(`${DATA[city]}/${path}`, root)));
+/** By the keys of `SCHOOLS`, in the order of the sim's places. */
+const DATA: Readonly<Record<string, string>> = {
+  "new-york": "newyork/data",
+  karlsruhe: "cities/data/karlsruhe",
+};
 const TILE = 1024;
 
 /** A page without a picture: the sim with the city around the aircraft, and an instructor who flies as the lesson says. */
-async function school(id: string, hold?: (hands: Hands, seconds: number, seen: Seen) => void) {
+async function school(
+  id: string,
+  hold?: (hands: Hands, seconds: number, seen: Seen) => void,
+  where = "new-york",
+) {
   const lesson = LESSONS.find((l) => l.id === id)!;
   const sim = await loadSim(await module, LAYOUT);
-  const city = openCity(sim);
-  city.land(await data("land.bin"));
-  city.landmarks(await data("landmarks.bin"));
+  const city = openCity(sim, Object.keys(DATA).indexOf(where));
+  city.land(await data(where, "land.bin"));
+  city.landmarks(await data(where, "landmarks.bin"));
   sim.solo(0, 1, options(0, lesson.aircraft, false), 1);
   const pilot = openPilot(sim);
   const hands: Hands = { roll: 0, pitch: 0, rudder: 0, throttle: 0.65, brake: false };
@@ -38,7 +47,7 @@ async function school(id: string, hold?: (hands: Hands, seconds: number, seen: S
     brake: (on) => (hands.brake = on),
     ground: city.ground,
   });
-  const field = fieldOf(SCHOOLS["new-york"]!, lesson.aircraft);
+  const field = fieldOf(SCHOOLS[where]!, lesson.aircraft);
   const loaded = new Set<string>();
   const load = async (): Promise<void> => {
     const [c, r] = [sim.floats[Plane.pos]!, sim.floats[Plane.pos + 2]!].map((v) =>
@@ -48,7 +57,7 @@ async function school(id: string, hold?: (hands: Hands, seconds: number, seen: S
       for (let j = r - 2; j <= r + 2; j++) {
         if (i < 0 || j < 0 || i > 39 || j > 39 || loaded.has(`${i}_${j}`)) continue;
         loaded.add(`${i}_${j}`);
-        const bytes = await data(`tiles/${i}_${j}.bin`).catch(() => null);
+        const bytes = await data(where, `tiles/${i}_${j}.bin`).catch(() => null);
         if (bytes) city.tile(i, j, bytes);
       }
     // The sim forgets those further off.
@@ -106,16 +115,17 @@ async function school(id: string, hold?: (hands: Hands, seconds: number, seen: S
   return { teacher, seconds, crashes, marks, log, seen };
 }
 
-describe("the lessons in the real New York", () => {
+describe.each(Object.keys(SCHOOLS))("the lessons in the real %s", (where) => {
   for (const { id, marked } of LESSONS)
     it.concurrent(`${id} can be flown as it is told`, async () => {
-      const { teacher, crashes, marks, log } = await school(id);
+      const { teacher, crashes, marks, log } = await school(id, undefined, where);
       if (process.env["TRACE"]) console.log(log.join("\n"));
       expect(teacher.finished, log.join("\n")).toBe(true);
       expect(crashes + teacher.retries).toBe(0);
       if (marked) expect(marks.reduce((a, b) => a + b) / 4).toBeGreaterThan(0.65);
     }, 60_000);
-
+});
+describe("the lessons", () => {
   it("a crash repeats only the last part", async () => {
     let crashed = false;
     const { teacher, crashes, log } = await school("kite-level", (hands, seconds, seen) => {

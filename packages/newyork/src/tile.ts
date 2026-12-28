@@ -44,6 +44,12 @@ export const Area = {
   /** Small stones of drives and yards. */
   setts: 24,
   deck: 25,
+  /** Slabs before halls and towers. */
+  forecourt: 26,
+  /** Around towns that lie in the country: vines and fruit trees in rows, small gardens side by side. */
+  vineyard: 27,
+  orchard: 28,
+  allotments: 29,
 } as const;
 /**
  * `Tile.roads.extra`, of streets to be marked as in Europe: the game's kind of road + 1 in the low byte, then what
@@ -110,7 +116,8 @@ export interface Town {
     | "hong-kong"
     | "rome"
     | "sydney"
-    | "vienna";
+    | "vienna"
+    | "karlsruhe";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

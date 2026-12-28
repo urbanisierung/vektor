@@ -2,7 +2,14 @@
 import { collector, type Records } from "./records";
 import { Thing } from "./table";
 
-type Flock = readonly [x: number, y: number, z: number, birds: number, radius: number, id: number];
+export type Flock = readonly [
+  x: number,
+  y: number,
+  z: number,
+  birds: number,
+  radius: number,
+  id: number,
+];
 
 const FLOCKS: readonly Flock[] = [
   // Gulls: Whitehall, the Battery, under the Brooklyn Bridge, Liberty Island.
@@ -18,9 +25,9 @@ const FLOCKS: readonly Flock[] = [
   [-800, 60, -6500, 50, 55, Thing.pigeon],
 ];
 
-export function flocks(): Records {
+export function flocks(all = FLOCKS): Records {
   const out = collector();
-  for (const [x, y, z, birds, radius, id] of FLOCKS) {
+  for (const [x, y, z, birds, radius, id] of all) {
     const pigeon = id === Thing.pigeon;
     for (let i = 0; i < birds; i++) {
       const a = (i * 0.618) % 1;

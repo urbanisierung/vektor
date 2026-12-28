@@ -2,6 +2,7 @@
 //! only how far it keeps clear of the player is state.
 
 use crate::maths::{asin, atan2, floor, smooth, sqrt};
+use crate::place::Place;
 use netplay::glam::{Quat, Vec3};
 use netplay::{DT, Reader, Writer};
 
@@ -213,7 +214,15 @@ enum Way {
 }
 
 /// Who flies which way, and how far through it (0..1) each is when the flight begins.
-const FLEET: [(Way, f32); COUNT] = {
+type Fleet = [(Way, f32); COUNT];
+fn fleet(place: Place) -> &'static Fleet {
+    match place {
+        Place::NewYork => &NEW_YORK,
+        Place::Karlsruhe => &KARLSRUHE,
+    }
+}
+
+static NEW_YORK: Fleet = {
     use Way::{Land, Round};
     [
         (Round(HELI, TOUR), 0.02),
@@ -240,6 +249,131 @@ const FLEET: [(Way, f32); COUNT] = {
         (Round(BLIMP, PARK), 0.0),
         (Round(SEA, RIVER), 0.8),
         (Round(SEA, RIVER), 0.3),
+    ]
+};
+
+/// Helicopters: the port, the palace and the old town of Durlach.
+const FAN: &[Point] = &[
+    [2600.0, 260.0, -8300.0, 40.0],
+    [5200.0, 300.0, -9700.0, 45.0],
+    [7800.0, 310.0, -10_900.0, 42.0],
+    [9900.0, 310.0, -10_500.0, 40.0],
+    [11_900.0, 320.0, -9200.0, 45.0],
+    [14_300.0, 370.0, -8500.0, 42.0],
+    [15_300.0, 390.0, -7500.0, 35.0],
+    [14_200.0, 380.0, -6500.0, 42.0],
+    [11_500.0, 340.0, -6100.0, 45.0],
+    [8700.0, 320.0, -6700.0, 45.0],
+    [5900.0, 300.0, -7300.0, 45.0],
+    [3600.0, 270.0, -7300.0, 42.0],
+];
+/// Helicopters: between Baden-Baden's hills and the airport.
+const SPA: &[Point] = &[
+    [-13_300.0, 70.0, 16_000.0, 14.0],
+    [-12_400.0, 200.0, 16_400.0, 35.0],
+    [-9500.0, 380.0, 17_300.0, 45.0],
+    [-6200.0, 520.0, 18_400.0, 45.0],
+    [-3300.0, 640.0, 19_300.0, 42.0],
+    [-1200.0, 760.0, 19_000.0, 40.0],
+    [-900.0, 760.0, 17_600.0, 40.0],
+    [-2900.0, 640.0, 15_600.0, 42.0],
+    [-6500.0, 480.0, 14_600.0, 45.0],
+    [-10_200.0, 320.0, 14_800.0, 45.0],
+    [-12_600.0, 180.0, 15_300.0, 30.0],
+];
+/// Light aircraft: along the Rhine, down one side and up the other.
+const RHINE: &[Point] = &[
+    [-13_700.0, 520.0, 12_700.0, 45.0],
+    [-11_900.0, 520.0, 7500.0, 55.0],
+    [-9200.0, 520.0, 2000.0, 55.0],
+    [-6400.0, 520.0, -3000.0, 55.0],
+    [-1200.0, 520.0, -6200.0, 55.0],
+    [1500.0, 530.0, -11_000.0, 55.0],
+    [4600.0, 530.0, -15_600.0, 55.0],
+    [6300.0, 530.0, -18_200.0, 45.0],
+    [7700.0, 530.0, -17_300.0, 45.0],
+    [5900.0, 530.0, -14_300.0, 52.0],
+    [2700.0, 530.0, -10_600.0, 55.0],
+    [-100.0, 520.0, -5200.0, 55.0],
+    [-5400.0, 520.0, -1900.0, 55.0],
+    [-8100.0, 520.0, 3000.0, 55.0],
+    [-10_800.0, 520.0, 8000.0, 55.0],
+    [-12_000.0, 520.0, 12_900.0, 45.0],
+];
+/// Light aircraft: over the edge of the Black Forest.
+const FOREST: &[Point] = &[
+    [9500.0, 760.0, -1500.0, 52.0],
+    [12_500.0, 820.0, 2500.0, 52.0],
+    [12_000.0, 980.0, 7500.0, 50.0],
+    [9000.0, 1080.0, 12_500.0, 50.0],
+    [4500.0, 1080.0, 17_300.0, 50.0],
+    [900.0, 980.0, 16_200.0, 50.0],
+    [1500.0, 860.0, 11_000.0, 52.0],
+    [4300.0, 760.0, 6000.0, 52.0],
+    [6800.0, 740.0, 1000.0, 52.0],
+];
+/// Seaplanes: down on the Rhine at Maxau, round over the Palatinate and back.
+const MAXAU: &[Point] = &[
+    [-3300.0, 130.0, -4480.0, 34.0],
+    [-1500.0, 60.0, -5500.0, 30.0],
+    [-200.0, 1.5, -6780.0, 24.0],
+    [130.0, 1.5, -7130.0, 14.0],
+    [480.0, 1.5, -7600.0, 24.0],
+    [900.0, 1.5, -8420.0, 30.0],
+    [1350.0, 90.0, -9800.0, 35.0],
+    [900.0, 220.0, -11_000.0, 40.0],
+    [-900.0, 300.0, -11_300.0, 40.0],
+    [-3200.0, 320.0, -10_000.0, 40.0],
+    [-5200.0, 320.0, -7800.0, 40.0],
+    [-6300.0, 300.0, -5600.0, 40.0],
+    [-5700.0, 240.0, -4200.0, 38.0],
+    [-4500.0, 180.0, -4050.0, 35.0],
+];
+/// The blimp: around the palace.
+const PALACE: &[Point] = &[
+    [9900.0, 480.0, -9300.0, 14.0],
+    [9665.0, 480.0, -8735.0, 14.0],
+    [9100.0, 480.0, -8500.0, 14.0],
+    [8535.0, 480.0, -8735.0, 14.0],
+    [8300.0, 480.0, -9300.0, 14.0],
+    [8535.0, 480.0, -9865.0, 14.0],
+    [9100.0, 480.0, -10_100.0, 14.0],
+    [9665.0, 480.0, -9865.0, 14.0],
+];
+/// Karlsruhe/Baden-Baden 21.
+const BADEN_21: Runway = Runway {
+    x: -13_939.0,
+    elevation: 5.0,
+    z: 15_676.0,
+    out: [0.5255, -0.8508],
+};
+static KARLSRUHE: Fleet = {
+    use Way::{Land, Round};
+    [
+        (Round(HELI, FAN), 0.02),
+        (Round(HELI, FAN), 0.27),
+        (Round(HELI, FAN), 0.52),
+        (Round(HELI, FAN), 0.77),
+        (Round(HELI, SPA), 0.1),
+        (Round(HELI, SPA), 0.43),
+        (Round(HELI, SPA), 0.77),
+        (Round(LIGHT, RHINE), 0.05),
+        (Round(LIGHT, RHINE), 0.22),
+        (Round(LIGHT, RHINE), 0.38),
+        (Round(LIGHT, RHINE), 0.55),
+        (Round(LIGHT, RHINE), 0.72),
+        (Round(LIGHT, RHINE), 0.88),
+        (Round(LIGHT, FOREST), 0.0),
+        (Round(LIGHT, FOREST), 0.2),
+        (Round(LIGHT, FOREST), 0.4),
+        (Round(LIGHT, FOREST), 0.6),
+        (Round(LIGHT, FOREST), 0.8),
+        (Land(BADEN_21), 0.3),
+        (Land(BADEN_21), 0.8),
+        (Round(BLIMP, PALACE), 0.0),
+        (Round(SEA, MAXAU), 0.8),
+        (Round(SEA, MAXAU), 0.47),
+        (Round(SEA, MAXAU), 0.13),
     ]
 };
 
@@ -340,8 +474,8 @@ fn landing(runway: Runway, u: f64) -> (Vec3, Vec3, f32) {
 }
 
 /// Place and velocity on the route alone, `ahead` seconds from `seconds`.
-fn route(index: usize, seconds: f32, ahead: f64) -> Option<(u8, Vec3, Vec3)> {
-    let &(way, offset) = FLEET.get(index)?;
+fn route(place: Place, index: usize, seconds: f32, ahead: f64) -> Option<(u8, Vec3, Vec3)> {
+    let &(way, offset) = fleet(place).get(index)?;
     match way {
         Way::Round(kind, points) => {
             let round = Round::new(points);
@@ -370,7 +504,7 @@ fn free(kind: u8, height: f32) -> f32 {
 
 /// Who is where at a time in seconds since the flight began; None: not in the air now.
 pub fn at(index: usize, seconds: f32, dodge: &Dodge) -> Option<Other> {
-    let &(way, offset) = FLEET.get(index)?;
+    let &(way, offset) = fleet(dodge.place).get(index)?;
     // The place, and how fast the way turns, to the right.
     let (kind, mut pos, mut vel, turn, high) = match way {
         Way::Round(kind, points) => {
@@ -430,6 +564,8 @@ const MOST: f32 = 8.0;
 /// How far each has moved off its route to stay clear of the player.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Dodge {
+    /// Whose routes: where the flight began.
+    pub place: Place,
     /// Metres up.
     up: [f32; COUNT],
     rate: [i8; COUNT],
@@ -447,7 +583,7 @@ fn beside(p: Vec3, a: Vec3, b: Vec3) -> f32 {
 impl Dodge {
     /// Where one wants to be, metres above its route.
     fn wanted(&self, index: usize, seconds: f32, player: Vec3) -> f32 {
-        let Some((_, pos, _)) = route(index, seconds, 0.0) else {
+        let Some((_, pos, _)) = route(self.place, index, seconds, 0.0) else {
             return 0.0;
         };
         // Too far to matter within the time looked ahead.
@@ -457,7 +593,7 @@ impl Dodge {
         let mut last = pos;
         let near = beside(player, pos, pos) < NEAR
             || LOOK.iter().any(|&ahead| {
-                route(index, seconds, ahead).is_some_and(|(_, next, _)| {
+                route(self.place, index, seconds, ahead).is_some_and(|(_, next, _)| {
                     let near = beside(player, last, next) < NEAR;
                     last = next;
                     near
@@ -492,8 +628,16 @@ impl Dodge {
         }
     }
 
-    pub fn read(r: &mut Reader<'_>) -> Option<Self> {
-        let mut dodge = Self::default();
+    pub fn new(place: Place) -> Self {
+        Self {
+            place,
+            ..Self::default()
+        }
+    }
+
+    /// `place` is not sent: it follows from where the flight began.
+    pub fn read(place: Place, r: &mut Reader<'_>) -> Option<Self> {
+        let mut dodge = Self::new(place);
         for i in 0..COUNT {
             dodge.up[i] = r.f32().filter(|v| v.is_finite())?;
             dodge.rate[i] = r.u8()? as i8;
@@ -506,16 +650,25 @@ impl Dodge {
 mod tests {
     use super::*;
 
-    fn calm(i: usize, t: f32) -> Option<Other> {
-        at(i, t, &Dodge::default())
+    const NY: Place = Place::NewYork;
+    const KA: Place = Place::Karlsruhe;
+
+    fn calm(place: Place, i: usize, t: f32) -> Option<Other> {
+        at(i, t, &Dodge::new(place))
+    }
+
+    fn all() -> impl Iterator<Item = (Place, usize)> {
+        [NY, KA]
+            .into_iter()
+            .flat_map(|place| (0..COUNT).map(move |i| (place, i)))
     }
 
     /// Every aircraft every half second for half an hour.
-    fn everywhere(mut see: impl FnMut(usize, f32, Other)) {
+    fn everywhere(place: Place, mut see: impl FnMut(usize, f32, Other)) {
         for i in 0..COUNT {
             for n in 0..3600 {
                 let t = n as f32 * 0.5;
-                if let Some(o) = calm(i, t) {
+                if let Some(o) = calm(place, i, t) {
                     see(i, t, o);
                 }
             }
@@ -524,21 +677,23 @@ mod tests {
 
     #[test]
     fn who_is_up_there() {
-        let mut seen = [None; COUNT];
-        everywhere(|i, _, o| seen[i] = Some(o.kind));
-        let count = |kind| seen.iter().filter(|&&k| k == Some(kind)).count();
-        assert_eq!([0, 1, 2, 3, 4].map(count), [8, 6, 7, 1, 2]);
-        assert_eq!(calm(COUNT, 0.0), None);
+        for (place, kinds) in [(NY, [8, 6, 7, 1, 2]), (KA, [7, 11, 2, 1, 3])] {
+            let mut seen = [None; COUNT];
+            everywhere(place, |i, _, o| seen[i] = Some(o.kind));
+            let count = |kind| seen.iter().filter(|&&k| k == Some(kind)).count();
+            assert_eq!([0, 1, 2, 3, 4].map(count), kinds);
+            assert_eq!(calm(place, COUNT, 0.0), None);
+        }
     }
 
     #[test]
     fn nothing_jumps_even_after_ten_hours() {
-        for i in 0..COUNT {
+        for (place, i) in all() {
             for from in [0.0, 36_000.0] {
-                let mut before = calm(i, from);
+                let mut before = calm(place, i, from);
                 for n in 1..1500 * 64 {
                     let t = from + n as f32 / 64.0;
-                    let now = calm(i, t);
+                    let now = calm(place, i, t);
                     if let (Some(a), Some(b)) = (before, now) {
                         let moved = a.pos.distance(b.pos);
                         assert!(moved < 1.6, "{i} at {t}: {moved} m");
@@ -558,10 +713,10 @@ mod tests {
     #[test]
     fn airliners_come_from_far_out_and_leave_slowly_on_the_ground() {
         let mut landings = 0;
-        for i in 0..COUNT {
-            let mut before = calm(i, 0.0);
+        for (place, i) in all() {
+            let mut before = calm(place, i, 0.0);
             for n in 1..3600 {
-                let now = calm(i, n as f32);
+                let now = calm(place, i, n as f32);
                 match (before, now) {
                     (Some(a), None) => {
                         assert!(a.pos.y < 15.0 && a.vel.length() < 20.0, "{i}: {a:?}");
@@ -573,20 +728,22 @@ mod tests {
                 before = now;
             }
         }
-        assert!(landings >= 7);
+        assert!(landings >= 9);
     }
 
     #[test]
     fn attitudes_are_believable() {
-        everywhere(|i, t, o| {
-            let forward = o.rot * Vec3::NEG_Z;
-            let along = forward.dot(o.vel.normalize());
-            assert!(along > 0.9, "{i} at {t}: {o:?}");
-            let bank = (o.rot * Vec3::X).y.abs();
-            assert!(bank < 0.6, "{i} at {t}: {bank}, {o:?}");
-            assert!(o.turns > 0.0 && o.pos.y > 0.5, "{i} at {t}: {o:?}");
-            assert!(o.kind != HELI || o.pos.y >= 60.0, "{i} at {t}: {o:?}");
-        });
+        for place in [NY, KA] {
+            everywhere(place, |i, t, o| {
+                let forward = o.rot * Vec3::NEG_Z;
+                let along = forward.dot(o.vel.normalize());
+                assert!(along > 0.9, "{i} at {t}: {o:?}");
+                let bank = (o.rot * Vec3::X).y.abs();
+                assert!(bank < 0.6, "{i} at {t}: {bank}, {o:?}");
+                assert!(o.turns > 0.0 && o.pos.y > 0.5, "{i} at {t}: {o:?}");
+                assert!(o.kind != HELI || o.pos.y >= 60.0, "{i} at {t}: {o:?}");
+            });
+        }
     }
 
     #[test]
@@ -611,7 +768,7 @@ mod tests {
             })
             .collect();
         assert!(tall.len() > 200);
-        everywhere(|i, t, o| {
+        everywhere(NY, |i, t, o| {
             for &[x, z, height] in &tall {
                 let aside = (o.pos.x - x).hypot(o.pos.z - z);
                 assert!(
@@ -625,7 +782,7 @@ mod tests {
 
     #[test]
     fn everybody_keeps_away_from_the_world_trade_center() {
-        everywhere(|i, t, o| {
+        everywhere(NY, |i, t, o| {
             let (x, z) = (-3660.0 - o.pos.x, 1890.0 - o.pos.z);
             let away = x.hypot(z);
             if o.pos.y < 900.0 {
@@ -653,17 +810,17 @@ mod tests {
     #[test]
     fn a_player_on_the_same_way_is_kept_clear_of() {
         let mut worst = f32::MAX;
-        for i in 0..COUNT {
+        for (place, i) in all() {
             for (meet, pace) in [(100.0, -1.0), (333.0, -1.0), (200.0, 1.5), (450.0, 0.6)] {
                 // The player flies the route of `i`, meeting it at `meet`.
-                let player = |t: f32| calm(i, meet + (t - meet) * pace).map(|o| o.pos);
-                let mut dodge = Dodge::default();
+                let player = |t: f32| calm(place, i, meet + (t - meet) * pace).map(|o| o.pos);
+                let mut dodge = Dodge::new(place);
                 for n in -2400..2400 {
                     let t = meet + n as f32 * DT;
                     let Some(p) = player(t) else { continue };
                     dodge.step(t, p);
                     for j in 0..COUNT {
-                        let (Some(route), Some(o)) = (calm(j, t), at(j, t, &dodge)) else {
+                        let (Some(route), Some(o)) = (calm(place, j, t), at(j, t, &dodge)) else {
                             continue;
                         };
                         if o.kind == HELI {
@@ -674,7 +831,7 @@ mod tests {
                             continue;
                         }
                         // Somebody who appears on top of another has had no time.
-                        if n < -1500 || calm(j, t - 20.0).is_none() {
+                        if n < -1500 || calm(place, j, t - 20.0).is_none() {
                             continue;
                         }
                         let near = o.pos.distance(p);
@@ -693,18 +850,18 @@ mod tests {
     #[test]
     fn they_move_softly_and_come_back() {
         let t0 = 50.0;
-        let start = calm(0, t0).expect("a helicopter").pos;
+        let start = calm(NY, 0, t0).expect("a helicopter").pos;
         let mut dodge = Dodge::default();
         let (mut last, mut speed) = (0.0, 0.0);
         for n in 0..3600 {
             let t = t0 + n as f32 * DT;
             let player = if n < 900 {
-                calm(0, t).expect("up").pos
+                calm(NY, 0, t).expect("up").pos
             } else {
                 start + Vec3::new(0.0, 5000.0, 0.0)
             };
             dodge.step(t, player);
-            let up = at(0, t, &dodge).expect("up").pos.y - calm(0, t).expect("up").pos.y;
+            let up = at(0, t, &dodge).expect("up").pos.y - calm(NY, 0, t).expect("up").pos.y;
             let now = (up - last) / DT;
             assert!(now.abs() <= 8.05, "{n}: {now} m/s");
             assert!((now - speed).abs() < 0.2, "{n}: from {speed} to {now} m/s");
@@ -722,7 +879,7 @@ mod tests {
         for n in 0..300 {
             dodge.step(
                 n as f32 * DT,
-                calm(0, n as f32 * DT).map_or(Vec3::ZERO, |o| o.pos),
+                calm(NY, 0, n as f32 * DT).map_or(Vec3::ZERO, |o| o.pos),
             );
         }
         assert_ne!(dodge, Dodge::default());
@@ -730,8 +887,8 @@ mod tests {
         let mut w = Writer::new(&mut bytes);
         dodge.write(&mut w);
         let n = w.finish().expect("fits");
-        assert_eq!(Dodge::read(&mut Reader(&bytes[..n])), Some(dodge));
-        assert_eq!(Dodge::read(&mut Reader(&bytes[..n - 1])), None);
+        assert_eq!(Dodge::read(NY, &mut Reader(&bytes[..n])), Some(dodge));
+        assert_eq!(Dodge::read(NY, &mut Reader(&bytes[..n - 1])), None);
     }
 
     #[test]

@@ -96,6 +96,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       lakesOf(ground, known),
       pages.touch,
       ground.terrain.streets?.natural?.beds,
+      ground.terrain.streets?.gardens,
     );
     return {
       ground,

@@ -79,6 +79,25 @@ def pieces(g, *attributes):
     return parts, *(np.asarray(a)[index] for a in attributes)
 
 
+def level_strips(raw):
+    """The land with even runways, `strips` of the place: from x, z to x, z, metres to each side. The measurement has bumps of a metre."""
+    made = []
+    for ax, az, bx, bz, half in PLACE.get("strips", []):
+        t = np.linspace(0, 1, 60)
+        made.append(((ax, az), (bx - ax, bz - az), half, np.polyfit(t, raw(ax + (bx - ax) * t, az + (bz - az) * t), 1)))
+
+    def level(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        h = raw(x, z)
+        for (ax, az), (dx, dz), half, line in made:
+            t = np.clip(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+            off = np.clip((np.hypot(x - ax - dx * t, z - az - dz * t) - half) / 200, 0, 1)
+            h += (np.polyval(line, t) - h) * (1 - off * off * (3 - 2 * off))
+        return h
+
+    return level
+
+
 # --- the land's height, from the open Terrarium tiles ---
 def heights():
     zoom = 12
@@ -116,6 +135,10 @@ def heights():
         py = ((1 - np.arcsinh(np.tan(la)) / math.pi) / 2 * n - y0) * 256 - 0.5
         return map_coordinates(whole, [py, px], order=1, mode="nearest")
 
+    # A valley that slopes: its river's height by z, taken off everywhere, so that the river lies at 0 as the sea does.
+    if fall := PLACE.get("river"):
+        sample = level_strips(lambda x, z, raw=sample: raw(x, z) - np.interp(z, *zip(*fall)))
+
     known = np.array(PLACE.get("ground", []), float)
     if len(known) == 0:
         return sample
@@ -139,10 +162,18 @@ def heights():
 height_at = heights()
 
 # --- areas: everything flat that is not a road ---
-AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17)
+AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29)
+# What New York has none of, by class of the map; and what covers the ground where the map says nothing.
+COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vineyard="vineyard", allotments="allotments", farmyard="gravel", quarry="gravel", industrial="forecourt", commercial="forecourt", retail="forecourt", works="forecourt", garages="forecourt")
+COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
 SPORT = dict(baseball="baseball", softball="baseball", tennis="tennis", pickleball="tennis", basketball="basketball")
 # In land.bin, which has room for few kinds.
-COARSE = {14: 6, 15: 5, 16: 5, 17: 5}
+COARSE = {14: 6, 15: 5, 16: 5, 17: 5, 26: 6}
+
+
+def grass_strip(line):
+    """Whether a runway is one of a glider field: all but the longest are."""
+    return shapely.get_dimensions(line) == 1 and line.length < 1100 and not any(math.hypot(line.centroid.x - x, line.centroid.y - z) < 2500 for x, z in PLACE.get("paved", []))
 
 
 def areas():
@@ -150,10 +181,14 @@ def areas():
 
     def take(name, pick):
         g, a = load(name, ["subtype", "class", "source_tags"])
+        if PLACE.get("country") and name == "land_use":
+            pick = lambda s, c, usual=pick: COUNTRY.get(c) or usual(s, c)
         sports = [SPORT.get(dict(t or {}).get("sport")) for t in a["source_tags"]]
         picked = (pick(s, c) for s, c in zip(a["subtype"], a["class"]))
         kinds = np.array([AREA.get((sport if p == "pitch" and sport else p) or "", 0) for p, sport in zip(picked, sports)])
         keep = (kinds > 0) & (shapely.get_dimensions(g) == 2)
+        if PLACE.get("country") and name == "infrastructure":  # garages under a square
+            keep &= np.array([(v or 0) >= 0 for v in load(name, ["level"])[1]["level"]])
         out.append(pieces(shapely.make_valid(g[keep]), kinds[keep]))
 
     grass = {"park", "grass", "golf_course", "recreation_ground", "meadow", "garden", "village_green", "fairway", "green", "greenfield", "dog_park"}
@@ -162,13 +197,34 @@ def areas():
     take("infrastructure", lambda s, c: "pier" if s == "pier" else "runway" if c in ("runway", "taxiway", "helipad") else "parking" if c == "parking" else "paved" if c == "apron" else None)
     dry = {"swimming_pool", "cape", "shoal", "fairway", "bay", "strait", "waterfall", "wastewater"}
     take("water", lambda s, c: "pool" if c == "swimming_pool" else None if c in dry else "water")
+    known = sum(len(o[1]) for o in out)
+    if PLACE.get("country"):
+        take("land_cover", lambda s, c: COVER.get(s))
+        # Its woods run under the towns.
+        g, a = load("land_cover", ["subtype"])
+        plots, b = load("land_use", ["subtype"])
+        built = [g[[s == "urban" for s in a["subtype"]]], plots[[s in ("residential", "developed", "education", "medical", "religious") for s in b["subtype"]]]]
+        built = np.concatenate(built)
+        built = shapely.union_all(shapely.make_valid(built[shapely.get_dimensions(built) == 2]))
+        out[-1] = pieces(shapely.difference(out[-1][0], built), out[-1][1])
+        g, a = load("infrastructure", ["class"])
+        strips = g[[c == "runway" and grass_strip(l) for l, c in zip(g, a["class"])]]
+        out.append((shapely.buffer(strips, 15, cap_style="flat"), np.full(len(strips), AREA["lawn"])))
+        # Where a tower or a ruin would stand hidden in the wood.
+        open_ground = np.array([shapely.Point(x, z).buffer(r) for x, z, r in PLACE.get("clearings", [])])
+        out.append((open_ground, np.full(len(open_ground), AREA["lawn"])))
     g = np.concatenate([o[0] for o in out])
     k = np.concatenate([o[1] for o in out])
+    guessed = np.zeros(len(k), int)
+    guessed[known : known + len(out[4][1]) if len(out) > 4 else known] = -1
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
-    g, k = shapely.simplify(g[keep], 0.6), k[keep]
+    g, k, guessed = shapely.simplify(g[keep], 0.6), k[keep], guessed[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
-    rank = {v: i for i, v in enumerate(AREA[n] for n in ("grass", "cemetery", "wood", "marsh", "rock", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
-    order = np.lexsort((-shapely.area(g), [rank[v] for v in k]))
+    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
+    if PLACE.get("country"):
+        # Lawns in a square lie on its stones, squares in a park on its grass: the smaller on the larger.
+        rank |= dict.fromkeys((AREA[n] for n in ("grass", "paved", "parking", "gravel")), rank[AREA["paved"]])
+    order = np.lexsort((-shapely.area(g), [rank[v] for v in k], guessed))
     return g[order], k[order]
 
 
@@ -229,6 +285,8 @@ def roads():
             kinds.append(kind), levels.append(min(high, 7)), ways.append(way)
     more, b = load("infrastructure", ["class"])
     for line, cls in zip(more, b["class"]):
+        if PLACE.get("country") and grass_strip(line):
+            continue
         if cls in ("runway", "taxiway") and shapely.get_dimensions(line) == 1:
             lines.append(line), kinds.append(ROAD[cls]), levels.append(0), ways.append(0)
     g, kinds, levels, ways = pieces(np.array(lines), kinds, levels, ways)
@@ -237,6 +295,19 @@ def roads():
     g, i, bridge = g[keep], i[keep], bridge[keep]
     decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)
     return shapely.linestrings(np.concatenate([p for p, _ in decks]), indices=np.repeat(np.arange(len(g)), [len(p) for p, _ in decks])), kinds[i], levels[i], ways[i], bridge, [h for _, h in decks]
+
+
+def rays(lines, middle):
+    """Which of them run straight away from `rays` of the place (x, z, from, to): avenues through a wood, wider than the path in them."""
+    a, b = (shapely.get_coordinates(shapely.get_point(lines, k)) for k in (0, -1))
+    along = b - a
+    out = np.zeros(len(lines), bool)
+    for x, z, near, far in PLACE.get("rays", []):
+        off = middle - (x, z)
+        away, long = np.hypot(*off.T), np.hypot(*along.T)
+        across = np.abs(off[:, 0] * along[:, 1] - off[:, 1] * along[:, 0]) / np.maximum(away * long, 1e-6)
+        out |= (away > near) & (away < far) & (across < 0.06) & (long > 12)
+    return out
 
 
 # --- buildings ---
@@ -286,6 +357,15 @@ def neighbours(at, area, h):
     return out
 
 
+def marked(middle):
+    """The landmark whose circle each of these points is in, 0 for none."""
+    mark = np.zeros(len(middle), int)
+    for l in LANDMARKS:
+        for x, z, reach in l["buildings"]:
+            mark[np.hypot(middle[:, 0] - x, middle[:, 1] - z) < reach] = l["id"]
+    return mark
+
+
 def between_parts(g, h, known, owner, p, base, ph, use):
     """What the parts of a building leave of its outline: podiums, and houses of which only the lift's hut is a part."""
     area = shapely.area(g)
@@ -325,10 +405,7 @@ def buildings():
     keep &= (area > 24) & ~((area < 45) & (h < 4))
     base = np.nan_to_num(floats(a["min_height"]))
     middle = shapely.get_coordinates(shapely.centroid(g))
-    mark = np.zeros(len(g), int)
-    for l in LANDMARKS:
-        for x, z, reach in l["buildings"]:
-            mark[np.hypot(middle[:, 0] - x, middle[:, 1] - z) < reach] = l["id"]
+    mark = marked(middle)
     most = np.full(len(g), np.inf)
     for x, z, high in HEIGHTS:
         i = np.argmin(np.hypot(middle[:, 0] - x, middle[:, 1] - z))
@@ -362,7 +439,7 @@ def buildings():
         more(kinds, np.where(owner >= 0, kinds[owner], KIND["masonry"])),
         np.concatenate([shapes[keep], np.array([ROOF.get(r, 0) for r in b["roof_shape"]])[pk], np.zeros(len(rest), int)]),
         np.concatenate([tops[keep], np.nan_to_num(floats(b["roof_height"]))[pk], np.zeros(len(rest))]),
-        more(mark, np.where(owner >= 0, mark[owner], 0)),
+        more(mark, np.maximum(np.where(owner >= 0, mark[owner], 0), marked(shapely.get_coordinates(shapely.centroid(p))) if PLACE.get("country") else 0)),
         *(more(own[:, i], others[:, i]) for i in range(own.shape[1])),
     ]
     # As high as its highest part, where it has any.
@@ -380,6 +457,20 @@ def buildings():
     s = shapely.simplify(shapely.make_valid(g), 0.35)
     ok &= (shapely.get_type_id(s) == 3) & ~shapely.is_empty(s) & (cols[0] > cols[1] + 0.3)
     return shapely.orient_polygons(s[ok]), [c[ok] for c in cols], marks
+
+
+def level_lakes(high, at, water):
+    """Lakes are flat: the measurement has waves of a metre. What reaches the river is left to it, which lies at 0 anyway."""
+    x, z = np.meshgrid(at, at)
+    for lake in shapely.get_parts(shapely.union_all(water)):
+        if lake.area < 8000:
+            continue
+        x0, z0, x1, z1 = lake.bounds
+        near = (x > x0 - 40) & (x < x1 + 40) & (z > z0 - 40) & (z < z1 + 40)
+        inside = near.copy()
+        inside[near] = shapely.contains_xy(lake.buffer(30), x[near], z[near])
+        if inside.sum() > 1 and x1 - x0 < 6000:
+            high[inside] = np.percentile(high[inside], 25)
 
 
 # --- writing ---
@@ -480,6 +571,7 @@ def main():
     r, rk, rl, way, bridge, high = roads()
     print("roads", len(r), flush=True)
     m = shapely.get_coordinates(shapely.line_interpolate_point(r, 0.5, normalized=True))
+    ray = rays(r, m) & (rk >= 6) & (rk <= 9) & (rl == 0)
     for tile, i in grouped(tile_of(m[:, 0], m[:, 1])):
         i = i[np.argsort(-rk[i], kind="stable")]  # large roads last: painted over the small ones
         points, at = shapely.get_coordinates(r[i], return_index=True)
@@ -491,7 +583,8 @@ def main():
         tiles.put(tile, "roadWay", way[i].astype(np.uint8))
         tiles.put(tile, "roadBridge", bridge[i].astype(np.uint8))
         tiles.put(tile, "roadHeight", np.round(np.concatenate([high[k] for k in i]) * 10).astype(np.int16))
-        tiles.put(tile, "roadWidth", np.array([WIDTH[k] * 4 for k in rk[i]], np.uint8))
+        wide = np.array([WIDTH[k] * 4 for k in rk[i]], np.uint8)
+        tiles.put(tile, "roadWidth", np.where(ray[i], np.maximum(wide, 40), wide).astype(np.uint8))
 
     ag, ak = areas()
     print("areas", len(ag), flush=True)
@@ -542,6 +635,8 @@ def main():
     # The whole land, coarse: heights every 40 m in decimetres, what covers it every 20 m.
     at = np.linspace(-HALF, HALF, 1025)
     high = height_at(*np.meshgrid(at, at))
+    if PLACE.get("country"):
+        level_lakes(high, at, ag[ak == AREA["water"]])
     side = 2049
     image = Image.new("L", (side, side), 0)
     draw = ImageDraw.Draw(image)
@@ -565,7 +660,7 @@ def main():
     raw = np.frombuffer(q.tobytes(), np.uint8).reshape(-1, 2).T.tobytes() + np.asarray(image).tobytes()
     with open(f"{OUT}/land.bin", "wb") as f:
         f.write(gzip.compress(raw, 9, mtime=0))
-    image.point(lambda v: v * 18).save(f"{SOURCE}/cover.png")
+    image.point(lambda v: v * 8 % 256).save(f"{SOURCE}/cover.png")
     print("land", os.path.getsize(f"{OUT}/land.bin"), "heights", high.min(), high.max())
     with open(f"{OUT}/index.json", "w") as f:
         json.dump(dict(origin=[LON0, LAT0], tile=TILE, columns=COLUMNS, sizes=sizes, tall=marks), f, separators=(",", ":"))

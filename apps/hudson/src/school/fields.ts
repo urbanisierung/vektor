@@ -19,6 +19,16 @@ export const SCHOOLS: Readonly<Record<string, School>> = {
     // Its way ahead leads out over the bay.
     wasp: { name: "Governors Island", at: [-4250, 4690], heading: 230 },
   },
+  karlsruhe: {
+    kite: {
+      name: "Baden-Airpark, runway 21",
+      from: [-13_804, 15_458],
+      to: [-15_374, 18_001],
+      side: -1,
+    },
+    heron: { name: "The Rhine below Plittersdorf", at: [-9960, 3400], heading: 30 },
+    wasp: { name: "Rheinstetten, the gliders' field", at: [4558, -5240], heading: 195 },
+  },
 };
 
 /** Where the lessons are: in the city of `?city=`, else in New York. */

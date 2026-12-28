@@ -6,12 +6,14 @@ import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
 import { createLandmarks } from "./landmarks";
+import { landmarksOf } from "./landmarks/sets";
 import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createGates } from "./school/gates";
 import { createSky } from "./sky";
+import { HERE } from "./places";
 import { loadSurfaces } from "./surfaces";
 import { advance, createWeather, type Weather } from "./weather";
 
@@ -35,14 +37,24 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = createWeather(params);
   const settings = loadSettings();
-  const city = openCity(sim);
-  const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  const city = openCity(sim, HERE.sim);
+  const [textures, cover] = await Promise.all([
+    loadSurfaces(engine),
+    createGround(engine, city, HERE.base, true),
+  ]);
   // `?hangar`: without the city, for quick stills of the aircraft.
-  const stream = params.has("hangar") ? null : await inTurn(() => createStream(engine, city));
+  const stream = params.has("hangar")
+    ? null
+    : await inTurn(() =>
+        createStream(engine, city, [], [], {
+          base: HERE.base,
+          ...(HERE.town && { town: HERE.town }),
+        }),
+      );
   const aircraft = await inTurn(() =>
     createAircraft({ engine, sim, city, weather, textures, params, session, cover }),
   );
-  const landmarks = await inTurn(() => createLandmarks(engine, params));
+  const landmarks = await inTurn(() => createLandmarks(engine, params, landmarksOf(HERE)));
   const life = params.has("hangar") ? null : await inTurn(() => createLife(engine, weather, still));
   const parts: Part[] = [createSky(engine, weather, params), landmarks];
   if (life) parts.push(life, createAir(engine, sim));

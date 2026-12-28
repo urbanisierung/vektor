@@ -3,6 +3,7 @@
 //   pnpm --filter @vektor/hudson-wasm build && pnpm --filter @vektor/hudson build
 //   pnpm --filter @vektor/hudson play out/
 // `out/ http://host/hudson/play` plays on a running build instead.
+// `PART=city` plays only the last part: the other city, chosen in the menu, and back again.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -85,6 +86,60 @@ try {
   const tab = (name) => menu.getByRole("tab", { name });
   const press = (name) => page.getByRole("button", { name, exact: true }).click();
 
+  const task = page.locator(".hd-task");
+  /** Starts a task from the menu and waits for its name on the display. */
+  const startTask = async (name) => {
+    await page.keyboard.press("Escape");
+    await tab("Tasks").click();
+    await press(`Start ${name}`);
+    await menu.waitFor({ state: "hidden" });
+    const shown = await task
+      .filter({ hasText: name })
+      .waitFor({ timeout: 30_000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(shown, `task: ${name} runs`);
+  };
+
+  /** The other city is a page of its own, with its own starts, map, sights and tasks. */
+  const otherCity = async () => {
+    const change = async (name) => {
+      await page.keyboard.press("Escape");
+      await tab("Place").click();
+      await press(name);
+      await page.waitForURL((u) => u.search.includes("karlsruhe") === (name === "Karlsruhe"));
+      await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
+      check(!(await page.locator("#fatal").isVisible()), `city: ${name} starts`);
+    };
+    await change("Karlsruhe");
+    await picture("karlsruhe");
+    const credit = page.locator(".hd-credit, a[href*='openstreetmap']").first();
+    const heading = /(\d+)°/.exec(await page.locator("#hud").innerText())?.[1];
+    check(heading > 150 && heading < 210, `city: southwards to the palace, ${heading}°`);
+    check((await credit.innerText()).includes("OpenStreetMap"), "city: the map's credit is there");
+    await page.keyboard.press("Escape");
+    for (const name of ["Learn", "Place", "Hour", "Weather", "Tasks"]) {
+      await tab(name).click();
+      await picture(`karlsruhe-menu-${name.toLowerCase()}`);
+    }
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("m");
+    await map.waitFor();
+    await page.waitForTimeout(20_000);
+    await picture("karlsruhe-map");
+    await page.keyboard.press("Escape");
+    await map.waitFor({ state: "hidden" });
+    await startTask("Tour of the fan city");
+    await picture("karlsruhe-tour");
+    await change("New York");
+  };
+  if (process.env.PART === "city") {
+    await otherCity();
+    throw null;
+  }
+
   await picture("start");
   await page.keyboard.press("Escape");
   await menu.waitFor();
@@ -142,7 +197,6 @@ try {
   await tab("Tasks").click();
   await press("Start Landing at JFK");
   await menu.waitFor({ state: "hidden" });
-  const task = page.locator(".hd-task");
   const runs = await task.waitFor({ timeout: 30_000 }).then(
     () => true,
     () => false,
@@ -152,21 +206,6 @@ try {
   const goalLine = page.locator(".hd-numbers > div", { hasText: "Goal" });
   check(await goalLine.isHidden(), "task: the map's goal is off the display");
 
-  /** Starts a task from the menu and waits for its name on the display. */
-  const startTask = async (name) => {
-    await page.keyboard.press("Escape");
-    await tab("Tasks").click();
-    await press(`Start ${name}`);
-    await menu.waitFor({ state: "hidden" });
-    const shown = await task
-      .filter({ hasText: name })
-      .waitFor({ timeout: 30_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-    check(shown, `task: ${name} runs`);
-  };
   await startTask("Bridge run");
   await startTask("Sunset photograph");
   check((await task.innerText()).includes("when ready"), "task: the photograph can be taken");
@@ -177,8 +216,10 @@ try {
   // A task of another aircraft changes over to it.
   await startTask("Rooftop landing");
   await picture("wasp");
+  await otherCity();
 } catch (error) {
-  errors.push(String(error));
+  // null: the part that was asked for is over.
+  if (error !== null) errors.push(String(error));
 } finally {
   await browser.close();
   await server?.close();

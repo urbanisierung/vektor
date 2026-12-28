@@ -3,6 +3,7 @@ import type { Land, Tile } from "@vektor/newyork";
 import { describe, expect, it } from "vite-plus/test";
 import { groundAt, inCentralPark, trafficOf, treesOf } from "./records";
 import type { Records } from "./records";
+import { KARLSRUHE } from "./karlsruhe";
 import { Lane, Thing } from "./table";
 
 // The app has no Node types: a specifier that is not a literal leaves these untyped.
@@ -109,7 +110,9 @@ describe("groundAt", () => {
   it("is the height, at least 0.5, and 0 over water", () => {
     expect(groundAt(land(12), 0, 0)).toBeCloseTo(12);
     expect(groundAt(land(-3), 0, 0)).toBe(0.5);
-    expect(groundAt(land(12, Area.water), 0, 0)).toBe(0);
+    expect(groundAt(land(1, Area.water), 0, 0)).toBe(0);
+    // A pond in the hills.
+    expect(groundAt(land(12, Area.water), 0, 0)).toBe(12);
   });
   it("interpolates between the coarse heights", () => {
     const l = land(0);
@@ -291,4 +294,13 @@ describe("real tiles", () => {
       );
     });
   }
+});
+const trees = (column: number, row: number) =>
+  treesOf(tile([], [square(Area.grass)]), column, row, land(), KARLSRUHE).data.length;
+// The runway lies along the tile's other half.
+expect(trees(5, 36)).toBeLessThan(trees(12, 36) * 0.6);
+
+it("keeps the land around a runway free of trees", () => {
+  expect(KARLSRUHE.open!(-14_590, 16_724)).toBe(true);
+  expect(KARLSRUHE.open!(-13_590, 16_724)).toBe(false);
 });

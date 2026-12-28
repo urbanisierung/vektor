@@ -51,6 +51,7 @@ export function createStreetPainter(
   known: Uint8Array<ArrayBuffer>,
   touch: (x0: number, z0: number, x1: number, z1: number) => void,
   beds?: Float32Array<ArrayBuffer>,
+  gardens = false,
 ) {
   const { VERTEX, FRAGMENT } = GPUShaderStage;
   const tiles: Entry[] = [];
@@ -161,7 +162,7 @@ export function createStreetPainter(
         module,
         entryPoint: fs,
         targets,
-        constants: { HALF: half, COVER_STEP: half / 1024 },
+        constants: { HALF: half, COVER_STEP: half / 1024, GARDENS: Number(gardens) },
       },
       multisample: { count: 4 },
       depthStencil: {

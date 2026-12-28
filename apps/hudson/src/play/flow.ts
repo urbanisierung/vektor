@@ -26,7 +26,8 @@ import { createAir } from "./air";
 import { createCockpit } from "./cockpit";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
-import { clearOf, keepFlight, readFlight } from "./flight";
+import { HERE } from "../places";
+import { clearOf, keepFlight, readFlight, turnedBack } from "./flight";
 import { createHud } from "./hud";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
@@ -102,6 +103,9 @@ export function createPlay({
   let real = settings.assist;
   let seated = settings.cockpit;
   if (seated) views.set("cockpit");
+  // The sim begins at the first of its starts, which is New York's.
+  const first = HERE.starts[0]!.index;
+  if (first > 0) sim.solo(0, 1, options(first, machine, isReal()), 1);
   air.say();
 
   const stopTour = (): void => {
@@ -408,6 +412,7 @@ export function createPlay({
     thud: false,
     paused: false,
   };
+  const before = { x: 0, z: 0 };
   let ended = false;
   let airborne = false;
   /** The cockpit's keys have been said. */
@@ -473,6 +478,9 @@ export function createPlay({
       const x = f[Plane.pos]!;
       const y = f[Plane.pos + 1]!;
       const z = f[Plane.pos + 2]!;
+      if (HERE.end && turnedBack(x, z, before.x, before.z)) hud.note(HERE.end);
+      before.x = x;
+      before.z = z;
 
       const now = nearSight(x, z, y, sight);
       if (now !== sight) {

@@ -1,8 +1,10 @@
 /** The flight a phone goes on with after it has dropped the page. */
 import { TASKS } from "@vektor/hudson-wasm";
+import { HERE } from "../places";
 import { SKIES, type SkyKind } from "../weather";
 
-export const FLIGHT_KEY = "hudson.flight";
+/** One a city: a flight over New York does not go on over Karlsruhe. */
+export const FLIGHT_KEY = `hudson.flight${HERE.sim ? `.${HERE.id}` : ""}`;
 const FRESH = 30 * 60_000;
 /** Metres above the ground or roof at which one goes on: at cruise speed less is soon the end. */
 const CLEAR = 60;
@@ -67,3 +69,11 @@ export function readFlight(store: Store | undefined, now: number): Flight | null
     return null;
   return { at, x, y, z, heading, aircraft, hour, sky: sky as SkyKind, pace, task };
 }
+
+/** Metres from the middle, on either axis, from which the sim turns one round, see `EDGE` in crates/hudson. */
+const EDGE = 20_200;
+/** Whether one was put back from the map's end between two pictures. */
+export const turnedBack = (x: number, z: number, wasX: number, wasZ: number): boolean =>
+  Math.max(Math.abs(wasX), Math.abs(wasZ)) > EDGE - 200 &&
+  Math.max(wasX * (wasX - x), wasZ * (wasZ - z)) > EDGE * 200 &&
+  Math.hypot(x - wasX, z - wasZ) < 600;

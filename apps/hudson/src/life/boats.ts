@@ -8,10 +8,15 @@ type Point = readonly [number, number];
 const place = ([lon, lat]: Point): Point => [(lon + 73.97) * 84358, (40.73 - lat) * 111050];
 
 /** There and back along a line, or a loop as it is. Longitude and latitude. */
-interface Route {
+export interface Route {
   lane: number;
   loop?: boolean;
   line: readonly Point[];
+}
+/** Metres now, and how far the two ways of a line keep from its middle. */
+export interface Waters {
+  routes: readonly Route[];
+  apart: number;
 }
 
 const WHITEHALL: Point = [-74.0125, 40.7005];
@@ -109,6 +114,11 @@ const ROUTES: readonly Route[] = [
   },
 ];
 
+const HARBOUR: Waters = {
+  routes: ROUTES.map((r) => ({ ...r, line: r.line.map(place) })),
+  apart: 60,
+};
+
 /** Where boats may touch land. */
 export const PIERS: readonly Point[] = [
   WHITEHALL,
@@ -142,16 +152,15 @@ const WAKE: Readonly<Record<number, number>> = {
   [Lane.ship]: Lane.shipWake,
 };
 
-export const boatRecords = (): Records => routed((lane) => lane);
-export const wakes = (): Records => routed((lane) => WAKE[lane]);
+export const boatRecords = (on = HARBOUR): Records => routed(on, (lane) => lane);
+export const wakes = (on = HARBOUR): Records => routed(on, (lane) => WAKE[lane]);
 
-function routed(as: (lane: number) => number | undefined): Records {
+function routed({ routes, apart }: Waters, as: (lane: number) => number | undefined): Records {
   const out = collector();
-  for (const { lane, loop, line } of ROUTES) {
+  for (const { lane, loop, line } of routes) {
     const id = as(lane);
     if (id === undefined) continue;
-    const points = line.map(place);
-    const round = loop ? points : [...beside(points, 60), ...beside(points.toReversed(), 60)];
+    const round = loop ? line : [...beside(line, apart), ...beside(line.toReversed(), apart)];
     let s = 0;
     for (let i = 0; i < round.length; i++) {
       const [ax, az] = round[i]!;

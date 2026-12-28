@@ -8,8 +8,8 @@ REL="2026-12-16.0";B=(-74.23,40.52,-73.71,40.94)
 if CITY: B,NEAR=box(20600),box(REACH+300)
 else: NEAR=B
 s3=fs.S3FileSystem(anonymous=True,region="us-west-2",proxy_options=os.environ["HTTPS_PROXY"],tls_ca_file_path="/root/.ccr/ca-bundle.crt")
-def get(theme,typ,cols):
-    B=globals()["NEAR" if theme in ("buildings","transportation") or typ=="infrastructure" else "B"]
+def get(theme,typ,cols,name=None):
+    B=box(75000) if name else globals()["NEAR" if theme in ("buildings","transportation") or typ=="infrastructure" else "B"]
     base=f"overturemaps-us-west-2/release/{REL}/theme={theme}/type={typ}"
     files=[f.path for f in s3.get_file_info(fs.FileSelector(base)) if f.path.endswith("parquet")]
     def one(p):
@@ -26,11 +26,15 @@ def get(theme,typ,cols):
             if t.num_rows: out.append(t)
         return out
     with ThreadPoolExecutor(12) as ex: r=[t for l in ex.map(one,files) for t in l]
-    t=pa.concat_tables(r,promote_options="permissive");pq.write_table(t,f"{OUT}/{typ}.parquet",compression="zstd")
-    print(theme,typ,len(files),"files",t.num_rows,os.path.getsize(f"{OUT}/{typ}.parquet")>>20,"MB",flush=True)
+    t=pa.concat_tables(r,promote_options="permissive");pq.write_table(t,f"{OUT}/{name or typ}.parquet",compression="zstd")
+    print(theme,typ,len(files),"files",t.num_rows,os.path.getsize(f"{OUT}/{name or typ}.parquet")>>20,"MB",flush=True)
 A=["id","geometry","bbox","subtype","class","names"]
 J={"building":("buildings",A+["height","min_height","num_floors","has_parts","roof_shape","roof_height","facade_material","facade_color","roof_color","roof_direction","is_underground","sources"]),
 "building_part":("buildings",A+["building_id","height","min_height","num_floors","roof_shape","roof_height","is_underground","facade_material","facade_color","roof_color","roof_direction"]),
 "water":("base",A+["is_salt","is_intermittent"]),"land_use":("base",A+["source_tags"]),"land":("base",A),"land_cover":("base",A+["cartography"]),"infrastructure":("base",A+["height","level"]),
 "segment":("transportation",A+["subclass","road_flags","width_rules","level_rules","road_surface","access_restrictions"])}
-for k in sys.argv[2:] or J: get(J[k][0],k,J[k][1])
+# What covers the land beyond the map, for far.py; only when asked for.
+FAR={"far_cover":("base","land_cover",["geometry","bbox","subtype","cartography"])}
+for k in sys.argv[2:] or J:
+    if k in FAR: get(*FAR[k],k)
+    else: get(J[k][0],k,J[k][1])
