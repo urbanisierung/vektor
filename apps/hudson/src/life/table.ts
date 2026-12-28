@@ -92,6 +92,8 @@ export interface Looks {
   barges?: boolean;
   /** Another shade for the leaves of New England. */
   leaves?: (tint: Rgb) => Rgb;
+  /** Firs if left out. */
+  conifers?: readonly Rgb[];
 }
 const NEW_YORK: Looks = { cab: [0.95, 0.68, 0.02], trains: [[0.55, 0.57, 0.6]] };
 
@@ -129,7 +131,7 @@ export function things(
         { shape: Shape.conifer, to: 1100 },
         { shape: Shape.treeFar, to: 3600 },
       ],
-      tints: [[0.09, 0.19, 0.1]],
+      tints: looks.conifers ?? [[0.09, 0.19, 0.1]],
     },
     one(Shape.person, 450, [
       [0.1, 0.1, 0.12],

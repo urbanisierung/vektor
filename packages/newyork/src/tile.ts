@@ -117,7 +117,9 @@ export interface Town {
     | "rome"
     | "sydney"
     | "vienna"
-    | "karlsruhe";
+    | "karlsruhe"
+    | "alps"
+    | "venice";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

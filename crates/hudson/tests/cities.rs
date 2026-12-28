@@ -4,7 +4,7 @@ use hudson::body::Body;
 use hudson::city::{City, Floor, RUNWAY, WATER};
 use hudson::command::Command;
 use hudson::place::{Place, STARTS};
-use hudson::tasks::{State, TASKS, What, find};
+use hudson::tasks::{State, TASKS, What};
 use hudson::traffic::{self, COUNT, Dodge};
 use hudson::{HERON, KITE, WASP, World, button};
 use netplay::glam::Vec3;
@@ -16,6 +16,9 @@ fn file(place: Place, path: &str) -> Vec<u8> {
     let data = match place {
         Place::NewYork => "newyork/data/",
         Place::Karlsruhe => "cities/data/karlsruhe/",
+        Place::Allgaeu => "cities/data/allgaeu/",
+        Place::Dolomites => "cities/data/dolomites/",
+        Place::Venice => "cities/data/venice/",
     };
     let out = Run::new("gzip")
         .arg("-dc")
@@ -334,14 +337,6 @@ fn nothing_that_a_player_does_breaks_it() {
     });
 }
 
-fn place_of(task: usize) -> Place {
-    if find(Place::NewYork, task).is_some() {
-        Place::NewYork
-    } else {
-        Place::Karlsruhe
-    }
-}
-
 /// Every task with every aircraft that may do it, by the autopilot.
 #[test]
 fn every_task_can_be_done() {
@@ -358,12 +353,12 @@ fn every_task_can_be_done() {
                     list.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                 {
                     let task = &TASKS[index];
-                    let place = place_of(index);
+                    let place = task.place;
                     let mut f = Flight::over(place, aircraft, false, task.from.0, task.from.1);
                     f.world.command(&f.city, Command::Task(Some(index as u32)));
                     f.world.command(&f.city, Command::Autopilot(true));
                     let mut low = f32::MAX;
-                    while f.world.run.state == State::Running && f.tick < 60 * 1200 {
+                    while f.world.run.state == State::Running && f.tick < 60 * 1500 {
                         if task.steps[0].what == What::Look && f.tick.is_multiple_of(60) {
                             f.world.command(&f.city, Command::Picture);
                         }
@@ -491,27 +486,40 @@ fn the_heron_swims_on_a_lake() {
 }
 
 #[test]
-fn nobody_flies_into_the_black_forest() {
-    let f = Flight::over(
-        Place::Karlsruhe,
-        KITE,
-        false,
-        Vec3::new(9000.0, 400.0, -9000.0),
-        0.0,
-    );
-    let others = Dodge::new(Place::Karlsruhe);
-    for i in 0..COUNT {
-        for t in 0..1800 {
-            let Some(o) = traffic::at(i, t as f32, &others) else {
-                continue;
-            };
-            let over = o.pos.y - f.city.ground(o.pos.x, o.pos.z);
-            // Down on runway, pad and water only.
-            let least = if o.pos.y < 210.0 { 0.0 } else { 150.0 };
+fn nobody_flies_into_the_hills() {
+    for place in Place::ALL.into_iter().filter(|p| p.inland()) {
+        let f = Flight::over(place, KITE, false, Vec3::new(9000.0, 3500.0, -9000.0), 0.0);
+        let others = Dodge::new(place);
+        for i in 0..COUNT {
+            for t in 0..1800 {
+                let Some(o) = traffic::at(i, t as f32, &others) else {
+                    continue;
+                };
+                let over = o.pos.y - f.city.ground(o.pos.x, o.pos.z);
+                // Down on runway, pad and water only.
+                let down = matches!(place, Place::Karlsruhe | Place::Venice) && o.pos.y < 210.0;
+                let least = if down { 0.0 } else { 150.0 };
+                assert!(
+                    over > least,
+                    "{place:?} {i} at {t}: {over} m over the ground, {}",
+                    o.pos
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn flights_begin_with_room_below_and_ahead() {
+    for (place, from, heading) in STARTS {
+        let f = Flight::over(place, KITE, false, from, heading);
+        let (h, v) = (heading.to_radians(), 55.0);
+        for t in 0..20 {
+            let at = from + Vec3::new(h.sin(), 0.0, -h.cos()) * (v * t as f32);
+            let over = from.y - f.city.ground(at.x, at.z);
             assert!(
-                over > least,
-                "{i} at {t}: {over} m over the ground, {}",
-                o.pos
+                over > 120.0,
+                "{place:?} {from}: {over} m over the ground after {t} s"
             );
         }
     }

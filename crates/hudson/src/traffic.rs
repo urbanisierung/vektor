@@ -214,15 +214,19 @@ enum Way {
 }
 
 /// Who flies which way, and how far through it (0..1) each is when the flight begins.
-type Fleet = [(Way, f32); COUNT];
+/// At most `COUNT`.
+type Fleet = [(Way, f32)];
 fn fleet(place: Place) -> &'static Fleet {
     match place {
         Place::NewYork => &NEW_YORK,
         Place::Karlsruhe => &KARLSRUHE,
+        Place::Allgaeu => ALLGAEU,
+        Place::Dolomites => DOLOMITES,
+        Place::Venice => VENICE,
     }
 }
 
-static NEW_YORK: Fleet = {
+static NEW_YORK: [(Way, f32); COUNT] = {
     use Way::{Land, Round};
     [
         (Round(HELI, TOUR), 0.02),
@@ -347,7 +351,7 @@ const BADEN_21: Runway = Runway {
     z: 15_676.0,
     out: [0.5255, -0.8508],
 };
-static KARLSRUHE: Fleet = {
+static KARLSRUHE: [(Way, f32); COUNT] = {
     use Way::{Land, Round};
     [
         (Round(HELI, FAN), 0.02),
@@ -374,6 +378,113 @@ static KARLSRUHE: Fleet = {
         (Round(SEA, MAXAU), 0.8),
         (Round(SEA, MAXAU), 0.47),
         (Round(SEA, MAXAU), 0.13),
+    ]
+};
+
+/// Light aircraft: round the lakes before the first rocks.
+const LAKES: &[Point] = &[
+    [-7500.0, 1500.0, -16_800.0, 52.0],
+    [-4200.0, 1500.0, -15_200.0, 55.0],
+    [-3300.0, 1550.0, -12_600.0, 50.0],
+    [-5600.0, 1600.0, -11_200.0, 50.0],
+    [-8600.0, 1600.0, -11_200.0, 52.0],
+    [-11_800.0, 1550.0, -12_800.0, 52.0],
+    [-11_600.0, 1500.0, -15_800.0, 52.0],
+];
+/// Helicopters: high round the summit of the Zugspitze.
+const SUMMIT: &[Point] = &[
+    [11_700.0, 3250.0, 3600.0, 40.0],
+    [14_200.0, 3250.0, 4600.0, 42.0],
+    [15_000.0, 3250.0, 7000.0, 42.0],
+    [13_600.0, 3250.0, 9200.0, 42.0],
+    [10_800.0, 3250.0, 9600.0, 42.0],
+    [8800.0, 3200.0, 7600.0, 42.0],
+    [9000.0, 3200.0, 4900.0, 42.0],
+];
+static ALLGAEU: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, LAKES), 0.1),
+        (Round(LIGHT, LAKES), 0.45),
+        (Round(LIGHT, LAKES), 0.8),
+        (Round(HELI, SUMMIT), 0.0),
+        (Round(HELI, SUMMIT), 0.5),
+    ]
+};
+/// Light aircraft: wide round the Drei Zinnen.
+const ZINNEN: &[Point] = &[
+    [10_500.0, 3400.0, -14_600.0, 50.0],
+    [13_600.0, 3400.0, -13_800.0, 50.0],
+    [14_900.0, 3400.0, -11_000.0, 50.0],
+    [13_400.0, 3400.0, -8300.0, 50.0],
+    [10_400.0, 3400.0, -7600.0, 50.0],
+    [7800.0, 3400.0, -9400.0, 50.0],
+    [7900.0, 3400.0, -12_600.0, 50.0],
+];
+/// Helicopters: over the valley of Cortina.
+const CORTINA: &[Point] = &[
+    [-1900.0, 2150.0, -5200.0, 40.0],
+    [-700.0, 2150.0, -2800.0, 42.0],
+    [300.0, 2150.0, 0.0, 42.0],
+    [1500.0, 2150.0, 2500.0, 40.0],
+    [600.0, 2200.0, 3500.0, 36.0],
+    [-1000.0, 2200.0, 1500.0, 42.0],
+    [-2300.0, 2200.0, -1500.0, 42.0],
+    [-3000.0, 2200.0, -4300.0, 38.0],
+];
+static DOLOMITES: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, ZINNEN), 0.0),
+        (Round(LIGHT, ZINNEN), 0.5),
+        (Round(HELI, CORTINA), 0.2),
+        (Round(HELI, CORTINA), 0.7),
+    ]
+};
+/// Helicopters: round the old city, over the water.
+const LAGOON: &[Point] = &[
+    [-2900.0, 420.0, 1500.0, 40.0],
+    [-2200.0, 420.0, 3300.0, 42.0],
+    [-200.0, 420.0, 3700.0, 42.0],
+    [2200.0, 420.0, 3400.0, 42.0],
+    [3000.0, 420.0, 1500.0, 40.0],
+    [1900.0, 420.0, -900.0, 42.0],
+    [-300.0, 420.0, -1300.0, 42.0],
+    [-2300.0, 420.0, -300.0, 42.0],
+];
+/// Light aircraft: along the outer beaches.
+const BEACH: &[Point] = &[
+    [4900.0, 480.0, 4300.0, 52.0],
+    [2200.0, 480.0, 8000.0, 55.0],
+    [800.0, 480.0, 12_000.0, 55.0],
+    [-1300.0, 480.0, 16_500.0, 52.0],
+    [-3600.0, 480.0, 16_900.0, 45.0],
+    [-3500.0, 480.0, 13_500.0, 52.0],
+    [-1500.0, 480.0, 9500.0, 55.0],
+    [1200.0, 480.0, 5800.0, 55.0],
+    [6500.0, 480.0, 1400.0, 52.0],
+    [10_500.0, 480.0, -1700.0, 52.0],
+    [14_000.0, 480.0, -2700.0, 48.0],
+    [14_200.0, 480.0, 100.0, 48.0],
+    [9000.0, 480.0, 2600.0, 55.0],
+];
+/// Marco Polo 04R.
+const MARCO_POLO_04: Runway = Runway {
+    x: -230.0,
+    elevation: 2.0,
+    z: -5143.0,
+    out: [-0.671, 0.742],
+};
+static VENICE: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, LAGOON), 0.1),
+        (Round(HELI, LAGOON), 0.6),
+        (Round(LIGHT, BEACH), 0.0),
+        (Round(LIGHT, BEACH), 0.35),
+        (Round(LIGHT, BEACH), 0.7),
+        (Land(MARCO_POLO_04), 0.1),
+        (Land(MARCO_POLO_04), 0.6),
     ]
 };
 
@@ -658,7 +769,7 @@ mod tests {
     }
 
     fn all() -> impl Iterator<Item = (Place, usize)> {
-        [NY, KA]
+        Place::ALL
             .into_iter()
             .flat_map(|place| (0..COUNT).map(move |i| (place, i)))
     }
@@ -677,7 +788,14 @@ mod tests {
 
     #[test]
     fn who_is_up_there() {
-        for (place, kinds) in [(NY, [8, 6, 7, 1, 2]), (KA, [7, 11, 2, 1, 3])] {
+        for (place, kinds) in [
+            (NY, [8, 6, 7, 1, 2]),
+            (KA, [7, 11, 2, 1, 3]),
+            (Place::Allgaeu, [2, 3, 0, 0, 0]),
+            (Place::Dolomites, [2, 2, 0, 0, 0]),
+            (Place::Venice, [2, 3, 2, 0, 0]),
+        ] {
+            assert!(fleet(place).len() <= COUNT);
             let mut seen = [None; COUNT];
             everywhere(place, |i, _, o| seen[i] = Some(o.kind));
             let count = |kind| seen.iter().filter(|&&k| k == Some(kind)).count();
@@ -733,7 +851,7 @@ mod tests {
 
     #[test]
     fn attitudes_are_believable() {
-        for place in [NY, KA] {
+        for place in Place::ALL {
             everywhere(place, |i, t, o| {
                 let forward = o.rot * Vec3::NEG_Z;
                 let along = forward.dot(o.vel.normalize());

@@ -166,6 +166,8 @@ AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8,
 # What New York has none of, by class of the map; and what covers the ground where the map says nothing.
 COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vineyard="vineyard", allotments="allotments", farmyard="gravel", quarry="gravel", industrial="forecourt", commercial="forecourt", retail="forecourt", works="forecourt", garages="forecourt")
 COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
+if PLACE.get("mountains"):
+    COVER |= dict(barren="rock", snow="rock", moss="grass")
 SPORT = dict(baseball="baseball", softball="baseball", tennis="tennis", pickleball="tennis", basketball="basketball")
 # In land.bin, which has room for few kinds.
 COARSE = {14: 6, 15: 5, 16: 5, 17: 5, 26: 6}
@@ -655,6 +657,14 @@ def main():
             image.paste(k, mask=hole)
         else:
             draw.polygon(outline, fill=k)
+    if PLACE.get("mountains"):
+        # Water that touches the map's edge lies at 0 in the game. No stream up here does.
+        edge = ImageDraw.Draw(image)
+        water = np.asarray(image) == AREA["water"]
+        for i in range(side):
+            for spot_ in ((i, 0), (i, side - 1), (0, i), (side - 1, i)):
+                if water[spot_[1], spot_[0]]:
+                    edge.point(spot_, fill=AREA["gravel"])
     q = np.round(high * 10).astype(np.int16)
     q = np.diff(q, axis=1, prepend=np.int16(0)).astype(np.int16)
     raw = np.frombuffer(q.tobytes(), np.uint8).reshape(-1, 2).T.tobytes() + np.asarray(image).tobytes()

@@ -4,7 +4,7 @@
  * Directions: x east, y up, z south.
  */
 
-import { HERE } from "./places";
+import { HERE, type Place } from "./places";
 
 export type SkyKind = "clear" | "scattered" | "overcast" | "fog" | "rain" | "snow";
 
@@ -110,6 +110,20 @@ export const SKIES: Readonly<Record<SkyKind, Readonly<Air>>> = {
   },
 };
 
+/** The sky over this place: clouds stand as high over a mountain valley as elsewhere over the sea, and fog fills it. */
+export const skyOver = (
+  sky: SkyKind,
+  { lift = 0, valleys }: Pick<Place, "lift" | "valleys"> = HERE,
+): Readonly<Air> => {
+  const air = SKIES[sky];
+  return {
+    ...air,
+    base: air.base + lift,
+    top: air.top + lift,
+    fogTop: valleys ?? air.fogTop,
+  };
+};
+
 type Vector = [number, number, number];
 
 export interface Weather extends Air {
@@ -200,7 +214,7 @@ export function heavens(weather: Weather): void {
 /** From now on the weather changes to `sky`, within a minute or so. */
 export function turnTo(weather: Weather, sky: SkyKind): void {
   weather.sky = sky;
-  weather.target = SKIES[sky];
+  weather.target = skyOver(sky);
 }
 
 /** Puts the weather where it is turning to, at once. For a new game, a still, or a jump in the menu. */
@@ -227,7 +241,7 @@ const number = (params: URLSearchParams, key: string, low: number, high: number,
 export function createWeather(params: URLSearchParams): Weather {
   const name = params.get("sky");
   const sky = isSky(name) ? name : "scattered";
-  const target = { ...SKIES[sky] };
+  const target: Air = { ...skyOver(sky) };
   for (const key of KEYS) target[key] = number(params, key, 0, 10_000, target[key]);
   const weather: Weather = {
     ...target,

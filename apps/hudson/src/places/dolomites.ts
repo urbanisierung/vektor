@@ -1,0 +1,48 @@
+import { SIGHTS } from "../landmarks/dolomites/list";
+import { land, type Place, water } from "./place";
+
+export const DOLOMITES: Place = {
+  id: "dolomites",
+  name: "Dolomites",
+  sim: 3,
+  base: "cities/dolomites/",
+  town: { front: "alps", white: true },
+  clock: { latitude: 46.52, longitude: 12.16, behind: -1, summer: [88, 297] },
+  peaks: { snow: 2700, trees: 2050 },
+  lift: 2600,
+  valleys: 1500,
+  starts: [
+    { index: 9, name: "Towards the Drei Zinnen" },
+    { index: 10, name: "Over Misurina, down to Cortina" },
+  ],
+  outline:
+    "M0 150L40 128L62 134L96 78L108 86L118 70L132 92L160 122L196 132L214 126V60L222 44L230 58V112L246 116V40L256 18L268 30L276 24V108L290 114V64L300 48L310 66V122L340 134L372 96L390 104L410 62L436 58L452 88L470 84L520 140M222 44V78M256 18L252 60M268 30V74M300 48L298 84M96 78L104 104M118 70L122 98M410 62L418 90M436 58L432 96M0 100Q70 60 130 52T250 66M20 164H150M190 170H350M390 162H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the valleys",
+  labels: [
+    land("Cortina d'Ampezzo", -1700, -2200),
+    land("Misurina", 7000, -7600),
+    land("Pieve di Cadore", 16_000, 10_200),
+    land("San Vito di Cadore", 3400, 6500),
+    land("Borca di Cadore", 5100, 9400),
+    land("Selva di Cadore", -9400, 7900),
+    land("Alleghe", -10_900, 12_100),
+    land("Auronzo", 19_200, -4900),
+    land("Arabba", -20_000, 2300),
+    land("Caprile", -13_000, 8800),
+    land("Zoldo Alto", -2400, 16_000),
+    land("Drei Zinnen", 10_930, -10_960),
+    land("Monte Cristallo", 3300, -6300),
+    land("Tofane", -7100, -3300),
+    land("Monte Pelmo", -2000, 11_200),
+    land("Monte Civetta", -8000, 15_600),
+    land("Antelao", 7800, 7600),
+    land("Sorapis", 4200, 1300),
+    land("Giau Pass", -8100, 4100),
+    water("Lake Misurina", 7200, -6900),
+    water("Lake Alleghe", -11_050, 12_700),
+    water("Lake Braies", -5800, -19_300),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

@@ -94,6 +94,59 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     about:
       "Round Karlsruhe and over the first hills in the evening light. Sit back; touch the stick to fly yourself.",
   },
+  "venice-1": {
+    name: "To Venice, stage 1: Karlsruhe",
+    about:
+      "Over the palace and the Turmberg, then south-east along the Black Forest. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-2": {
+    name: "To Venice, stage 2: Allgäu Alps",
+    about:
+      "Past Neuschwanstein, along the Plansee and below the Zugspitze to the Fern Pass. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-3": {
+    name: "To Venice, stage 3: Dolomites",
+    about:
+      "Round the Drei Zinnen, over Cortina and the Giau Pass, past Monte Pelmo. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-4": {
+    name: "To Venice, stage 4: Venice",
+    about:
+      "Over the Grand Canal and San Marco, then down on the grass of the Lido. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-4-water": {
+    name: "To Venice, stage 4: on the water",
+    about:
+      "Over the Grand Canal and San Marco, then down on the lagoon. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-reutte": {
+    name: "Landing between mountains",
+    about: "A short strip of grass in the valley of the Lech. The Alps begin at both sides of it.",
+  },
+  "land-plansee": {
+    name: "Plansee landing",
+    about: "Down the long lake between the slopes, almost a thousand metres above the sea.",
+  },
+  "land-zugspitze": {
+    name: "Below the summit",
+    about: "Set down on the high plateau under the top of the Zugspitze. The air is thin there.",
+  },
+  "land-drei-zinnen": {
+    name: "At the Drei Zinnen",
+    about: "A meadow by three small lakes, before the north walls of the three peaks.",
+  },
+  "land-marco-polo": {
+    name: "Landing at Marco Polo",
+    about: "A long runway at the edge of the lagoon, the city off to the right.",
+  },
+  "land-lagoon": {
+    name: "Lagoon landing",
+    about: "Calm water, a little deeper than one can stand. Mind the boats.",
+  },
+  "land-sant-elena": {
+    name: "Landing at Sant'Elena",
+    about: "Set down on the playing field at the eastern tip of the old city.",
+  },
 };
 
 export interface TaskEntry {

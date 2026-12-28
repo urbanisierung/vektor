@@ -33,8 +33,8 @@ J={"building":("buildings",A+["height","min_height","num_floors","has_parts","ro
 "building_part":("buildings",A+["building_id","height","min_height","num_floors","roof_shape","roof_height","is_underground","facade_material","facade_color","roof_color","roof_direction"]),
 "water":("base",A+["is_salt","is_intermittent"]),"land_use":("base",A+["source_tags"]),"land":("base",A),"land_cover":("base",A+["cartography"]),"infrastructure":("base",A+["height","level"]),
 "segment":("transportation",A+["subclass","road_flags","width_rules","level_rules","road_surface","access_restrictions"])}
-# What covers the land beyond the map, for far.py; only when asked for.
-FAR={"far_cover":("base","land_cover",["geometry","bbox","subtype","cartography"])}
+# What covers the land beyond the map, for far.py; only when asked for. The water only for a place by the sea.
+FAR={"far_cover":("base","land_cover",["geometry","bbox","subtype","cartography"]),"far_water":("base","water",["geometry","bbox","subtype","class"])}
 for k in sys.argv[2:] or J:
     if k in FAR: get(*FAR[k],k)
     else: get(J[k][0],k,J[k][1])

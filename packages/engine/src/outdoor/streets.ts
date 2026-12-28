@@ -181,6 +181,8 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       infoData[3] = ctx.environment.lamps;
       infoData[4] = made.half;
       infoData[5] = made.ground.terrain.streets?.natural ? 1 : 0;
+      infoData[6] = made.ground.terrain.streets?.peaks?.snow ?? 0;
+      infoData[7] = made.ground.terrain.streets?.peaks?.trees ?? 0;
       device.queue.writeBuffer(made.info, 0, infoData);
     },
   };

@@ -1,6 +1,7 @@
 /** What there is to do, in the order of `TASKS` in crates/hudson/src/tasks.rs: the index is what the sim speaks of. */
 
-export type TaskKind = "run" | "landing" | "errand" | "tour";
+/** `route`: a stage of a long way, which goes on in the next place. */
+export type TaskKind = "run" | "landing" | "errand" | "tour" | "route";
 export interface Task {
   id: string;
   kind: TaskKind;
@@ -18,9 +19,11 @@ const task = (id: string, kind: TaskKind, machines: number, place = 0): Task => 
   machines,
   place,
 });
+/** As `Place` in crates/hudson/src/place.rs numbers them. */
 const KARLSRUHE = 1;
-const there = (id: string, kind: TaskKind, machines: number): Task =>
-  task(id, kind, machines, KARLSRUHE);
+const ALLGAEU = 2;
+const DOLOMITES = 3;
+const VENICE = 4;
 
 export const TASKS: readonly Task[] = [
   /** Under the bridges of the East River, against the clock. */
@@ -45,20 +48,37 @@ export const TASKS: readonly Task[] = [
   /** Around Manhattan at dusk, by itself. */
   task("evening-tour", "tour", K | H | W),
   /** Up the Murg into the Black Forest and down to Baden-Baden, against the clock. */
-  there("murg-run", "run", K | H | W),
-  there("land-fkb", "landing", K),
+  task("murg-run", "run", K | H | W, KARLSRUHE),
+  task("land-fkb", "landing", K, KARLSRUHE),
   /** Grass. */
-  there("land-baldenau", "landing", K),
-  there("land-rhine", "landing", H),
-  there("land-goldkanal", "landing", H),
+  task("land-baldenau", "landing", K, KARLSRUHE),
+  task("land-rhine", "landing", H, KARLSRUHE),
+  task("land-goldkanal", "landing", H, KARLSRUHE),
   /** Beside the old tower. */
-  there("land-turmberg", "landing", W),
-  there("parcel-clinic", "errand", W),
+  task("land-turmberg", "landing", W, KARLSRUHE),
+  task("parcel-clinic", "errand", W, KARLSRUHE),
   /** To the top of the hill. */
-  there("parcel-merkur", "errand", W),
-  there("parcel-rheinstetten", "errand", K | W),
+  task("parcel-merkur", "errand", W, KARLSRUHE),
+  task("parcel-rheinstetten", "errand", K | W, KARLSRUHE),
   /** The palace and its avenues from the north. */
-  there("photo-palace", "errand", K | H | W),
+  task("photo-palace", "errand", K | H | W, KARLSRUHE),
   /** Round the city and the first hills, by itself. */
-  there("karlsruhe-tour", "tour", K | H | W),
+  task("karlsruhe-tour", "tour", K | H | W, KARLSRUHE),
+  /** From Karlsruhe over the Alps to Venice, a place a stage. */
+  task("venice-1", "route", K | H | W, KARLSRUHE),
+  task("venice-2", "route", K | H | W, ALLGAEU),
+  task("venice-3", "route", K | H | W, DOLOMITES),
+  /** Down on the Lido, or on the lagoon. */
+  task("venice-4", "route", K | W, VENICE),
+  task("venice-4-water", "route", H, VENICE),
+  /** Grass, between the mountains. */
+  task("land-reutte", "landing", K, ALLGAEU),
+  task("land-plansee", "landing", H, ALLGAEU),
+  /** The plateau below the summit. */
+  task("land-zugspitze", "landing", W, ALLGAEU),
+  task("land-drei-zinnen", "landing", W, DOLOMITES),
+  task("land-marco-polo", "landing", K, VENICE),
+  task("land-lagoon", "landing", H, VENICE),
+  /** A playing field. */
+  task("land-sant-elena", "landing", W, VENICE),
 ];

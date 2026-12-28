@@ -1,11 +1,14 @@
+import { ALLGAEU } from "./allgaeu";
+import { DOLOMITES } from "./dolomites";
 import { KARLSRUHE } from "./karlsruhe";
 import { NEW_YORK } from "./new-york";
 import type { Place } from "./place";
+import { VENICE } from "./venice";
 
 export type { Label, Place } from "./place";
 
 /** In the order of the menu. */
-export const PLACES: readonly Place[] = [NEW_YORK, KARLSRUHE];
+export const PLACES: readonly Place[] = [NEW_YORK, KARLSRUHE, ALLGAEU, DOLOMITES, VENICE];
 
 export const placeOf = (search: string): Place => {
   const id = new URLSearchParams(search).get("city");

@@ -1,10 +1,7 @@
 /** The life of Karlsruhe and the country around it. */
 import { Area } from "@vektor/newyork";
-import type { Flock } from "./birds";
-import type { Waters } from "./boats";
-import type { Quay } from "./places";
-import type { Country } from "./records";
-import { Lane, type Looks, Thing } from "./table";
+import { clearOf, type Life } from "./life";
+import { Lane, Thing } from "./table";
 
 /** Middle of the Rhine, from the northern edge of the map up to the barrage of Iffezheim. */
 const RHINE: readonly (readonly [number, number])[] = [
@@ -47,27 +44,9 @@ const STRIPS = [
   [-5291, 6484, -4498, 5879, 160],
   [4690, -5720, 4427, -4764, 160],
 ] as const;
-const open = (x: number, z: number): boolean =>
-  STRIPS.some(([ax, az, bx, bz, free]) => {
-    const [dx, dz] = [bx - ax, bz - az];
-    // As far ahead of both ends as beside it.
-    const long = Math.hypot(dx, dz);
-    const t = Math.max(
-      -free / long,
-      Math.min(1 + free / long, ((x - ax) * dx + (z - az) * dz) / long / long),
-    );
-    return Math.hypot(x - ax - dx * t, z - az - dz * t) < free;
-  });
-
-interface Life extends Country {
-  waters: Waters;
-  flocks: readonly Flock[];
-  quays: readonly Quay[];
-  looks: Looks;
-}
 export const KARLSRUHE: Life = {
   crowded: (x, z) => Math.hypot(x - 9050, z + 8850) < 600 || Math.hypot(x + 3050, z - 18_700) < 350,
-  open,
+  open: clearOf(STRIPS),
   growth: [
     // Beech and oak in the plain, fir and spruce on the hills.
     { area: Area.wood, apart: 10.5, size: 60, bare: 0.12, conifers: 0.14, high: 0.72, grown: 1.4 },

@@ -26,6 +26,12 @@ export interface Place {
   starts: readonly { index: number; name: string }[];
   /** Lines of the loading picture, 520 by 180; none: that of index.html. */
   outline?: string;
+  /** Mountains: metres above which snow lies and trees end, see `Terrain.streets`. */
+  peaks?: { snow: number; trees: number };
+  /** Metres that the clouds stand higher than over the sea; none if left out. */
+  lift?: number;
+  /** How high fog reaches where it lies in valleys, metres; as the sky says if left out. */
+  valleys?: number;
   /** Said when one is turned round at the end of its map; none where open water lies around. */
   end?: string;
   /** Where the fog lies. */
@@ -37,3 +43,6 @@ export interface Place {
   /** No goal and no journey leads closer than this. */
   avoid?: { x: number; z: number; radius: number };
 }
+
+export const land = (name: string, x: number, z: number): Label => ({ name, x, z, water: false });
+export const water = (name: string, x: number, z: number): Label => ({ name, x, z, water: true });

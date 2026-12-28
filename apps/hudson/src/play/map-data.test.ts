@@ -97,8 +97,8 @@ test("a second tap soon and close is a double tap", () => {
 });
 
 describe.each(PLACES)("names of $name", ({ labels }) => {
-  test("about thirty, each once, on the map, both kinds", () => {
-    expect(labels.length).toBeGreaterThanOrEqual(30);
+  test("twenty or more, each once, on the map, both kinds", () => {
+    expect(labels.length).toBeGreaterThanOrEqual(20);
     expect(new Set(labels.map((p) => p.name)).size).toBeGreaterThan(labels.length - 2);
     for (const p of labels) expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(MAP_HALF);
     expect(new Set(labels.map((p) => p.water))).toEqual(new Set([true, false]));

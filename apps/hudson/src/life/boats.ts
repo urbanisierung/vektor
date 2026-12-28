@@ -11,6 +11,8 @@ const place = ([lon, lat]: Point): Point => [(lon + 73.97) * 84358, (40.73 - lat
 export interface Route {
   lane: number;
   loop?: boolean;
+  /** Instead of that of all: a narrow canal. */
+  apart?: number;
   line: readonly Point[];
 }
 /** Metres now, and how far the two ways of a line keep from its middle. */
@@ -157,10 +159,10 @@ export const wakes = (on = HARBOUR): Records => routed(on, (lane) => WAKE[lane])
 
 function routed({ routes, apart }: Waters, as: (lane: number) => number | undefined): Records {
   const out = collector();
-  for (const { lane, loop, line } of routes) {
+  for (const { lane, loop, line, apart: own = apart } of routes) {
     const id = as(lane);
     if (id === undefined) continue;
-    const round = loop ? line : [...beside(line, apart), ...beside(line.toReversed(), apart)];
+    const round = loop ? line : [...beside(line, own), ...beside(line.toReversed(), own)];
     let s = 0;
     for (let i = 0; i < round.length; i++) {
       const [ax, az] = round[i]!;
