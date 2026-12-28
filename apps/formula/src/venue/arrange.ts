@@ -1,6 +1,7 @@
 /** Where every model stands: from the circuit's data to matrices. */
 import type { Road } from "@vektor/formula-wasm";
 import type { Ground } from "../part";
+import { bowlsIn, shellsOf } from "./bowl";
 import { groupsIn, heightAt } from "./ground";
 import { mastsOf } from "./masts";
 import { PADDOCK_LAYOUT } from "./models/paddock";
@@ -24,9 +25,15 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
 
   for (const group of groupsIn(ground)) {
     const { kind } = group.tribune;
+    const sails = venue.sails && kind === "main";
+    const stand = `tribune-${sails ? "bare" : kind}`;
     for (let b = 0; b < group.bays; b++) {
       const [x, z] = outOf(group, (b + 0.5 - group.bays / 2) * BAY, 0);
-      put(`tribune-${kind}`, { ...group, x, z });
+      put(stand, { ...group, x, z });
+      if (sails && b % 2) {
+        const [px, pz] = outOf(group, (b - group.bays / 2) * BAY, 0);
+        put("sail", { ...group, x: px, z: pz });
+      }
       if (venue.tents && kind !== "open") put(`tent-${kind}`, { ...group, x, z });
     }
     for (const [side, name] of [
@@ -34,7 +41,7 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
       [1, "right"],
     ] as const) {
       const [x, z] = outOf(group, (side * group.bays * BAY) / 2, 0);
-      put(`tribune-${kind}-${name}`, { ...group, x, z });
+      put(`${stand}-${name}`, { ...group, x, z });
     }
   }
 
@@ -43,9 +50,9 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
   // Garages: their origin is the middle of the doors.
   for (let i = 0; i < 10; i++)
     put(`garage-${i}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
-  if (pits.roof === "wing")
+  if (pits.roof)
     for (let i = 0; i < 10; i++)
-      put("pits-wing", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
+      put(`pits-${pits.roof}`, spotAt(road, pits.first + i * pits.bay, out * pits.doors));
   if (venue.tents)
     for (let i = 0; i < 10; i++)
       put("tent-pits", spotAt(road, pits.first + i * pits.bay, out * pits.doors));
@@ -68,6 +75,13 @@ export function arrange(road: Road, ground: Ground, venue: Venue): Places {
     const spot = behindWall(road, s, side, behind, turn);
     put(model, { ...spot, y: heightAt(ground, spot.x, spot.z) });
   }
+  for (const [model, x, z, yaw] of venue.placed ?? [])
+    put(model, { x, z, yaw, y: heightAt(ground, x, z) });
+  for (const bowl of bowlsIn(ground)) for (const spot of shellsOf(bowl)) put("shell", spot);
+  const planes = venue.runway ? [[...venue.runway.at, 0] as const, ...venue.runway.parked] : [];
+  // The first one flies, see planes.ts.
+  for (const [x, z, bearing] of planes)
+    put("airliner", { x, y: heightAt(ground, x, z), z, yaw: (-bearing * Math.PI) / 180 });
   venue.posts.forEach(([s, side], i) => {
     const spot = behindWall(road, s, side, 1.2);
     put("marshal-post", spot);

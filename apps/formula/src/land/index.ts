@@ -2,13 +2,18 @@
 import type { Part, Stage } from "../part";
 import { carve, createBridge, planBridge } from "../road/bridge";
 import { layPoints, sinkUnder } from "../road/lay";
+import { carveTunnel, createTunnel, planTunnel } from "../road/tunnel";
 import { SURFACES } from "../surfaces";
 import { heightAt, prepare, Taken } from "../venue/ground";
-import { createCity } from "./city";
+import { cityOf, createCity } from "./city";
+import { createEdge } from "./edge";
+import { RIVIERA } from "./riviera";
 import { createGround } from "./ground";
 import { createHouses } from "./houses";
 import { fetchFile, readCountry, readFar, readLand } from "./read";
+import { createHarbour } from "./harbour";
 import { createSea } from "./sea";
+import { createTerraces, layTerraces } from "./terraces";
 import { Bands, createBales, createRoads, createWater } from "./things";
 import { createTrees } from "./trees";
 
@@ -29,6 +34,12 @@ export async function createLand(stage: Stage): Promise<Part> {
     carve(bridge, ground);
     createBridge(engine, ground, bridge);
   }
+  if (circuit.terraces) createTerraces(engine, layTerraces(road, ground, circuit.terraces));
+  if (circuit.tunnel) {
+    const gallery = planTunnel(road, circuit.tunnel);
+    carveTunnel(gallery, ground);
+    createTunnel(engine, gallery);
+  }
   stage.ground = ground;
 
   const half = ((side - 1) * spacing) / 2;
@@ -46,7 +57,17 @@ export async function createLand(stage: Stage): Promise<Part> {
   stage.growth = { trees: all.trees, free };
 
   const { look } = circuit;
-  createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows, look?.far);
+  createGround(
+    engine,
+    ground,
+    all,
+    readFar(far!),
+    taken,
+    look?.ground,
+    look?.rows,
+    look?.far,
+    look?.snow,
+  );
   // For stills: `without=trees,houses` finds out what costs or hides something.
   const without = stage.params.get("without")?.split(",") ?? [];
   const make = (name: string, by: () => void): void => {
@@ -58,14 +79,33 @@ export async function createLand(stage: Stage): Promise<Part> {
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
   );
   const { city } = all;
-  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
-  make("roads", () => createRoads(engine, all.roads, height, free));
+  if (city)
+    make("houses", () =>
+      createCity(
+        engine,
+        city,
+        height,
+        free,
+        SURFACES,
+        look?.city === "riviera" ? RIVIERA : cityOf(look?.towers, look?.town),
+      ),
+    );
+  make("roads", () => createRoads(engine, all.roads, height, free, look?.towers?.streets));
   make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
+  if (look?.edge) make("water", () => createEdge(engine, all.water, look.edge!));
   let sea: Part | null = null;
   make("sea", () => {
     if (all.sea !== undefined)
       sea = createSea(engine, all.sea, all.surf ?? [], Bands, look?.offshore ?? {});
   });
   make("bales", () => createBales(engine, { ...ground, cover: all.cover }, all.fields, height));
-  return sea ?? { update() {} };
+  if (!all.quays || without.includes("harbour")) return sea ?? { update() {} };
+  const harbour = createHarbour(engine, ground, all.sea ?? 0, all.quays, look?.boats ?? []);
+  const waves = sea as Part | null;
+  return {
+    update(dt, time, cues) {
+      waves?.update(dt, time, cues);
+      harbour.update(dt, time, cues);
+    },
+  };
 }

@@ -80,7 +80,8 @@ const COLOURS: readonly Rgb[] = [
   [0.05, 0.16, 0.6],
 ];
 
-export function createMarks({ engine, road }: Stage, places: readonly Marked[]): void {
+export function createMarks({ engine, road, circuit }: Stage, places: readonly Marked[]): void {
+  const colours = circuit.look?.arrows ?? COLOURS;
   const once = engine.createTransforms(1);
   once.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
   layMarks(road, places, COLOURS.length).forEach(({ vertices, indices }, i) => {
@@ -91,7 +92,7 @@ export function createMarks({ engine, road }: Stage, places: readonly Marked[]):
         indices: new Uint32Array(indices),
       }),
       material: engine.addMaterial({
-        baseColor: COLOURS[i]!,
+        baseColor: [...colours[i]!],
         roughness: 0.85,
         layer: SURFACES["concrete"]!,
         tiling: 1 / GROUND.layers["concrete"]!,
