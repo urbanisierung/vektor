@@ -364,7 +364,7 @@ const PARTS = {
     await g.set("Opponents", "Rookie");
     let points = 0;
     // As many as `CIRCUITS`; `ROUNDS=1` for the first alone.
-    const rounds = Number(process.env.ROUNDS ?? 10);
+    const rounds = Number(process.env.ROUNDS ?? 15);
     for (let round = 0; round < rounds; round++) {
       const says = (what) => `championship, round ${round + 1}: ${what}`;
       await g.ok("Start round");
@@ -394,7 +394,7 @@ const PARTS = {
     await again.ok("Quit");
     await again.ok("Championship");
     const kicker = await again.text(".ps-kicker");
-    const kept = rounds < 10 ? `Round ${rounds + 1} of 10` : "Season complete";
+    const kept = rounds < 15 ? `Round ${rounds + 1} of 15` : "Season complete";
     check(kicker.startsWith(kept), `championship: kept over a reload, "${kicker}"`);
   },
 

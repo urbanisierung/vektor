@@ -2,6 +2,7 @@
 import type { Rgb } from "@vektor/engine";
 import { Own, OWN_AT } from "@vektor/formula-wasm";
 import type { MoodName, Part, Stage } from "./part";
+import { coverOf, planTunnel } from "./road/tunnel";
 import { hour } from "./views";
 
 interface Hour {
@@ -107,7 +108,7 @@ export const cloudy = (rain: number, soon: number): number =>
   Math.min(1, Math.max(rain * 4, Math.min(0.75, soon * 2)));
 
 /** `?mood=mist`; `?sun=20&from=250` move the light. */
-export function createSky({ engine, sim, params, mood, still, circuit }: Stage): Part {
+export function createSky({ engine, sim, params, mood, still, circuit, road }: Stage): Part {
   const { environment } = engine;
   const asked = params.get("mood") as MoodName | null;
   if (asked && asked in HOURS) mood.name = asked;
@@ -118,6 +119,7 @@ export function createSky({ engine, sim, params, mood, still, circuit }: Stage):
   const hours = { ...HOURS };
   for (const name of Object.keys(HOURS) as MoodName[])
     hours[name] = { ...HOURS[name], ...circuit.look?.hours?.[name] };
+  const covered = circuit.tunnel && coverOf(planTunnel(road, circuit.tunnel));
   let share = -1;
   let shown = "";
   let last = -1;
@@ -166,7 +168,8 @@ export function createSky({ engine, sim, params, mood, still, circuit }: Stage):
         set(step);
       }
       environment.wetness = wet;
-      environment.rain = rain;
+      const [x, y, z] = engine.camera.position;
+      environment.rain = covered ? rain * (1 - covered(x!, y!, z!)) : rain;
     },
   };
 }

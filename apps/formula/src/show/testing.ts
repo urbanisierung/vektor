@@ -5,6 +5,8 @@ import { gunzipSync } from "node:zlib";
 import { LAYOUT, openRoad } from "@vektor/formula-wasm";
 import { loadSim } from "@vektor/shell";
 import { readCountry, readLand } from "../land/read";
+import { layTerraces } from "../land/terraces";
+import { carveTunnel, planTunnel } from "../road/tunnel";
 import { prepare, Taken } from "../venue/ground";
 import { CIRCUITS } from "../circuits";
 import { createAir } from "./air";
@@ -17,7 +19,7 @@ async function open(folder: string, name: string): Promise<ArrayBuffer> {
 }
 
 export async function circuit(track = 0) {
-  const { folder, venue, barriers, crossing } = CIRCUITS[track]!;
+  const { folder, venue, barriers, crossing, terraces, tunnel } = CIRCUITS[track]!;
   const sim = await loadSim(
     await readFile(at("../../../../packages/formula-wasm/dist/sim.wasm")),
     LAYOUT,
@@ -25,6 +27,8 @@ export async function circuit(track = 0) {
   const road = openRoad(sim, track);
   const ground = readLand(await open(folder, "land"));
   const taken = prepare(road, venue, ground);
+  if (terraces) layTerraces(road, ground, terraces);
+  if (tunnel) carveTunnel(planTunnel(road, tunnel), ground);
   const { trees } = readCountry(await open(folder, "country"), ground.side);
   const half = ((ground.side - 1) * ground.spacing) / 2;
   const cell = (v: number): number => Math.round((v + half) / ground.spacing);

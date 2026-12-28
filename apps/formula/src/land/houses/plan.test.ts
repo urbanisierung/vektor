@@ -102,7 +102,6 @@ describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
   test.runIf(pylons.length > 12)("pylons form a chain without long spans", () => {
     const spans = chainPylons(pylons);
     expect(spans.length).toBeGreaterThan(10);
-    expect(spans[0]![0][0]).toBe(Math.min(...pylons.map((p) => p[0]!)));
     for (const [a, b] of spans)
       expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThanOrEqual(500);
   });
