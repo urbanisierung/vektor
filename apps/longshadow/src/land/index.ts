@@ -2,9 +2,10 @@ import type { Engine, MeshData } from "@vektor/engine";
 import type { Sim } from "@vektor/shell";
 import { Hero, stands, type Valley } from "@vektor/longshadow-wasm";
 import type { Part } from "../game";
+import type { Steps } from "../steps";
 import { createRuns } from "./runs";
 import { groundMaterials } from "./covers";
-import { createPlants } from "./plants";
+import { buildPlants } from "./plants";
 import { createMeadow } from "./plants/meadow";
 import { streamMeshes } from "./water";
 
@@ -26,11 +27,11 @@ const sheet = (x0: number, z0: number, x1: number, z1: number, y: number): MeshD
 });
 
 /** The ground, its plants and the water. */
-export function createLand(
+export function* buildLand(
   engine: Engine,
   sim: Pick<Sim, "words" | "floats">,
   valley: Valley,
-): Part {
+): Steps<Part> {
   const layers = groundMaterials(engine);
   const { side, spacing, heights, cover } = valley;
   const from = (-(side - 1) * spacing) / 2;
@@ -50,9 +51,11 @@ export function createLand(
       layers: { low: 0, wood: 1, steep: 2, high: 7 },
     },
   });
+  yield;
   createMeadow(engine, valley);
-
-  createPlants(engine, valley);
+  yield;
+  yield* buildPlants(engine, valley);
+  yield;
 
   // `LAKE`, `TARN` and `SEA_LEVEL` in crates/longshadow/src/map.rs.
   engine.addWater({ mesh: sheet(-840, -65, -362, 285, 28), kind: "still", clarity: PEAT });

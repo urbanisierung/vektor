@@ -65,10 +65,10 @@ test("the seams are S-shaped and unwarp undoes warp", () => {
   expect(offEdge(0.45)).toBeCloseTo(-offEdge(-0.45), 5);
 });
 
-test("mips reach one texel and transparent texels take the colour beside them", () => {
+test("mips reach one texel and transparent texels take the colour beside them", async () => {
   const data = new Uint8ClampedArray(4 * 2 * 4);
   data.set([200, 100, 40, 255], 0);
-  const levels = mipsOf(data, 4, 2);
+  const levels = await mipsOf(data, 4, 2);
   expect(levels.map((l) => [l.width, l.height])).toEqual([
     [4, 2],
     [2, 1],

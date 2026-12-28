@@ -10,7 +10,7 @@ const TAU = 6.2831853;
 @group(0) @binding(3) var outSurface: texture_storage_2d_array<rgba8unorm, write>;
 @group(0) @binding(4) var mipSrc: texture_2d_array<f32>;
 @group(0) @binding(5) var mipDst: texture_storage_2d_array<rgba8unorm, write>;
-@group(0) @binding(6) var<uniform> part: vec2u; // that `generate` paints: the layer, and its first row
+@group(0) @binding(6) var<uniform> part: vec2u; // for `generate`: the layer, and its first row; for `derive`: the first layer
 
 struct Surf {
   tint: vec3f,   // linear multiplier of the material colour
@@ -165,7 +165,7 @@ fn derive(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   var sizes = SIZE;
-  let texel = sizes[id.z] * 1000.0 / f32(dim.x);
+  let texel = sizes[part.x + id.z] * 1000.0 / f32(dim.x);
   let prop = textureLoad(inProp, p, id.z, 0);
   let gx = relief(p + vec2i(1, 0), dim, id.z) - relief(p - vec2i(1, 0), dim, id.z);
   let gy = relief(p + vec2i(0, 1), dim, id.z) - relief(p - vec2i(0, 1), dim, id.z);

@@ -13,5 +13,5 @@ export const createSurfaceTextures: typeof surfaces.createSurfaceTextures = (
   size = 1024,
 ) => surfaces.createSurfaceTextures(device, paint, sizes, fitting(size));
 
-export const paintSurfaces: typeof surfaces.paintSurfaces = (device, sets, size = 1024) =>
-  surfaces.paintSurfaces(device, sets, fitting(size));
+export const paintSurfaces: typeof surfaces.paintSurfaces = (device, sets, size = 1024, spare) =>
+  surfaces.paintSurfaces(device, sets, fitting(size), spare);

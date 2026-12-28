@@ -11,7 +11,8 @@ export default defineConfig({
     outDir: process.env["OUT"] ?? "dist",
     emptyOutDir: true,
   },
-  plugins: [startPage(), 
+  plugins: [
+    startPage(),
     {
       // Shaders travel as text: leave out comments and indentation. The engine looks for one of the comments.
       name: "short-wgsl",

@@ -49,7 +49,8 @@ function strokes(c: Ctx, look: Look): void {
 /** `tile`: texels a side of one face. */
 export function paintBall(look: Look, tile: number): OffscreenCanvas {
   const canvas = new OffscreenCanvas(tile * 3, tile * 2);
-  const c = canvas.getContext("2d")!;
+  // Drawn by the processor: handing over a drawing of the graphics card would wait for all that the card still has to do.
+  const c = canvas.getContext("2d", { willReadFrequently: true })!;
   const half = (tile * (1 - 2 * MARGIN)) / 2;
   /** Texels per millimetre of arc: a face is 173 mm. */
   const mm = half / 86.4;

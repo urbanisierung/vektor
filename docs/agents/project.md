@@ -20,6 +20,8 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
   `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.
   A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
+- No game may block the computer, and all show progress and a stop from the first moment (Adam's rule): `docs/plan/starting.md`. While a game builds its scene, `await inTurn(() => createX())` or
+  `await breathe()` (`@vektor/shell`) stands between any two parts that take over 50 ms; a canvas that becomes a picture while loading needs `willReadFrequently`.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.

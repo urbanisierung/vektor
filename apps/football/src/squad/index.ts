@@ -2,6 +2,7 @@
  * Everybody on the pitch, and the ball. The way of a person to the screen:
  * sim (`Body`, `About`) → `Mover` (moves/mover.ts) writes a `Pose` and bends the `Rig` with it, cloth and all → a body of the cast wears it.
  */
+import { inTurn } from "@vektor/shell";
 import type { Engine } from "@vektor/engine";
 import {
   About,
@@ -74,7 +75,7 @@ export async function createSquad(stage: Stage): Promise<Part> {
     figures[i] = figureOf(i);
     dirt[i] = 0;
   };
-  const ball = createBall(stage);
+  const ball = await inTurn(() => createBall(stage));
   /** The ball between somebody's hands: where, and how surely. */
   const carry = new Float32Array(4);
   return {

@@ -1,5 +1,6 @@
 /** Barriers and marker boards beside the road: guard rails, tyre walls, the concrete wall with its fence. */
 import { isLean, type Material, type MaterialId, type Transforms } from "@vektor/engine";
+import { breathe } from "@vektor/shell";
 import type { Stage } from "../../part";
 import { SURFACES } from "../../surfaces";
 import { GROUND } from "../surfaces";
@@ -38,7 +39,10 @@ const materials = (): Record<Look, Material> => ({
   black: { baseColor: [0.012, 0.012, 0.014], roughness: 0.5 },
 });
 
-export function createBarriers({ engine, road }: Stage, places: BarrierPlaces): void {
+export async function createBarriers(
+  { engine, road }: Stage,
+  places: BarrierPlaces,
+): Promise<void> {
   const looks = materials();
   const made = new Map<Look, MaterialId>();
   const material = (look: Look): MaterialId => {
@@ -49,6 +53,7 @@ export function createBarriers({ engine, road }: Stage, places: BarrierPlaces): 
   const transforms = new Map<Float32Array, [Transforms, Uint32Array<ArrayBuffer>]>();
   const once = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   for (const piece of buildBarriers(road, places, isLean(engine.context.quality.tier))) {
+    await breathe();
     const matrices = piece.matrices ?? once;
     let entry = transforms.get(matrices);
     if (!entry) {

@@ -71,7 +71,8 @@ export async function createGallery(
   const textures = await createTextures(engine, PARTS.length, texels);
   const kit = new Kit(engine);
   const stream = createStream(engine);
-  buildOutside(kit);
+  await buildOutside(kit);
+  await breathe();
   lift?.(kit);
   await breathe();
   const wave = wanted("foyer") ? buildFoyer(kit) : null;

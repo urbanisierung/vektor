@@ -138,7 +138,7 @@ const road = {
 floats[who[0]! * CAR_STRIDE + Car.s] = 4000;
 
 const inside = params.has("inside");
-const part = createCars({
+const part = await createCars({
   engine,
   sim: { floats, words },
   road,

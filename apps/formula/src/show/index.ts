@@ -57,7 +57,7 @@ const touch = (): boolean => matchMedia("(pointer: coarse)").matches;
 
 export interface Broadcast extends Part, Show {
   /** Once all parts are made: what the podium needs, so that no memory has to grow in a race. */
-  prepare(): void;
+  prepare(): Promise<void>;
   /** Before all parts, with what the sim did. Answers how much time goes by in the picture. */
   direct(dt: number, cues: number): number;
   /** Seconds that have gone by in the picture. */
@@ -521,9 +521,9 @@ export function createShow(stage: Stage): Broadcast {
   };
 
   const show: Broadcast = {
-    prepare() {
+    async prepare() {
       podium = prepare();
-      podium.invite([0, 1, 2].map((team) => ({ team, seat: 0 })));
+      await podium.prepare([0, 1, 2].map((team) => ({ team, seat: 0 })));
     },
     get busy() {
       return canSkip() || mode === "deck";

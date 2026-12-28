@@ -1,6 +1,6 @@
 import type { Engine } from "@vektor/engine";
 import { openBoard, options } from "@vektor/football-wasm";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import { type GameParts, inTurn, type Session, type Sim } from "@vektor/shell";
 import { sheetOf } from "./clubs/squads";
 import { fixtureOf, grassOf } from "./fixture";
 import { createFans } from "./fans";
@@ -80,18 +80,18 @@ export async function create(
   await loadSurfaces(engine, Number(params.get("texels")));
   // `?shot=above&fov=60`: a still through a wider or a longer lens, in degrees.
   const angle = still ? (Number(params.get("fov")) * Math.PI) / 180 : 0;
-  const play = createPlay(stage);
-  const stadium = createStadium(stage);
+  const play = await inTurn(() => createPlay(stage));
+  const stadium = await inTurn(() => createStadium(stage));
   // After the stadium, which says where cameras may stand.
-  const show = createShow(stage);
+  const show = await inTurn(() => createShow(stage));
   // The camera last: it may follow what the others have moved.
   const parts: Part[] = [
     mood,
-    createLight(stage),
-    createPitch(stage),
+    await inTurn(() => createLight(stage)),
+    await inTurn(() => createPitch(stage)),
     stadium,
-    createFans(stage, stadium.seats),
-    await createSquad(stage),
+    await inTurn(() => createFans(stage, stadium.seats)),
+    await inTurn(() => createSquad(stage)),
     play,
     show,
   ];

@@ -19,6 +19,8 @@ animation:start-moves 1.4s linear infinite}
 @keyframes start-moves{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 #start a,.stop-game{grid-row:1/3;grid-column:2;display:grid;place-items:center;min-width:44px;min-height:44px;box-sizing:border-box;padding:0 1rem;border-radius:7px;
 background:#33415a;color:#fff;font:600 14px/1 system-ui,sans-serif;text-decoration:none}
+.stop-game{position:fixed;z-index:35;right:calc(1rem + env(safe-area-inset-right));bottom:calc(1rem + env(safe-area-inset-bottom));border:0;cursor:pointer}
+.stop-game[hidden]{display:none}
 #start a:hover,.stop-game:hover{background:#435578}
 `
   .trim()

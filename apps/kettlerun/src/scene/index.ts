@@ -1,5 +1,6 @@
 /** Everything one sees of a level. */
 import type { Engine } from "@vektor/engine";
+import { breathe, inTurn } from "@vektor/shell";
 import type { Event, World } from "../core/world";
 import { Kit } from "../look/kit";
 import { createFoes } from "./foes";
@@ -23,11 +24,12 @@ export async function createScene(engine: Engine, world: World, texels?: number)
   const { level } = world;
   const kit = new Kit(engine, level.id, texels);
   const theme = THEMES[level.id];
-  const backdrop = theme.build(kit, level);
+  const backdrop = await inTurn(() => theme.build(kit, level));
+  await breathe();
   const carriers = level.movers.map((m) => kit.mover(theme.carrier(kit, m)));
-  const things = createThings(kit, world);
-  const foes = createFoes(kit, world);
-  const kettle = createKettle(kit, world);
+  const things = await inTurn(() => createThings(kit, world));
+  const foes = await inTurn(() => createFoes(kit, world));
+  const kettle = await inTurn(() => createKettle(kit, world));
   await kit.stuff.ready;
   return {
     kettle,

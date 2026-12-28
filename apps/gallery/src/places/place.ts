@@ -156,7 +156,9 @@ export function createTools(
       const image = await createImageBitmap(await response.blob());
       const k = side / Math.max(image.width, image.height);
       const canvas = new OffscreenCanvas(Math.round(image.width * k), Math.round(image.height * k));
-      canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas
+        .getContext("2d", { willReadFrequently: true })!
+        .drawImage(image, 0, 0, canvas.width, canvas.height);
       image.close();
       const picture = engine.createPicture(canvas.width, canvas.height);
       picture.update(canvas);

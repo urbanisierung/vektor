@@ -1,13 +1,13 @@
 /** What one sees through the glass: a square, a garden, trees, the roofs from below nobody ever looks at. */
 import { isLean } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
-import { Mesher } from "@vektor/shell";
+import { breathe, Mesher } from "@vektor/shell";
 import { Instances } from "../art/instances";
 import { type Kit, random } from "../look/kit";
 
 const NOWHERE = -1;
 
-export function buildOutside(kit: Kit): void {
+export async function buildOutside(kit: Kit): Promise<void> {
   const { materials: m } = kit;
   const slab = (material: number, a: V3, b: V3, shadow = false): void =>
     kit
@@ -116,8 +116,11 @@ export function buildOutside(kit: Kit): void {
     [31, -9.5, 7, 2.6],
     [30.2, -2.2, 6.2, 2.3],
     [36, -5.5, 8.5, 3.2],
-  ] as const)
+  ] as const) {
+    await breathe();
     tree(x, z, h, w);
+  }
+  await breathe();
   // Behind the hedges the park goes on, and hides the feet of the town.
   for (let i = 0; i < 9; i++)
     tree(44 + 5 * (i % 2) + rnd() * 2, -30 + i * 5, 11 + rnd() * 4, 4.2, true);

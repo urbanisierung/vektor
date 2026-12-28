@@ -1,6 +1,6 @@
 /** The material arrays: painted surfaces first, then the photographs that belong to the scans. */
 import { type Engine, isLean, type MaterialTextures } from "@vektor/engine";
-import { packPicture, paintSurfaces } from "@vektor/shell";
+import { breathe, packPicture, paintSurfaces } from "@vektor/shell";
 import { MUSEUM, paintOf, type Surface } from "./materials";
 import paint from "./paint.wgsl?raw";
 
@@ -71,49 +71,27 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
 }`;
   const { device, quality } = engine.context;
   const size = isLean(quality.tier) ? SIZE / 2 : SIZE;
-  const painted = await paintSurfaces(device, [{ wgsl: code, sizes }], texels ?? size);
-  if (texels !== undefined && texels !== SIZE) {
-    engine.setMaterialTextures(painted);
-    return { textures: painted, load: async () => {} };
-  }
-  const layers = sizes.length + scans;
-  // `paintSurfaces` may have made them smaller, and packed the colours.
-  const packed = painted.albedo.format.startsWith("etc2");
-  const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
-  const make = (kind: "albedo" | "surface"): GPUTexture =>
-    device.createTexture({
-      label: `gallery: ${kind}`,
-      size: [painted[kind].width, painted[kind].width, layers],
-      format: painted[kind].format,
-      mipLevelCount: painted[kind].mipLevelCount,
-      usage: TEXTURE_BINDING | COPY_DST,
-    });
-  const textures = { albedo: make("albedo"), surface: make("surface") };
-  const encoder = device.createCommandEncoder();
-  for (const kind of ["albedo", "surface"] as const)
-    for (let mipLevel = 0; mipLevel < textures[kind].mipLevelCount; mipLevel++) {
-      const side = textures[kind].width >> mipLevel;
-      // A packed level has at least one block of 4 texels.
-      const across = packed && kind === "albedo" ? Math.max(4, side) : side;
-      encoder.copyTextureToTexture(
-        { texture: painted[kind], mipLevel },
-        { texture: textures[kind], mipLevel },
-        [across, across, sizes.length],
-      );
-    }
-  device.queue.submit([encoder.finish()]);
-  painted.albedo.destroy();
-  painted.surface.destroy();
+  const photos = texels === undefined || texels === SIZE;
+  const textures = await paintSurfaces(
+    device,
+    [{ wgsl: code, sizes }],
+    texels ?? size,
+    photos ? scans : 0,
+  );
   engine.setMaterialTextures(textures);
+  if (!photos) return { textures, load: async () => {} };
+  // `paintSurfaces` may have made them smaller, and packed the colours.
+  const packed = textures.albedo.format.startsWith("etc2");
 
-  const upload = (
+  const upload = async (
     texture: GPUTexture,
     layer: number,
     first: Uint8Array<ArrayBuffer>,
     color: boolean,
-  ): void => {
+  ): Promise<void> => {
     let data = first;
     for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel++) {
+      await breathe();
       const side = texture.width >> mipLevel;
       if (mipLevel > 0) data = halve(data, side * 2, color);
       const to = { texture, mipLevel, origin: [0, 0, sizes.length + layer] };
@@ -151,8 +129,8 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
         rest[i + 3] = open;
         color[i + 3] = 128;
       }
-      upload(textures.albedo, layer, color, true);
-      upload(textures.surface, layer, rest, false);
+      await upload(textures.albedo, layer, color, true);
+      await upload(textures.surface, layer, rest, false);
     },
   };
 }

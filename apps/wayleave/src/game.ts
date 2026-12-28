@@ -1,5 +1,5 @@
 import type { Engine } from "@vektor/engine";
-import type { GameParts, Session } from "@vektor/shell";
+import { type GameParts, inTurn, type Session } from "@vektor/shell";
 import type { City } from "@vektor/wayleave-wasm";
 import { createCivic } from "./civic";
 import { createBridges } from "./city/bridges";
@@ -33,13 +33,14 @@ export async function create(setup: Setup): Promise<GameParts> {
   await loadSurfaces(engine);
   const camera = createCamera(setup);
   const sky = createSky(setup);
-  const land = createLand(setup);
-  const town = createTown(setup);
-  const bridges = createBridges(setup);
-  const civic = createCivic(setup, sky);
+  const land = await inTurn(() => createLand(setup));
+  const town = await inTurn(() => createTown(setup));
+  const bridges = await inTurn(() => createBridges(setup));
+  const civic = await inTurn(() => createCivic(setup, sky));
   // `?bare`: no trees, lamps and animals, for quick stills of houses and streets.
-  const life = still && params.has("bare") ? null : createLife(setup, sky, town);
-  const traffic = createTraffic(setup, sky, town);
+  const life =
+    still && params.has("bare") ? null : await inTurn(() => createLife(setup, sky, town));
+  const traffic = await inTurn(() => createTraffic(setup, sky, town));
   const parts: Part[] = [sky, camera, land, town, bridges, civic, traffic];
   if (life) parts.push(life);
   const staged = still && params.has("hold") ? createHands(setup, camera) : null;

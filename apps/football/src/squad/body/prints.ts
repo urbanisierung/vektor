@@ -1,4 +1,5 @@
 /** Everything printed on people: digits, crests, names, sponsors. One picture for a match. */
+import { breathe } from "@vektor/shell";
 import { sponsorOf } from "../../clubs/brands";
 import { crestOf } from "../../clubs/crests";
 import { paint } from "../../clubs/drawing";
@@ -170,7 +171,11 @@ export interface Level {
  * All mip levels of an image whose colours are not premultiplied. Alpha is coverage; a colour is the mean of
  * what covers its texels, and where nothing does it comes from the level above, so that no dark edge shows.
  */
-export function mipsOf(data: Uint8ClampedArray, width: number, height: number): Level[] {
+export async function mipsOf(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Promise<Level[]> {
   const levels: Level[] = [{ width, height, data: new Uint8ClampedArray(data) }];
   /** Alpha of each level unrounded, for the weights. */
   let alpha = Float32Array.from({ length: width * height }, (_, i) => data[i * 4 + 3]!);
@@ -179,7 +184,8 @@ export function mipsOf(data: Uint8ClampedArray, width: number, height: number): 
     const [w, h] = [Math.max(1, width >> 1), Math.max(1, height >> 1)];
     const next = new Uint8ClampedArray(w * h * 4);
     const cover = new Float32Array(w * h);
-    for (let y = 0; y < h; y++)
+    for (let y = 0; y < h; y++) {
+      if (y % 64 === 0) await breathe();
       for (let x = 0; x < w; x++) {
         let r = 0;
         let g = 0;
@@ -198,13 +204,15 @@ export function mipsOf(data: Uint8ClampedArray, width: number, height: number): 
         cover[o] = a / 4;
         if (a > 0) next.set([r / a, g / a, b / a, a / 4], o * 4);
       }
+    }
     levels.push({ width: w, height: h, data: next });
     [width, height, alpha] = [w, h, cover];
   }
   for (let l = levels.length - 2; l >= 0; l--) {
     const { width: w, height: h, data: to } = levels[l]!;
     const up = levels[l + 1]!;
-    for (let y = 0; y < h; y++)
+    for (let y = 0; y < h; y++) {
+      if (y % 64 === 0) await breathe();
       for (let x = 0; x < w; x++) {
         const o = (y * w + x) * 4;
         if (to[o + 3] !== 0) continue;
@@ -213,15 +221,21 @@ export function mipsOf(data: Uint8ClampedArray, width: number, height: number): 
         to[o + 1] = up.data[p + 1]!;
         to[o + 2] = up.data[p + 2]!;
       }
+    }
   }
   return levels;
 }
 
-export function paintPrints(device: GPUDevice, job: PrintJob, scale: number): GPUTexture {
+export async function paintPrints(
+  device: GPUDevice,
+  job: PrintJob,
+  scale: number,
+): Promise<GPUTexture> {
   const canvas = drawPrints(job, scale);
   const { width, height } = canvas;
+  await breathe();
   const painted = canvas.getContext("2d")!.getImageData(0, 0, width, height).data;
-  const levels = mipsOf(painted, width, height);
+  const levels = await mipsOf(painted, width, height);
   const texture = device.createTexture({
     label: "prints",
     size: [width, height],
@@ -229,11 +243,12 @@ export function paintPrints(device: GPUDevice, job: PrintJob, scale: number): GP
     mipLevelCount: levels.length,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  levels.forEach((level, mipLevel) =>
+  for (const [mipLevel, level] of levels.entries()) {
+    await breathe();
     device.queue.writeTexture({ texture, mipLevel }, level.data, { bytesPerRow: level.width * 4 }, [
       level.width,
       level.height,
-    ]),
-  );
+    ]);
+  }
   return texture;
 }

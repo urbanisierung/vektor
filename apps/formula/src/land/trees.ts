@@ -1,6 +1,7 @@
 /** Woods, hedges and single trees: real meshes near the road, six trees to a picture further out. */
 import { type BatchDesc, type Engine, isLean, type MaterialId, type Rgb } from "@vektor/engine";
 import { growBush, growConifer, growGroup, growTree, type Level } from "@vektor/plants";
+import { breathe } from "@vektor/shell";
 import { growPalm } from "./palm";
 import type { Look } from "../circuits/circuit";
 import { SURFACES } from "../surfaces";
@@ -161,7 +162,7 @@ export function groupTrees(
   return out;
 }
 
-export function createTrees(
+export async function createTrees(
   engine: Engine,
   { trees, outer }: Pick<Country, "trees" | "outer">,
   heightAt: (x: number, z: number) => number,
@@ -170,11 +171,16 @@ export function createTrees(
   /** Whether something that reaches so far may stand at x, z. */
   free: (x: number, z: number, reach: number) => boolean,
   tints: Tints = {},
-): void {
+): Promise<void> {
   const lean = isLean(engine.context.quality.tier);
   const kinds = KINDS(lean);
   const made = materials(engine, tints);
-  const grown = TREES.map((name) => kinds[name].shapes());
+  const grown: ReturnType<(typeof kinds)[(typeof TREES)[number]]["shapes"]>[] = [];
+  for (const name of TREES) {
+    await breathe();
+    grown.push(kinds[name].shapes());
+  }
+  await breathe();
   /** On a phone two of five groups are left out, and their neighbours are larger; of single trees every fourth. */
   const sparse = (k: number, i: number): boolean => lean && (isGroup(k) ? i % 5 < 2 : i % 4 === 0);
 
@@ -200,6 +206,7 @@ export function createTrees(
   const matrices = new Float32Array(standing * 16);
   let next = 0;
   for (const [key, which] of groups) {
+    await breathe();
     const k = key >> 4;
     const { ends: usual, picture, size, leaves } = kinds[TREES[k]!];
     const ends =

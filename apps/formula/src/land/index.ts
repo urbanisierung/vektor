@@ -1,4 +1,5 @@
 /** The country around the circuit, out of open map and height data: crates/formula/tool/country.py. */
+import { breathe, inTurn } from "@vektor/shell";
 import type { Part, Stage } from "../part";
 import { carve, createBridge, planBridge } from "../road/bridge";
 import { layPoints, sinkUnder } from "../road/lay";
@@ -22,6 +23,7 @@ export async function createLand(stage: Stage): Promise<Part> {
   const ground = readLand(land!);
   const { side, spacing } = ground;
   const all = readCountry(country!, side);
+  await breathe();
   const taken = prepare(road, circuit.venue, ground);
   const bridge = circuit.crossing && planBridge(road, circuit.crossing);
   sinkUnder(layPoints(road, 2, bridge?.tight), ground);
@@ -46,26 +48,29 @@ export async function createLand(stage: Stage): Promise<Part> {
   stage.growth = { trees: all.trees, free };
 
   const { look } = circuit;
+  await breathe();
   createGround(engine, ground, all, readFar(far!), taken, look?.ground, look?.rows, look?.far);
   // For stills: `without=trees,houses` finds out what costs or hides something.
   const without = stage.params.get("without")?.split(",") ?? [];
-  const make = (name: string, by: () => void): void => {
-    if (!without.includes(name)) by();
+  const make = async (name: string, by: () => void | Promise<void>): Promise<void> => {
+    if (!without.includes(name)) await inTurn(by);
   };
   const treeLevel = stage.params.has("trees") ? Number(stage.params.get("trees")) : null;
-  make("trees", () => createTrees(engine, all, height, treeLevel, free, look));
-  make("houses", () =>
+  await make("trees", () => createTrees(engine, all, height, treeLevel, free, look));
+  await make("houses", () =>
     createHouses(engine, all.houses, all.pylons, height, free, SURFACES, look?.houses, look?.roofs),
   );
   const { city } = all;
-  if (city) make("houses", () => createCity(engine, city, height, free, SURFACES));
-  make("roads", () => createRoads(engine, all.roads, height, free));
-  make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
+  if (city) await make("houses", () => createCity(engine, city, height, free, SURFACES));
+  await make("roads", () => createRoads(engine, all.roads, height, free));
+  await make("water", () => createWater(engine, all.water, look?.water, look?.ponds));
   let sea: Part | null = null;
-  make("sea", () => {
+  await make("sea", () => {
     if (all.sea !== undefined)
       sea = createSea(engine, all.sea, all.surf ?? [], Bands, look?.offshore ?? {});
   });
-  make("bales", () => createBales(engine, { ...ground, cover: all.cover }, all.fields, height));
+  await make("bales", () =>
+    createBales(engine, { ...ground, cover: all.cover }, all.fields, height),
+  );
   return sea ?? { update() {} };
 }
