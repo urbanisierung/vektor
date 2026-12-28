@@ -1,6 +1,7 @@
-/** The three tunes and the kettle's own, as data, and what hands their notes out in time. */
+/** The tunes of the levels and the kettle's own, as data, and what hands their notes out in time. */
+import type { Level } from "../core/level";
 
-export type Voice = "whistle" | "pizz" | "bass" | "marimba" | "reed" | "pad";
+export type Voice = "whistle" | "pizz" | "bass" | "marimba" | "reed" | "pad" | "bell";
 export interface Track {
   voice: Voice;
   gain: number;
@@ -179,7 +180,287 @@ const roof: Tune = {
   ],
 };
 
-export const TUNES = { garden, cellar, roof } as const;
+/** A major, a bossa for a lazy afternoon under glass. */
+const glass: Tune = {
+  step: 60 / 116 / 2,
+  stepsPerBar: 8,
+  tracks: [
+    {
+      voice: "marimba",
+      gain: 0.12,
+      bars: [
+        "r E5 C#5 E5:2 G#5:3",
+        "F#5:3 E5 C#5:4",
+        "r D5 B4 D5:2 F#5:3",
+        "E5:3 D5 B4:2 r:2",
+        "r G#5 E5 G#5:2 B5:3",
+        "A#5:3 G#5 F#5:2 E5:2",
+        "D5:2 F#5 A5:3 F#5:2",
+        "G#5:2 F#5 E5:3 r:2",
+        "A5:6 F#5:2",
+        "F5:6 A5:2",
+        "G#5:3 E5 r C#5 E5 G#5",
+        "F#5:2 E5 C#5:5",
+        "r B4 D5 F#5 A5:3 B5",
+        "G#5:3 E5 D5:4",
+        "C#5:2 E5 G#5:3 E5:2",
+        "E5:4 r B4 D5 E5",
+      ],
+    },
+    {
+      voice: "pizz",
+      gain: 0.05,
+      bars: after(
+        "1+2 r:2 2+3 r:2 1+3 r",
+        "C#4 E4 G#4 | A3 C#4 E4 | D4 F#4 A4 | G#3 B3 D4 | E4 G#4 B4 | A#3 C#4 E4 | D4 F#4 A4 | G#3 B3 D4 | F#3 A3 C#4 | F3 A3 B3 | E4 G#4 B4 | A#3 C#4 E4 | D4 F#4 A4 | G#3 B3 D4 | C#4 E4 G#4 | G#3 B3 D4",
+      ),
+    },
+    {
+      voice: "bass",
+      gain: 0.13,
+      bars: after(
+        "1:3 2 2:3 1",
+        "A2 E2 | F#2 C#3 | B2 F#2 | E2 B2 | C#3 G#2 | F#2 C#3 | B2 F#2 | E2 B2 | D3 A2 | D3 A2 | C#3 G#2 | F#2 C#3 | B2 F#2 | E2 B2 | A2 E2 | E2 B2",
+      ),
+    },
+  ],
+};
+
+/** E minor in six, clockwork: the second pizzicato follows four bars behind, round each half. */
+const clock: Tune = {
+  step: 60 / 228,
+  stepsPerBar: 6,
+  tracks: [
+    {
+      voice: "pizz",
+      gain: 0.11,
+      bars: [
+        "E4 G4 B4 E5:2 B4",
+        "C5 B4 A4 E5:2 C5",
+        "D5 E5 F#5 A5:2 F#5",
+        "B4 C#5 D#5 F#5:2 B4",
+        "G5:2 F#5 G5 E5 B4",
+        "A5:2 G5 A5 E5 C5",
+        "F#5:2 E5 F#5 D5 A4",
+        "D#5 F#5 B5 A5 F#5 D#5",
+        "E5:3 G5:3",
+        "D5:3 B4:3",
+        "C5:2 B4 A4:2 C5",
+        "B4:3 F#5:3",
+        "G5 E5 C5 E5 G5 C6",
+        "B5:2 A5 G5:2 D5",
+        "E5 C5 A4 C5 E5 A5",
+        "F#5:2 D#5 B4:3",
+      ],
+    },
+    {
+      voice: "pizz",
+      gain: 0.05,
+      bars: [
+        "G5:2 F#5 G5 E5 B4",
+        "A5:2 G5 A5 E5 C5",
+        "F#5:2 E5 F#5 D5 A4",
+        "D#5 F#5 B5 A5 F#5 D#5",
+        "E4 G4 B4 E5:2 B4",
+        "C5 B4 A4 E5:2 C5",
+        "D5 E5 F#5 A5:2 F#5",
+        "B4 C#5 D#5 F#5:2 B4",
+        "G5 E5 C5 E5 G5 C6",
+        "B5:2 A5 G5:2 D5",
+        "E5 C5 A4 C5 E5 A5",
+        "F#5:2 D#5 B4:3",
+        "E5:3 G5:3",
+        "D5:3 B4:3",
+        "C5:2 B4 A4:2 C5",
+        "B4:3 F#5:3",
+      ],
+    },
+    {
+      voice: "marimba",
+      gain: 0.035,
+      bars: after(
+        "1 r 2 1 r 2",
+        "E5 B4 | E5 A4 | D5 A4 | D#5 B4 | E5 B4 | E5 A4 | D5 A4 | D#5 B4 | E5 C5 | D5 B4 | E5 C5 | D#5 B4 | E5 C5 | D5 B4 | E5 C5 | D#5 B4",
+      ),
+    },
+    {
+      voice: "bass",
+      gain: 0.13,
+      bars: after(
+        "1 r:2 2 r:2",
+        "E2 B2 | A2 E2 | D3 A2 | B2 F#2 | E2 B2 | A2 E2 | D3 A2 | B2 F#2 | C3 G2 | G2 D3 | A2 E2 | B2 F#2 | C3 G2 | G2 D3 | A2 E2 | B2 F#2",
+      ),
+    },
+  ],
+};
+
+/** D minor, a slow shanty in three on the squeezebox. */
+const harbour: Tune = {
+  step: 60 / 104 / 2,
+  stepsPerBar: 6,
+  tracks: [
+    {
+      voice: "reed",
+      gain: 0.07,
+      bars: [
+        "A4:2 D5:3 E5",
+        "A#5:3 A5 G5:2",
+        "F5:2 E5 D5:3",
+        "E5:4 C#5:2",
+        "D5:2 F5:3 G5",
+        "G5:2 E5:2 C5:2",
+        "D5:3 E5 F5:2",
+        "E5:4 r:2",
+        "A5:4 F5:2",
+        "G5:3 E5 G5:2",
+        "A#5:4 G5:2",
+        "F5:4 A5:2",
+        "G5:2 A#5:2 D5:2",
+        "F5:3 E5 D5:2",
+        "C#5:2 E5:2 G5:2",
+        "D5:4 r A4",
+      ],
+    },
+    {
+      voice: "pizz",
+      gain: 0.05,
+      bars: after(
+        "r:2 1+2 r 2+3 r",
+        "F3 A3 D4 | G3 A#3 D4 | F3 A3 D4 | A3 C#4 E4 | F3 A3 D4 | G3 C4 E4 | F3 A#3 D4 | A3 C#4 E4 | F3 A3 C4 | G3 C4 E4 | G3 A#3 D4 | F3 A3 D4 | G3 A#3 D4 | F3 A3 D4 | G3 A3 C#4 | F3 A3 D4",
+      ),
+    },
+    {
+      voice: "bass",
+      gain: 0.14,
+      bars: after(
+        "1:4 r 2",
+        "D3 A2 | G2 D3 | D3 A2 | A2 E2 | D3 A2 | C3 G2 | A#2 F2 | A2 E2 | F2 C3 | C3 G2 | G2 D3 | D3 A2 | G2 D3 | D3 A2 | A2 E2 | D3 A2",
+      ),
+    },
+  ],
+};
+
+/** E major, small bells over quick plucked strings. */
+const frost: Tune = {
+  step: 60 / 132 / 2,
+  stepsPerBar: 8,
+  tracks: [
+    {
+      voice: "bell",
+      gain: 0.07,
+      bars: [
+        "B5:2 G#5 E5 B5:4",
+        "C#6:3 G#5 E5:2 r:2",
+        "A5:2 C#6 E6 C#6:2 A5:2",
+        "B5 C#6 D#6:2 B5 r F#5:2",
+        "G#5:2 B5 E6 r D#6 E6:2",
+        "D#6:3 B5 G#5:4",
+        "E6:2 C#6 A5 E5 A5 C#6 E6",
+        "D#6:4 B5:2 r:2",
+        "E6:4 C#6:4",
+        "C#6:3 B5 A5:4",
+        "B5:4 G#5:2 B5:2",
+        "F#5:4 r F#5 B5 D#6",
+        "C#6:2 A5 F#5 A5:2 C#6:2",
+        "B5:2 D#6:2 G#5:4",
+        "A5 B5 C#6:2 E6:4",
+        "D#6:2 F#6:2 B5 r:3",
+      ],
+    },
+    {
+      voice: "pizz",
+      gain: 0.04,
+      bars: after(
+        "1 3 2 3 1 3 2 3",
+        "E4 G#4 B4 | C#4 E4 G#4 | A3 C#4 E4 | B3 D#4 F#4 | E4 G#4 B4 | G#3 B3 D#4 | A3 C#4 E4 | B3 D#4 F#4 | C#4 E4 G#4 | A3 C#4 E4 | E4 G#4 B4 | B3 D#4 F#4 | F#3 A3 C#4 | G#3 B3 D#4 | A3 C#4 E4 | B3 D#4 F#4",
+      ),
+    },
+    {
+      voice: "bass",
+      gain: 0.11,
+      bars: after(
+        "1:2 r:2 2:2 r:2",
+        "E2 B2 | C#3 G#2 | A2 E2 | B2 F#2 | E2 B2 | G#2 D#3 | A2 E2 | B2 F#2 | C#3 G#2 | A2 E2 | E2 B2 | B2 F#2 | F#2 C#3 | G#2 D#3 | A2 E2 | B2 F#2",
+      ),
+    },
+  ],
+};
+
+/** A minor towards C, wheels in the bass; in the second half the whistle climbs and more join in. */
+const train: Tune = {
+  step: 60 / 128 / 2,
+  stepsPerBar: 8,
+  tracks: [
+    {
+      voice: "whistle",
+      gain: 0.1,
+      bars: [
+        "E5:6 A5:2",
+        "A5:2 G5 F5:5",
+        "G5:4 r C5 E5 G5",
+        "D5:6 r:2",
+        "E5:4 A5:2 C6:2",
+        "C6:3 A5 F5:4",
+        "E5:2 G5 C6:5",
+        "B5:4 r:2 G5:2",
+        "C6:3 A5 C6:2 D6:2",
+        "D6:4 B5:2 G5:2",
+        "B5:3 G5 B5:2 E6:2",
+        "E6:2 C6:2 A5:4",
+        "A5 C6 F6:4 E6:2",
+        "D6:3 B5 D6:2 F6:2",
+        "E6:6 C6:2",
+        "D6:4 r G5 B5 D6",
+      ],
+    },
+    {
+      voice: "bass",
+      gain: 0.13,
+      bars: after(
+        "1 1 r 2 1 1 r 2",
+        "A2 E3 | F2 C3 | C3 G2 | G2 D3 | A2 E3 | F2 C3 | C3 G2 | G2 D3 | F2 C3 | G2 D3 | E2 B2 | A2 E3 | F2 C3 | G2 D3 | C3 G2 | G2 D3",
+      ),
+    },
+    {
+      voice: "pizz",
+      gain: 0.045,
+      bars: after(
+        "r:2 1+2 r:3 2+3 r",
+        "A3 C4 E4 | A3 C4 F4 | G3 C4 E4 | G3 B3 D4 | A3 C4 E4 | A3 C4 F4 | G3 C4 E4 | G3 B3 D4 | A3 C4 F4 | G3 B3 D4 | G3 B3 E4 | A3 C4 E4 | A3 C4 F4 | G3 B3 D4 | G3 C4 E4 | G3 B3 D4",
+      ),
+    },
+    {
+      voice: "marimba",
+      gain: 0.05,
+      bars: [
+        ...Array<string>(8).fill("r:8"),
+        ...after(
+          "1 2 3 2 1 2 3 2",
+          "F4 A4 C5 | G4 B4 D5 | E4 G4 B4 | A4 C5 E5 | F4 A4 C5 | G4 B4 D5 | E4 G4 C5 | G4 B4 D5",
+        ),
+      ],
+    },
+    {
+      voice: "pad",
+      gain: 0.018,
+      bars: [
+        ...Array<string>(8).fill("r:8"),
+        ...after("1+2:8", "A3 C4 | B3 D4 | B3 E4 | C4 E4 | A3 C4 | B3 D4 | C4 E4 | B3 D4"),
+      ],
+    },
+  ],
+};
+
+export const TUNES: Readonly<Record<Level["id"], Tune>> = {
+  garden,
+  cellar,
+  roof,
+  glass,
+  clock,
+  harbour,
+  frost,
+  train,
+};
 
 /** What the kettle hums to itself, played at the goal: note, start and length in seconds. */
 export const KETTLE_TUNE: readonly (readonly [number, number, number])[] = (

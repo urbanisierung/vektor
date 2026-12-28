@@ -1,5 +1,6 @@
-// The whole game in a headless browser by real keys: all three levels with every sugar cube, a break, results, on to the next level.
+// The whole game in a headless browser by real keys: all levels with every sugar cube, a break, results, on to the next level.
 //   pnpm --filter @vektor/kettlerun build && pnpm --filter @vektor/kettlerun play [out/]
+//   PART=4-6 plays only these, counted from 1; parts can run side by side.
 // Drawn are only its pictures, and those only with a folder to put them in: software rendering is slow.
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,7 +16,8 @@ const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) failures.push(what);
 };
-const ways = await findWays(true);
+const [first = 1, last = 99] = (process.env.PART ?? "").split("-").filter(Boolean).map(Number);
+const ways = (await findWays(true)).slice(first - 1, last);
 const server = await preview({ root: process.cwd(), preview: { port: 0 } });
 const browser = await launch();
 try {
@@ -57,7 +59,9 @@ try {
     held = next;
   };
 
-  await page.goto(`${server.resolvedUrls.local[0]}?tour${out ? "" : "&tier=low"}&texels=256`);
+  await page.goto(
+    `${server.resolvedUrls.local[0]}?tour${out ? "" : "&tier=low"}&texels=256&level=${ways[0].id}`,
+  );
   await ready();
   await picture("menu");
   await page.getByRole("button", { name: "How to play" }).click();
@@ -92,12 +96,15 @@ try {
     await page.getByRole("button", { name: `On to ${next.name}` }).click();
     await ready();
   }
-  await page.evaluate(() => delete window.tour);
-  await page.getByRole("button", { name: "Levels" }).click();
+  if (last < 8) await page.goto(`${server.resolvedUrls.local[0]}?tour&tier=low&texels=256`);
+  else {
+    await page.evaluate(() => delete window.tour);
+    await page.getByRole("button", { name: "Levels" }).click();
+  }
   await ready();
   check(
-    (await page.locator(".menu .level .sugar i.on").count()) === 9,
-    "the menu remembers nine cubes",
+    (await page.locator(".menu .level .sugar i.on").count()) === 3 * ways.length,
+    "the menu remembers every cube",
   );
   await picture("menu-after");
 } catch (e) {

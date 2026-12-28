@@ -15,6 +15,8 @@ export const MOVE = {
   fullSpeed: 11.5,
   run: 52,
   stop: 70,
+  iceRun: 20,
+  iceStop: 11,
   air: 34,
   jump: 16.2,
   rise: 38,
@@ -51,7 +53,7 @@ export const S = {
   vx: 3,
   vy: 4,
   face: 5,
-  /** What it stands on: 0 nothing, 1 what stays, 2 + i a mover, 100 + i a pad. */
+  /** What it stands on: 0 nothing, 1 what stays, 2 + i a mover, 100 + i a pad, 200 ice, 201 ice that falls to the right, 202 to the left. */
   on: 6,
   coyote: 7,
   buffer: 8,
@@ -93,9 +95,33 @@ export const FOES: Readonly<Record<FoeKind, readonly [number, number, boolean]>>
   wasp: [0.55, 0.7, true],
   spider: [0.6, 0.9, false],
   jackdaw: [0.75, 0.9, true],
+  chameleon: [0.9, 1, true],
+  mouse: [0.6, 0.65, true],
+  pendulum: [0.8, 1.6, false],
+  gull: [0.8, 0.9, true],
+  /** Not while its claws are up. */
+  crab: [0.8, 0.75, true],
+  icicle: [0.35, 1.3, false],
+  snowball: [0.65, 1.3, false],
+  ember: [0.4, 0.7, false],
+  signal: [0.4, 1.4, false],
 };
+/** Steam does nothing to these. */
+const FIRM: ReadonlySet<FoeKind> = new Set(["pendulum", "signal"]);
+/** `mood` of a foe that is not there for a while: an icicle that grows again, a snowball or signal before it comes. */
+export const AWAY = 8;
+/** Ticks: rests, warns, tongue out. */
+export const TONGUE = [105, 32, 26] as const;
+/** Ticks: shakes, is broken. */
+export const ICICLE = [24, 170] as const;
+const SIGNAL = { every: 300, speed: 11 } as const;
 const CURL = 60 * 6;
-const WALK: Readonly<Partial<Record<FoeKind, number>>> = { louse: 1.7, bristle: 1.1 };
+const WALK: Readonly<Partial<Record<FoeKind, number>>> = {
+  louse: 1.7,
+  bristle: 1.1,
+  mouse: 4.4,
+  crab: 1.9,
+};
 /** Per pad: ticks stood on, how far it has gone down. */
 const PAD = 2;
 const PAD_HOLD = 50;
@@ -123,6 +149,9 @@ export type EventKind =
   | "crash"
   | "wheel"
   | "swoop"
+  | "spring"
+  | "tongue"
+  | "shatter"
   | "goal";
 export interface Event {
   kind: EventKind;
@@ -175,9 +204,22 @@ export class World {
     this.wake();
   }
 
-  /** 0..1 along its way there and back, for a mover. */
-  sway(i: number, tick: number): number {
-    return 0.5 - 0.5 * Math.cos((tick * DT * Math.PI * 2) / this.level.movers[i]!.period);
+  /** Where a mover is, its left end. */
+  moverX(i: number, tick: number): number {
+    const m = this.level.movers[i]!;
+    const a = ((tick * DT) / m.period + (m.turn ?? 0)) * Math.PI * 2;
+    return m.x + m.dx * (m.turn === undefined ? 0.5 - 0.5 * Math.cos(a) : Math.cos(a));
+  }
+  /** Its height. */
+  moverY(i: number, tick: number): number {
+    const m = this.level.movers[i]!;
+    const a = ((tick * DT) / m.period + (m.turn ?? 0)) * Math.PI * 2;
+    return m.y + m.dy * (m.turn === undefined ? 0.5 - 0.5 * Math.cos(a) : Math.sin(a));
+  }
+  /** Whether a thorn hurts now. */
+  bites(i: number, tick = this.state[S.tick]!): boolean {
+    const { beat, lead = 0 } = this.level.thorns[i]!;
+    return !beat || (tick * DT + lead) % (beat * 2) < beat;
   }
   /** How far a pad is down. */
   sunk(i: number): number {
@@ -242,16 +284,15 @@ export class World {
     if (s[S.lock]! > 0) s[S.lock]!--;
     if (s[S.coyote]! > 0) s[S.coyote]!--;
     s[S.buffer] = pressed & Button.jump ? MOVE.buffer : Math.max(0, s[S.buffer]! - 1);
-    if (!boiling && s[S.water]! < TANK.dew) s[S.water] = Math.min(TANK.dew, s[S.water]! + DEW);
+    const dew = level.dew ?? TANK.dew;
+    if (!boiling && s[S.water]! < dew) s[S.water] = Math.min(dew, s[S.water]! + DEW);
 
     // What it stands on takes it along.
     let on = s[S.on]!;
     if (on >= 2 && on < 100) {
-      const m = level.movers[on - 2]!;
-      const d = this.sway(on - 2, tick) - this.sway(on - 2, tick - 1);
-      this.across(m.dx * d);
-      s[S.y]! += m.dy * d;
-    } else if (on >= 100) {
+      this.across(this.moverX(on - 2, tick) - this.moverX(on - 2, tick - 1));
+      s[S.y]! += this.moverY(on - 2, tick) - this.moverY(on - 2, tick - 1);
+    } else if (on >= 100 && on < 200) {
       const i = on - 100;
       s[S.y] = level.pads[i]!.y - this.sunk(i);
     }
@@ -265,9 +306,18 @@ export class World {
       s[S.vy] = 0;
       if (s[S.dash] === 0) s[S.vx] = s[S.face]! * top;
     } else if (s[S.lock] === 0 && !(s[S.slam]! > 0)) {
-      const wanted = ax * top;
+      const ice = on >= 200;
+      const wanted = ax * top + (on === 201 ? 5 : on === 202 ? -5 : 0);
       const slows = ax === 0 || Math.sign(ax) !== Math.sign(s[S.vx]!);
-      const rate = grounded ? (slows ? MOVE.stop : MOVE.run) : MOVE.air * (slows ? 1.25 : 1);
+      const rate = ice
+        ? slows
+          ? MOVE.iceStop
+          : MOVE.iceRun
+        : grounded
+          ? slows
+            ? MOVE.stop
+            : MOVE.run
+          : MOVE.air * (slows ? 1.25 : 1);
       s[S.vx] = near(s[S.vx]!, wanted, rate * DT);
       if (ax !== 0) s[S.face] = Math.sign(ax);
     }
@@ -474,7 +524,8 @@ export class World {
       }
     };
     const wide = (b: { x: number; w: number }): boolean => r > b.x && l < b.x + b.w;
-    for (const b of level.solids) if (wide(b) && b.y + b.h <= high) stand(b.y + b.h, 1);
+    for (const b of level.solids)
+      if (wide(b) && b.y + b.h <= high) stand(b.y + b.h, b.stuff === "ice" ? 200 : 1);
     for (let i = 0; i < level.pots.length; i++) {
       const b = level.pots[i]!;
       if (s[at.pots + i] !== 0 || !wide(b) || b.y + b.h > high || b.y + b.h < low) continue;
@@ -490,16 +541,15 @@ export class World {
     for (const b of level.ramps)
       if (x >= b.x && x <= b.x + b.w) {
         const top = b.y0 + ((b.y1 - b.y0) * (x - b.x)) / b.w;
-        if (top <= high + 0.05) stand(top, 1);
+        if (top <= high + 0.05) stand(top, b.stuff !== "ice" ? 1 : b.y1 < b.y0 ? 201 : 202);
       }
     for (const b of level.ledges) if (wide(b) && b.y <= from + 0.06) stand(b.y, 1);
     for (let i = 0; i < level.movers.length; i++) {
       const b = level.movers[i]!;
-      const now = this.sway(i, tick);
-      const mx = b.x + b.dx * now;
+      const mx = this.moverX(i, tick);
       if (r <= mx || l >= mx + b.w) continue;
-      const top = b.y + b.dy * now;
-      const was = b.y + b.dy * this.sway(i, tick - 1);
+      const top = this.moverY(i, tick);
+      const was = this.moverY(i, tick - 1);
       if (Math.min(top, was) <= from + 0.12) stand(top, 2 + i);
     }
     for (let i = 0; i < level.pads.length; i++) {
@@ -507,6 +557,15 @@ export class World {
       const top = b.y - this.sunk(i);
       if (s[at.pads + i * PAD]! < PAD_HOLD && wide(b) && top <= from + 0.12) stand(top, 100 + i);
     }
+    for (const b of level.springs ?? [])
+      if (wide(b) && b.y <= from + 0.06 && b.y >= low && b.y > floor) {
+        s[S.y] = b.y;
+        this.leave(b.up);
+        s[S.rising] = 2;
+        s[S.puffed] = s[S.dashed] = 0;
+        this.tell("spring", x, b.y, level.springs!.indexOf(b));
+        return;
+      }
     if (on === 0) {
       s[S.y] = y;
       if (before > 0) s[S.coyote] = MOVE.coyote;
@@ -554,6 +613,7 @@ export class World {
       switch (foe.kind) {
         case "louse":
         case "bristle":
+        case "mouse":
           if (mood === 1) {
             if (--s[o + F.time]! <= 0) s[o + F.mood] = 0;
             break;
@@ -562,6 +622,13 @@ export class World {
           if (s[o + F.x]! > foe.x + foe.reach) s[o + F.way] = -1;
           if (s[o + F.x]! < foe.x) s[o + F.way] = 1;
           break;
+        case "crab":
+          s[o + F.mood] = (tick * DT + i * 0.7) % 3.4 < 1.5 ? 2 : 0;
+          s[o + F.x]! += WALK.crab! * s[o + F.way]! * DT;
+          if (s[o + F.x]! > foe.x + foe.reach) s[o + F.way] = -1;
+          if (s[o + F.x]! < foe.x) s[o + F.way] = 1;
+          break;
+        case "ember":
         case "wasp": {
           const t = tick * DT * 1.5 + i;
           s[o + F.way] = Math.cos(t) >= 0 ? 1 : -1;
@@ -573,9 +640,105 @@ export class World {
           s[o + F.y] = foe.y - foe.reach * (0.5 - 0.5 * Math.cos(tick * DT * 1.7 + i * 1.3));
           break;
         case "jackdaw":
+        case "gull":
           this.jackdaw(o, foe.y, foe.reach, i);
+          break;
+        case "chameleon":
+          this.chameleon(o, foe.reach, i);
+          break;
+        case "pendulum": {
+          const a = 1.05 * Math.sin(tick * DT * 1.9 + i * 0.9);
+          s[o + F.x] = foe.x + foe.reach * Math.sin(a);
+          s[o + F.y] = foe.y - foe.reach * Math.cos(a) - 0.8;
+          s[o + F.way] = a;
+          break;
+        }
+        case "icicle":
+          this.icicle(o, foe.y, foe.reach);
+          break;
+        case "snowball":
+          this.snowball(o, foe.x, foe.y, foe.reach);
+          break;
+        case "signal": {
+          const t = (tick + i * 97) % SIGNAL.every;
+          const x = foe.x + foe.reach - SIGNAL.speed * t * DT;
+          s[o + F.x] = x;
+          s[o + F.mood] = x < foe.x ? AWAY : 0;
+          if (t === 0 && Math.abs(s[S.x]! - x) < 30) this.tell("swoop", x, foe.y, i);
+        }
       }
     }
+  }
+
+  /** Sits, aims, and its tongue is out for a moment. `low`: how long the tongue is. */
+  private chameleon(o: number, reach: number, i: number): void {
+    const { state: s } = this;
+    const t = ++s[o + F.time]!;
+    const mood = s[o + F.mood]!;
+    s[o + F.low] = mood === 2 ? reach * Math.sin((Math.PI * t) / TONGUE[2]) : 0;
+    if (mood === 0) s[o + F.way] = s[S.x]! < s[o + F.x]! ? -1 : 1;
+    if (t < TONGUE[mood]!) return;
+    s[o + F.time] = s[o + F.low] = 0;
+    s[o + F.mood] = (mood + 1) % 3;
+    if (mood === 1) this.tell("tongue", s[o + F.x]!, s[o + F.y]!, i);
+  }
+
+  /** Hangs, trembles when one is below, falls, breaks, grows again. */
+  private icicle(o: number, tip: number, reach: number): void {
+    const { state: s } = this;
+    const mood = s[o + F.mood]!;
+    if (mood === 0) {
+      const under = s[S.y]! < tip && s[S.y]! > tip - reach - 1;
+      // Somebody who runs is met by it.
+      if (under && Math.abs(s[S.x]! + s[S.vx]! * 0.45 - s[o + F.x]!) < 1.4) s[o + F.mood] = 1;
+      s[o + F.time] = 0;
+      return;
+    }
+    const t = ++s[o + F.time]!;
+    if (mood === 1) {
+      if (t < ICICLE[0]) return;
+      s[o + F.mood] = 2;
+      s[o + F.time] = 0;
+    } else if (mood === 2) {
+      s[o + F.y] = Math.max(tip - reach, tip - 0.5 * 46 * (t * DT) ** 2);
+      if (s[o + F.y]! > tip - reach) return;
+      this.tell("shatter", s[o + F.x]!, s[o + F.y]!);
+      s[o + F.mood] = AWAY;
+      s[o + F.time] = 0;
+    } else if (t >= ICICLE[1]) {
+      s[o + F.mood] = s[o + F.time] = 0;
+      s[o + F.y] = tip;
+    }
+  }
+
+  /** Rolls over the ground and starts again. */
+  private snowball(o: number, from: number, y: number, reach: number): void {
+    const { state: s } = this;
+    if (s[o + F.mood] === AWAY) {
+      if (--s[o + F.time]! > 0) return;
+      s[o + F.mood] = 0;
+      s[o + F.x] = from;
+      s[o + F.y] = y;
+      return;
+    }
+    const way = Math.sign(reach);
+    s[o + F.way] = way;
+    s[o + F.x]! += way * 5.4 * DT;
+    const at = s[o + F.x]!;
+    let floor = -Infinity;
+    for (const b of this.level.solids)
+      if (at > b.x && at < b.x + b.w && b.y + b.h < s[o + F.y]! + 0.6)
+        floor = Math.max(floor, b.y + b.h);
+    for (const b of this.level.ramps)
+      if (at > b.x && at < b.x + b.w) {
+        const top = b.y0 + ((b.y1 - b.y0) * (at - b.x)) / b.w;
+        if (top < s[o + F.y]! + 0.6) floor = Math.max(floor, top);
+      }
+    s[o + F.y] = Math.max(floor, s[o + F.y]! - 14 * DT);
+    if ((at - from - reach) * way < 0) return;
+    this.tell("shatter", at, s[o + F.y]!);
+    s[o + F.mood] = AWAY;
+    s[o + F.time] = 70;
   }
 
   /** Sits, sees the kettle, takes heart, swoops across in a bow, sits down on the other side. */
@@ -653,12 +816,15 @@ export class World {
       s[at.gates + i] = tickOf(s);
       this.tell("wheel", g.wx, g.wy, i);
     }
-    for (const t of level.thorns)
+    for (let i = 0; i < level.thorns.length; i++) {
+      const t = level.thorns[i]!;
+      if (!this.bites(i)) continue;
       if (this.within({ x: t.x + 0.25, y: t.y, w: t.w - 0.5, h: t.h - 0.15 }))
         this.hurt(s[S.vx]! > 0 ? -1 : 1);
+    }
     for (let i = 0; i < level.foes.length; i++) {
       const o = at.foes + i * FOE;
-      if (Math.abs(s[o + F.x]! - x) < 2 && s[o + F.mood] !== GONE) this.meet(i, o);
+      if (Math.abs(s[o + F.x]! - x) < 2 + s[o + F.low]! && s[o + F.mood]! < AWAY) this.meet(i, o);
     }
     const [gx, gy] = level.goal;
     if (s[S.done] === 0 && Math.abs(gx - x) < 1.1 && s[S.on]! > 0 && Math.abs(gy - y) < 0.4) {
@@ -672,15 +838,20 @@ export class World {
     const { kind } = level.foes[i]!;
     const [half, tall, soft] = FOES[kind];
     const [x, y, fx, fy] = [s[S.x]!, s[S.y]!, s[o + F.x]!, s[o + F.y]!];
-    if (Math.abs(fx - x) > half + HALF || y > fy + tall || y + TALL < fy) return;
-    if (s[S.dash]! > 0 || s[S.boil]! > 0) {
+    if (Math.abs(fx - x) > half + HALF || y > fy + tall || y + TALL < fy) {
+      const out = kind === "chameleon" ? (x - fx) * s[o + F.way]! : 0;
+      if (out > 0 && out < half + s[o + F.low]! && y < fy + 0.85 && y + TALL > fy + 0.5)
+        this.hurt(x < fx ? -1 : 1);
+      return;
+    }
+    if (!FIRM.has(kind) && (s[S.dash]! > 0 || s[S.boil]! > 0)) {
       s[o + F.mood] = GONE;
       s[o + F.time] = tickOf(s);
       this.tell("blown", fx, fy, i);
       return;
     }
     const above = s[S.vy]! < 0 && y > fy + tall * 0.3;
-    if (above && soft) {
+    if (above && soft && !(kind === "crab" && s[o + F.mood] === 2)) {
       const curled = kind === "louse" && s[o + F.mood] === 1;
       const slams = s[S.slam]! > 0;
       this.leave(curled ? MOVE.highBounce : MOVE.bounce);
@@ -699,6 +870,8 @@ export class World {
       return;
     }
     if (kind === "louse" && s[o + F.mood] === 1) return;
+    // A gull sits behind the way.
+    if (kind === "gull" && s[o + F.mood] === 0) return;
     this.hurt(x < fx ? -1 : 1);
   }
 

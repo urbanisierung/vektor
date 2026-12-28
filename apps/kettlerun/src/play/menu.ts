@@ -27,6 +27,17 @@ const SAYS: Readonly<Record<Level["id"], string>> = {
   garden: "Morning in the garden",
   cellar: "Candles and barrels",
   roof: "Evening wind",
+  glass: "Leaves and snapping plants",
+  clock: "Cogs and pendulums",
+  harbour: "A rainy night",
+  frost: "Ice and snowballs",
+  train: "Home over the wagons",
+};
+
+/** What the kettle finds at the end of a level that ends a story. */
+const ENDS: Partial<Record<Level["id"], string>> = {
+  roof: "Home! But the tea tin is empty.",
+  train: "Home, with tea at last.",
 };
 
 const sugar = (bits: number): HTMLElement =>
@@ -160,7 +171,13 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
       from = menu.home;
       show(
         el("h1", {}, "Kettle Run"),
-        el("p", { cls: "lead" }, "Left behind after the picnic. Be on the stove by tea time."),
+        el(
+          "p",
+          { cls: "lead" },
+          LEVELS.indexOf(level) < 3
+            ? "Left behind after the picnic. Be on the stove by tea time."
+            : "The water is hot, but there is no tea in the house. Go and get some.",
+        ),
         levels(),
         row(button(`Play ${level.name}`, acts.play, "play"), ...more()),
       );
@@ -180,7 +197,7 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
       from = () => menu.results({ sugar: bits, time, drops, falls, all: most, record });
       const next = LEVELS[LEVELS.indexOf(level) + 1];
       show(
-        el("h2", {}, next ? `${level.name}: done` : "Home! The tea is ready."),
+        el("h2", {}, ENDS[level.id] ?? `${level.name}: done`),
         el(
           "dl",
           {},

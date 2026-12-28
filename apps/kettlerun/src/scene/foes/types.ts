@@ -18,6 +18,10 @@ export interface Act {
   gone: boolean;
   /** How steeply it goes up, per unit ahead. */
   climb: number;
+  /** `F.low`: how long the tongue of a chameleon is. */
+  low: number;
+  /** `F.way` as it is: the angle of a pendulum, 0 hanging down. */
+  turn: number;
   /** Where the kettle is, seen from the animal. */
   kx: number;
   ky: number;

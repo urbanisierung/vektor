@@ -18,4 +18,4 @@
 - Keeplight, learning cards as a night flight: your own sets by pasting, rules that make sums, sets shared as links, no accounts and no server.
 - Games start faster on a first visit: all shaders are compiled side by side (not in Safari). No more pauses when people or places appear.
 - The first game checks once, in a second or two, whether the browser uses the graphics card and how fast it is; all games pick their first settings from that. `?check` in the address checks again.
-- Kettle Run, a jump-and-run with a tin kettle: three levels from the garden over the cellar to the roofs, steam as second jump and burst, for keys, gamepad and thumbs.
+- Kettle Run, a jump-and-run with a tin kettle: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.
