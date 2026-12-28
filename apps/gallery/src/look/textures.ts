@@ -1,6 +1,6 @@
 /** The material arrays: painted surfaces first, then the photographs that belong to the scans. */
 import { type Engine, isLean, type MaterialTextures } from "@vektor/engine";
-import { createSurfaceTextures, packPicture } from "@vektor/shell";
+import { packPicture, paintSurfaces } from "@vektor/shell";
 import { MUSEUM, paintOf, type Surface } from "./materials";
 import paint from "./paint.wgsl?raw";
 
@@ -56,12 +56,12 @@ export interface TextureSet {
 }
 
 /** `texels`: side of a painted layer for quick stills, without photographs. `scans`: how many layers to keep free. */
-export function createTextures(
+export async function createTextures(
   engine: Engine,
   scans: number,
   texels?: number,
   surfaces: readonly Surface[] = MUSEUM,
-): TextureSet {
+): Promise<TextureSet> {
   const which = surfaces.map(paintOf);
   const sizes = which.map(({ size }) => size);
   const code = `${paint}
@@ -71,13 +71,13 @@ fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
 }`;
   const { device, quality } = engine.context;
   const size = isLean(quality.tier) ? SIZE / 2 : SIZE;
-  const painted = createSurfaceTextures(device, code, sizes, texels ?? size);
+  const painted = await paintSurfaces(device, [{ wgsl: code, sizes }], texels ?? size);
   if (texels !== undefined && texels !== SIZE) {
     engine.setMaterialTextures(painted);
     return { textures: painted, load: async () => {} };
   }
   const layers = sizes.length + scans;
-  // `createSurfaceTextures` may have made them smaller, and packed the colours.
+  // `paintSurfaces` may have made them smaller, and packed the colours.
   const packed = painted.albedo.format.startsWith("etc2");
   const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
   const make = (kind: "albedo" | "surface"): GPUTexture =>

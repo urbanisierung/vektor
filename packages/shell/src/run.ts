@@ -7,7 +7,17 @@ import {
   type Quality,
   type Tier,
 } from "@vektor/engine";
-import { askForLess, loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
+import {
+  askForLess,
+  lighter,
+  loadsLess,
+  lostBefore,
+  onGpuLost,
+  pixelRatio,
+  sayLess,
+  timesTooHeavy,
+} from "./comeback";
+import { guard } from "./guard";
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
@@ -23,6 +33,7 @@ import {
   TICK_HZ,
 } from "./sim";
 import type { Overlay } from "./stats";
+import { beginStart, endStart, followEngine, isStopped, stopButton } from "./start";
 import { createTrouble } from "./trouble";
 
 const TICK = 1 / TICK_HZ;
@@ -141,6 +152,9 @@ export function qualityFrom(
   if (small && setup.phone?.lean) askForLess();
   delete quality.lean;
   if (tier) quality.tier = tier;
+  // The address knows what it wants; a saved choice may be what was too heavy.
+  const times = params.has("tier") ? 0 : timesTooHeavy();
+  if (times > 0) quality.tier = lighter(tier ?? "high", times);
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
   for (const name of params.get("off")?.split(",") ?? []) {
@@ -268,6 +282,8 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
+  if (still) endStart();
+  else beginStart(() => parts?.save?.());
   const trouble = createTrouble();
   addEventListener("error", (e) => {
     // Browsers report this one for layouts that are fine.
@@ -284,10 +300,17 @@ async function start(setup: GameSetup): Promise<void> {
       quality,
       onLost,
       onError: trouble.add,
+      still,
       ...(picturePages && { picturePages }),
     });
   const [first, sim] = await Promise.all([open(setup.picturePages), simOf(setup)]);
   let engine = first;
+  let loading = true;
+  const watch = (): void => {
+    followEngine(engine);
+    guard(engine, () => loading);
+  };
+  if (!still) watch();
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const { socket } = setup;
   if (!still && socket !== undefined && !params.has("offline")) {
@@ -349,14 +372,16 @@ async function start(setup: GameSetup): Promise<void> {
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
   await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
+  loading = false;
   let scaling = await makeScaling();
   overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
   const draws = createFrameCap(phone, last);
+  const stop = stopButton();
   const loop = (now: number): void => {
-    if (!draws(now)) return void requestAnimationFrame(loop);
+    if (engine.busy || !draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = frameTime(now, last);
     last = now;
@@ -373,6 +398,7 @@ async function start(setup: GameSetup): Promise<void> {
     tour?.fly();
     engine.render(dt * (session.pace ?? 1));
     frame.drawn = true;
+    stop.show(session.paused);
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -386,11 +412,16 @@ async function start(setup: GameSetup): Promise<void> {
     picturePages = setup.picturePages,
   }: Move): Promise<void> => {
     engine.destroy();
+    loading = true;
+    beginStart();
+    stop.show(false);
     engine = frame.engine = await open(picturePages);
+    watch();
     fit();
     await arrive(engine);
     frame.drawn = false;
     await whenReady(engine, () => advance(0, 0, 1));
+    loading = false;
     scaling = await makeScaling();
     arrived?.();
     last = performance.now();
@@ -485,11 +516,15 @@ async function shoot(
 
 /** Needs `<canvas id="view">` and `<div id="fatal" hidden>` in the page. */
 export function runGame(setup: GameSetup): void {
+  if (isStopped()) return;
   start(setup).catch(fail);
 }
 
-function fail(error: unknown): void {
+export function fail(error: unknown): void {
   console.error(error);
+  endStart();
+  // What fails after the graphics are gone fails because of that.
+  if (document.getElementById("lost")) return;
   const fatal = document.getElementById("fatal");
   if (!fatal) return;
   fatal.textContent = error instanceof Error ? error.message : String(error);

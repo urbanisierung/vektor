@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { noteLoss, startsLean, wantsLess } from "./comeback";
+import { heaviness, lighter, noteHeavy, noteLoss, startsLean, wantsLess } from "./comeback";
 
 const store = () => {
   const kept = new Map<string, string>();
@@ -44,4 +44,31 @@ test("a large game starts with less unless the address says otherwise", () => {
   expect(wantsLess(null, true)).toBe(true);
   expect(wantsLess("0", true)).toBe(false);
   expect(wantsLess("", false)).toBe(true);
+});
+
+test("on a computer a game that was too heavy starts lighter each time, and only that game", () => {
+  const s = store();
+  expect(heaviness(s, "/a/", null)).toBe(0);
+  noteHeavy(s, "/a/");
+  noteHeavy(s, "/a/");
+  expect([heaviness(s, "/a/", null), heaviness(s, "/b/", null)]).toEqual([2, 0]);
+  for (let i = 0; i < 5; i++) noteHeavy(s, "/a/");
+  expect(heaviness(s, "/a/", null)).toBe(3);
+  expect(heaviness(s, "/a/", "0")).toBe(0);
+  expect(heaviness(s, "/a/", null)).toBe(0);
+  expect(heaviness(s, "/a/", "")).toBe(1);
+});
+
+test("a start that ended without a goodbye counts, too, once", () => {
+  const s = store();
+  s.setItem("vektor.starting:/a/", "1");
+  expect(heaviness(s, "/a/", null)).toBe(1);
+  expect(heaviness(s, "/a/", null)).toBe(1);
+});
+
+test("one tier less each time, never below the lowest", () => {
+  expect(lighter("high", 1)).toBe("medium");
+  expect(lighter("ultra", 3)).toBe("low");
+  expect(lighter("low", 2)).toBe("low");
+  expect(lighter("phone", 1)).toBe("phone");
 });

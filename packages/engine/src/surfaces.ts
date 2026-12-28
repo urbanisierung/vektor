@@ -2,6 +2,7 @@
 import type { MaterialTextures } from "./api";
 import { PACKED_FORMAT, packPipeline, packTexture } from "./etc2";
 import { isPhone } from "./phone";
+import { paceOf } from "./gpu/pace";
 import library from "./surfaces.wgsl?raw";
 
 export { PACKED_FORMAT, packPicture, packPipeline, packTexture } from "./etc2";
@@ -79,26 +80,35 @@ type Shared = Record<"derive" | "mipAlbedo" | "mipSurface", GPUComputePipeline> 
   pack?: GPUComputePipeline | undefined;
 };
 
-/** Records and submits all passes, and drops what only they needed. */
-function fill(
+/** Milliseconds for one submit: below, the next one may be larger; above, it is smaller. */
+const SHORT = 8;
+const LONG = 30;
+
+/** Submits all passes and drops what only they needed. Yields where the GPU should first do what it has, and is told how many milliseconds that took. */
+function* fill(
   device: GPUDevice,
   { albedo, surface, encoded, props, mips }: Textures,
   size: number,
   generate: readonly Generate[],
   shared: Shared,
-): MaterialTextures {
+): Generator<undefined, MaterialTextures, number> {
   const LAYERS = albedo.depthOrArrayLayers;
   const across = Math.ceil(size / 8);
-  // A submit per layer: a system stops a graphics card that is busy with one for seconds. Phones paint few texels, and
-  // iOS 26.3 hangs with many busy submits under way (WebKit bug 311598): all in one there.
+  // Some rows a submit, and the next one when it is done: a system stops a graphics card that is busy with one for
+  // seconds, and cannot draw its own windows behind a long line of them. Phones paint few texels, and iOS 26.3 hangs
+  // with many busy submits under way (WebKit bug 311598): all in one there.
   const whole = isPhone() ? device.createCommandEncoder({ label: "surface textures" }) : undefined;
-  const numbers = generate.flatMap(({ pipeline, first, count, data }) =>
-    Array.from({ length: count }, (_, layer) => {
+  const numbers: GPUBuffer[] = [];
+  const { work } = paceOf(device);
+  work.asked += LAYERS;
+  let rows = whole ? across : Math.max(1, across >> 4);
+  for (const { pipeline, first, count, data } of generate)
+    for (let layer = 0, row = 0; layer < count;) {
       const number = device.createBuffer({
         size: 16,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      device.queue.writeBuffer(number, 0, new Uint32Array([layer]));
+      device.queue.writeBuffer(number, 0, new Uint32Array([layer, row * 8]));
       const painting = whole ?? device.createCommandEncoder({ label: "surface textures" });
       const pass = painting.beginComputePass({ label: "surface textures" });
       pass.setPipeline(pipeline);
@@ -112,15 +122,33 @@ function fill(
         0,
         device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries }),
       );
-      pass.dispatchWorkgroups(across, across);
+      const now = Math.min(rows, across - row);
+      pass.dispatchWorkgroups(across, now);
       pass.end();
-      if (!whole) device.queue.submit([painting.finish()]);
-      return number;
-    }),
-  );
+      numbers.push(number);
+      row += now;
+      if (row === across) {
+        row = 0;
+        layer++;
+        work.done++;
+      }
+      if (whole) continue;
+      device.queue.submit([painting.finish()]);
+      const took = yield;
+      if (took < SHORT) rows = Math.min(across, rows * 2);
+      else if (took > LONG) rows = Math.max(1, rows >> 1);
+    }
 
-  const encoder = whole ?? device.createCommandEncoder({ label: "surface textures" });
-  const pass = encoder.beginComputePass({ label: "surface textures" });
+  let encoder = whole ?? device.createCommandEncoder({ label: "surface textures" });
+  let pass = encoder.beginComputePass({ label: "surface textures" });
+  const piece = function* (): Generator<undefined> {
+    if (whole) return;
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    yield;
+    encoder = device.createCommandEncoder({ label: "surface textures" });
+    pass = encoder.beginComputePass({ label: "surface textures" });
+  };
   const run = (p: GPUComputePipeline, views: [number, GPUTextureView][], width: number): void => {
     pass.setPipeline(p);
     pass.setBindGroup(
@@ -142,6 +170,7 @@ function fill(
     ],
     size,
   );
+  yield* piece();
   for (const [texture, p] of [
     [encoded, shared.mipAlbedo],
     [surface, shared.mipSurface],
@@ -156,6 +185,7 @@ function fill(
         size >> level,
       );
     }
+    yield* piece();
   }
   pass.end();
   const packing = shared.pack ? packTexture(device, encoder, shared.pack, encoded, albedo) : [];
@@ -198,7 +228,8 @@ function halved(device: GPUDevice, from: GPUTexture): GPUTexture {
 }
 
 /**
- * Fills the surface arrays in compute from your `paint` function. GPU work only.
+ * Fills the surface arrays in compute from your `paint` function. GPU work only, layer by layer, so that the computer
+ * stays usable: the textures are there at once, what they show once `Engine.ready` resolves.
  * `paint` is WGSL, see surfaces.wgsl; `sizes` are the metres one repeat of each layer covers.
  * Tangent normals: x along +u, y along +v; walls are meant to be sampled with v = world +Y.
  */
@@ -213,15 +244,49 @@ export function createSurfaceTextures(
     label: "surface textures",
     code: code(paint, sizes),
   });
-  const pipeline = (entryPoint: string): GPUComputePipeline =>
-    device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
-  const generate = { pipeline: pipeline("generate"), first: 0, count: sizes.length };
-  return fill(device, textures, size, [generate], {
-    derive: pipeline("derive"),
-    mipAlbedo: pipeline("mipAlbedo"),
-    mipSurface: pipeline("mipSurface"),
-    pack: packs(device) ? device.createComputePipeline(packPipeline(device)) : undefined,
+  const descriptor = (entryPoint: string): GPUComputePipelineDescriptor => ({
+    label: `surface textures: ${entryPoint}`,
+    layout: "auto",
+    compute: { module, entryPoint },
   });
+  const wanted = ["generate", "derive", "mipAlbedo", "mipSurface"].map(descriptor);
+  if (packs(device)) wanted.push(packPipeline(device));
+  const painting = (made: readonly GPUComputePipeline[]) => {
+    const [pipeline, derive, mipAlbedo, mipSurface, pack] = made as [
+      GPUComputePipeline,
+      GPUComputePipeline,
+      GPUComputePipeline,
+      GPUComputePipeline,
+      GPUComputePipeline?,
+    ];
+    const generate = { pipeline, first: 0, count: sizes.length };
+    return fill(device, textures, size, [generate], { derive, mipAlbedo, mipSurface, pack });
+  };
+  if (isPhone()) {
+    // One submit, and its last step makes a texture.
+    const { value } = painting(wanted.map((desc) => device.createComputePipeline(desc))).next();
+    return value!;
+  }
+  const { aside } = paceOf(device);
+  aside(async () => {
+    await inPieces(
+      device,
+      painting(await Promise.all(wanted.map((desc) => device.createComputePipelineAsync(desc)))),
+    );
+  });
+  return { albedo: textures.albedo, surface: textures.surface };
+}
+
+/** Hands over the next piece only when the GPU has done the last. */
+async function inPieces<T>(device: GPUDevice, work: Generator<undefined, T, number>): Promise<T> {
+  const { turn } = paceOf(device);
+  for (let took = 0; ;) {
+    const step = work.next(took);
+    if (step.done) return step.value;
+    const begun = performance.now();
+    await turn();
+    took = performance.now() - begun;
+  }
 }
 
 /** For modules that only derive and filter. */
@@ -274,12 +339,15 @@ export async function paintSurfaces(
     device.queue.writeBuffer(data, 0, from);
     return { pipeline: p, first: first - count, count, data };
   });
-  const filled = fill(device, createTextures(device, sizes.length, size), size, runs, {
-    derive: derive!,
-    mipAlbedo: mipAlbedo!,
-    mipSurface: mipSurface!,
-    pack,
-  });
+  const filled = await inPieces(
+    device,
+    fill(device, createTextures(device, sizes.length, size), size, runs, {
+      derive: derive!,
+      mipAlbedo: mipAlbedo!,
+      mipSurface: mipSurface!,
+      pack,
+    }),
+  );
   for (const run of runs) run.data?.destroy();
   return filled;
 }

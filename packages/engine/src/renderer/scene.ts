@@ -71,6 +71,8 @@ export function createScene(
   /** Counts up when light that probes see has changed. */
   lightVersion: () => number,
   picturePages?: number,
+  /** How much of the work that comes once a frame may do, 0..1. */
+  share: () => number = () => 1,
 ) {
   const { createView } = globals;
   const { device } = ctx;
@@ -352,27 +354,31 @@ export function createScene(
         { binding: 5, resource: mirrored },
       ],
     });
-  const probes = createProbes(ctx, {
-    createView,
-    createDrawList: culler.createDrawList,
-    screenGroup: (occlusion, reflections) => screenGroupOf(occlusion, reflections, occlusion),
-    cull(encoder, face, faceViewProj, position) {
-      for (const d of drawers) d.face?.cull(encoder, face, faceViewProj, position);
-    },
-    draw(pass, faceList, face) {
-      for (const d of drawers) d.face?.draw(pass, face);
-      pass.setPipeline(captured);
-      pass.setBindGroup(3, materialGroup);
-      faceList.draw(pass);
-      stats.drawCalls++;
-      if (geometry.cuts) {
-        pass.setPipeline(cut().captured);
-        faceList.drawCut(pass);
+  const probes = createProbes(
+    ctx,
+    {
+      createView,
+      createDrawList: culler.createDrawList,
+      screenGroup: (occlusion, reflections) => screenGroupOf(occlusion, reflections, occlusion),
+      cull(encoder, face, faceViewProj, position) {
+        for (const d of drawers) d.face?.cull(encoder, face, faceViewProj, position);
+      },
+      draw(pass, faceList, face) {
+        for (const d of drawers) d.face?.draw(pass, face);
+        pass.setPipeline(captured);
+        pass.setBindGroup(3, materialGroup);
+        faceList.draw(pass);
         stats.drawCalls++;
-      }
-      sky.drawFace(pass);
+        if (geometry.cuts) {
+          pass.setPipeline(cut().captured);
+          faceList.drawCut(pass);
+          stats.drawCalls++;
+        }
+        sky.drawFace(pass);
+      },
     },
-  });
+    share,
+  );
 
   let mirrorGroup: GPUBindGroup;
   let mirrorProbes = -1; // the probes version in mirrorGroup
@@ -631,6 +637,8 @@ export function createScene(
       sight.mirror = wanted;
       mirror.update();
     },
+    /** Whether reflections are still missing. */
+    waiting: (): boolean => held || probes.waiting,
     /** No captures while the light in the scene is not final. */
     holdProbes(hold: boolean): void {
       held = hold;

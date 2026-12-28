@@ -2,7 +2,7 @@ import { expect, test, vi } from "vite-plus/test";
 import { compileAside } from "./pipelines";
 
 /** A device whose pipelines are ready when the test says so. */
-function fake(lost: Promise<unknown> = new Promise(() => {})) {
+function fake(lost: Promise<unknown> = new Promise(() => {}), most = 9) {
   const used: unknown[] = [];
   class Pass {
     setPipeline(pipeline: unknown): void {
@@ -37,14 +37,14 @@ function fake(lost: Promise<unknown> = new Promise(() => {})) {
     createCommandEncoder: encoderOf,
     createRenderBundleEncoder: () => new Pass(),
   } as unknown as GPUDevice;
-  const ready = compileAside(device);
+  const ready = compileAside(device, most);
   const make = (label: string, layout: unknown = {}) =>
     device.createRenderPipeline({ label, layout } as GPURenderPipelineDescriptor);
   const draw = (pipeline: GPURenderPipeline): unknown => {
     device.createCommandEncoder().beginRenderPass({ colorAttachments: [] }).setPipeline(pipeline);
     return used.at(-1);
   };
-  return { device, ready, jobs, now, make, draw, used };
+  return { device, ready, jobs, now, later, make, draw, used };
 }
 
 test("pipelines are compiled aside, and passes draw with them once they are ready", async () => {
@@ -84,6 +84,18 @@ test("one that is needed before it is ready is made at once, and only once", asy
   await ready();
   expect(draw(a)).toBe("now a");
   expect(now).toHaveBeenCalledTimes(1);
+});
+
+test("only some compile at once, and one that was needed before its turn is not compiled again", async () => {
+  const { device, jobs, draw, later } = fake(undefined, 2);
+  const make = (label: string) =>
+    device.createRenderPipeline({ label, layout: {} } as unknown as GPURenderPipelineDescriptor);
+  const [, , c] = ["a", "b", "c", "d"].map(make);
+  expect(jobs).toHaveLength(2);
+  expect(draw(c!)).toBe("now c");
+  jobs[0]!.done();
+  await new Promise((go) => setTimeout(go));
+  expect(later.mock.calls.map(([{ label }]) => label)).toEqual(["a", "b", "d"]);
 });
 
 test("a refused one is made again the usual way, so that the device reports it", async () => {

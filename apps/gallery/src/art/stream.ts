@@ -32,6 +32,8 @@ async function bitmap(url: string): Promise<ImageBitmap> {
   return createImageBitmap(await response.blob());
 }
 
+const DECODERS = 3;
+
 /** Lets `most` at a time in: decoded, the pictures of the whole house take 175 MB. */
 function gate(most: number) {
   let free = most;
@@ -53,7 +55,8 @@ export function createStream(engine: Engine) {
   const works: Hung[] = [];
   const { tier } = engine.context.quality;
   const budget = BUDGET[tier];
-  const inTurn = gate(tier === "phone" ? 1 : 6);
+  // Each decoder takes a core, and the computer has other things to do, too.
+  const inTurn = gate(tier === "phone" ? 1 : DECODERS);
   let busy = 0;
   let wait = 0;
 
@@ -117,8 +120,8 @@ export function createStream(engine: Engine) {
           w.small.push(picture);
         }
         image.close();
-        // The next one only when this one's textures are gone.
-        if (tier === "phone") await engine.context.device.queue.onSubmittedWorkDone();
+        // The next one only when this one's textures are gone, and the GPU has nothing else to do.
+        await engine.context.device.queue.onSubmittedWorkDone();
       });
       if (w.state === "small") show(w, w.small);
     },

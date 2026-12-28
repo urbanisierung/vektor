@@ -1551,6 +1551,18 @@ export interface Engine {
    * `render`, which otherwise waits for each shader in turn, many seconds on a first visit. `startLoop` does it.
    */
   ready(): Promise<void>;
+  /** What of the start is asked for and done so far, shaders and textures, for a loading bar. It grows while a scene is built. */
+  readonly work: { readonly asked: number; readonly done: number };
+  /** The GPU has enough to do: a frame now would only wait behind others. Skip it, `startLoop` does. */
+  readonly busy: boolean;
+  /** Milliseconds since the oldest work that the GPU has not finished was handed over, 0 for none. */
+  readonly late: number;
+  /** Milliseconds that the GPU took for the last frame that it finished, Infinity before the first. */
+  readonly took: number;
+  /** Shadows or reflections of what is in sight are still missing: a loading picture may wait for them. */
+  readonly unfinished: boolean;
+  /** While true the GPU gets nothing new: neither frames nor what is still being loaded. */
+  hold(value: boolean): void;
   render(dt: number): void;
   /**
    * For tests: how much of the sun reaches points (x, y, z and an unused fourth each) in the picture, 0..1,
