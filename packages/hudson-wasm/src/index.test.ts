@@ -68,11 +68,12 @@ test("the offsets are those of draw.rs", async () => {
 test("the tasks are those of tasks.rs", async () => {
   const source = await readFile(file("../../../crates/hudson/src/tasks.rs"), "utf8");
   const machines = { K: 1, H: 2, W: 4 } as Record<string, number>;
-  const there = [...source.matchAll(/ task\(\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g)].map(
-    ([, id, kind, who]) => ({
+  const there = [...source.matchAll(/[ .]task\(\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g)].map(
+    ([, id, kind, who], index) => ({
       id,
       kind: kind!.toLowerCase(),
       machines: who!.split(" | ").reduce((sum, w) => sum + machines[w]!, 0),
+      place: Number(index >= Number(source.match(/const KARLSRUHE: usize = (\d+)/)![1])),
     }),
   );
   expect(there).toEqual(contract.TASKS);

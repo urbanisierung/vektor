@@ -85,7 +85,7 @@ pub const FLOATS: usize = at::TRAFFIC + TRAFFIC * OTHER;
 pub const WORDS: usize = word::TRAFFIC + TRAFFIC;
 
 impl Host for World {
-    const ABI: u32 = 502;
+    const ABI: u32 = 503;
     const FLOATS: usize = FLOATS;
     const WORDS: usize = WORDS;
 

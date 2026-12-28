@@ -18,7 +18,8 @@ import { heavens, settle, turnTo, type Weather } from "../weather";
 import { createAir } from "./air";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
-import { clearOf, keepFlight, readFlight } from "./flight";
+import { HERE } from "../places";
+import { clearOf, keepFlight, readFlight, turnedBack } from "./flight";
 import { createHud } from "./hud";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
@@ -279,6 +280,7 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     thud: false,
     paused: false,
   };
+  const before = { x: 0, z: 0 };
   let ended = false;
   let waits = true; // the loading picture is still there
 
@@ -318,6 +320,9 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       const x = f[Plane.pos]!;
       const y = f[Plane.pos + 1]!;
       const z = f[Plane.pos + 2]!;
+      if (HERE.end && turnedBack(x, z, before.x, before.z)) hud.note(HERE.end);
+      before.x = x;
+      before.z = z;
 
       const now = nearSight(x, z, y, sight);
       if (now !== sight) {

@@ -4,7 +4,7 @@
 use crate::body::Body;
 use crate::city::{City, RUNWAY};
 use crate::maths::{atan2, cos, sin, sqrt, wrap};
-use crate::surface::RUNWAY_LINES;
+use crate::place::Place;
 use crate::{HERON, KITE, WASP, wing};
 use netplay::DT;
 use netplay::glam::Vec3;
@@ -93,7 +93,7 @@ const fn task(
 }
 
 /// New ones go to the end: saves know them by their id, the page by their index.
-pub static TASKS: [Task; 13] = [
+pub static TASKS: [Task; 24] = [
     task(
         "bridge-run",
         Kind::Run,
@@ -227,6 +227,126 @@ pub static TASKS: [Task; 13] = [
             by(-4800.0, 320.0, 6000.0, 500.0),
         ],
     ),
+    // --- Karlsruhe ---
+    // Up the Murg from Rastatt into the Black Forest, round the Merkur and down to Baden-Baden.
+    Task {
+        times: [405.0, 445.0, 520.0],
+        ..task(
+            "murg-run",
+            Kind::Run,
+            K | H | W,
+            (-6300.0, 130.0, 6900.0, 142.0),
+            &[
+                by(-5450.0, 110.0, 7950.0, 250.0),
+                by(-3500.0, 120.0, 10_300.0, 250.0),
+                by(-1500.0, 150.0, 11_700.0, 250.0),
+                by(1000.0, 170.0, 13_000.0, 250.0),
+                by(2700.0, 200.0, 14_700.0, 250.0),
+                by(3500.0, 230.0, 16_600.0, 250.0),
+                by(3900.0, 300.0, 18_100.0, 250.0),
+                by(2300.0, 480.0, 19_400.0, 300.0),
+                by(400.0, 520.0, 19_700.0, 300.0),
+                by(-1500.0, 400.0, 19_200.0, 300.0),
+                by(-3150.0, 260.0, 18_800.0, 250.0),
+            ],
+        )
+    },
+    task(
+        "land-fkb",
+        Kind::Landing,
+        K,
+        (-12_150.0, 180.0, 12_780.0, 211.7),
+        &[land(-14_250.0, 5.0, 16_180.0, 2200.0, 211.7)],
+    ),
+    // Grass, 1000 m.
+    task(
+        "land-baldenau",
+        Kind::Landing,
+        K,
+        (-7300.0, 165.0, 8018.0, 52.7),
+        &[land(-4894.0, 2.0, 6181.0, 550.0, 52.7)],
+    ),
+    task(
+        "land-rhine",
+        Kind::Landing,
+        H,
+        (-3600.0, 170.0, -4300.0, 55.0),
+        &[land(300.0, 0.0, -7300.0, 700.0, -1.0)],
+    ),
+    task(
+        "land-goldkanal",
+        Kind::Landing,
+        H,
+        (-9200.0, 180.0, 3830.0, 33.0),
+        &[land(-7300.0, 0.0, 900.0, 600.0, -1.0)],
+    ),
+    // Beside the old tower.
+    task(
+        "land-turmberg",
+        Kind::Landing,
+        W,
+        (12_600.0, 260.0, -8300.0, 105.0),
+        &[land(15_070.0, 146.0, -7400.0, 45.0, -1.0)],
+    ),
+    // Samples for the laboratory.
+    task(
+        "parcel-clinic",
+        Kind::Errand,
+        W,
+        (9500.0, 190.0, -4700.0, 335.0),
+        &[land(6936.0, 16.0, -9814.0, 25.0, -1.0)],
+    ),
+    // From the spa gardens up to where the paragliders start.
+    task(
+        "parcel-merkur",
+        Kind::Errand,
+        W,
+        (-3900.0, 330.0, 18_700.0, 90.0),
+        &[land(-30.0, 546.0, 18_330.0, 60.0, -1.0)],
+    ),
+    task(
+        "parcel-rheinstetten",
+        Kind::Errand,
+        K | W,
+        (9200.0, 240.0, -2600.0, 235.0),
+        &[
+            by(6600.0, 170.0, -1500.0, 400.0),
+            land(4558.0, 4.0, -5240.0, 600.0, 344.5),
+        ],
+    ),
+    task(
+        "photo-palace",
+        Kind::Errand,
+        K | H | W,
+        (9000.0, 330.0, -14_600.0, 180.0),
+        &[step(What::Look, 9080.0, 330.0, -11_400.0, 900.0, 180.0)],
+    ),
+    task(
+        "karlsruhe-tour",
+        Kind::Tour,
+        K | H | W,
+        (-1800.0, 330.0, -5700.0, 45.0),
+        &[
+            by(700.0, 330.0, -8000.0, 350.0),
+            by(1750.0, 330.0, -11_000.0, 350.0),
+            by(3200.0, 340.0, -12_800.0, 400.0),
+            by(6200.0, 340.0, -12_900.0, 400.0),
+            by(8900.0, 330.0, -11_800.0, 400.0),
+            by(9150.0, 320.0, -9900.0, 300.0),
+            by(9400.0, 330.0, -8200.0, 350.0),
+            by(11_500.0, 350.0, -7300.0, 400.0),
+            by(14_300.0, 380.0, -8000.0, 400.0),
+            by(16_000.0, 420.0, -6600.0, 400.0),
+            by(14_600.0, 440.0, -4300.0, 400.0),
+            by(11_800.0, 430.0, -2200.0, 400.0),
+            by(9600.0, 400.0, -700.0, 400.0),
+            by(6400.0, 360.0, 100.0, 400.0),
+            by(3300.0, 340.0, -1400.0, 400.0),
+            by(400.0, 330.0, -2600.0, 400.0),
+            by(-2300.0, 330.0, -4300.0, 400.0),
+            by(-900.0, 330.0, -6500.0, 400.0),
+        ],
+    ),
 ];
 
 /// How a landing went.
@@ -245,10 +365,19 @@ pub struct Landing {
     still: f32,
 }
 
+/// The first task of Karlsruhe; those before it are New York's.
+const KARLSRUHE: usize = 13;
+
+/// A task, if it is one of the place.
+pub fn find(place: Place, index: usize) -> Option<&'static Task> {
+    let there = (index >= KARLSRUHE) == (place == Place::Karlsruhe);
+    TASKS.get(index).filter(|_| there)
+}
+
 /// Nearest runway: metres from its middle line, metres from its nearer end, its direction.
-fn runway(pos: Vec3) -> (f32, f32, f32) {
+fn runway(place: Place, pos: Vec3) -> (f32, f32, f32) {
     let mut best = (f32::MAX, 0.0, 0.0);
-    for (a, b) in RUNWAY_LINES {
+    for &(a, b) in place.runways() {
         let (dx, dz) = (b.0 - a.0, b.1 - a.1);
         let long = sqrt(dx * dx + dz * dz);
         let (dx, dz) = (dx / long, dz / long);
@@ -309,7 +438,7 @@ impl Landing {
         } else {
             0.0
         };
-        let (off, inside, way) = runway(pos);
+        let (off, inside, way) = runway(city.place, pos);
         let on_runway = off < 30.0 && city.cover_at(pos.x, pos.z) == RUNWAY;
         let place = if on_runway {
             1.0 - 0.5 * (off / 30.0) - 0.5 * ((inside - 600.0) / 900.0).clamp(0.0, 1.0)

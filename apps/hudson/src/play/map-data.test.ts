@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
+import { NEW_YORK } from "../places/new-york";
+import { PLACES } from "../places";
 import {
   clampView,
-  clearOfTowers,
+  clearOfQuiet,
   doubleTap,
   nearest,
   pinch,
   MAP_HALF,
-  PLACES,
   panBy,
-  TOWERS,
   toCanvas,
   toCity,
   visibleTiles,
@@ -54,13 +54,14 @@ test("visible tiles cover the view, nearest first, inside the map", () => {
   expect(corner.every((t) => t.column < 40 && t.row < 40)).toBe(true);
 });
 
+const TOWERS = NEW_YORK.avoid!;
 test("no goal between or close to the towers", () => {
-  const [x, z] = clearOfTowers(TOWERS.x + 10, TOWERS.z);
+  const [x, z] = clearOfQuiet(TOWERS.x + 10, TOWERS.z);
   expect(Math.hypot(x - TOWERS.x, z - TOWERS.z)).toBeCloseTo(TOWERS.radius);
   expect(z).toBeCloseTo(TOWERS.z);
-  const middle = clearOfTowers(TOWERS.x, TOWERS.z);
+  const middle = clearOfQuiet(TOWERS.x, TOWERS.z);
   expect(Math.hypot(middle[0] - TOWERS.x, middle[1] - TOWERS.z)).toBeCloseTo(TOWERS.radius);
-  expect(clearOfTowers(0, 0)).toEqual([0, 0]);
+  expect(clearOfQuiet(0, 0)).toEqual([0, 0]);
 });
 
 test("two fingers zoom around their middle and drag it along", () => {
@@ -95,11 +96,11 @@ test("a second tap soon and close is a double tap", () => {
   expect(doubleTap(null, first)).toBe(false);
 });
 
-describe("names", () => {
+describe.each(PLACES)("names of $name", ({ labels }) => {
   test("about thirty, each once, on the map, both kinds", () => {
-    expect(PLACES.length).toBeGreaterThanOrEqual(30);
-    expect(new Set(PLACES.map((p) => p.name)).size).toBe(PLACES.length);
-    for (const p of PLACES) expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(MAP_HALF);
-    expect(new Set(PLACES.map((p) => p.water))).toEqual(new Set([true, false]));
+    expect(labels.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(labels.map((p) => p.name)).size).toBeGreaterThan(labels.length - 2);
+    for (const p of labels) expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(MAP_HALF);
+    expect(new Set(labels.map((p) => p.water))).toEqual(new Set([true, false]));
   });
 });

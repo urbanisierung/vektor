@@ -11,7 +11,8 @@ import {
 import { GROUND } from "../road/surfaces";
 import { SURFACES } from "../surfaces";
 import { Taken } from "../venue/ground";
-import { type Country, Cover, FIELDS, FIRST_FIELD, type Land, type readFar } from "./read";
+import { type Country, Cover, FIELDS, FIRST_FIELD, type Land } from "./read";
+import type { readFar } from "@vektor/shell/far";
 import { LAND } from "./surfaces";
 
 type FieldName = (typeof FIELDS)[number];

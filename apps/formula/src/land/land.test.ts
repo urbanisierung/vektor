@@ -4,7 +4,8 @@ import { describe, expect, test } from "vite-plus/test";
 import { CIRCUITS } from "../circuits";
 import { heightAt } from "../venue/ground";
 import { landFields } from "./ground";
-import { FIELDS, FIRST_FIELD, readCountry, readFar, readLand, TREES } from "./read";
+import { FIELDS, FIRST_FIELD, readCountry, readLand, TREES } from "./read";
+import { readFar } from "@vektor/shell/far";
 import { lampsAlong, ROAD_KINDS } from "./things";
 import { groupTrees } from "./trees";
 

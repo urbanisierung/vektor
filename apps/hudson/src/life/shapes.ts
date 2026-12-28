@@ -484,6 +484,41 @@ function crane(): CrowdShape {
     .shape(64);
 }
 
+/** Of the Rhine: 110 m long, the holds open, wheelhouse and car at the stern. It swims at 0. */
+function barge(): CrowdShape {
+  const boat: XY[] = [
+    [55, 0],
+    [49, 4.4],
+    [43, 5.7],
+    [-52, 5.7],
+    [-55, 4],
+    [-55, -4],
+    [-52, -5.7],
+    [43, -5.7],
+    [49, -4.4],
+  ];
+  return new Model()
+    .part(body, (m) => plan(m, boat, 0, 2.4))
+    .part(paint(0x6f6a5f, 230), (m) => {
+      for (let i = 0; i < 6; i++) block(m, [-31 + i * 12, -20 + i * 12], [2.4, 3.6], 4.6);
+    })
+    .part(paint(0x3a342c, 250), (m) => {
+      for (let i = 0; i < 6; i += 2)
+        block(m, [-30 + i * 12, -21 + i * 12], [3.6, 5], 4, [-26 + i * 12, -25 + i * 12], 0.6);
+    })
+    .part(white, (m) => {
+      block(m, [-51, -36], [2.4, 4.6], 4.4);
+      block(m, [-43, -38.5], [4.6, 6], 2.2);
+    })
+    .part(litWindow, (m) => block(m, [-43, -38.5], [6, 7.8], 2.2, [-42.6, -38.9], 2))
+    .part(pale, (m) => block(m, [-43.4, -38.1], [7.8, 8], 2.4))
+    .part(chassis, (m) => {
+      block(m, [52, 52.2], [2.4, 7], 0.1);
+      block(m, [-50, -46.5], [4.6, 5.8], 0.9);
+    })
+    .shape(48);
+}
+
 const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   sedan,
   carFar,
@@ -505,10 +540,11 @@ const MAKERS: Record<keyof typeof Shape, () => CrowdShape> = {
   crane,
 };
 
-export function buildShapes(): CrowdShape[] {
+/** `barges`: in place of the ships of the sea. */
+export function buildShapes(barges = false): CrowdShape[] {
   const shapes: CrowdShape[] = [];
   for (const name of Object.keys(Shape) as (keyof typeof Shape)[]) {
-    shapes[Shape[name]] = MAKERS[name]();
+    shapes[Shape[name]] = barges && name === "ship" ? barge() : MAKERS[name]();
   }
   return shapes;
 }

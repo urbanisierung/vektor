@@ -143,6 +143,7 @@ fn vs_page(@builtin(vertex_index) v: u32) -> Flat {
 // divisions by them are compiled as by numbers written here.
 override HALF: f32 = 20480.0;
 override COVER_STEP: f32 = 20.0;
+override GARDENS: bool = false;
 fn area_at(q: vec2i) -> u32 {
   if any(q < vec2i(0)) || any(q > vec2i(2048)) {
     return 1u;
@@ -184,7 +185,7 @@ fn vs_tile(@builtin(vertex_index) v: u32) -> Flat {
 }
 // Gardens and tiled roofs begin some way off Manhattan. Any world but New York's has them everywhere.
 fn suburb(p: vec2f) -> f32 {
-  if HALF != 20480.0 {
+  if GARDENS || HALF != 20480.0 {
     return 1.0;
   }
   let along = vec2f(6000.0, -12400.0);
@@ -209,7 +210,10 @@ fn fs_tile(in: Flat) -> Paint {
     let share = mix(mix(roof_at(i), roof_at(i + vec2i(1, 0)), f.x),
       mix(roof_at(i + vec2i(0, 1)), roof_at(i + vec2i(1, 1)), f.x), f.y);
     let tone = mix(0.5, hash2(vec2i(floor(in.p / 13.0))), 1.0 - smoothstep(5.0, 16.0, spot.texel));
-    let roof = mix(vec3f(0.13, 0.125, 0.12), vec3f(0.29, 0.275, 0.25), tone) * mix(vec3f(1.0), vec3f(1.1, 0.95, 0.82), suburb(in.p));
+    var roof = mix(vec3f(0.13, 0.125, 0.12), vec3f(0.29, 0.275, 0.25), tone) * mix(vec3f(1.0), vec3f(1.1, 0.95, 0.82), suburb(in.p));
+    if GARDENS { // clay tiles
+      roof = mix(vec3f(0.115, 0.09, 0.08), vec3f(0.27, 0.125, 0.075), tone);
+    }
     out.look = vec4f(sqrt(mix(out.look.rgb * out.look.rgb, roof, roofs * smoothstep(0.1, 0.75, share))), 0.0);
   }
   out.look.a = 0.0;
@@ -218,6 +222,50 @@ fn fs_tile(in: Flat) -> Paint {
 }
 
 // ---- areas ----
+
+struct Field {
+  cell: vec2i,
+  roll: f32, // 0..1, one a field
+  along: vec2f, // metres, x across its rows
+  edge: f32, // metres to its border
+}
+// Land cut into long strips. Whole blocks of them lie another way than the next.
+fn field_at(p: vec2f, size: vec2f) -> Field {
+  let block = vec2i(floor((p + 40.0 * vec2f(grains(p, 700.0), grains(p + 300.0, 700.0))) / 640.0));
+  let turn = 0.35 + (hash2(block * 7 + 3) - 0.5) * 1.1 + select(0.0, 1.5708, hash2(block + 91) > 0.62);
+  let s = sin(turn);
+  let c = cos(turn);
+  let q = vec2f(p.x * c + p.y * s, p.y * c - p.x * s);
+  let long = floor(q.y / size.y);
+  // Strips of their own width in every row of them.
+  let wide = size.x * (0.6 + 0.9 * hash2(vec2i(i32(long), block.x * 31 + block.y)));
+  let cell = vec2i(vec2f(floor(q.x / wide), long)) + block * 61;
+  let f = vec2f(fract(q.x / wide) * wide, fract(q.y / size.y) * size.y);
+  return Field(cell, hash2(cell), q, min(min(f.x, wide - f.x), min(f.y, size.y - f.y)));
+}
+// Corn, stubble, maize, beet, clover, earth that was turned over: each on a strip of its own.
+fn ploughland(p: vec2f) -> vec3f {
+  let own = field_at(p, vec2f(46.0, 270.0));
+  let tint = 0.8 + 0.4 * hash2(own.cell + 17);
+  var c = mix(vec3f(0.21, 0.165, 0.075), lawn(p), 0.12);
+  var row = 3.0;
+  if own.roll < 0.24 {
+    c = vec3f(0.27, 0.215, 0.10); // stubble
+  } else if own.roll < 0.44 {
+    c = vec3f(0.052, 0.088, 0.02); // maize, beet
+    row = 0.75;
+  } else if own.roll < 0.6 {
+    c = vec3f(0.135, 0.10, 0.068); // earth
+    row = 1.5;
+  } else if own.roll < 0.8 {
+    c = vec3f(0.085, 0.13, 0.032); // clover, young corn
+  }
+  let worked = mix(0.5, lines(own.along.x, row, row * 0.5), 1.0 - smoothstep(row * 0.2, row * 0.7, spot.texel));
+  let ruts = lines(own.along.x + 9.0, 18.0, 0.5) * (1.0 - smoothstep(0.5, 2.0, spot.texel));
+  c *= tint * (0.86 + 0.2 * worked + 0.24 * (grains(p, 47.0) - 0.5) + 0.16 * (grains(p, 5.0) - 0.5)) * (1.0 - 0.3 * ruts);
+  // A strip of grass, and the wheels' way between two fields.
+  return mix(mix(lawn(p) * 1.1, earth(p) * 1.4, 0.3), c, smoothstep(0.3, 1.3, own.edge));
+}
 
 fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
   switch kind {
@@ -229,7 +277,13 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       return paint(lawn(p), 0.95, 1.0, 1.0);
     }
     case 3u: { // the floor of a wood
-      let c = mix(lawn(p) * 0.55, vec3f(0.06, 0.042, 0.024), grains(p, 6.0));
+      var c = mix(lawn(p) * 0.55, vec3f(0.06, 0.042, 0.024), grains(p, 6.0));
+      if GARDENS {
+        // From afar its crowns, where no single tree is drawn any more: broad ones and patches of dark conifers.
+        let crown = mix(vec3f(0.013, 0.024, 0.006), vec3f(0.034, 0.036, 0.009), grains(p, 14.0) * 0.6 + grains(p, 90.0) * 0.4);
+        let firs = smoothstep(0.45, 0.65, grains(p + 90.0, 260.0));
+        c = mix(c * 0.7, mix(crown, vec3f(0.008, 0.017, 0.009), 0.65 * firs), smoothstep(1.0, 4.0, spot.texel));
+      }
       return paint(c, 0.97, 1.0, 1.0);
     }
     case 4u: {
@@ -242,7 +296,9 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       return paint(lawn(p) * (0.95 + 0.4 * stripe) * vec3f(0.9, 1.1, 0.9), 0.93, 1.0, 1.0);
     }
     case 16u: {
-      return paint(vec3f(0.04, 0.095, 0.075) * (0.8 + 0.4 * grains(p, 4.0)), 0.85, 0.3, 1.0);
+      // Clay in Europe.
+      let court = select(vec3f(0.04, 0.095, 0.075), vec3f(0.21, 0.075, 0.035), GARDENS);
+      return paint(court * (0.8 + 0.4 * grains(p, 4.0)), 0.85, 0.3, 1.0);
     }
     case 17u: {
       return paint(vec3f(0.11, 0.07, 0.055) * (0.8 + 0.4 * grains(p, 4.0)), 0.85, 0.3, 1.0);
@@ -287,8 +343,26 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
       let c = vec3f(0.2, 0.195, 0.185) * (0.75 + 0.4 * grains(p, 60.0) + 0.1 * grains(p, 3.0));
       return paint(c * (1.0 - 0.3 * joint), 0.88, 0.2, 1.0);
     }
-    case 18u: { // fields, see streets_natural.wgsl
-      return paint(mix(lawn(p), vec3f(0.24, 0.2, 0.09), 0.6), 0.95, 1.0, 1.0);
+    case 18u: { // fields; around a town of `natural` land see streets_natural.wgsl
+      return paint(ploughland(p), 0.95, 1.0, 1.0);
+    }
+    case 27u: { // vines: rows of leaves over bare earth
+      let own = field_at(p, vec2f(90.0, 150.0));
+      let row = lines(own.along.x, 2.1, 0.95) * (0.75 + 0.5 * grains(p, 1.7));
+      let leaves = vec3f(0.062, 0.098, 0.022) * (0.75 + 0.5 * own.roll);
+      return paint(mix(mix(earth(p), lawn(p), 0.45), leaves, saturate(row)), 0.95, 1.0, 1.0);
+    }
+    case 28u: { // grass under fruit trees
+      let own = field_at(p, vec2f(60.0, 180.0));
+      return paint(mix(lawn(p), vec3f(0.115, 0.13, 0.04), 0.5 * own.roll) * 0.95, 0.95, 1.0, 1.0);
+    }
+    case 29u: { // plots of ten by twenty metres: beds, grass, hedges between them
+      let own = field_at(p, vec2f(11.0, 23.0));
+      let bed = lines(own.along.x + own.along.y * 0.02, 1.4, 0.8) * step(0.45, own.roll);
+      let green = mix(lawn(p), vec3f(0.05, 0.085, 0.025), 0.5 * grains(p, 3.0));
+      let hedge = 1.0 - smoothstep(0.5, 0.9, own.edge);
+      let c = mix(mix(green, earth(p), bed * 0.8), vec3f(0.022, 0.042, 0.014), hedge * 0.8 * (1.0 - smoothstep(1.0, 4.0, spot.texel)));
+      return paint(c * (0.75 + 0.5 * hash2(own.cell)), 0.95, 1.0, 1.0);
     }
     case 19u: {
       return paint(mix(lawn(p), vec3f(0.12, 0.1, 0.06), 0.6), 0.95, 1.0, 1.0);
@@ -340,7 +414,7 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
     }
     default: {
       // Houses stand in gardens; where they are not known one by one, their mean.
-      let far = select(suburb(p) * 0.6, 0.0, spot.whole == 1u);
+      let far = select(select(suburb(p) * 0.6, 0.0, spot.whole == 1u), 0.8, GARDENS);
       let c = mix(lots(p), yard(p), far);
       return paint(c, 0.9, 0.4 + 0.3 * far, 1.0);
     }

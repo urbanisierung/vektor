@@ -10,7 +10,7 @@ export const LEG_STRIDE = 3;
 export const FLOAT_STRIDE = 3;
 export const OTHER_STRIDE = 8;
 /** `Host` in crates/hudson/src/draw.rs. */
-export const LAYOUT: Layout = { abi: 502, floats: 80 + TRAFFIC * 8, words: 16 + TRAFFIC };
+export const LAYOUT: Layout = { abi: 503, floats: 80 + TRAFFIC * 8, words: 16 + TRAFFIC };
 
 /** Offsets into the floats, the same as in `at` of draw.rs. Metres, radians, seconds; shares are 0..1. */
 export const Plane = {
@@ -96,7 +96,7 @@ export const World = {
   ended: 0,
   /** Ticks since then. */
   since: 1,
-  /** Index in `STARTS` of lib.rs. */
+  /** Index in `STARTS` of place.rs. */
   start: 2,
   tick: 3,
   /** See `Aircraft`. */
@@ -157,6 +157,8 @@ export const CueKind = {
   taskFailed: 8,
   /** Stands still after a landing; see `Plane.marks`. (their mean) */
   landed: 9,
+  /** Turned round at the edge of a map inland. */
+  edge: 10,
 } as const;
 
 /** For `sim.solo(0, 1, options(...))`. `real`: the controls are the rudders instead of wishes. */
@@ -223,7 +225,7 @@ interface Exports {
   command(kind: number, a: number, b: number, c: number, d: number): void;
   inbox(): number;
   inbox_size(): number;
-  take_land(len: number): number;
+  take_land(len: number, place: number): number;
   take_landmarks(len: number): number;
   take_tile(column: number, row: number, len: number): number;
   ground(x: number, z: number): number;
@@ -242,13 +244,14 @@ export interface City {
   /** Of the highest roof, or the ground. */
   top(x: number, z: number): number;
 }
-export function openCity(sim: Sim): City {
+/** `place`: 0 New York, 1 Karlsruhe, as `Place` in crates/hudson/src/place.rs. */
+export function openCity(sim: Sim, place = 0): City {
   const x = sim.exports as unknown as Exports;
   const inbox = new Uint8Array(x.memory.buffer, x.inbox(), x.inbox_size());
   return {
     land(bytes) {
       inbox.set(bytes);
-      if (!x.take_land(bytes.length)) throw new Error("the land does not fit the sim");
+      if (!x.take_land(bytes.length, place)) throw new Error("the land does not fit the sim");
     },
     landmarks(bytes) {
       inbox.set(bytes);

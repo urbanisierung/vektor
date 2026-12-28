@@ -1,6 +1,7 @@
 /** The menu: plain DOM, driven by mouse, touch and keys alone. It pauses the flight, see `flow.ts`. */
 import { isPhone, type Tier } from "@vektor/engine";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
+import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
 import { tierChoices } from "./settings";
@@ -32,20 +33,13 @@ export interface MenuHost {
 const TABS = ["Aircraft", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
-/** As `STARTS` in crates/hudson/src/lib.rs. */
-const PLACES = [
-  "Upper Bay, towards Lower Manhattan",
-  "Down the Hudson at the George Washington Bridge",
-  "East River, towards the Brooklyn Bridge",
-];
-
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
 const SKY_NAMES: Readonly<Record<SkyKind, string>> = {
   clear: "Clear",
   scattered: "Scattered clouds",
   overcast: "Overcast",
-  fog: "Fog over the harbour",
+  fog: HERE.fog,
   rain: "Rain",
   snow: "Snow",
 };
@@ -177,17 +171,26 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           host.aircraft() === i,
         ),
       ),
-    Place: () =>
-      PLACES.map((name, i) =>
+    Place: () => [
+      ...HERE.starts.map(({ index, name }) =>
         button(name, () => {
-          host.restart(i);
+          host.restart(index);
           host.resume();
         }),
       ),
+      el("h3", {}, "City"),
+      ...PLACES.map((place) => {
+        const go = button(place.name, () => {
+          if (place === HERE) host.resume();
+          else location.assign(addressOf(place, location.href));
+        });
+        return pressed(go, place === HERE);
+      }),
+    ],
     Hour: () => {
       const w = host.weather;
       return [
-        slider("Time in New York", w.hour, 0, 23.75, 0.25, clock, (v) => {
+        slider(`Time in ${HERE.name}`, w.hour, 0, 23.75, 0.25, clock, (v) => {
           w.hour = v;
           settle(w);
         }),

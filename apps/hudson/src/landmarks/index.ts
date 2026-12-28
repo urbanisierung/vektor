@@ -1,12 +1,12 @@
-/** What everybody knows of New York, as models. How to make one: README.md. */
+/** What everybody knows of a city, as models. How to make one: README.md. */
 import type { Batch, Engine, MaterialId, MeshId, Transforms } from "@vektor/engine";
 import type { Pose } from "@vektor/shell";
 import type { Part } from "../game";
 import { SURFACES } from "../surfaces";
 import { type Model, placer, yawOf } from "./kit/model";
 import { type StuffName, STUFFS } from "./kit/stuffs";
-import { MODELS } from "./models";
 import { nearWanted } from "./near";
+import { NEW_YORK_LANDMARKS } from "./new-york";
 import type { Made, Order } from "./serve";
 
 const FAR = 1600;
@@ -34,16 +34,11 @@ export interface LandmarkSet {
   models: readonly Model[];
   worker(): Worker;
 }
-const NEW_YORK: LandmarkSet = {
-  models: MODELS,
-  worker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
-};
-
 /** `?only=empire-state,chrysler` makes only these. */
 export function createLandmarks(
   engine: Engine,
   params: URLSearchParams,
-  city: LandmarkSet = NEW_YORK,
+  city: LandmarkSet = NEW_YORK_LANDMARKS,
 ): Landmarks {
   const only = params.get("only")?.split(",");
   const wanted = city.models.filter(({ id }) => !only || only.includes(id));
@@ -187,11 +182,14 @@ export function createLandmarks(
  * Cameras around a model for stills: `shot=lm:chrysler:120:15:300:280`: from a bearing of 120 degrees, 15 above the horizon, 300 m away, looking at 280 m
  * over its foot; more may follow: metres right and back in the model's axes.
  */
-export function landmarkViews(params: URLSearchParams): Record<string, Pose> {
+export function landmarkViews(
+  params: URLSearchParams,
+  models: readonly Model[],
+): Record<string, Pose> {
   const views: Record<string, Pose> = {};
   for (const name of params.get("shot")?.split(",") ?? []) {
     const [lm, id, ...numbers] = name.split("@")[0]!.split(":");
-    const model = lm === "lm" && MODELS.find((m) => m.id === id);
+    const model = lm === "lm" && models.find((m) => m.id === id);
     if (!model) continue;
     const [bearing = 0, up = 15, away = 500, high = 0, right = 0, back = 0] = numbers.map(Number);
     const at = placer(model)([right, high, back]);

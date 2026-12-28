@@ -1,5 +1,6 @@
 /** What there is to do, in words, and what became of it. The list itself is `TASKS` of @vektor/hudson-wasm. */
 import { Plane, type TaskKind, TASKS, TaskState } from "@vektor/hudson-wasm";
+import { HERE, type Place } from "../places";
 import { heavens, type Weather } from "../weather";
 import type { Units } from "./api";
 import { distanceText } from "./display";
@@ -46,6 +47,53 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     name: "Evening tour",
     about: "Around Manhattan at dusk. Sit back; touch the stick to fly yourself.",
   },
+  "murg-run": {
+    name: "Murg valley run",
+    about:
+      "Follow the river Murg into the Black Forest, round the Merkur and down to Baden-Baden. The clock is running.",
+  },
+  "land-fkb": {
+    name: "Landing at Baden Airport",
+    about: "Three kilometres of runway between the Rhine and the hills.",
+  },
+  "land-baldenau": {
+    name: "Landing on grass",
+    about: "A glider field beside Rastatt. It is a thousand metres long and a little bumpy.",
+  },
+  "land-rhine": {
+    name: "Rhine landing",
+    about: "Put the floats down on the river below Karlsruhe. Keep an eye on the banks.",
+  },
+  "land-goldkanal": {
+    name: "Lake landing",
+    about: "The Goldkanal is a long lake beside the Rhine, calm on most days.",
+  },
+  "land-turmberg": {
+    name: "Turmberg landing",
+    about: "Set down on the terrace below the old tower, high over Durlach.",
+  },
+  "parcel-clinic": {
+    name: "Samples for the clinic",
+    about: "The laboratory waits for them. The pad lies in the west of the city.",
+  },
+  "parcel-merkur": {
+    name: "Parcel to the Merkur",
+    about:
+      "From the spa gardens up to the meadow beside the tower, almost half a kilometre higher.",
+  },
+  "parcel-rheinstetten": {
+    name: "Parcel to Rheinstetten",
+    about: "A short hop to the grass strip beside the trade fair.",
+  },
+  "photo-palace": {
+    name: "Photograph of the fan",
+    about: "Take a picture of the palace and its avenues from the north.",
+  },
+  "karlsruhe-tour": {
+    name: "Tour of the fan city",
+    about:
+      "Round Karlsruhe and over the first hills in the evening light. Sit back; touch the stick to fly yourself.",
+  },
 };
 
 export interface TaskEntry {
@@ -66,7 +114,9 @@ const entry = (t: (typeof TASKS)[number], index: number): TaskEntry => ({
   machines: t.machines,
   ...TASK_TEXTS[t.id]!,
 });
-export const allTasks = (): TaskEntry[] => TASKS.map(entry);
+/** Those of a city, the page's own if none is said. */
+export const allTasks = (place: Place = HERE): TaskEntry[] =>
+  TASKS.map(entry).filter((t) => TASKS[t.index]!.place === place.sim);
 
 const MACHINES = ["Kite", "Heron", "Wasp"];
 
@@ -87,6 +137,7 @@ export const tasksFor = (aircraft: number): TaskEntry[] =>
 const BEFORE_SUNSET: Readonly<Record<string, number>> = {
   "photo-sunset": 0.5,
   "evening-tour": 0.25,
+  "karlsruhe-tour": 1,
 };
 
 /** The hour to set when the task is chosen, or null to leave the clock as it is. */

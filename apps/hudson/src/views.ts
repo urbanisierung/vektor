@@ -23,4 +23,17 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   /** Down an avenue, against the evening sun. */
   canyon: { eye: [-560, 230, -2900], at: [-1900, 120, -1500] },
   low: { eye: [-4300, 420, 2400], at: [-1500, 330, -1800] },
+  // Karlsruhe, `&city=karlsruhe`.
+  /** The palace and its fan of streets from the north. */
+  fan: { eye: [9130, 420, -11300], at: [9080, 0, -8900] },
+  palace: { eye: [8930, 95, -8890], at: [9110, 25, -9330] },
+  rhine: { eye: [-2300, 330, -5000], at: [1400, 0, -10500] },
+  maxau: { eye: [1150, 90, -11150], at: [1720, 25, -11900] },
+  turmberg: { eye: [16100, 360, -6300], at: [13600, 60, -8300] },
+  durlach: { eye: [13850, 130, -7150], at: [14250, 15, -7650] },
+  spa: { eye: [-4300, 420, 17100], at: [-2600, 60, 19000] },
+  merkur: { eye: [-1300, 760, 17200], at: [300, 500, 18700] },
+  vineyards: { eye: [-7600, 260, 17600], at: [-6200, 120, 19400] },
+  fields: { eye: [-900, 260, 200], at: [900, 0, 2600] },
+  plain: { eye: [-15000, 1500, 9500], at: [5000, 0, 9000] },
 };

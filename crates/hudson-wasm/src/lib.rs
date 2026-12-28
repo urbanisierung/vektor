@@ -18,9 +18,11 @@ pub extern "C" fn inbox() -> *mut u8 {
 pub extern "C" fn inbox_size() -> usize {
     hudson::city::INBOX
 }
+/// `land.bin` from the inbox, and of which `Place`.
 #[unsafe(no_mangle)]
-pub extern "C" fn take_land(len: usize) -> u32 {
-    with(|s| u32::from(s.client.level.take_land(len)))
+pub extern "C" fn take_land(len: usize, place: u32) -> u32 {
+    let place = hudson::place::Place::from_raw(place);
+    with(|s| u32::from(s.client.level.take_land(len, place)))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn take_tile(column: i32, row: i32, len: usize) -> u32 {

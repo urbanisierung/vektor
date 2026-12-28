@@ -4,6 +4,8 @@
  * Directions: x east, y up, z south.
  */
 
+import { HERE } from "./places";
+
 export type SkyKind = "clear" | "scattered" | "overcast" | "fog" | "rain" | "snow";
 
 /** What one kind of sky settles at. */
@@ -114,7 +116,7 @@ export interface Weather extends Air {
   /** What the weather turns to or has reached, see `turnTo`. */
   sky: SkyKind;
   target: Readonly<Air>;
-  /** Set: the clock in New York, 0..24, summer time from March to November. */
+  /** Set: the clock of the city, 0..24, with its summer time. */
   hour: number;
   /** Set: day of the year 2026, 1..365. */
   day: number;
@@ -136,14 +138,12 @@ export interface Weather extends Air {
   lamps: number;
 }
 
-/** 40.73 N, 73.97 W, the origin of the map. */
-const LATITUDE = (40.73 * Math.PI) / 180;
-const LONGITUDE = -73.97;
 const RAD = Math.PI / 180;
+/** The origin of the map. */
+const LATITUDE = HERE.clock.latitude * RAD;
+const LONGITUDE = HERE.clock.longitude;
 /** Days from noon on 1 January 2000 (UTC) to the start of 1 January 2026. */
 const DAYS_TO_2026 = 9496.5;
-/** Summer time in 2026: 8 March to 31 October. */
-const SUMMER = [67, 304] as const;
 const KEYS = Object.keys(SKIES.clear) as (keyof Air)[];
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
@@ -152,7 +152,7 @@ const smooth = (low: number, high: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** From a place in the sky (radians along and off the ecliptic) to a direction over New York. */
+/** From a place in the sky (radians along and off the ecliptic) to a direction over the city. */
 function place(out: Vector, along: number, off: number, days: number): void {
   const tilt = 23.437 * RAD;
   const x = Math.cos(off) * Math.cos(along);
@@ -169,8 +169,9 @@ function place(out: Vector, along: number, off: number, days: number): void {
 /** Sun, moon and lamps for the hour. Good to a fifth of a degree for the sun and half a degree for the moon. */
 export function heavens(weather: Weather): void {
   const { day, hour, sun, moon } = weather;
-  const summer = day >= SUMMER[0] && day <= SUMMER[1];
-  const days = DAYS_TO_2026 + day - 1 + (hour + (summer ? 4 : 5)) / 24;
+  const { behind, summer } = HERE.clock;
+  const ahead = day >= summer[0] && day <= summer[1] ? 1 : 0;
+  const days = DAYS_TO_2026 + day - 1 + (hour + behind - ahead) / 24;
   const g = (357.529 + 0.98560028 * days) * RAD;
   const sunAlong =
     (280.459 + 0.98564736 * days + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;

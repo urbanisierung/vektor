@@ -3,6 +3,7 @@
 
 use crate::boxes::Boxes;
 use crate::maths::{floor, sqrt};
+use crate::place::Place;
 use crate::surface::{self, Brush};
 use netplay::glam::Vec3;
 
@@ -41,9 +42,12 @@ const COVER_SPACING: f32 = 20.0;
 pub const INBOX: usize = LAND * LAND * 2 + COVER * COVER;
 
 pub const WATER: u8 = 1;
+/// In the coarse map: water that no way leads to from its edge, as `markLakes` of the engine has it.
+const LAKE: u8 = 129;
 pub const RUNWAY: u8 = 13;
 
 pub struct City {
+    pub place: Place,
     /// Files arrive here.
     pub inbox: Vec<u8>,
     heights: Vec<i16>,
@@ -139,6 +143,7 @@ fn word(section: &[u8], i: usize) -> u16 {
 impl City {
     pub fn new() -> Self {
         Self {
+            place: Place::NewYork,
             inbox: vec![0; INBOX],
             heights: vec![0; LAND * LAND],
             cover: vec![WATER; COVER * COVER],
@@ -166,7 +171,7 @@ impl City {
     }
 
     /// Takes `land.bin` from the inbox. False: not that file, and nothing changed.
-    pub fn take_land(&mut self, len: usize) -> bool {
+    pub fn take_land(&mut self, len: usize, place: Place) -> bool {
         if len != INBOX {
             return false;
         }
@@ -179,7 +184,47 @@ impl City {
             }
         }
         self.cover.copy_from_slice(cover);
+        self.place = place;
+        if place.inland() {
+            self.mark_lakes();
+        }
         true
+    }
+
+    /// Water inland lies as high as the land around it, all but the river, which crosses the map's edge and lies at 0.
+    fn mark_lakes(&mut self) {
+        for kind in &mut self.cover {
+            if *kind == WATER {
+                *kind = LAKE;
+            }
+        }
+        let mut open: Vec<usize> = (0..COVER)
+            .flat_map(|i| [i, (COVER - 1) * COVER + i, i * COVER, i * COVER + COVER - 1])
+            .collect();
+        while let Some(at) = open.pop() {
+            if self.cover[at] != LAKE {
+                continue;
+            }
+            self.cover[at] = WATER;
+            let (x, y) = (at % COVER, at / COVER);
+            for v in y.saturating_sub(1)..=(y + 1).min(COVER - 1) {
+                for u in x.saturating_sub(1)..=(x + 1).min(COVER - 1) {
+                    open.push(v * COVER + u);
+                }
+            }
+        }
+    }
+
+    /// Whether water at a place is a lake. Near a shore the coarse map is often off by one.
+    fn lake(&self, x: f32, z: f32) -> bool {
+        let at = |v: f32| floor((v + HALF) / COVER_SPACING + 0.5) as i32;
+        let (i, j) = (at(x), at(z));
+        self.place.inland()
+            && (0..9).all(|k| {
+                let (u, v) = (i + k % 3 - 1, j + k / 3 - 1);
+                let last = COVER as i32 - 1;
+                self.cover[v.clamp(0, last) as usize * COVER + u.clamp(0, last) as usize] != WATER
+            })
     }
 
     /// Takes a tile from the inbox. False: broken, and the tile counts as empty.
@@ -198,8 +243,15 @@ impl City {
             shapes.clear();
         }
         let surface = &mut self.surface[at * CELLS * CELLS..(at + 1) * CELLS * CELLS];
-        self.painted[at] =
-            read && surface::paint(&self.inbox[..len], corner, &mut self.brush, surface).is_some();
+        self.painted[at] = read
+            && surface::paint(
+                &self.inbox[..len],
+                corner,
+                self.place.runways(),
+                &mut self.brush,
+                surface,
+            )
+            .is_some();
         self.build(at);
         read
     }
@@ -297,7 +349,7 @@ impl City {
         }
     }
 
-    /// Metres above the sea; water lies at about 0.
+    /// Metres above the sea, or inland above the river; both lie at about 0, and lakes as high as the land.
     pub fn ground(&self, x: f32, z: f32) -> f32 {
         let last = (LAND - 2) as f32;
         let (u, v) = (
@@ -315,14 +367,14 @@ impl City {
         } else {
             at(0, 0) + (at(0, 1) - at(0, 0)) * fv + (at(1, 1) - at(0, 1)) * fu
         };
-        if self.cover_at(x, z) == WATER {
+        if self.cover_at(x, z) == WATER && !self.lake(x, z) {
             0.0
         } else {
             height.max(1.0)
         }
     }
 
-    /// What the place is, as `AREA` in packages/newyork/tool/build.py; off the map lies the sea.
+    /// What the place is, as `AREA` in packages/newyork/tool/build.py; off the map lies the sea, or inland what its edge has.
     pub fn cover_at(&self, x: f32, z: f32) -> u8 {
         let (column, row) = Self::tile_at(x, z);
         if self.holds(column, row) && self.painted[slot(column, row)] {
@@ -333,10 +385,13 @@ impl City {
             floor((z + HALF) / COVER_SPACING + 0.5),
         );
         let side = COVER as f32;
-        if i < 0.0 || j < 0.0 || i >= side || j >= side {
+        let off = i < 0.0 || j < 0.0 || i >= side || j >= side;
+        if off && !self.place.inland() {
             return WATER;
         }
-        self.cover[j as usize * COVER + i as usize]
+        let (i, j) = (i.clamp(0.0, side - 1.0), j.clamp(0.0, side - 1.0));
+        // Without the mark of a lake.
+        self.cover[j as usize * COVER + i as usize] & 127
     }
 
     /// The highest roof over a place, metres above the sea. None: nothing, or its tile is not here.
@@ -1191,7 +1246,7 @@ mod tests {
             assert!(!city.take_tile(20, 20, len), "{len}");
             assert!(free(&city, 110.0, 20.0, 210.0));
         }
-        assert!(!city.take_land(7));
+        assert!(!city.take_land(7, Place::NewYork));
         assert!(!city.take_tile(3, 3, INBOX + 1));
     }
 
@@ -1247,7 +1302,7 @@ mod tests {
         let mut city = City::new();
         let land = real("land.bin");
         city.inbox[..land.len()].copy_from_slice(&land);
-        assert!(city.take_land(land.len()));
+        assert!(city.take_land(land.len(), Place::NewYork));
         for column in 17..20 {
             for row in 17..20 {
                 let bytes = real(&format!("tiles/{column}_{row}.bin"));

@@ -84,11 +84,26 @@ const FAR_SEEN: ReadonlySet<number> = new Set([
   Thing.crane,
 ]);
 
+/** What looks different from city to city. */
+export interface Looks {
+  cab: Rgb;
+  trains: readonly Rgb[];
+  /** Barges of the river in place of ships of the sea. */
+  barges?: boolean;
+  /** Another shade for the leaves of New England. */
+  leaves?: (tint: Rgb) => Rgb;
+}
+const NEW_YORK: Looks = { cab: [0.95, 0.68, 0.02], trains: [[0.55, 0.57, 0.6]] };
+
 /** `near`: what is small in the picture is given up this much earlier; boats and cranes stay. */
-export function things(leaves: readonly Rgb[] = GREEN, near = 1): readonly CrowdThing[] {
+export function things(
+  leaves: readonly Rgb[] = GREEN,
+  near = 1,
+  looks = NEW_YORK,
+): readonly CrowdThing[] {
   const all: readonly CrowdThing[] = [
     car(PAINT),
-    car([[0.95, 0.68, 0.02]]),
+    car([looks.cab]),
     { ...car([[0.75, 0.77, 0.8]], Shape.bus), levels: [{ shape: Shape.bus, to: 2200 }] },
     {
       ...car(
@@ -107,7 +122,7 @@ export function things(leaves: readonly Rgb[] = GREEN, near = 1): readonly Crowd
         { shape: Shape.treeMid, to: 1100 },
         { shape: Shape.treeFar, to: 3600 },
       ],
-      tints: leaves,
+      tints: looks.leaves ? leaves.map(looks.leaves) : leaves,
     },
     {
       levels: [
@@ -123,7 +138,7 @@ export function things(leaves: readonly Rgb[] = GREEN, near = 1): readonly Crowd
       [0.6, 0.55, 0.45],
       [0.75, 0.75, 0.75],
     ]),
-    one(Shape.train, 4000, [[0.55, 0.57, 0.6]]),
+    one(Shape.train, 4000, looks.trains),
     one(Shape.ferry, 14000, [[0.93, 0.36, 0.03]]),
     one(Shape.ferry, 9000, [[0.92, 0.92, 0.9]]),
     one(Shape.tug, 9000, [[0.45, 0.08, 0.05]]),

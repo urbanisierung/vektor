@@ -29,6 +29,23 @@ export const MAP_COLOURS: readonly (readonly number[])[] = [
   [128, 124, 118],
   [70, 150, 190],
   [60, 60, 66],
+  // Of these only some cities have any on the coarse map.
+  [118, 112, 104],
+  [78, 134, 70],
+  [78, 134, 70],
+  [118, 112, 104],
+  [142, 132, 78],
+  [104, 116, 66],
+  [78, 134, 70],
+  [78, 134, 70],
+  [118, 112, 104],
+  [122, 98, 72],
+  [118, 112, 104],
+  [112, 104, 92],
+  [118, 112, 104],
+  [120, 124, 60],
+  [84, 128, 62],
+  [92, 128, 76],
 ];
 
 /** What covers the land at a place of the world; water outside the map. */

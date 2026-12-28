@@ -12,17 +12,17 @@ import {
   unpack,
 } from "@vektor/newyork";
 import { isPhone } from "@vektor/engine";
+import { HERE } from "../places";
 import type { Sight } from "./api";
 import { QUIET_SIGHTS } from "./sights";
 import "./map.css";
 import {
   clampView,
-  clearOfTowers,
+  clearOfQuiet,
   doubleTap,
   nearest,
   panBy,
   pinch,
-  PLACES,
   type Tap,
   toCanvas,
   toCity,
@@ -60,6 +60,23 @@ const COLOURS = [
   "#cbc6bb",
   "#8fc7de",
   "#b8b6b6",
+  // Kinds that only some cities have.
+  "#c9c6c0",
+  "#c5d9a0",
+  "#c5d9a0",
+  "#d8d5cd",
+  "#ece4b8",
+  "#c9cfa0",
+  "#c5d9a0",
+  "#c5d9a0",
+  "#d6d0c4",
+  "#cbb89a",
+  "#d0cbc0",
+  "#cfcac0",
+  "#d5cfc6",
+  "#d3d08f",
+  "#c3d69a",
+  "#cfdcae",
 ];
 /** Road kinds of tool/build.py, drawn in this order: width in pixels of the page, colour, pixels per metre from which on. */
 const ROADS: readonly { kinds: number[]; width: number; colour: string; from: number }[] = [
@@ -119,7 +136,8 @@ function shapesOf(tile: Tile): Shapes {
   return out;
 }
 
-const file = async (name: string) => unpack(await fetch(new URL(name, document.baseURI)));
+const file = async (name: string) =>
+  unpack(await fetch(new URL(`${HERE.base}${name}`, document.baseURI)));
 
 export function createMap(root: HTMLElement, options: MapOptions) {
   const box = document.createElement("div");
@@ -131,7 +149,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   canvas.tabIndex = 0;
   canvas.setAttribute(
     "aria-label",
-    "Map of New York. Arrows move, plus and minus zoom, Enter sets the goal at the middle.",
+    `Map of ${HERE.name}. Arrows move, plus and minus zoom, Enter sets the goal at the middle.`,
   );
   const bar = document.createElement("nav");
   const credit = document.createElement("a");
@@ -297,7 +315,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
     ctx.textBaseline = "middle";
     /** Boxes taken by names, so that none lies on another. */
     const taken: [number, number, number][] = [];
-    for (const p of PLACES) {
+    for (const p of HERE.labels) {
       const [x, y] = toCanvas(view, p.x, p.z);
       ctx.font = `${p.water ? "italic " : ""}${size}px Georgia, serif`;
       const half = ctx.measureText(p.name).width / 2;
@@ -390,7 +408,7 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   const pick = (px: number, py: number, reach = REACH) => {
     const sight = nearest(view, options.sights, px, py, reach * ratio);
     let [x, z] = sight ? [sight.x, sight.z] : toCity(view, px, py);
-    [x, z] = clearOfTowers(x, z);
+    [x, z] = clearOfQuiet(x, z);
     setGoal({ x, z });
   };
   const zoom = (factor: number, px = view.width / 2, py = view.height / 2) => {
