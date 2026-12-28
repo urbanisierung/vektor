@@ -63,6 +63,7 @@ export function createOutdoor(
       transparent: water.draw, // under the scene's glass
     },
     resize: water.resize,
+    warm: water.warm,
     destroy() {
       water.destroy();
       city.destroy();

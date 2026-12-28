@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { type MeshData, VERTEX_FLOATS } from "../api";
-import { buildMeshlets, CLUSTER_FLOATS, CLUSTER_TRIANGLES, type Meshlets } from "./meshlets";
+import {
+  buildMeshlets,
+  clustered,
+  CLUSTER_FLOATS,
+  CLUSTER_TRIANGLES,
+  type Meshlets,
+} from "./meshlets";
 
 type Vec = [number, number, number];
 
@@ -207,4 +213,12 @@ describe("buildMeshlets", () => {
     expect(() => buildMeshlets(mesh(points, [0, 1, 3]))).toThrow(RangeError);
     expect(() => buildMeshlets(mesh(points, [0, 1]))).toThrow(RangeError);
   });
+});
+
+it("a mesh worked out ahead gives the same clusters", () => {
+  const vertices = new Float32Array(300 * 8).map((_, i) => Math.sin(i * 12.9898) * 10);
+  const plain = { vertices, indices: new Uint32Array(300).map((_, i) => i) };
+  const ahead = clustered(plain);
+  expect(buildMeshlets(ahead)).toEqual(buildMeshlets(plain));
+  expect(structuredClone(ahead)).toEqual(ahead);
 });

@@ -65,8 +65,8 @@ export function createTravel(session: Session, on: TravelEvents): Travel {
       const id = goal;
       session.move = {
         picturePages: pagesFor(id),
-        async arrive(engine) {
-          await on.enter(engine, id);
+        arrive: (engine) => on.enter(engine, id),
+        arrived() {
           goal = null;
           world = null;
           on.arrived();

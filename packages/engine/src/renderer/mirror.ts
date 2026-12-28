@@ -213,6 +213,10 @@ export function createMirror(ctx: EngineContext, sight: Sight, camera: Camera, h
       targets = to;
       if (image || sight.mirror) rebuild();
     },
+    /** `cut`: something is cut out or scattered. */
+    warm(cut: boolean): void {
+      if (cut) pipelines?.cut();
+    },
     /** After `sight.mirror` changed. */
     update(): void {
       if (!image !== !sight.mirror) rebuild();

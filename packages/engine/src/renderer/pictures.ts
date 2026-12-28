@@ -469,6 +469,11 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       return 1;
     },
 
+    /** What the mirror will need. */
+    warmMirrored(): void {
+      if (gpu && gpu.batches > 0) gpu.mirrored ??= gpu.createMirrored();
+    },
+
     /** The mirror's view of them, after `prepare`. */
     prepareMirrored(
       frame: Frame,

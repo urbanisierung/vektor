@@ -482,6 +482,10 @@ export function createCuller(ctx: EngineContext, scene: Geometry) {
     drawLayout,
     createDrawList,
     createOccludedList,
+    /** What `scatter` will need. */
+    warm(): void {
+      if (scene.plants) scatter ??= createScatter();
+    },
     /** Once per frame, before anything is culled: makes this frame's scattered pieces. */
     scatter(encoder: GPUCommandEncoder): void {
       if (scene.scatterCount === 0) return;

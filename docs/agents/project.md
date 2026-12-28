@@ -17,6 +17,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - The engine is the npm package `vektorama` (`packages/engine`, not published yet: `RELEASING.md` there), in here under the alias `@vektor/engine`: a new package
   takes `"@vektor/engine": "workspace:vektorama@*"`. It has users outside: what `src/api.ts` and the four entry points export is a contract, its guides are
   `README.md`, `AGENTS.md` and `docs/`, also shown on the site. After a change there `pnpm --filter vektorama try` (`PICTURES=0`: 10 s; whole: some minutes) packs it and runs every example.
+- Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
+  `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.
+  A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.

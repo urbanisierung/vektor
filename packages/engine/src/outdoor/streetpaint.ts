@@ -442,12 +442,14 @@ export function createStreetPainter(
         return { remove() {} };
       }
       const starts: number[] = [];
-      let next = at;
+      const all = new Uint32Array(count);
+      let next = 0;
       for (const list of lists) {
-        starts.push(next);
-        if (list.length > 0) device.queue.writeBuffer(words, next * 4, list);
+        starts.push(at + next);
+        all.set(list, next);
         next += list.length;
       }
+      if (count > 0) device.queue.writeBuffer(words, at * 4, all);
       const [ox, oz] = shapes.origin;
       const box: Entry["box"] = [ox, oz, ox + shapes.size, oz + shapes.size];
       for (let i = 0; i < shapes.roads.length; i += 6) {

@@ -4,6 +4,7 @@ import { createEngine } from "./engine";
 const made = vi.hoisted(() => ({ targets: [] as [number, number][], resized: 0 }));
 
 vi.mock("../gpu/device", () => ({
+  isWebKit: () => true,
   requestDevice: async () => ({
     lost: new Promise(() => {}),
     addEventListener() {},

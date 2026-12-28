@@ -1,4 +1,5 @@
 /** The procedural daylight sky: drawn behind everything, and filtered into the map that lights shade. */
+import { type Bindings, createSteps, SAMPLED, SAMPLER, UNIFORM } from "../gpu/steps";
 import { KEEP_DEPTH } from "../gpu/depth";
 import { type EngineContext, type Feature, type Frame, type Tier, isLean } from "../api";
 import { Day, type Daylight } from "./daylight";
@@ -42,6 +43,24 @@ export const coverage = (clouds: number): number =>
 /** How much of the low clouds is above an eye at height `y`, in eighths: every change bakes the sky anew. */
 export const overhead = (y: number, base: number, top: number): number =>
   Math.round(8 * Math.min(1, Math.max(0, (top - y) / Math.max(top - base, 1)))) / 8;
+
+/** Group 1 of sky.wgsl for its compute steps. */
+const VOLUME = { texture: { viewDimension: "3d" } } as const;
+const BINDINGS: Bindings = {
+  0: UNIFORM,
+  1: UNIFORM,
+  2: SAMPLED,
+  3: SAMPLED,
+  4: SAMPLED,
+  5: VOLUME,
+  6: VOLUME,
+  7: SAMPLER,
+  8: SAMPLER,
+  9: { storageTexture: { format: FILTER_FORMAT } },
+  10: { storageTexture: { format: "rgba8unorm", viewDimension: "3d" } },
+  11: SAMPLED,
+  13: UNIFORM,
+};
 
 export function createSky(
   ctx: EngineContext,
@@ -137,26 +156,18 @@ export function createSky(
     });
 
     const module = device.createShaderModule({ label: "sky", code: ctx.common + shader });
+    const own = createSteps(device, "sky", module, BINDINGS);
     /** A compute step with its own groups: nothing of the frame's is bound while it writes. */
     const job = (
       entryPoint: string,
       size: readonly number[],
       ...uses: [number, GPUBindingResource][][]
     ) => {
-      const pipeline = device.createComputePipeline({
-        label: `sky ${entryPoint}`,
-        layout: "auto",
-        compute: { module, entryPoint },
-      });
-      const none = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
-      const groups = uses.map((entries) =>
-        device.createBindGroup({
-          label: `sky ${entryPoint}`,
-          layout: pipeline.getBindGroupLayout(1),
-          entries: entries.map(([binding, resource]) => ({ binding, resource })),
-        }),
+      const { pipeline, group } = own.step(
+        entryPoint,
+        uses[0]!.map(([binding]) => binding),
       );
-      return { pipeline, none, groups, size };
+      return { pipeline, none: own.none, groups: uses.map(group), size };
     };
     const at = { buffer: params };
     const noises = [
@@ -385,8 +396,22 @@ export function createSky(
     steps = baked ? BAKE_FRAMES : 1;
   }
 
+  /** Brings textures and pipelines into being when the sky is turned on. */
+  const begin = (): void => {
+    if (ctx.environment.sky <= 0) return;
+    if (!resources) {
+      resources = create();
+      daylight.set("sky", resources.maps);
+      daylight.data[Day.skyLod] = filteredMips(sizes.filtered) - 2;
+    }
+  };
+
   const feature: Feature = {
     name: "sky",
+    warm() {
+      begin();
+      if (resources && covered) shadeLand ??= resources.overLand(covered.area, covered.map);
+    },
     resize(targets) {
       drawDesc = {
         label: "sky",
@@ -419,14 +444,10 @@ export function createSky(
 
   return {
     feature,
-    /** Before the frame's bind groups are taken: brings textures into being when the sky is turned on. */
+    /** Before the frame's bind groups are taken. */
     prepare(): void {
       const light = Math.max(ctx.environment.sky, 0);
-      if (light > 0 && !resources) {
-        resources = create();
-        daylight.set("sky", resources.maps);
-        daylight.data[Day.skyLod] = filteredMips(sizes.filtered) - 2;
-      }
+      begin();
       daylight.data[Day.sky] = light;
       daylight.data[Day.night] = ctx.environment.night;
       if (light !== brightness) {
@@ -474,6 +495,10 @@ export function createSky(
       };
       sun[3] = Number.NaN; // bakes again
       return map.createView();
+    },
+    /** `noise` before it is baked, to make bind groups of. */
+    get blankNoise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+      return resources?.noise;
     },
     /** What clouds are made of, once it is baked; see `shape` and `detail` in sky.wgsl. */
     get noise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {

@@ -81,6 +81,8 @@ crates.visible = true; // or false: hidden, and nothing is lost
 - What moves is written every frame. What stands still is written once, which makes its shadows cheaper.
 - `near` and `far` of a batch are for levels of detail: the `far` of one is the `near` of the next, and they fade into each other.
 - `removeBatch` and `removeMesh` give the memory back.
+- Meshes that arrive while the game runs: make them in a worker and send `clustered(mesh)` from `vektorama/meshes`. `addMesh` and `addSkin`
+  then only upload them; otherwise a detailed one costs some milliseconds of a frame.
 
 ## Characters
 

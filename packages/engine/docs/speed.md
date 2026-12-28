@@ -24,7 +24,9 @@ engine.destroy();
 
 With `adaptive` it lowers `quality.renderScale` while the GPU is too slow for the display, down to a half, and raises it back.
 
-Your own loop calls `engine.resize(width, height)` once, and again when the size changes, and `engine.render(dt)` for every frame.
+Your own loop awaits `engine.ready()` when the scene is built, calls `engine.resize(width, height)` once, and again when the size changes, and
+`engine.render(dt)` for every frame. Without `ready` the first frame waits for one shader after the other, which on a first visit can take many
+seconds; `startLoop` awaits it for you.
 
 ## Quality
 

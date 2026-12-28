@@ -15,6 +15,7 @@ import {
   readyPhone,
   sayLess,
   socketAddress,
+  whenReady,
 } from "@vektor/shell";
 import { loadSim, Match, TICK_HZ } from "@vektor/sim-wasm";
 import wasmUrl from "@vektor/sim-wasm/sim.wasm?url";
@@ -113,6 +114,7 @@ async function start(): Promise<void> {
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
+  await whenReady(engine, tour ? undefined : () => advance(0, 0, 1));
   overlay = tour?.overlay;
   if (!tour && params.has("stats")) {
     const shown = (overlay = (await import("@vektor/shell/stats")).showStats());
