@@ -21,7 +21,7 @@ Columbus Circle, Times Square, 42nd Street, Fifth Avenue, Flatiron, Broadway, Ca
 One-way rules do not count, the streets are closed. `apps/greenwave/tool/course.ts` finds it in the map of `packages/newyork` and writes
 `apps/greenwave/data/new-york.json`; heights are the land's, or the deck's on the bridge.
 
-Four more cities since 2026-12-27, each with a course of its own: [cities.md](cities.md).
+Four more cities since 2026-12-27, each with a course of its own: [cities.md](cities.md). Five more, for a second pull request: [cities-2.md](cities-2.md).
 
 ## Pieces
 
@@ -36,7 +36,7 @@ Four more cities since 2026-12-27, each with a course of its own: [cities.md](ci
 
 ## See and check it
 
-- Whole races of the computer, with times, greens and put-backs: `cargo run --release -p greenwave --example races [races] [level] [city 0..4]`.
+- Whole races of the computer, with times, greens and put-backs: `cargo run --release -p greenwave --example races [races] [level] [city 0..9]`.
 - In the page: `node scripts/play.mjs out/` in `apps/greenwave` (after `pnpm --filter '@vektor/greenwave...' build`) drives a race at six times the speed, makes the
   link and races against the ghost, about 3 min. `node scripts/play.mjs out/ fingers` drives the first 1500 m by two thumbs on the emulated iPhone.
 - Stills: `pnpm shot out.png "shot=own&s=1000&speed=40&ticks=40&settle=2&tier=medium&reach=1200"`. The computer drives from metre `s`; `hud` shows

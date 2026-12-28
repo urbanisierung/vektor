@@ -16,6 +16,8 @@ export interface Model {
   bearing?: number;
   /** Metres from the camera to `at` where the far shape takes over. Default 1600. */
   far?: number;
+  /** Phones only: metres beyond `far` at which the close shapes are fetched. Default 700, for an aircraft; 300 does for a car and saves memory. */
+  ahead?: number;
   build(kit: Kit): void;
   /** For what moves or changes: made on the main thread once the meshes are there. `update` must not allocate. */
   live?(engine: Engine, place: (local: V3) => V3): Part;
