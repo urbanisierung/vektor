@@ -17,6 +17,13 @@ const HOLD = 30; // ...stops the next step up for this long, twice as long each 
 const LONGEST_HOLD = 300; // ...up to this: a warm phone stays warm for minutes
 const LOWEST = 0.5;
 const STEP = 0.05;
+const SHARP = 0.85; // up to here pixels are worth more than frames beyond 60 a second
+const ROOMY = (0.9 * 1000) / 60; // milliseconds a frame may take there
+/** On computers. They do not get warm, and one that is too coarse should not stay so for a minute. */
+const QUICK_WINDOWS = 2;
+const QUICK_UNTIMED = 4;
+const QUICK_STEP = 0.1; // without GPU times
+const FILL = 0.85; // of the budget, when GPU times say how many pixels fit
 const UNTIMED_BUDGET = 1000 / 50;
 const PATIENCE = 1.2; // frames may come this much later than the display allows
 const HELPED = 0.93; // fewer pixels made frames this much shorter, or they were not the reason
@@ -59,6 +66,9 @@ export function createFrameCap(phone: boolean, start: number): (now: number) => 
   };
 }
 
+const down = (scale: number): number => Math.floor(scale * 20 + 1e-9) / 20;
+const tidy = (scale: number): number => Math.round(scale * 100) / 100;
+
 /**
  * `start` is the most it ever uses, `interval` the display's. `update` once per frame; it does not
  * allocate. `warms`: the GPU slows down when it was busy for long, so steps are small and seldom. `first`: the scale it
@@ -71,7 +81,7 @@ export function createResolution(
   warms = isPhone(),
   first = start,
 ) {
-  const timedBudget = 0.9 * Math.min(Math.max(interval * 1000, 8.3), 16.7);
+  const fastBudget = 0.9 * Math.min(Math.max(interval * 1000, 8.3), 16.7);
   let untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * Math.min(interval * 1000, 1000 / 30));
   let long = 0; // frames in a row
   let slow = 0; // windows in a row
@@ -83,6 +93,8 @@ export function createResolution(
   let calm = 0;
   let skip = 0;
   let raisedAt = -Infinity;
+  let raisedFrom = 0;
+  let guessed = false; // the last step up
   let heldUntil = 0;
   let hold = HOLD;
   let triedFrom = 0; // the scale before the first of these steps down without GPU times, 0 for none
@@ -101,9 +113,10 @@ export function createResolution(
     if (clock - raisedAt <= REGRET) {
       // The step up was too much, no more is known.
       heldUntil = clock + hold;
-      if (warms) hold = Math.min(hold * 2, LONGEST_HOLD);
+      if (warms || guessed) hold = Math.min(hold * 2, LONGEST_HOLD);
       raisedAt = -Infinity;
-      change(Math.round((scale - STEP) * 100) / 100);
+      const fits = down(scale * Math.sqrt(budget / average));
+      change(Math.max(raisedFrom, Math.min(fits, tidy(scale - STEP))));
       return;
     }
     if (!timed && scale <= LOWEST) {
@@ -115,15 +128,29 @@ export function createResolution(
       change(from);
       return;
     }
-    const wanted = Math.floor(scale * Math.sqrt(budget / average) * 20 + 1e-9) / 20;
+    let wanted = down(scale * Math.sqrt(budget / average));
+    if (timed) wanted = Math.max(wanted, Math.min(SHARP, down(scale * Math.sqrt(ROOMY / average))));
     const gentle = warms && clock > GENTLE_AFTER && triedFrom === 0 ? scale - GENTLE : 0;
-    const to = Math.max(wanted, Math.round(gentle * 100) / 100, LOWEST);
+    const to = Math.max(wanted, tidy(gentle), LOWEST);
     if (to >= scale) return;
     if (!timed && triedFrom === 0) {
       triedFrom = scale;
       triedAt = average;
     }
     change(to);
+  };
+
+  /** `easy`: GPU times say that there is much time left. */
+  const raise = (average: number, budget: number, timed: boolean, easy: boolean): void => {
+    raisedAt = clock;
+    raisedFrom = scale;
+    guessed = !easy;
+    let to = tidy(scale + (warms || timed ? STEP : QUICK_STEP));
+    if (easy && !warms) {
+      const fits = down(scale * Math.sqrt((FILL * budget) / average));
+      to = Math.max(to, scale < SHARP ? Math.min(fits, SHARP) : fits);
+    }
+    change(Math.min(start, to));
   };
 
   return {
@@ -152,6 +179,7 @@ export function createResolution(
       // Frames come faster than the display was thought to show them: it no longer saves power.
       if (!timed && average < untimedBudget / PATIENCE / 1.5)
         untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * average);
+      const timedBudget = scale > SHARP ? fastBudget : ROOMY;
       const budget = timed ? timedBudget : untimedBudget;
       time = frames = gpuSum = 0;
 
@@ -162,10 +190,20 @@ export function createResolution(
         return;
       }
       triedFrom = 0;
-      if (scale < start && (!timed || average < 0.7 * budget)) {
-        if (++calm < (timed ? CALM_WINDOWS : CALM_UNTIMED) || clock < heldUntil) return;
-        raisedAt = clock;
-        change(Math.min(start, Math.round((scale + STEP) * 100) / 100));
+      // The step beyond `SHARP` has to fit into the display's own time.
+      const easy = timed && average < 0.7 * (scale < SHARP ? ROOMY : fastBudget);
+      // A graphics card with little to do slows itself down, and then its times look long: a step up shows it.
+      const maybe = timed ? !warms && scale < SHARP && average < 0.9 * budget : true;
+      if (scale < start && (easy || maybe)) {
+        const windows = easy
+          ? warms
+            ? CALM_WINDOWS
+            : QUICK_WINDOWS
+          : warms || timed
+            ? CALM_UNTIMED
+            : QUICK_UNTIMED;
+        if (++calm < windows || clock < heldUntil) return;
+        raise(average, scale < SHARP ? budget : fastBudget, timed, easy);
       } else {
         calm = 0;
       }

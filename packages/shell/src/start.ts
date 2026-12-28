@@ -4,6 +4,7 @@
  */
 import type { Engine } from "@vektor/engine";
 import { MARKUP, STYLE } from "../start.mjs";
+import { isPhone } from "./phone";
 
 /** Shares of the bar: files and scene, shaders, light. */
 const BUILT = 0.55;
@@ -173,23 +174,46 @@ export async function inTurn<T>(make: () => T | Promise<T>): Promise<T> {
   return make();
 }
 
-/** A stop within reach whenever a game's menu is open, and when a frame takes so long that a menu hardly opens. */
-export function stopButton(): { show(open: boolean): void } {
-  let button: HTMLButtonElement | undefined;
+export interface Info {
+  title: string;
+  lines: readonly string[];
+  choices: readonly Choice[];
+}
+
+/**
+ * A stop within reach whenever a game's menu is open, and when a frame takes so long that a menu hardly opens. Beside
+ * it, except on phones, what `graphics` says of the picture at that moment.
+ */
+export function stopButton(graphics?: () => Info): { show(open: boolean): void } {
+  let tools: HTMLElement | undefined;
+  let panel: HTMLElement | undefined;
   let shows = false;
+  const make = (): HTMLElement => {
+    const box = document.createElement("div");
+    box.className = "game-tools";
+    const add = (name: string, act: () => void): void => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.addEventListener("click", act);
+      box.append(button);
+    };
+    if (graphics && !isPhone())
+      add("Graphics", () => {
+        const { title, lines, choices } = graphics();
+        panel = askPlayer(title, lines, choices);
+      });
+    add("Stop the game", stopGame);
+    document.body.append(box);
+    return box;
+  };
   return {
     show(open) {
       if (open === shows) return;
       shows = open;
-      if (!button) {
-        button = document.createElement("button");
-        button.type = "button";
-        button.className = "stop-game";
-        button.textContent = "Stop the game";
-        button.addEventListener("click", stopGame);
-        document.body.append(button);
-      }
-      button.hidden = !open;
+      tools ??= make();
+      tools.hidden = !open;
+      if (!open) panel?.remove();
     },
   };
 }
@@ -210,7 +234,7 @@ export function askPlayer(
   title: string,
   lines: readonly string[],
   choices: readonly Choice[],
-): void {
+): HTMLElement {
   const panel = document.createElement("div");
   panel.setAttribute("role", "alertdialog");
   panel.setAttribute("aria-label", title);
@@ -241,6 +265,13 @@ export function askPlayer(
   // Released, or one could not reach the buttons.
   if (document.pointerLockElement) document.exitPointerLock();
   panel.querySelector("button")?.focus();
+  return panel;
+}
+
+/** Loads the page again, with the player's progress kept. */
+export function startAgain(add?: "less" | "less=0"): void {
+  leave();
+  location.replace(addressWith(location.search, add));
 }
 
 const go = (add?: "less" | "less=0") => (): void =>

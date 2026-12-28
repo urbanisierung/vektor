@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { firstScale, frameTime, qualityFrom } from "./run";
+import { firstScale, frameTime, mostScale, qualityFrom } from "./run";
 
 test("time never runs backwards, not even in the first frame", () => {
   expect(frameTime(990, 1000)).toBe(0);
@@ -21,4 +21,10 @@ test("what the player or the address chose wins over the check", () => {
   expect(asked("", "high")).toEqual({ tier: "high", first: undefined });
   expect(asked("tier=ultra")).toEqual({ tier: "ultra", first: undefined });
   expect(asked("scale=1").first).toBe(undefined);
+});
+
+test("a simple tier may still be sharp on a computer, a phone keeps to its tier", () => {
+  const quality = { tier: "low", renderScale: 0.6 } as Parameters<typeof mostScale>[0];
+  expect(mostScale(quality, false)).toBe(1);
+  expect(mostScale(quality, true)).toBe(0.6);
 });

@@ -7,6 +7,7 @@ import {
   followEngine,
   abilityFor,
   firstScale,
+  graphicsInfo,
   guard,
   isStopped,
   stopButton,
@@ -16,6 +17,7 @@ import {
   hideMenu,
   isPhone,
   lostBefore,
+  mostScale,
   onGpuLost,
   pixelRatio,
   type Overlay,
@@ -71,8 +73,9 @@ async function start(): Promise<void> {
     }),
     loadSim(fetch(wasmUrl)),
   ]);
-  const most = engine.context.quality.renderScale;
-  engine.setRenderScale(Math.min(firstScale(quality, ability) ?? most, most));
+  const most = mostScale(engine.context.quality);
+  const from = firstScale(quality, ability);
+  if (from !== undefined) engine.setRenderScale(from);
   let loading = true;
   if (!still) {
     followEngine(engine);
@@ -156,7 +159,7 @@ async function start(): Promise<void> {
   const draws = createFrameCap(phone, last);
   /** The solo match that is running, as asked of the sim. */
   const running = { round: 0, opponents: -1, skill: -1, mode: -1 };
-  const stop = stopButton();
+  const stop = stopButton(() => graphicsInfo(engine, canvas, ability));
   const loop = (now: number): void => {
     if (engine.busy || !draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;

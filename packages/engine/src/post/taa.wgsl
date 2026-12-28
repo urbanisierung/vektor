@@ -35,7 +35,8 @@ fn sky_velocity(uv: vec2f) -> vec2f {
   return uv - (clip.xy / clip.w * vec2f(0.5, -0.5) + 0.5);
 }
 
-// Catmull-Rom in five bilinear taps (Jimenez). Alpha counts the frames gathered, 0 for none.
+// Catmull-Rom in five bilinear taps (Jimenez). Alpha is what was gathered: frames, or where the picture is enlarged
+// the sum of their weights; 0 for nothing.
 fn sample_previous(uv: vec2f) -> vec4f {
   let size = vec2f(textureDimensions(previous));
   let centre = floor(uv * size - 0.5) + 0.5;
@@ -74,6 +75,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let base = vec2i(floor(q + offset));
   // Output pixels per internal pixel.
   let upscale = vec2f(size) / vec2f(input);
+  let enlarged = upscale.x > 1.01;
+  // A parabola through three samples along each side. It bends to no side: with the bell curve, neighbours whose
+  // samples lie to the left and to the right would differ on every gradient, in a pattern of dots.
+  let at = q + offset - vec2f(base) - 0.5;
+  let across = array<vec2f, 3>(0.5 * at * (at - 1.0), 1.0 - at * at, 0.5 * at * (at + 1.0));
+  var through = vec3f(0.0);
 
   var sum = vec3f(0.0);
   var total = 0.0;
@@ -95,6 +102,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       let near = d * upscale;
       confidence = max(confidence, exp(-2.29 * dot(near, near)));
       let t = to_ycocg(compress(color));
+      through += t * across[x + 1].x * across[y + 1].y;
       mean += t;
       square += t * t;
       low = min(low, t);
@@ -106,7 +114,10 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
       }
     }
   }
-  let current = compress(sum / max(total, 1e-6));
+  var current = compress(sum / max(total, 1e-6));
+  if enlarged {
+    current = from_ycocg(clamp(through, low, high));
+  }
 
   var motion = textureLoad(velocity, closest_at, 0).xy;
   if closest == 0.0 {
@@ -115,10 +126,12 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let from_uv = uv - motion;
   let history = sample_previous(from_uv);
   var result = current;
-  var frames = 1.0;
-  if !cut && all(from_uv >= vec2f(0.0)) && all(from_uv <= vec2f(1.0)) && history.a > 0.5 {
+  // How near the closest sample lies: most of this frame's samples belong to other pixels of an enlarged picture.
+  let near = select(1.0, max(confidence, 0.1), enlarged);
+  var gathered = near;
+  if !cut && all(from_uv >= vec2f(0.0)) && all(from_uv <= vec2f(1.0)) && history.a > 0.01 {
     let speed = length(motion * vec2f(size));
-    let gamma = mix(1.0, 0.75, saturate(speed * 0.5));
+    let gamma = mix(1.0, 0.75, saturate(speed * 0.5)) * select(1.0, 1.5, enlarged);
     mean /= 9.0;
     let sigma = sqrt(max(square / 9.0 - mean * mean, vec3f(0.0)));
     let box_low = max(mean - gamma * sigma, low);
@@ -127,14 +140,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let extent = 0.5 * (box_high - box_low) + 1e-5;
     let away = to_ycocg(compress(history.rgb)) - centre;
     let outside = max(max(abs(away.x) / extent.x, abs(away.y) / extent.y), abs(away.z) / extent.z);
-    let clipped = from_ycocg(centre + away / max(outside, 1.0));
-    frames = min(history.a + 1.0, 32.0);
+    var kept = from_ycocg(centre + away / max(outside, 1.0));
     // A plain average until there are enough frames for the moving one.
-    var alpha = max(mix(0.08, 0.25, saturate(speed / 16.0)), 1.0 / frames);
-    if upscale.x > 1.01 {
-      alpha *= max(confidence, 0.05);
+    let least = mix(0.08, 0.25, saturate(speed / 16.0));
+    var alpha = max(least, 1.0 / (history.a + 1.0));
+    gathered = min(history.a + 1.0, 32.0);
+    if enlarged {
+      // Where no sample is near, the box knows little of this pixel: clipping to it would take away fine lines.
+      kept = mix(compress(history.rgb), kept, saturate(max(confidence, 0.2) + 0.1 * speed));
+      let before = min(history.a, 0.48 / least);
+      gathered = before + near;
+      alpha = near / gathered;
     }
-    result = mix(clipped, current, alpha);
+    result = mix(kept, current, alpha);
   }
-  textureStore(out, id.xy, vec4f(expand(max(result, vec3f(0.0))), frames));
+  textureStore(out, id.xy, vec4f(expand(max(result, vec3f(0.0))), gathered));
 }
