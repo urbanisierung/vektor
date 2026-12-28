@@ -99,7 +99,7 @@ const make = (tag: string, className: string, parent: HTMLElement): HTMLElement 
 };
 /** The picture, or a thumb's zone that lies over it. */
 const free = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && (target.id === "view" || target.classList.contains("thumb"));
+  target instanceof HTMLElement && !!target.closest("#view, .thumb");
 
 export function createCockpit(root: HTMLElement, host: CockpitHost) {
   const { craft, camera } = host;

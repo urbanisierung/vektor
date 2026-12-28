@@ -215,6 +215,7 @@ const PARTS = {
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await page.addInitScript(prepare);
     await page.goto(url);
+    if (!landscape) await page.getByRole("button", { name: "Play upright anyway" }).tap();
     await page.locator("#loading").waitFor({ state: "detached", timeout: 90_000 });
     const hand = await fingers(page);
     const s = school(page);
