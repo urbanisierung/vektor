@@ -18,6 +18,7 @@ import {
   timesTooHeavy,
 } from "./comeback";
 import { guard } from "./guard";
+import { type Ability, abilityFor } from "./ability";
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
@@ -126,6 +127,11 @@ export interface GameOptions {
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
   /**
+   * Milliseconds of a frame at 1920 x 1080 on "high" on the reference card (`docs/plan/ability.md`): the graphics check
+   * picks the first settings by it.
+   */
+  cost?: number;
+  /**
    * What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. `lean` for a game
    * that takes more than 300 MB in Safari otherwise: `docs/plan/phones/engine.md`.
    */
@@ -145,16 +151,18 @@ export interface GameOptions {
 export function qualityFrom(
   params: URLSearchParams,
   setup: Pick<GameOptions, "tier" | "phone">,
+  ability?: Ability,
 ): Partial<Quality> {
   const tier = (params.get("tier") as Tier | null) ?? setup.tier();
   const small = isPhone() && (tier ?? "phone") === "phone";
   const quality: Partial<Quality> = small ? { ...setup.phone } : {};
   if (small && setup.phone?.lean) askForLess();
   delete quality.lean;
-  if (tier) quality.tier = tier;
+  const wanted = tier ?? ability?.tier;
+  if (wanted) quality.tier = wanted;
   // The address knows what it wants; a saved choice may be what was too heavy.
   const times = params.has("tier") ? 0 : timesTooHeavy();
-  if (times > 0) quality.tier = lighter(tier ?? "high", times);
+  if (times > 0) quality.tier = lighter(wanted ?? "high", times);
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
   for (const name of params.get("off")?.split(",") ?? []) {
@@ -168,6 +176,15 @@ export function qualityFrom(
   }
   return quality;
 }
+
+/** Where the resolution begins: as the check says, if its tier is the one that is used. */
+export const firstScale = (
+  quality: Partial<Quality>,
+  ability: Ability | undefined,
+): number | undefined =>
+  quality.renderScale === undefined && quality.tier === ability?.tier
+    ? ability?.renderScale
+    : undefined;
 
 /** Moves packets between the sim and the server. Exported for tests. */
 export function createOnline(
@@ -291,11 +308,14 @@ async function start(setup: GameSetup): Promise<void> {
   });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
-  const quality = qualityFrom(params, setup);
+  const ability = await abilityFor(params, canvas, setup.cost);
+  const quality = qualityFrom(params, setup, ability);
+  const from = firstScale(quality, ability);
   const onLost = onGpuLost(() => parts?.save?.());
   sizeCanvas(canvas);
-  const open = (picturePages: EngineOptions["picturePages"]): Promise<Engine> =>
-    createEngine({
+  let most = 1; // the tier's own scale
+  const open = async (picturePages: EngineOptions["picturePages"]): Promise<Engine> => {
+    const made = await createEngine({
       canvas,
       quality,
       onLost,
@@ -303,6 +323,10 @@ async function start(setup: GameSetup): Promise<void> {
       still,
       ...(picturePages && { picturePages }),
     });
+    most = made.context.quality.renderScale;
+    if (from !== undefined) made.setRenderScale(Math.min(from, most));
+    return made;
+  };
   const [first, sim] = await Promise.all([open(setup.picturePages), simOf(setup)]);
   let engine = first;
   let loading = true;
@@ -367,9 +391,11 @@ async function start(setup: GameSetup): Promise<void> {
     made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
-          engine.context.quality.renderScale,
+          most,
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
+          phone,
+          engine.context.quality.renderScale,
         );
   await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
   loading = false;

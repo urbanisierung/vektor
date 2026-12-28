@@ -26,6 +26,7 @@ runGame({
   views: Object.assign(VIEWS, posesFrom(params)),
   // The saved choice of picture quality; a still is what its address says.
   phone: { lean: true },
+  cost: 77,
   tier: () => {
     const { quality } = loadSettings();
     return params.has("shot") || quality === "auto" ? null : quality;

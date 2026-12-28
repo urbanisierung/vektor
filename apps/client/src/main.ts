@@ -5,6 +5,8 @@ import {
   endStart,
   fail,
   followEngine,
+  abilityFor,
+  firstScale,
   guard,
   isStopped,
   stopButton,
@@ -39,6 +41,8 @@ import { shoot, shotFrom, VIEWS } from "./shot";
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
 const MAX_FRAME = 0.1;
+/** Milliseconds of a frame on the reference card: `docs/plan/ability.md`. */
+const COST = 55;
 
 function element<T extends HTMLElement>(id: string, type: new () => T): T {
   const found = document.getElementById(id);
@@ -55,7 +59,8 @@ async function start(): Promise<void> {
   const still = params.has("shot");
   if (still) endStart();
   else beginStart(() => keepMatch(ui.playing));
-  const quality = qualityFrom(params, { tier: () => loadSettings().tier });
+  const ability = await abilityFor(params, canvas, COST);
+  const quality = qualityFrom(params, { tier: () => loadSettings().tier }, ability);
   sizeCanvas(canvas);
   const [engine, sim] = await Promise.all([
     createEngine({
@@ -66,6 +71,8 @@ async function start(): Promise<void> {
     }),
     loadSim(fetch(wasmUrl)),
   ]);
+  const most = engine.context.quality.renderScale;
+  engine.setRenderScale(Math.min(firstScale(quality, ability) ?? most, most));
   let loading = true;
   if (!still) {
     followEngine(engine);
@@ -126,9 +133,11 @@ async function start(): Promise<void> {
     tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
-          engine.context.quality.renderScale,
+          most,
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
+          phone,
+          engine.context.quality.renderScale,
         );
   await whenReady(engine, tour ? undefined : () => advance(0, 0, 1));
   loading = false;

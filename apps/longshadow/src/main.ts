@@ -24,6 +24,7 @@ runGame({
   // Nobody plays this online: `session.online` stays false.
   socket: "",
   views: VIEWS,
+  cost: 77,
   tier: () => tierFrom(loadSettings().tier, isPhone()),
   // Only the lamp throws shadows.
   phone: { shadowSize: 512, lean: true },

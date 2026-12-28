@@ -23,6 +23,7 @@ runGame({
     mezzanine: { eye: [-5.6, 5.8, -14.4], at: [3, 4.6, -4] },
     vent: { eye: [-7, 3.25, 9], at: [-7, 3.1, -4] },
   },
+  cost: 39,
   tier: () => loadSettings().tier,
   create,
   stage: (sim, params) =>
