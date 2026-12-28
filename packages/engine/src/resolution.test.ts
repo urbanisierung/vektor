@@ -202,3 +202,49 @@ test("a phone on a fast display draws every other frame, other displays draw all
   expect(drawn(true, 1000 / 60)).toBe(600);
   expect(drawn(false, 1000 / 120)).toBe(600);
 });
+
+/** A computer whose GPU takes `full` milliseconds at full resolution, 40 % of it whatever the resolution. */
+function computer(full: number, from: number, interval = DT) {
+  const scales = [from];
+  const resolution = createResolution(1, (s) => scales.push(s), interval, false, from);
+  const gpu = new Map<string, number>();
+  return (seconds: number, timed = true): number[] => {
+    for (let t = 0; t < seconds;) {
+      const ms = full * (0.4 + 0.6 * scales.at(-1)! ** 2);
+      // Frames wait for the display.
+      const dt = Math.ceil(ms / 1000 / interval - 1e-6) * interval;
+      if (timed) gpu.set("a", ms);
+      resolution.update(dt, gpu);
+      t += dt;
+    }
+    return scales;
+  };
+}
+
+test("a computer with time to spare has a sharp picture within seconds", () => {
+  const run = computer(6, 0.5);
+  expect(run(8).at(-1)).toBe(1);
+  expect(run(60).length).toBeLessThanOrEqual(3);
+});
+
+test("a computer gets as many pixels as fit, and then stays there", () => {
+  const run = computer(17, 0.5);
+  const scale = run(60).at(-1)!;
+  expect(scale).toBeGreaterThanOrEqual(0.8);
+  expect(17 * (0.4 + 0.6 * scale ** 2)).toBeLessThan(15.1);
+  const before = run(0).length;
+  expect(run(120).length - before).toBeLessThanOrEqual(6);
+});
+
+test("a fast display does not make the picture coarse: 60 frames a second come first, then pixels", () => {
+  const run = computer(14, 1, 1 / 144);
+  expect(Math.min(...run(120))).toBe(0.85);
+  expect(computer(14, 0.5, 1 / 144)(30).at(-1)).toBe(0.85);
+});
+
+test("without GPU times a computer tries its way up, and tries less often what failed", () => {
+  expect(computer(8, 0.5)(40, false).at(-1)).toBe(1);
+  const run = computer(20, 0.7); // beyond 0.85 every other picture of the display is missed
+  expect(run(20, false)).toEqual([0.7, 0.8, 0.9, 0.8]);
+  expect(run(400, false).length).toBeLessThanOrEqual(12);
+});

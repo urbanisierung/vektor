@@ -19,5 +19,6 @@ export * from "./voice";
 export * from "./voice-chip";
 export type { Overlay } from "./stats";
 export { loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
+export { graphicsInfo } from "./graphics";
 export { guard } from "./guard";
 export * from "./start";

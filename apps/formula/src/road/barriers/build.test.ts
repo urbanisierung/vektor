@@ -180,6 +180,9 @@ describe.each(CIRCUITS.map((it, i) => [it.folder, i] as const))("%s", (_, index)
       const hit = (near: Triangle[], o: number[], d: number[]): number => {
         let best = Infinity;
         for (const t of near) {
+          // Rays are level: most triangles lie above or below, and there are millions of pairs.
+          if (Math.max(t[1]!, t[4]!, t[7]!) < o[1]! - 1e-3) continue;
+          if (Math.min(t[1]!, t[4]!, t[7]!) > o[1]! + 1e-3) continue;
           const e = [t[3]! - t[0]!, t[4]! - t[1]!, t[5]! - t[2]!];
           const f = [t[6]! - t[0]!, t[7]! - t[1]!, t[8]! - t[2]!];
           const p = cross(d, f);
