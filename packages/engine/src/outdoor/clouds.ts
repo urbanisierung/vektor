@@ -33,7 +33,7 @@ const bound = (first: number, views: readonly GPUTextureView[]): GPUBindGroupEnt
 export function createClouds(
   ctx: EngineContext,
   daylight: Daylight,
-  sky: Pick<Sky, "noise">,
+  sky: Pick<Sky, "noise" | "blankNoise">,
   camera: { position: ArrayLike<number> },
   city: () => SunCity | undefined,
 ) {
@@ -292,6 +292,9 @@ export function createClouds(
 
   const feature: Feature = {
     name: "clouds",
+    warm() {
+      if (environment.air && !isLean(tier) && sky.blankNoise) made ??= create(sky.blankNoise);
+    },
     resize(t) {
       targets = t;
       sized?.destroy();

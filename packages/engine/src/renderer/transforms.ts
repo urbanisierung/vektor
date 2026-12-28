@@ -18,6 +18,7 @@ export function createHistory(floats: number) {
     },
     /** Written at most once: textures and puddles may be anchored to where it stands. */
     isStatic: (): boolean => writes <= 1,
+    writes: (): number => writes,
     flush(upload: (which: 0 | 1, data: Float32Array<ArrayBuffer>) => void): void {
       if (written) {
         if (!drawn) previous.set(current);

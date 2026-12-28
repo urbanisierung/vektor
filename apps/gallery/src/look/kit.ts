@@ -15,7 +15,7 @@ import {
 } from "@vektor/engine";
 import { Flat, Mesher, type V3 } from "@vektor/shell";
 import { type RoomId, roomIndex } from "../plan";
-import { createMaterials, type Materials } from "./materials";
+import { createMaterials, type Materials, MUSEUM, type Surface, weaveOf } from "./materials";
 
 export const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export const times = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
@@ -58,13 +58,22 @@ export class Kit {
   readonly identity: Transforms;
   /** For materials whose picture comes later. */
   readonly blank: Picture;
+  /** The weave under paintings, where this world has it. */
+  readonly weave: { layer: number; tiling: number } | undefined;
   /** Batches that somebody wants to switch, by their tag. */
   readonly tagged = new Map<string, Batch[]>();
   private readonly entries = new Map<string, Entry>();
   private readonly own = new Map<string, MaterialId>();
 
-  constructor(readonly engine: Engine) {
-    this.materials = createMaterials(engine);
+  /** Moves finished meshes and lamps, for a world that is not flat. */
+  shape: { mesh(mesh: MeshData): void; light(light: Light): Light } | null = null;
+
+  constructor(
+    readonly engine: Engine,
+    readonly surfaces: readonly Surface[] = MUSEUM,
+  ) {
+    this.materials = createMaterials(engine, surfaces);
+    this.weave = weaveOf(surfaces, "canvas");
     this.identity = engine.createTransforms(1);
     this.identity.write(IDENTITY);
     this.blank = engine.createPicture(4, 4);
@@ -85,6 +94,11 @@ export class Kit {
     return id;
   }
 
+  /** A material with one of the painted surfaces of this world. `roughness` multiplies the texture's own. */
+  tex(surface: Surface, baseColor: Rgb, roughness = 1, more: Partial<Material> = {}): MaterialId {
+    return this.shared({ baseColor, roughness, ...weaveOf(this.surfaces, surface), ...more });
+  }
+
   room(id: RoomId): RoomKit {
     return new RoomKit(this, roomIndex(id));
   }
@@ -98,7 +112,8 @@ export class Kit {
   }
 
   lamp(light: Light, room: number, duty: Duty = "day"): Lamp {
-    const lamp = { index: addLight(this.engine.lights, light), color: light.color, duty, room };
+    const placed = this.shape?.light(light) ?? light;
+    const lamp = { index: addLight(this.engine.lights, placed), color: light.color, duty, room };
     this.lamps.push(lamp);
     return lamp;
   }
@@ -114,6 +129,7 @@ export class Kit {
 
   /** A mesh of its own, in world space. */
   raw(mesh: MeshData, material: MaterialId, room: number, shadow = true, tag = ""): Batch {
+    this.shape?.mesh(mesh);
     const batch = this.engine.addBatch({
       mesh: this.engine.addMesh(mesh),
       material,

@@ -38,3 +38,16 @@ test("invert works in place", () => {
   const inverse = invert(mat4(), m);
   expect(invert(m, m)).toEqual(inverse);
 });
+
+test("another up turns the picture, straight above included", () => {
+  const vp = multiply(
+    mat4(),
+    perspective(mat4(), 1, 1, 0.1),
+    lookAt(mat4(), [0, 0, 0], [0, 5, 0], 0, [0, 0, 1]),
+  );
+  const [x, y] = project(vp, [0, 5, 0]);
+  expect(x).toBeCloseTo(0);
+  expect(y).toBeCloseTo(0);
+  expect(project(vp, [0, 5, 1])[1]).toBeGreaterThan(0);
+  expect(project(vp, [1, 5, 0])[0]).toBeGreaterThan(0);
+});

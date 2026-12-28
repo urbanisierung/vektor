@@ -17,6 +17,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - The engine is the npm package `vektorama` (`packages/engine`, not published yet: `RELEASING.md` there), in here under the alias `@vektor/engine`: a new package
   takes `"@vektor/engine": "workspace:vektorama@*"`. It has users outside: what `src/api.ts` and the four entry points export is a contract, its guides are
   `README.md`, `AGENTS.md` and `docs/`, also shown on the site. After a change there `pnpm --filter vektorama try` (`PICTURES=0`: 10 s; whole: some minutes) packs it and runs every example.
+- Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
+  `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.
+  A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
@@ -74,7 +77,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Wayleave, the city builder (`crates/wayleave`, `packages/wayleave-wasm`, `apps/wayleave`): plan, commands and contracts in `docs/plan/wayleave/README.md`. Every command has a preview through the same code
   (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
-  `scripts/assets/works.txt`, only with a CC0 record.
+  `scripts/assets/works.txt`, only with a CC0 record. The five places that its lift goes to: `src/places/`, stills with `place=reef&shot=reef`.
 - Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No wasm, no server.
 - Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
@@ -92,3 +95,5 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `app.rs`, `voice` for the room's panel, `createVoiceChip`.
 - Keeplight, the learning card game (`apps/keeplight`, no wasm, no server): rules, folders and how to play it in a browser: `docs/plan/keeplight.md`. Trees, grass and ground in
   `packages/plants` are shared with Longshadow: after a change there look at both.
+- Kettle Run, the jump-and-run (`apps/kettlerun`, no wasm, no server): rules, folders, how to prove that a level can be finished and how to play it
+  in a browser: `docs/plan/kettlerun.md`.

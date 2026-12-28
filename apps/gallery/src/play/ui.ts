@@ -3,6 +3,7 @@ import "./ui.css";
 import { isPhone, type Tier } from "@vektor/engine";
 import type { Work } from "../art/catalogue";
 import type { Hour } from "../build/hours";
+import { type Floor, type FloorId, FLOORS } from "../places/floors";
 import { DETAILS } from "./hunt";
 import type { Settings } from "./settings";
 
@@ -26,6 +27,8 @@ export interface UiEvents {
   hour(hour: Hour): void;
   changed(): void;
   act(what: Act): void;
+  /** One of `FLOORS` was chosen in the lift. */
+  floor(index: number): void;
 }
 
 export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
@@ -57,6 +60,19 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     list,
     el("p", "by-key", key("H"), "back to the rooms"),
   );
+
+  // --- the lift ------------------------------------------------------------------------------------
+  const floors = FLOORS.map(({ name, line }, i) => {
+    const b = el("button", "", key(String(i)), el("b", "", name), el("span", "", line));
+    b.type = "button";
+    b.addEventListener("pointerup", () => on.floor(i));
+    return b;
+  });
+  const lift = el("nav", "lift away", ...floors);
+  lift.setAttribute("aria-label", "Floors");
+  const veil = el("div", "veil away", el("h2"), el("p"));
+  veil.setAttribute("role", "status");
+  let liftOpen = false;
 
   // --- the menu ------------------------------------------------------------------------------------
   const enter = el("button", "enter", "Unlocking the doors…");
@@ -197,10 +213,11 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
         key("F"),
         " torch",
       ),
+      el("p", "help", "The lift in the foyer goes to five places that no museum has."),
       el(
         "p",
         "credit",
-        "All works: Smithsonian American Art Museum, National Museum of Asian Art and National Portrait Gallery, Smithsonian Open Access (CC0). The building is invented.",
+        "All works and scans: the museums of the Smithsonian, Open Access (CC0). The building and the places are invented.",
       ),
     ),
   );
@@ -230,7 +247,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
     el("div", "work away", listen, closer),
   );
   const buttons = touch.lastElementChild as HTMLElement;
-  root.append(dot, caption, words, label, count, room, toast, hunt, touch, menu);
+  root.append(dot, caption, words, label, count, room, toast, hunt, touch, lift, veil, menu);
 
   hide(touch, true);
 
@@ -240,6 +257,22 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
   let huntOpen = false;
   let close = false;
   return {
+    get liftOpen() {
+      return liftOpen;
+    },
+    /** The list of floors while somebody is in the lift, null outside of it. */
+    lift(here: FloorId | null): void {
+      liftOpen = here !== null;
+      hide(lift, !liftOpen);
+      floors.forEach((b, i) => b.classList.toggle("here", FLOORS[i]!.id === here));
+    },
+    /** Dark, with the name of where one goes; null lifts it. */
+    veil(floor: Floor | null): void {
+      hide(veil, !floor);
+      if (!floor) return;
+      veil.firstElementChild!.textContent = floor.name;
+      veil.lastElementChild!.textContent = floor.line;
+    },
     get huntOpen() {
       return huntOpen;
     },

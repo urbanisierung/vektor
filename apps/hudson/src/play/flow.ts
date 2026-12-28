@@ -280,7 +280,7 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     paused: false,
   };
   let ended = false;
-  let frames = 0;
+  let waits = true; // the loading picture is still there
 
   comeBack();
 
@@ -293,9 +293,12 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       // As `toControls` of @vektor/hudson-wasm packs them.
       hud.hints.flown(out.x, out.y, out.pitch / (Math.PI / 2));
     },
-    update(dt: number): void {
-      // The first call comes before the first picture is drawn, the second after it.
-      if (frames < 2 && ++frames === 2) document.getElementById("loading")?.remove();
+    /** `drawn`: a picture is on screen. */
+    update(dt: number, drawn: boolean): void {
+      if (waits && drawn) {
+        waits = false;
+        document.getElementById("loading")?.remove();
+      }
       if (controls.menuPressed()) {
         if (map.isOpen) map.close();
         else if (menu.isOpen) resume();
@@ -332,7 +335,7 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       const over = sim.words[World.ended] !== 0;
       const eye = camera.position;
       const distance = Math.hypot(eye[0]! - x, eye[1]! - y, eye[2]! - z);
-      hearing.closing = dt > 0 && frames > 1 ? (distance - hearing.distance) / dt : 0;
+      hearing.closing = dt > 0 && !waits ? (distance - hearing.distance) / dt : 0;
       hearing.distance = distance;
       hearing.dt = dt;
       const flags = words[World.flags]!;

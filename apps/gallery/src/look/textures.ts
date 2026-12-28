@@ -1,7 +1,7 @@
 /** The material arrays: painted surfaces first, then the photographs that belong to the scans. */
 import { type Engine, isLean, type MaterialTextures } from "@vektor/engine";
 import { createSurfaceTextures, packPicture } from "@vektor/shell";
-import { SIZES } from "./materials";
+import { MUSEUM, paintOf, type Surface } from "./materials";
 import paint from "./paint.wgsl?raw";
 
 /** Side of a layer. */
@@ -56,15 +56,27 @@ export interface TextureSet {
 }
 
 /** `texels`: side of a painted layer for quick stills, without photographs. `scans`: how many layers to keep free. */
-export function createTextures(engine: Engine, scans: number, texels?: number): TextureSet {
+export function createTextures(
+  engine: Engine,
+  scans: number,
+  texels?: number,
+  surfaces: readonly Surface[] = MUSEUM,
+): TextureSet {
+  const which = surfaces.map(paintOf);
+  const sizes = which.map(({ size }) => size);
+  const code = `${paint}
+const WHICH = array<u32, ${which.length}>(${which.map(({ index }) => `${index}u`).join()});
+fn paint(layer: u32, uv: vec2f, px: f32) -> Surf {
+  return paint_surface(WHICH[layer], uv, px);
+}`;
   const { device, quality } = engine.context;
   const size = isLean(quality.tier) ? SIZE / 2 : SIZE;
-  const painted = createSurfaceTextures(device, paint, SIZES, texels ?? size);
+  const painted = createSurfaceTextures(device, code, sizes, texels ?? size);
   if (texels !== undefined && texels !== SIZE) {
     engine.setMaterialTextures(painted);
     return { textures: painted, load: async () => {} };
   }
-  const layers = SIZES.length + scans;
+  const layers = sizes.length + scans;
   // `createSurfaceTextures` may have made them smaller, and packed the colours.
   const packed = painted.albedo.format.startsWith("etc2");
   const { TEXTURE_BINDING, COPY_DST } = GPUTextureUsage;
@@ -86,7 +98,7 @@ export function createTextures(engine: Engine, scans: number, texels?: number): 
       encoder.copyTextureToTexture(
         { texture: painted[kind], mipLevel },
         { texture: textures[kind], mipLevel },
-        [across, across, SIZES.length],
+        [across, across, sizes.length],
       );
     }
   device.queue.submit([encoder.finish()]);
@@ -104,7 +116,7 @@ export function createTextures(engine: Engine, scans: number, texels?: number): 
     for (let mipLevel = 0; mipLevel < texture.mipLevelCount; mipLevel++) {
       const side = texture.width >> mipLevel;
       if (mipLevel > 0) data = halve(data, side * 2, color);
-      const to = { texture, mipLevel, origin: [0, 0, SIZES.length + layer] };
+      const to = { texture, mipLevel, origin: [0, 0, sizes.length + layer] };
       if (!packed || !color) {
         device.queue.writeTexture(to, data, { bytesPerRow: side * 4 }, [side, side]);
         continue;

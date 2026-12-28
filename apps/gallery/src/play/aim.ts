@@ -19,9 +19,8 @@ export function aimed(
     const [dx, dz] = [stop.at[0] - x, stop.at[2] - z];
     const d = Math.hypot(dx, dz);
     const wide = stop.half[0];
-    if (d > REACH + wide || d < 0.2) continue;
-    const front =
-      "plinth" in stop.work || -dx * Math.sin(stop.yaw) - dz * Math.cos(stop.yaw) > 0.15;
+    if (d > REACH + (stop.far ?? wide) || d < 0.2) continue;
+    const front = stop.round || -dx * Math.sin(stop.yaw) - dz * Math.cos(stop.yaw) > 0.15;
     if (!front) continue;
     // How far the line of sight misses its middle, in its own half widths.
     const along = dx * fx + dz * fz;

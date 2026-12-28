@@ -29,7 +29,10 @@ const { default: sharp } = await load("sharp");
 const OUT = new URL("../../public/art/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 
-/** File, metres per unit, triangles, turn about x and y in quarter turns, `with`: scanned in the same place. */
+/**
+ * Metres per unit, triangles; `tilt`: quarter turns about x; `frame`: scanned in the same place as that file; `color`: sRGB, for scans
+ * without one of their own; `cut`: what lies below this part of its height is left out, boards and blocks it was mounted on.
+ */
 const SCANS = {
   washington: { scale: 0.001, triangles: 120_000 },
   monster: { scale: 0.001, triangles: 70_000 },
@@ -40,8 +43,39 @@ const SCANS = {
   garfield: { scale: 0.001, triangles: 60_000, tilt: -1 },
   gong: { scale: 1, triangles: 60_000, file: "gong-b", frame: "gong-b" },
   lid: { scale: 1, triangles: 50_000, file: "gong-a", frame: "gong-b" },
+  // The Reef. Corals are drawn many times.
+  palmata: { scale: 1, triangles: 16_000, tilt: -1 },
+  hyacinthus: { scale: 1, triangles: 18_000, tilt: -1 },
+  secale: { scale: 1, triangles: 18_000, tilt: -1 },
+  seriatopora: { scale: 0.001, triangles: 18_000 },
+  pocillopora: { scale: 0.001, triangles: 14_000 },
+  diploria: { scale: 1, triangles: 12_000 },
+  tridacna: { scale: 1, triangles: 12_000, tilt: -1 },
+  starfish: { scale: 0.001, triangles: 5_000 },
+  lobster: { scale: 1, triangles: 24_000, tilt: -1, cut: 0.16 },
+  hand: { scale: 0.0254, triangles: 60_000 },
+  mask: { scale: 0.001, triangles: 60_000, tilt: 1 },
+  keller: { scale: 0.0254, triangles: 60_000, color: [206, 200, 188] },
+  kylix: { scale: 0.001, triangles: 24_000 },
+  // The Ring.
+  "apollo-shell": { scale: 0.01, triangles: 70_000, frame: "apollo-shell" },
+  "apollo-top": { scale: 0.01, triangles: 60_000, frame: "apollo-shell" },
+  x1: { scale: 0.001, triangles: 80_000 },
+  discovery: { scale: 1, triangles: 100_000 },
+  "wright-wings": { scale: 0.01, triangles: 49_000, frame: "wright-wings", color: [222, 211, 184] },
+  "wright-filler": { scale: 0.01, triangles: 48_000, frame: "wright-wings", color: [150, 116, 78] },
+  "wright-engine": { scale: 0.01, triangles: 40_000, frame: "wright-wings", color: [96, 92, 88] },
+  cassiopeia: { scale: 0.01, triangles: 50_000 },
+  // The Collector's Desk.
+  key: { scale: 0.001, triangles: 80_000 },
+  cassis: { scale: 0.001, triangles: 40_000 },
+  baseball: { scale: 0.001, triangles: 40_000 },
+  opener: { scale: 0.001, triangles: 40_000, tilt: -1 },
+  tin: { scale: 1, triangles: 24_000, tilt: -1 },
 };
 const SIZE = 1024;
+/** Only the shapes again, not the pictures: ONLY=shapes. */
+const shapes = process.env.ONLY === "shapes";
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   "draco3d.decoder": await draco.createDecoderModule(),
@@ -92,15 +126,21 @@ for (const [id, scan] of Object.entries(SCANS)) {
   const m = await read(scan.file ?? id);
   tilted(m.positions, scan.tilt);
   tilted(m.normals, scan.tilt);
+  let all = m.indices;
+  if (scan.cut) {
+    const { min, max } = boundsOf(m.positions);
+    const low = min[1] + scan.cut * (max[1] - min[1]);
+    all = all.filter((_, i) => m.positions[all[i - (i % 3)] * 3 + 1] > low);
+  }
   const [indices] = MeshoptSimplifier.simplifyWithAttributes(
-    m.indices,
+    all,
     m.positions,
     3,
     m.normals,
     3,
     [0.4, 0.4, 0.4],
     null,
-    scan.triangles * 3,
+    Math.min(scan.triangles * 3, all.length),
     1,
   );
   const [remap, count] = MeshoptSimplifier.compactMesh(indices);
@@ -152,6 +192,14 @@ for (const [id, scan] of Object.entries(SCANS)) {
     { level: 9 },
   );
   writeFileSync(`${OUT}${id}.bin`, packed);
+  console.log(
+    id,
+    count,
+    indices.length / 3,
+    `${packed.length >> 10} kB`,
+    box.max.map((v, i) => ((v - box.min[i]) * scan.scale).toFixed(3)).join(" x "),
+  );
+  if (shapes) continue;
 
   const image = (texture, options = {}) =>
     sharp(texture.getImage(), { limitInputPixels: false })
@@ -166,6 +214,17 @@ for (const [id, scan] of Object.entries(SCANS)) {
       .removeAlpha()
       .avif({ quality: 62 })
       .toFile(`${OUT}${id}-albedo.avif`);
+  else if (scan.color)
+    await sharp({
+      create: {
+        width: 64,
+        height: 64,
+        channels: 3,
+        background: { r: scan.color[0], g: scan.color[1], b: scan.color[2] },
+      },
+    })
+      .avif()
+      .toFile(`${OUT}${id}-albedo.avif`);
   const normal = await image(m.material.getNormalTexture());
   const occlusion = await image(m.material.getOcclusionTexture());
   const channels = occlusion.length / SIZE / SIZE;
@@ -173,11 +232,4 @@ for (const [id, scan] of Object.entries(SCANS)) {
   await sharp(normal, { raw: { width: SIZE, height: SIZE, channels: 3 } })
     .avif({ quality: 72, chromaSubsampling: "4:4:4" })
     .toFile(`${OUT}${id}-surface.avif`);
-  console.log(
-    id,
-    count,
-    indices.length / 3,
-    `${packed.length >> 10} kB`,
-    box.max.map((v, i) => ((v - box.min[i]) * scan.scale).toFixed(3)).join(" x "),
-  );
 }

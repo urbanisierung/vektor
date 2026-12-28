@@ -11,7 +11,16 @@ export interface Work {
   artist: string;
   year: string;
   medium: string;
-  museum: "American Art Museum" | "National Museum of Asian Art" | "National Portrait Gallery";
+  museum:
+    | "American Art Museum"
+    | "National Museum of Asian Art"
+    | "National Portrait Gallery"
+    | "National Air and Space Museum"
+    | "National Museum of American History"
+    | "National Museum of African American History and Culture"
+    | "National Museum of Natural History"
+    | "National Postal Museum"
+    | "Cooper Hewitt, Design Museum";
   /** What the guide says. */
   text: string;
 }

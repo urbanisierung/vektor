@@ -152,14 +152,16 @@ export async function create(
       out.yaw = camera.yaw;
       out.pitch = 0;
     },
-    update({ dt, time }) {
+    update({ dt, time, drawn }) {
       camera.update(sim.floats, yaw, pitch, dt);
       if (!session.paused) ending.update(engine.camera, dt);
       bench?.fly();
       for (const part of parts) part.update(dt, time);
       if (tells) story.update(session.paused ? 0 : dt, time);
-      if (first) reveal(engine);
-      first = false;
+      if (first && drawn) {
+        first = false;
+        reveal(engine);
+      }
     },
   };
 }
@@ -536,7 +538,7 @@ function play(
       // Locked on to somebody, the camera leads.
       out.yaw = camera.yaw;
     },
-    update({ dt, time, cues }) {
+    update({ dt, time, cues, drawn }) {
       frameDt = dt;
       if (!polled) poll(dt);
       polled = false;
@@ -590,8 +592,10 @@ function play(
       // Last: a press here may change the world.
       if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
       else menu.tick(pad, map.isOpen ? mapBox : null, cancel);
-      if (first) reveal(engine);
-      first = false;
+      if (first && drawn) {
+        first = false;
+        reveal(engine);
+      }
     },
   };
   const gate: Gate = () => {
