@@ -19,8 +19,19 @@ computers. A game that loses its graphics starts simpler the next time (`comebac
 
 `settingsFor` estimates a frame: the game's `cost` (milliseconds at 1920 x 1080 on "high" on the reference, in its
 `main.ts`), times the tier's share, divided by the speed. More than half of a frame does not depend on the number of
-pixels. The best tier whose frame fits into 20 ms wins, and its resolution starts where 14 ms are met. While one plays,
-`createResolution` corrects that by what it measures. A quality that the player chose in a menu always wins.
+pixels. The best tier whose frame fits into 20 ms at a sharp resolution (85 % on "high", 75 % on "medium", 60 % on "low")
+wins, and its resolution starts where 14 ms are met: fewer effects look better than a coarse picture. A quality that the
+player chose in a menu always wins.
+
+While one plays, `createResolution` corrects that by what it measures. On a computer every tier may rise to the full
+resolution, within seconds where the card has time. Up to 85 % pixels are worth more than frames beyond 60 a second, so a
+144 Hz display does not make the picture coarse; only the rest has to fit into the display's own time.
+
+## What the player sees
+
+"Graphics" beside "Stop the game" whenever a menu is open, except on phones (`graphics.ts`): hardware acceleration on or
+off, the card, its speed, the quality, the resolution drawn and shown, the time for a frame; copy it, check again, or
+forget that the game was once too much.
 
 ## Rules
 

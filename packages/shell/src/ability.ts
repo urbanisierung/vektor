@@ -11,8 +11,10 @@ import { askPlayer, sayStart, stopGame } from "./start";
 
 export interface Ability {
   tier: Tier;
-  /** Where the resolution begins; it may rise to that of the tier. Missing: as the tier says. */
+  /** Where the resolution begins; it follows what is measured then. Missing: as the tier says. */
   renderScale?: number;
+  /** As measured, 1 is the reference; missing where nothing was. */
+  speed?: number;
   /** The browser draws with the processor: slow, and the whole computer suffers. */
   software: boolean;
   /** For the player: what is wrong and what helps. */
@@ -44,11 +46,14 @@ const FULL_HD = 1920 * 1080;
 const FIXED = 0.55;
 const SMOOTH = 14; // milliseconds a frame should take
 const ENOUGH = 20; // ...and may take before a simpler tier is better
-/** Costs against "high" at the same resolution, and the scales between which a tier looks right. */
-const CHOICES: readonly { tier: Tier; cost: number; most: number; least: number }[] = [
-  { tier: "high", cost: 1, most: 1, least: 0.75 },
-  { tier: "medium", cost: 0.8, most: 0.75, least: 0.6 },
-  { tier: "low", cost: 0.5, most: 0.6, least: 0.5 },
+/**
+ * Costs against "high" at the same resolution, and the scale that each has to reach: a sharp picture with fewer effects
+ * looks better than a coarse one with all of them.
+ */
+const CHOICES: readonly { tier: Tier; cost: number; least: number }[] = [
+  { tier: "high", cost: 1, least: 0.85 },
+  { tier: "medium", cost: 0.8, least: 0.75 },
+  { tier: "low", cost: 0.5, least: 0.6 },
 ];
 const CAUTIOUS = { tier: "low", renderScale: 0.5 } as const;
 
@@ -65,7 +70,7 @@ export function settingsFor(
     const time = (scale: number): number =>
       whole * (FIXED + ((1 - FIXED) * pixels * scale * scale) / FULL_HD);
     if (time(choice.least) > ENOUGH) continue;
-    let scale = choice.most;
+    let scale = 1;
     while (scale > choice.least && time(scale) > SMOOTH) scale = Math.round(scale * 20 - 1) / 20;
     return { tier: choice.tier, renderScale: Math.max(scale, choice.least) };
   }
@@ -241,13 +246,16 @@ export async function checkAbility(
     console.info(
       `Graphics check: ${name.trim()}, speed ${speed.toFixed(2)}, ${settings.tier} at ${settings.renderScale}`,
     );
-    return { ...settings, software: false, notes };
+    return { ...settings, speed, software: false, notes };
   } catch (error) {
     if (error instanceof NoGraphics) throw error;
     if (!(error instanceof Stopped)) console.warn("The graphics check failed:", error);
     return cautious();
   }
 }
+
+/** The next start of a game measures again. */
+export const forgetCheck = (): void => quietly(() => stores().removeItem(KEY));
 
 const ANYWAY = "vektor.software";
 

@@ -17,6 +17,7 @@ import {
   sayLess,
   timesTooHeavy,
 } from "./comeback";
+import { graphicsInfo } from "./graphics";
 import { guard } from "./guard";
 import { type Ability, abilityFor } from "./ability";
 import { createParty, type Party, socketAddress } from "./party";
@@ -177,6 +178,13 @@ export function qualityFrom(
   return quality;
 }
 
+/**
+ * The highest scale while one plays. The tiers of a computer only say where to begin: a simple picture need not be a
+ * coarse one. A phone keeps to its tier's, for its memory.
+ */
+export const mostScale = (quality: Readonly<Quality>, phone = isPhone()): number =>
+  phone ? quality.renderScale : 1;
+
 /** Where the resolution begins: as the check says, if its tier is the one that is used. */
 export const firstScale = (
   quality: Partial<Quality>,
@@ -313,7 +321,7 @@ async function start(setup: GameSetup): Promise<void> {
   const from = firstScale(quality, ability);
   const onLost = onGpuLost(() => parts?.save?.());
   sizeCanvas(canvas);
-  let most = 1; // the tier's own scale
+  let most = 1;
   const open = async (picturePages: EngineOptions["picturePages"]): Promise<Engine> => {
     const made = await createEngine({
       canvas,
@@ -323,8 +331,8 @@ async function start(setup: GameSetup): Promise<void> {
       still,
       ...(picturePages && { picturePages }),
     });
-    most = made.context.quality.renderScale;
-    if (from !== undefined) made.setRenderScale(Math.min(from, most));
+    most = mostScale(made.context.quality);
+    if (from !== undefined) made.setRenderScale(from);
     return made;
   };
   const [first, sim] = await Promise.all([open(setup.picturePages), simOf(setup)]);
@@ -405,7 +413,7 @@ async function start(setup: GameSetup): Promise<void> {
   let last = performance.now();
   let owed = 0;
   const draws = createFrameCap(phone, last);
-  const stop = stopButton();
+  const stop = stopButton(() => graphicsInfo(engine, canvas, ability));
   const loop = (now: number): void => {
     if (engine.busy || !draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;

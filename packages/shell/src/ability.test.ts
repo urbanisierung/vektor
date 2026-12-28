@@ -44,6 +44,13 @@ test("more speed never means less, more pixels or a heavier game never more", ()
   }
 });
 
+test("a card in the middle gets fewer effects rather than a coarse picture", () => {
+  for (let speed = 2; speed < 30; speed *= 1.1)
+    expect(settingsFor(speed, { pixels: FULL_HD, cost: 60 }).renderScale).toBeGreaterThanOrEqual(
+      0.75,
+    );
+});
+
 test("a computer with little memory does not start with everything", () => {
   expect(settingsFor(20, { pixels: FULL_HD }, 4).tier).toBe("medium");
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { lookAt, mat4, multiply, perspective } from "../math";
-import { halton, jitterProjection, jitterUv } from "./jitter";
+import { halton, jitterProjection, jitterSamples, jitterUv } from "./jitter";
 
 test("halton follows the radical inverse", () => {
   expect([1, 2, 3, 4].map((i) => halton(i, 2))).toEqual([0.5, 0.25, 0.75, 0.125]);
@@ -41,4 +41,17 @@ test("a jittered projection moves every point by the jitter in UV", () => {
     expect(x! - before[i]![0]!).toBeCloseTo(0.01);
     expect(y! - before[i]![1]!).toBeCloseTo(-0.02);
   });
+});
+
+test("an enlarged picture gets samples in every quarter of a drawn pixel, several times", () => {
+  expect(jitterSamples(1)).toBe(8);
+  const samples = jitterSamples(2);
+  expect(samples).toBe(32);
+  const quarters = [0, 0, 0, 0];
+  const out = new Float32Array(2);
+  for (let i = 0; i < samples; i++) {
+    jitterUv(out, i, 1, 1, samples);
+    quarters[(out[0]! < 0 ? 0 : 1) + (out[1]! < 0 ? 0 : 2)]!++;
+  }
+  expect(Math.min(...quarters)).toBeGreaterThanOrEqual(6);
 });

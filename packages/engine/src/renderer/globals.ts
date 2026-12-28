@@ -4,7 +4,7 @@ import commonShader from "./common.wgsl?raw";
 import { type Daylight, daylightLayoutEntries } from "./daylight";
 import daylightShader from "./daylight.wgsl?raw";
 import floodsShader from "./floods.wgsl?raw";
-import { jitterProjection, jitterUv } from "./jitter";
+import { jitterProjection, jitterSamples, jitterUv } from "./jitter";
 import { CELL_BYTES, createStickyBounds } from "./lightgrid";
 import { type ShadowResources } from "./shadows";
 import { type Sight } from "./sight";
@@ -151,7 +151,7 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources, dayli
       camera: Camera,
       env: Environment,
       lights: Lights,
-      size: { width: number; height: number },
+      size: { width: number; height: number; outputWidth?: number },
       frame: { index: number; time: number; dt: number },
       taa: boolean,
       sight: Sight,
@@ -161,7 +161,8 @@ export function createGlobals(device: GPUDevice, shadows: ShadowResources, dayli
       if (frame.index > 0) f.set(unjittered, 64); // last frame's
       multiply(unjittered, proj, view);
       if (frame.index === 0) f.set(unjittered, 64);
-      if (taa) jitterUv(jitter, frame.index, size.width, size.height);
+      const { width, height, outputWidth = width } = size;
+      if (taa) jitterUv(jitter, frame.index, width, height, jitterSamples(outputWidth / width));
       else jitter.fill(0);
       jitterProjection(proj, jitter);
       multiply(viewProj, proj, view);
