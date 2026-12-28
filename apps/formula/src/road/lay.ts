@@ -234,12 +234,25 @@ export function layCover(
       }
     }
   const data = new Uint8Array(raw.length);
+  const four = new Float32Array(4);
   for (let y = 0; y < HALF * 2; y++) {
     const [low, high] = y < HALF ? [0, HALF - 1] : [HALF, 2 * HALF - 1];
     const [a, b] = [Math.max(low, y - 1) * width * 4, Math.min(high, y + 1) * width * 4];
     const o = y * width * 4;
-    for (let i = 0; i < width * 4; i++)
-      data[o + i] = Math.round(((soft[a + i]! + soft[o + i]! + soft[b + i]!) / 3) * 255);
+    for (let x = 0; x < width * 4; x += 4) {
+      for (let k = x; k < x + 4; k++)
+        four[k - x] = (soft[a + k]! + soft[o + k]! + soft[b + k]!) / 3;
+      // The page draws a ground where it covers half. Where three meet none does, and black shows:
+      // the least of them leaves its share to the other two. An edge between two stays where it is.
+      const hard = four[0]! + four[2]! + four[3]!;
+      const loose = four[1]!;
+      const grass = Math.max(0, 1 - hard - loose);
+      const least = Math.min(hard, loose, grass);
+      const grown = hard === least ? 0 : (hard + least / 2) / hard;
+      four[1] = loose === least ? 0 : loose + least / 2;
+      for (const k of [0, 2, 3]) four[k]! *= grown;
+      for (let k = 0; k < 4; k++) data[o + x + k] = Math.round(four[k]! * 255);
+    }
   }
   return { width, height: HALF * 2, reach: REACH, data };
 }

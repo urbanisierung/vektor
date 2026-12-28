@@ -166,6 +166,32 @@ export const LOOKS = {
     carry: 1,
     spread: 0.7,
   },
+  /** Rain that the warm road gives back, see venue/storm.ts. */
+  steam: {
+    form: cloud,
+    color: [0.8, 0.81, 0.84],
+    thick: 0.085,
+    size: 1.1,
+    grows: 2.6,
+    life: 5,
+    rise: 0.45,
+    drag: 0.5,
+    carry: 1,
+    spread: 0.6,
+  },
+  /** A piece of a wall of rain some kilometres away, the same file. */
+  veil: {
+    form: cloud,
+    color: [0.2, 0.2, 0.26],
+    thick: 0.42,
+    size: 300,
+    grows: 160,
+    life: 18,
+    rise: 0,
+    drag: 0,
+    carry: 1,
+    spread: 1.5,
+  },
 } as const satisfies Record<string, Plume>;
 type Name = keyof typeof LOOKS;
 const NAMES = Object.keys(LOOKS) as Name[];

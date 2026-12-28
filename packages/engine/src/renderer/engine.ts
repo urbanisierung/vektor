@@ -64,6 +64,11 @@ export interface EngineOptions {
 
 /** The first slot whose passes sample the depth they test. */
 const AFTER_OPAQUE: Slot = "composite";
+/**
+ * WebKit on a Mac: its queue has died, `device.lost` says nothing, and every frame from now on stays black (Deck 9,
+ * 2026-12-28).
+ */
+const NO_ENCODER = /CommandEncoder is null/;
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -103,13 +108,15 @@ export async function createEngine({
   });
   const outputFormat = navigator.gpu.getPreferredCanvasFormat();
   // Before all pipelines: they keep Safari's GPU process busy.
-  const surface = createSurface(canvas, device, outputFormat, (why) => {
+  const gone = (why: string): void => {
     if (closed || lost) return;
     lost = true;
-    onLost(LOST, `canvas: ${why}`);
-  });
+    onLost(LOST, why);
+  };
+  const surface = createSurface(canvas, device, outputFormat, (why) => gone(`canvas: ${why}`));
   device.addEventListener("uncapturederror", (e) => {
     console.error(e.error.message);
+    if (webkit && NO_ENCODER.test(e.error.message)) return gone(e.error.message);
     if (!surface.heard(e.error.message)) onError?.(e.error.message);
   });
 
@@ -347,7 +354,7 @@ export async function createEngine({
     ready,
     work: start.work,
     get busy() {
-      return held || pace.busy;
+      return lost || held || pace.busy;
     },
     get late() {
       return Math.max(pace.late, start.late);

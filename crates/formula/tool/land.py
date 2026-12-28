@@ -57,6 +57,10 @@ def make(name):
         np.add.at(weight, tuple(place), 1.0)
         off, weight = (ndimage.gaussian_filter(v, FITS / (4 * SPACING)) for v in (off, weight))
         raw += off / (weight + 0.02 * weight.max())
+    level = how.get("country", {}).get("level")
+    if level:
+        # Roofs and trees that the radar took for ground, on the bed of a lake.
+        raw = ndimage.gaussian_filter(raw, level / (4 * SPACING), mode="nearest")
     # The source has a value every 10 to 30 m, so 16 m lose nothing; in between it is round.
     land = np.array([np.interp(axis, coarse, row) for row in raw])
     land = np.array([np.interp(axis, coarse, column) for column in land.T]).T

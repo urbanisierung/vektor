@@ -212,6 +212,7 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
         rail(from, b, 0);
         continue;
       }
+      if (span.kind === "fenced") rail(a, b, 0);
       const [from, to] = [curve.arc(a), curve.arc(b)];
       const count = Math.max(1, Math.round((to - from) / PANEL));
       /** A block from arc c to d, as two shorter ones where one would stray from the line. */
@@ -232,7 +233,12 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
           (high[2] - low[2]) / PANEL,
         ];
         const flat = Math.hypot(x[0], x[2]);
-        const name = side.white?.some((w) => inside(middle, w, length)) ? "blockWhite" : "block";
+        const name =
+          span.kind === "fenced"
+            ? "netting"
+            : side.white?.some((w) => inside(middle, w, length))
+              ? "blockWhite"
+              : "block";
         put(name, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], x, [
           -x[2] / flat,
           0,
@@ -390,11 +396,8 @@ export function buildBarriers(road: Road, places: BarrierPlaces, lean: boolean):
   copy("blockWhite", "limewash", shape.block(PANEL));
   copy("blockWhite", "hole", shape.drains(), 90, 0, false);
   // The fence stands on the blocks.
-  const painted = copies.get("blockWhite");
-  matrices.set(
-    "fence",
-    painted ? new Float32Array([...copies.get("block")!, ...painted]) : matrices.get("block")!,
-  );
+  const under = ["block", "blockWhite", "netting"].flatMap((name) => copies.get(name) ?? []);
+  if (under.length) matrices.set("fence", new Float32Array(under));
   copy("fence", "steelDull", shape.fencePost(), 350);
   copy("fence", "cable", shape.cables(), lean ? 120 : 220, 0, false);
   if (!lean) copy("fence", "wire", shape.netting(), 55, 0, false);

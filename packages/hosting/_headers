@@ -94,6 +94,21 @@
 /formula/play/austin/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
+/formula/play/monaco/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/lasvegas/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/mexico/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/melbourne/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/formula/play/sepang/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
 /greenwave/play/tiles/*
   ! Cache-Control
   Cache-Control: public, max-age=86400
