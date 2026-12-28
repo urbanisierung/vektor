@@ -1,0 +1,12 @@
+play/?bench=8&tier=high&size=1920x1080
+play/?bench=8&tier=medium&size=1920x1080
+play/?bench=8&tier=low&size=1920x1080
+longshadow/play/?bench=8&tier=high&size=1920x1080
+longshadow/play/?bench=8&tier=medium&size=1920x1080
+longshadow/play/?bench=8&tier=low&size=1920x1080
+football/play/?bench=8&tier=high&size=1920x1080
+football/play/?bench=8&tier=medium&size=1920x1080
+football/play/?bench=8&tier=low&size=1920x1080
+formula/play/?bench=8&tier=high&size=1920x1080
+kettlerun/play/?bench=8&tier=high&size=1920x1080
+wayleave/play/?bench=8&tier=high&size=1920x1080

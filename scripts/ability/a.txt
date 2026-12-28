@@ -1,0 +1,9 @@
+tag/play/?bench=8&tier=high&size=1920x1080
+tag/play/?bench=8&tier=medium&size=1920x1080
+tag/play/?bench=8&tier=low&size=1920x1080
+gallery/play/?bench=8&tier=high&size=1920x1080
+gallery/play/?bench=8&tier=medium&size=1920x1080
+gallery/play/?bench=8&tier=low&size=1920x1080
+hudson/play/?bench=8&tier=high&size=1920x1080
+hudson/play/?bench=8&tier=medium&size=1920x1080
+hudson/play/?bench=8&tier=low&size=1920x1080

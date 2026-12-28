@@ -61,20 +61,22 @@ export function createFrameCap(phone: boolean, start: number): (now: number) => 
 
 /**
  * `start` is the most it ever uses, `interval` the display's. `update` once per frame; it does not
- * allocate. `warms`: the GPU slows down when it was busy for long, so steps are small and seldom.
+ * allocate. `warms`: the GPU slows down when it was busy for long, so steps are small and seldom. `from`: the scale it
+ * begins with, where a weak GPU is known; the caller sets it.
  */
 export function createResolution(
   start: number,
   set: (scale: number) => void,
   interval: number,
   warms = isPhone(),
+  from = start,
 ) {
   const timedBudget = 0.9 * Math.min(Math.max(interval * 1000, 8.3), 16.7);
   let untimedBudget = Math.max(UNTIMED_BUDGET, PATIENCE * Math.min(interval * 1000, 1000 / 30));
   let long = 0; // frames in a row
   let slow = 0; // windows in a row
   let clock = 0;
-  let scale = start;
+  let scale = Math.min(from, start);
   let time = 0; // of the current window
   let frames = 0;
   let gpuSum = 0;

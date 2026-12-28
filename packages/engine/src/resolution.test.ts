@@ -3,9 +3,9 @@ import { createFrameCap, createResolution, median } from "./resolution";
 
 const DT = 1 / 60; // budget 0.9 * 16.67 = 15 ms
 
-function setup(start = 1, interval = DT) {
+function setup(start = 1, interval = DT, from = start) {
   const scales: number[] = [];
-  const resolution = createResolution(start, (s) => scales.push(s), interval, true);
+  const resolution = createResolution(start, (s) => scales.push(s), interval, true, from);
   const gpu = new Map<string, number>();
   let clock = 0;
   const changed: number[] = []; // when, in seconds
@@ -33,6 +33,12 @@ test("over budget lowers by the square root, to a multiple of 0.05", () => {
   const h = setup();
   h.run(3.2, 20); // sqrt(15 / 20) = 0.866
   expect(h.scales).toEqual([0.85]);
+});
+
+test("a start below the most rises when there is time, up to the most", () => {
+  const h = setup(0.75, DT, 0.6);
+  h.run(60, 5);
+  expect(h.scales).toEqual([0.65, 0.7, 0.75]);
 });
 
 test("never below 0.5", () => {
