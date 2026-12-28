@@ -24,32 +24,45 @@ test.each(TIERS)("%s: the pieces of every view of every work fit together", (tie
     high: { most: 6.1e6, side: 1016 },
     ultra: { most: 8.1e6, side: 1016 },
   }[tier];
-  for (const id of Object.keys(SHEETS))
+  // Collected: an `expect` for each of the many numbers takes ten seconds in CI.
+  const wrong: string[] = [];
+  let plans = 0;
+  for (const id of Object.keys(SHEETS)) {
+    const { grid } = SHEETS[id]!;
+    const own = limits(id, tier);
     for (const view of views(id)) {
-      const made = plan(view, limits(id, tier));
+      const made = plan(view, own);
       if (!made) continue;
+      plans++;
       const { pieces, size, window } = made;
-      const { grid } = SHEETS[id]!;
-      expect(pieces.length).toBeLessThanOrEqual(16);
+      const check = (ok: boolean, what: string): void => {
+        if (!ok) wrong.push(`${id} ${view.window.join()}: ${what}`);
+      };
+      check(pieces.length <= 16, "too many pieces");
       let texels = 0;
       for (const p of pieces) {
         texels += p.width * p.height;
-        expect(Math.max(p.width, p.height)).toBeLessThanOrEqual(side);
-        expect(Math.min(p.width, p.height)).toBeGreaterThan(0);
-        for (const c of p.window) {
-          expect(c).toBeGreaterThan(-0.002);
-          expect(c).toBeLessThan(1.002);
-        }
-        expect(p.material).toBeLessThan(grid[0] * grid[1]);
+        check(Math.max(p.width, p.height) <= side, "a piece too long");
+        check(Math.min(p.width, p.height) > 0, "an empty piece");
+        check(
+          p.window.every((c) => c > -0.002 && c < 1.002),
+          "a piece outside its tile",
+        );
+        check(p.material < grid[0] * grid[1], "no such tile");
       }
       // No gaps, no overlaps: together they are as large as what they cover, and that is the view.
       const covered = (window[2] - window[0]) * size[0] * (window[3] - window[1]) * size[1];
-      expect(texels).toBeCloseTo(covered, 0);
-      expect(texels).toBeLessThan(most);
-      expect(window[0]).toBeLessThanOrEqual(view.window[0]);
-      expect(window[3]).toBeGreaterThanOrEqual(view.window[3]);
-      expect(size[0]).toBeGreaterThan(limits(id, tier).kept);
+      check(Math.abs(texels - covered) < 0.5, "gaps");
+      check(texels < most, "too large");
+      const from = Math.max(window[0] - view.window[0], window[1] - view.window[1]);
+      const to = Math.min(window[2] - view.window[2], window[3] - view.window[3]);
+      check(from < 1e-6, "begins too late");
+      check(to > -1e-6, "ends too early");
+      check(size[0] > own.kept, "no finer");
     }
+  }
+  expect(wrong).toEqual([]);
+  expect(plans).toBeGreaterThan(500);
 });
 
 test("close by, a phone gets all that the museum's file holds", () => {
