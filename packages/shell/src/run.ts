@@ -11,6 +11,7 @@ import { askForLess, loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } fro
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
+import { whenReady } from "./ready";
 import { createFrameCap, createResolution, displayInterval } from "./resolution";
 import {
   type Controls,
@@ -37,6 +38,8 @@ export interface GameFrame {
   time: number;
   /** Valid entries in `sim.cues`. */
   cues: number;
+  /** Whether a picture is on screen: the loading picture can go. False while the graphics are being compiled. */
+  drawn: boolean;
 }
 
 /** What the game's menu tells the shell. The game writes, the shell reads it each frame. */
@@ -66,6 +69,8 @@ export interface Session {
 
 export interface Move {
   arrive(engine: Engine): Promise<void>;
+  /** Its first picture comes now. */
+  arrived?(): void;
   /** Default: the setup's. */
   picturePages?: EngineOptions["picturePages"];
 }
@@ -296,6 +301,7 @@ async function start(setup: GameSetup): Promise<void> {
     dt: 0,
     time: 0,
     cues: 0,
+    drawn: still,
   };
   const fit = (): void => {
     const scale = pixelRatio();
@@ -342,6 +348,7 @@ async function start(setup: GameSetup): Promise<void> {
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
         );
+  await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
   let scaling = await makeScaling();
   overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
@@ -365,6 +372,7 @@ async function start(setup: GameSetup): Promise<void> {
     online?.pump();
     tour?.fly();
     engine.render(dt * (session.pace ?? 1));
+    frame.drawn = true;
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -372,12 +380,19 @@ async function start(setup: GameSetup): Promise<void> {
     move(session.move).catch(fail);
     delete session.move;
   };
-  const move = async ({ arrive, picturePages = setup.picturePages }: Move): Promise<void> => {
+  const move = async ({
+    arrive,
+    arrived,
+    picturePages = setup.picturePages,
+  }: Move): Promise<void> => {
     engine.destroy();
     engine = frame.engine = await open(picturePages);
     fit();
     await arrive(engine);
+    frame.drawn = false;
+    await whenReady(engine, () => advance(0, 0, 1));
     scaling = await makeScaling();
+    arrived?.();
     last = performance.now();
     owed = 0;
     requestAnimationFrame(loop);
@@ -425,6 +440,7 @@ async function shoot(
   controls.yaw = (n("yaw", 0) * Math.PI) / 180;
   controls.pitch = (n("pitch", 0) * Math.PI) / 180;
   const settle = n("settle", 8);
+  await engine.ready();
   const ticks = Math.max(n("ticks", 30), settle);
   sim.setControls(controls);
   mark(views[0]!);

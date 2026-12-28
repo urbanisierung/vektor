@@ -11,7 +11,8 @@ import {
   type Stats,
   type Tier,
 } from "../api";
-import { requestDevice } from "../gpu/device";
+import { isWebKit, requestDevice } from "../gpu/device";
+import { compileAside } from "../gpu/pipelines";
 import { createSurface } from "../gpu/surface";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
@@ -77,6 +78,8 @@ export async function createEngine({
   onError,
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
+  // Not in Safari: a module lives there until its pipeline is ready, and all at once are too much for a phone.
+  const compiled = isWebKit(navigator.userAgent) ? null : compileAside(device);
   let lost = false;
   let closed = false;
   void device.lost.then(({ reason, message }) => {
@@ -242,6 +245,23 @@ export async function createEngine({
     for (const f of features) f.resize?.(targets);
   };
 
+  /** Asks for the pipelines that the next frame needs. */
+  const warm = (): void => {
+    if (!targets || lost) return;
+    sun.prepare();
+    sky.feature.warm!(); // clouds.ts wants its noise
+    volume.prepare(sky.version, floods.version());
+    for (const f of features) f.warm?.();
+  };
+  const ready = async (): Promise<void> => {
+    if (!compiled) return;
+    // Twice: what a game loads meanwhile may need others.
+    for (let round = 0; round < 2; round++) {
+      warm();
+      await compiled();
+    }
+  };
+
   return {
     context,
     camera,
@@ -308,6 +328,7 @@ export async function createEngine({
       if (scaled(canvas.width) !== targets.width || scaled(canvas.height) !== targets.height)
         rebuild();
     },
+    ready,
     render(dt) {
       if (!targets || lost) return;
       const output = surface.view();

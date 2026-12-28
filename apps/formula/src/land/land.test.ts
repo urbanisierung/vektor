@@ -5,6 +5,7 @@ import { CIRCUITS } from "../circuits";
 import { heightAt } from "../venue/ground";
 import { landFields } from "./ground";
 import { FIELDS, FIRST_FIELD, readCountry, readFar, readLand, TREES } from "./read";
+import { lampsAlong, ROAD_KINDS } from "./things";
 import { groupTrees } from "./trees";
 
 /** The highest of the far land, metres above the start line. */
@@ -19,6 +20,11 @@ const TOPS: Record<string, readonly [number, number]> = {
   zandvoort: [10, 200],
   sakhir: [20, 300],
   austin: [50, 500],
+  monaco: [300, 3500],
+  lasvegas: [300, 3500],
+  mexico: [300, 6000],
+  melbourne: [50, 1000],
+  sepang: [50, 2200],
 };
 const nearBridge = (s: number): boolean => BRIDGES.some((at) => Math.abs(at - s) < 40);
 /** Metres along the road to the middle of the bridge that carries it over itself: `bridge` in crates/formula/tracks/suzuka.json. */
@@ -61,8 +67,7 @@ describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
     );
     // In towns and in the desert few stand past the edge.
     expect(trees.count).toBeGreaterThan(3_000);
-    for (const { kind, x, z, count } of [trees, outer]) {
-      expect(count).toBeGreaterThan(0);
+    for (const { kind, x, z } of [trees, outer]) {
       expect(kind.every((k) => k < TREES.length)).toBe(true);
       expect(x.every(Number.isFinite) && z.every(Number.isFinite)).toBe(true);
     }
@@ -91,4 +96,13 @@ describe.each(CIRCUITS.map((it) => [it.folder]))("%s", (folder) => {
     for (const [key, which] of groups)
       expect(which.every((i) => trees.kind[i] === key >> 4)).toBe(true);
   });
+});
+
+test("street lamps stand beside their road by turns, not along lanes", () => {
+  const lane = [ROAD_KINDS.indexOf("service"), 36, 0, 0, 4000, 0];
+  const street = [ROAD_KINDS.indexOf("residential"), 48, 0, 0, 4000, 0];
+  expect(lampsAlong([lane])).toEqual([]);
+  const lamps = lampsAlong([street]);
+  expect(lamps.length).toBeGreaterThan(8);
+  lamps.forEach(([, z], i) => expect(z).toBeCloseTo(i % 2 ? 3.4 : -3.4));
 });

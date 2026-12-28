@@ -25,6 +25,8 @@ export interface DrawerView<M> {
  * The prepass and the opaque pass must compute the same positions bit for bit.
  */
 export interface Drawer {
+  /** As `Feature.warm`. */
+  warm?(): void;
   /** Once per frame, before every pass. */
   cull?(frame: Frame, view: MainView): void;
   prepass?(pass: GPURenderPassEncoder): void;

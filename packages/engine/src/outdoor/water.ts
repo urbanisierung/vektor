@@ -486,6 +486,9 @@ export function createWater(
       copy?.destroy();
       copy = undefined;
     },
+    warm(): void {
+      if (all.length > 0 && ground.ground) made ??= create();
+    },
     update({ dt }: Frame): void {
       clock += dt;
       if (all.length === 0 || !targets || !ground.ground) return;

@@ -16,4 +16,5 @@
 - Private rooms in Deck 9, Parkour Tag and Drone Heist: send a link, wait together, keep the seat after a lost connection.
 - Voice in private rooms of Parkour Tag: talk, mute yourself or others, and see who is talking.
 - Keeplight, learning cards as a night flight: your own sets by pasting, rules that make sums, sets shared as links, no accounts and no server.
+- Games start faster on a first visit: all shaders are compiled side by side (not in Safari). No more pauses when people or places appear.
 - Kettle Run, a jump-and-run with a tin kettle: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.

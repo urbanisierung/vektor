@@ -79,7 +79,7 @@ export async function create(
       await landmarks.settle();
       await life?.settle();
     },
-    update({ dt, time }) {
+    update({ dt, time, drawn }) {
       cameraKeys?.(dt);
       if (!still) advance(weather, session.paused ? 0 : dt);
       if (play) aircraft.camera.reducedMotion = settings.reducedMotion;
@@ -89,7 +89,7 @@ export async function create(
       bench?.fly();
       if (!still) stream?.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
-      play?.update(dt);
+      play?.update(dt, drawn);
     },
   };
 }

@@ -6,6 +6,8 @@ Maps of real cities beside New York, for Green Wave: the format, the tools and t
   water), `smooth` (size of the filter where the height model took roofs for land), `open` (x, z, radius: tunnels that lie on the ground there, because a course
   needs them), `heights`, `towers`, `notBuilt` as in `build.py`, `landmarks` as in `packages/newyork/landmarks.json`. Whatever has a landmark's mark is left out
   of the picture, so each needs its model in `apps/greenwave/src/cities/<city>/models`.
+- Beside these: `ground` (x, z, metres: heights known better than the measurement), `sea` (metres above the sea of the water that is the city's 0: Chicago's lake, Vienna's canal)
+  and `flat` (x, z, radius: bridges that are none, such as a street over a railway below ground).
 - `data/<city>`: made by the tools, 4 to 8 MB each. In `packages/newyork/tool`, Python with pyarrow, numpy, scipy, shapely, pillow:
 
 ```bash

@@ -3,6 +3,11 @@ import type { Tile, Town } from "../tile";
 import { dress as london } from "./london";
 import { dress as paris } from "./paris";
 import { dress as sanFrancisco } from "./san-francisco";
+import { dress as chicago } from "./chicago";
+import { dress as hongKong } from "./hong-kong";
+import { dress as rome } from "./rome";
+import { dress as sydney } from "./sydney";
+import { dress as vienna } from "./vienna";
 import { dress as tokyo } from "./tokyo";
 
 /**
@@ -16,4 +21,9 @@ export const FRONTS: Record<NonNullable<Town["front"]>, Dress> = {
   paris,
   london,
   tokyo,
+  chicago,
+  "hong-kong": hongKong,
+  rome,
+  sydney,
+  vienna,
 };

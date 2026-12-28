@@ -135,6 +135,42 @@ export function createPool(grow: (size: number) => number, chunk: number) {
   };
 }
 
+/** Words that `createParcel` puts together at most. */
+export const PARCEL = 1 << 16;
+/**
+ * A write to a buffer costs the same whether it carries ten words or ten thousand, and meshes come in many small ones
+ * that mostly follow one another. Puts those together; what was added goes to `write` by the next `send`, in order.
+ */
+export function createParcel(write: (at: number, data: Words, size?: number) => void): {
+  add(at: number, data: Words): void;
+  send(): void;
+} {
+  let words: Uint32Array<ArrayBuffer> | undefined;
+  let start = 0;
+  let size = 0;
+  const send = (): void => {
+    if (size > 0) write(start, words!, size);
+    size = 0;
+  };
+  return {
+    send,
+    add(at, data) {
+      const count = data.byteLength / 4;
+      if (count === 0) return;
+      if (at !== start + size || size + count > PARCEL) send();
+      if (count > PARCEL / 2) {
+        send();
+        write(at, data);
+        return;
+      }
+      if (size === 0) start = at;
+      words ??= new Uint32Array(PARCEL);
+      words.set(new Uint32Array(data.buffer, data.byteOffset, count), size);
+      size += count;
+    },
+  };
+}
+
 export function batchFlags(
   visible: boolean,
   opacity: number,
@@ -263,6 +299,11 @@ export function ditherKeeps(noise: number, word: number): boolean {
   return fade === 0 || noise < fade / 256 === ((word & FADE_IN_BIT) !== 0);
 }
 
+function emptyBox(out: Float32Array): void {
+  out.fill(Infinity, 0, 3);
+  out.fill(-Infinity, 3, 6);
+}
+
 /** Grows `out` (min, max) by the box `min`..`max` under the matrix at `m[o]`; all zeros is nothing. */
 export function growBox(
   out: Float32Array,
@@ -333,15 +374,19 @@ export function createGeometry(device: GPUDevice, packed = false) {
   // at its right size at once: growing holds two of them for a moment.
   let waiting: { at: number; data: Words }[] | null = [];
   let geometry: GPUBuffer | undefined;
+  const parcel = createParcel((at, data, size) =>
+    device.queue.writeBuffer(geometry!, at * 4, data, 0, size),
+  );
   const writeWords = (at: number, data: Words): void => {
     if (waiting) waiting.push({ at, data });
-    else device.queue.writeBuffer(geometry!, at * 4, data);
+    else parcel.add(at, data);
   };
   const buffer = (): GPUBuffer => {
     if (waiting) {
       words.fit(FIRST_SLACK);
       geometry = create("geometry", words.capacity * 4);
-      for (const { at, data } of waiting) device.queue.writeBuffer(geometry, at * 4, data);
+      for (const { at, data } of waiting) parcel.add(at, data);
+      parcel.send();
       waiting = null;
       // Phones have no room for a second copy of everything.
       if (packed) sources.length = 0;
@@ -401,7 +446,13 @@ export function createGeometry(device: GPUDevice, packed = false) {
   const histories: (() => void)[] = [];
   const spans = new WeakMap<
     Transforms,
-    { at: number; size: number; isStatic: () => boolean; matrices: Readonly<Float32Array> }
+    {
+      at: number;
+      size: number;
+      isStatic: () => boolean;
+      writes: () => number;
+      matrices: Readonly<Float32Array>;
+    }
   >();
   interface Drawn extends PieceSource {
     mesh: Mesh;
@@ -414,6 +465,10 @@ export function createGeometry(device: GPUDevice, packed = false) {
     far: number;
     kind: Kind;
     moved: () => boolean;
+    writes: () => number;
+    /** Around its instances, as they were after so many writes. */
+    box: Float32Array;
+    boxed: number;
   }
   const batches: Drawn[] = [];
   let flags = new Uint32Array(64);
@@ -553,6 +608,17 @@ export function createGeometry(device: GPUDevice, packed = false) {
       // As above: on phones nobody asks once the buffer is there.
       if (waiting || !packed) sources[meshes.length - 1] = data;
       return (meshes.length - 1) as MeshId;
+    },
+
+    /** For `Feature.warm`, before the first `update`: whether anything is cut out or scattered, and whether there is glass. */
+    survey(): { cut: boolean; glass: boolean } {
+      let cut = false;
+      let glass = false;
+      for (const b of batches) {
+        if (b.opacity < 1) glass = true;
+        else cut ||= scattered(b) || (b.kind.word & CUT_BIT) !== 0;
+      }
+      return { cut, glass };
     },
 
     /** Raw words of `geometry`; returns their offset. */
@@ -698,6 +764,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
         at,
         size,
         isStatic: history.isStatic,
+        writes: history.writes,
         matrices: history.current,
       });
       return made;
@@ -758,6 +825,9 @@ export function createGeometry(device: GPUDevice, packed = false) {
         room: desc.room ?? -1,
         isStatic: span.isStatic(),
         moved: span.isStatic,
+        writes: span.writes,
+        box: new Float32Array(6),
+        boxed: -1,
       });
       const added = batches[batches.length - 1]!;
       plants ||= scattered(added) || (kind.word & (CUT_BIT | MOVES_BIT)) !== 0;
@@ -789,11 +859,19 @@ export function createGeometry(device: GPUDevice, packed = false) {
 
     /** The box around the opaque static shadow casters, min then max. Empty: min above max. */
     staticBounds(out: Float32Array): void {
-      out.fill(Infinity, 0, 3);
-      out.fill(-Infinity, 3, 6);
+      emptyBox(out);
       for (const b of batches) {
         if (!b.handle.visible || !b.castsShadow || b.opacity < 1 || !b.moved()) continue;
-        for (const i of b.instances) growBox(out, b.matrices, i * 16, b.mesh.min, b.mesh.max);
+        // Kept: a world of a hundred thousand instances is not looked through for each new one.
+        if (b.boxed !== b.writes()) {
+          b.boxed = b.writes();
+          emptyBox(b.box);
+          for (const i of b.instances) growBox(b.box, b.matrices, i * 16, b.mesh.min, b.mesh.max);
+        }
+        for (let c = 0; c < 3; c++) {
+          out[c] = Math.min(out[c]!, b.box[c]!);
+          out[c + 3] = Math.max(out[c + 3]!, b.box[c + 3]!);
+        }
       }
     },
 
@@ -828,6 +906,7 @@ export function createGeometry(device: GPUDevice, packed = false) {
         }
         if (plants) writeTable();
       }
+      parcel.send();
       let changed = batches.length !== flagged;
       if (batches.length > flags.length) {
         const grown = new Uint32Array(Math.max(flags.length * 2, batches.length));

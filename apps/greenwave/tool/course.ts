@@ -8,7 +8,18 @@ import { packCourse, simFile, SPACING } from "../src/course/course.ts";
 import { courseFrom } from "../src/course/make.ts";
 
 const wanted = process.argv.slice(2);
-const cities = ["new-york", "san-francisco", "paris", "london", "tokyo"];
+const cities = [
+  "new-york",
+  "san-francisco",
+  "paris",
+  "london",
+  "tokyo",
+  "chicago",
+  "hong-kong",
+  "rome",
+  "sydney",
+  "vienna",
+];
 for (const city of cities.filter((c) => wanted.length === 0 || wanted.includes(c))) {
   const map = new URL(
     city === "new-york"

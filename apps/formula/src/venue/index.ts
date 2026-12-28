@@ -4,13 +4,17 @@ import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { arrange, matrixOf } from "./arrange";
 import { bankingIn, piecesOf } from "./banking";
+import { createBoulevard } from "./boulevard";
+import { bowlsIn, piecesOfBowl } from "./bowl";
 import { createField } from "./field";
 import { createFlares } from "./flares";
 import { createFloodlights } from "./floodlights";
 import { createMastLights } from "./masts";
 import { createHelicopter } from "./helicopter";
+import { createPlanes } from "./planes";
 import { createScreens } from "./screens";
 import { createSignals } from "./signals";
+import { createStorm } from "./storm";
 import type { Piece, Stuff } from "./kit";
 import type { Moulded, Order } from "./mould";
 import { createPeople, seatPeople } from "./people";
@@ -69,6 +73,8 @@ export async function createVenue(stage: Stage): Promise<Part> {
   for (const piece of yardOf(road, venue)) add(piece, once, { castsShadow: false });
   const banking = bankingIn(ground);
   if (banking) for (const piece of piecesOf(banking, ground, lean)) add(piece, once);
+  for (const bowl of bowlsIn(ground))
+    for (const piece of piecesOfBowl(bowl, lean)) add(piece, once);
   const places = arrange(road, ground, venue);
   const seated = seatPeople(road, ground, venue);
   const people = createPeople(stage, seated);
@@ -108,6 +114,9 @@ export async function createVenue(stage: Stage): Promise<Part> {
     createFlares(stage, ground),
     createScreens(stage, placed.get("screen")),
     createHelicopter(stage, placed.get("helicopter")),
+    createBoulevard(stage, placed),
+    createPlanes(ground, venue, placed.get("airliner")),
+    createStorm(stage),
   ];
   return {
     update(dt, time, cues) {

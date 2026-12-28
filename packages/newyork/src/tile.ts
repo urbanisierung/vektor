@@ -101,7 +101,16 @@ export interface Rings {
 /** What tells the streets and marks of another real city, on the same grid of tiles, from New York's. */
 export interface Town {
   /** Whose fronts its houses have: `FRONTS`. */
-  front?: "san-francisco" | "paris" | "london" | "tokyo";
+  front?:
+    | "san-francisco"
+    | "paris"
+    | "london"
+    | "tokyo"
+    | "chicago"
+    | "hong-kong"
+    | "rome"
+    | "sydney"
+    | "vienna";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

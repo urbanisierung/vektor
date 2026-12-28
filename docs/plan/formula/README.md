@@ -276,6 +276,65 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - Pits on the left with a long roof. Crowd in caps and plain bright shirts.
 - Bends: L372-500 (28), R604-756 (11), esses L908 to L1460-1600, R1604-1720, L1724-1788 (23), hairpin L2284-2392 (16), straight to L3484-3564 (6), R3700-3780, R3800, L3928-4060, long R4176-4568, L4716-4816, L5016-5092.
 
+## Five more, third batch (2026-12-27)
+
+Adam's wish: again five more. Riviera (Monaco), Mojave (Las Vegas), Anahuac (Mexico City), Port Phillip (Melbourne), Klang Valley (Sepang), one pull request for all five. Roads, heights, rules, pits, races, a first country, menus, fifteen rounds, medals and
+credits are done; what is missing is each place's face. **One session per circuit**, Opus 5.6, on its own branch from the base; the thread "Design Formula 1 game with real tracks" merges, plays and opens the pull request. "How a circuit is made",
+"Whose file is what", "A real place without its owner" and "Done" of "Four more circuits" hold word for word, as do the points about shared files of "Five more circuits", with these changes:
+
+- Numbers `n`: 10 Riviera, 11 Mojave, 12 Anahuac, 13 Port Phillip, 14 Klang Valley. The `circuits/<name>.ts` are sketches. Finished ones to learn from: `montreal.ts` (walls, water, a city across it), `sakhir.ts` (night), `saopaulo.ts` (a city), `austin.ts`. Read the notes of that circuit at the end of this file before you build something that it has.
+- Emulated phone (`DRY=1 DPR=2`): **at most 150 MB**. Now 122, 129, 132, 125, 121.
+- No engine changes and none in `packages/shell`. New options go at the end of lists, small, with every other circuit's land and picture unchanged.
+- New since then: `circuit` without `layout` in a json takes the line of the map itself, `width` wide; `widen` pushes a hairpin from its centre; `run` limits how far walls stand back outside of bends; `country.quay` keeps the ocean off what was built into the water.
+- After a change to a json: `build.py`, `country.py`, `pnpm --filter @vektor/formula-wasm build`, a race of the computers (`TRACK=n ... --example races 3 6 0.6`: fewer than 7 hard touches a race, nobody off the road), and the page's tests.
+
+Bends below: metres `s`, L or R; height above the lowest point in brackets.
+
+### riviera: no room beside a harbour (`monaco`, n = 10)
+
+- Streets eleven metres wide between walls, houses straight behind them, 45 m up and down again. The picture: from the hill one looks over the harbour full of white boats, the cars far below on the quay; behind it a wall of flats in cream, ochre and pink climbs a bare grey mountain. The far ridge exists; its woods are too green: garrigue, pale limestone cliffs, umbrella pines, cypresses, palms along the quay.
+- **The tunnel** (s 1470 to about 1960, a long flat-out right) is missing and must come: a curved gallery of our own under a terrace, open to the sea between pillars on the left for its last third, lit from the ceiling, dark to bright at the exit, wet road only at its mouths. Rain and spray stop within. Cameras, sun shadows and the sky's light must behave (`road/bridge.ts` shows how something spans the road). Costs on a phone: decide early, a few boxes and emissive strips; no new shader. Its floor's heights are pinned in the json (`pins`, `hidden`).
+- Harbour: the sea's sheet is there; the quays are soft slopes with surf along them now. Vertical quay walls with bollards and steps, no surf in the basin (`surf`, `beach`), rows of moored yachts of our own (three or four sizes, instanced, moving a little), rowing boats further in, two big ones outside.
+- Walls: steel rails in two and three rows with fences on top right at the edge, tyres in the bends, no grass anywhere near the road: `turf` around the road must be paving, kerbstones, zebra crossings and lane marks of a real street (`painted`), lamps, awnings, balconies with people and flags. Verge now is lawn: wrong.
+- Stands are high scaffolding along the quay and around the pool section (R2082 to R2562), a grand one on the straight. The rock with the old town above the last bends (its buildings are in the map). A palace-like casino at the top (s 850 to 930, height 45): `bare` its place and build something of our own; no name, not its towers.
+- Hours: evening gold over the rock, noon hard and blue, rain in the tunnel's mouth. Boards for braking have no room: hang plates on the walls (`barriers.braking` is empty).
+- Bends: R180-232 (8), climb, L652-832 (44), R836-932 (45), down R1084-1155, hairpin L1219-1299 (23), R1299-1363, R1387-1455 (12), tunnel, chicane L2047-2082 R2082-2118 (3), L2326-2378, pool L2478-2522 R2526-2562, R2642-2678 L2682-2726 (0), last R2846-2986 (4).
+
+### mojave: a boulevard at night (`lasvegas`, n = 11)
+
+- **Night** as at the Gulf (`look.first: "dusk"`, `hours`, `venue/masts.ts`): deep violet sky, the road bright as day, light everywhere that is not needed: façades that change colours, signs of our own, fountains lit from below, headlights on the freeway, planes landing. The straight L3184 to L5076 runs between hotels 100 to 180 m high, 20 to 60 m from the wall: this is the picture, and a flat 334 km/h.
+- The city in `country.bin` gives the masses in plain plaster. Hotels need lit windows and edges at night: a night side of `land/city.ts` (emissive windows by a hash, kept off by day) serves here and for Anahuac's and Port Phillip's dusk; build it first and tell the others. Eight to ten hotels of our own as models or mould parts, each with one idea (a slab with a wave of light, a round tower, terraces with palms, a ring that turns), **none that exists**: `bare` the places of the known ones beside the road and of the big ball, and put ours there.
+- No ball-shaped screen, no Eiffel tower, no pyramid with a beam, no sign that says welcome. Ours: a great arch of light over the boulevard and a tall slender observation wheel.
+- Ground: asphalt lots, gravel gardens with agaves and palms, dust; the golf course may stay green, other lawn may not. Bare brown mountains around, visible against the last light.
+- Pits on the right with a glass front over four floors, parties on the roofs. Crowd in dark clothes with phones alight. Fireworks at the finish if `flares.ts` can be used for it.
+- Bends: L172-396 (2), R412-648, R1472-1548 (4), L1728-1792, slow part around the big place L1936-1996 R2000-2084 L2132-2216, R2592-2744, L3120-3184 (6), L5076-5132 R5136-5180 L5184-5260 (17), L5996-6072.
+
+### anahuac: a stadium in thin air (`mexico`, n = 12)
+
+- A flat sports park in the middle of an endless city on a dry lake bed at 2,230 m: air at 78 % gives long speed and weak grip (already in the rules). The picture: the road dives into an old baseball stadium (R3371 to R3666, hairpin L3555-3618) whose steep concrete stands close around it on three sides, 25,000 people, confetti, a podium in its middle. It does not exist yet: build a horseshoe of steep terraces of our own around it, `unbuilt` or `bare` where the map has the old one.
+- City: low flat roofs in ochre, rose, turquoise and raw grey with tanks on them, streets in a grid with ash trees and jacarandas (violet, if only a tint), overhead lines; far towers. Haze of a warm brown at the horizon, over it two volcanoes, one with snow and a thin plume (the far land has them: see that they show). A canal, football fields, an arena with a copper-like roof of our own.
+- Grass is short, dry and tired between bends; run-off asphalt with bars in pink, green and orange of our own, papel picado garlands over the paddock, marigolds in beds.
+- Long pit straight (first bend at R952): slipstream; huge stands on both sides. Crowd in all colours, big hats few.
+- Hours: evening behind the volcanoes' side, thunder clouds building up at noon, rain heavy and short.
+- Bends: R952-1016, L1044-1092, R1096-1144, L1783-1843, R1851-1919, R1983-2071, esses L2335 to L2883, R3371-3435, stadium L3555-3618 R3622-3666, long R3722-3950.
+
+### portphillip: around a lake (`melbourne`, n = 13)
+
+- Public park around a long lake in a big city: the road circles it. Black swans, rowing shells and dinghies with white sails on the water, palms (tall thin ones and thick ones along the shore), eucalyptus with pale trunks, big dark figs, cricket ovals with white fences, clubhouses with verandas, a golf course; behind them the skyline 3 km north in silver and blue glass (20,000 buildings are there, 771 towers), beyond the houses the bay.
+- Park roads: asphalt patched, painted kerbs, concrete blocks with fences on them, gravel traps in warm yellow, grass right to the edge, green in March but dry in places. Temporary white stands and tents, food trucks, families on the grass banks: banks are flat here, up to 3 m of earth walls.
+- Water must look like water from the car: calm, stone edge, the towers mirrored if the page's water can.
+- The skyline: ours, by mould or by the map's masses with glass (`flats` of a city are plaster now): agree with mojave on what `land/city.ts` can do.
+- Hours: afternoon light from the north-west (southern half of the earth: the sun stands in the north), late golden evening over the bay; a hard cold front as rain.
+- Bends: R316-364 (0), L368-516, R1032-1104, L1176-1244, R1404-1460 (3), R1820-1883 L1887-1979, fast sweep along the lake R2007 to R2235, R2415-2531 L2555-2619 flat out, L3239-3331 R3379-3455, R4059-4115, R4299-4407, L4575-4639, R4699-4807.
+
+### klangvalley: heat before the downpour (`sepang`, n = 14)
+
+- Wide road (15 m) through low hills of oil palms: rows of them to the horizon, each one the same dark star from above; the map's woods and open land are broadleaf trees now. A palm of our own exists (`palm`, see notes of Paulista and Gulf): an oil palm is shorter, fuller, with brown stubs. Rainforest rests with tall pale trunks between, red laterite where the earth is cut, ponds.
+- One very long stand serves two straights, back to back: L5069-5205 turns around its end (start straight and the one before it run 160 m apart, the pits on the other side). Over it roofs like great leaves or shells on single masts are theirs: ours are folded sails of woven white bands on bamboo-like trusses, repeated over 400 m. That row of roofs is the picture, from the car on both straights.
+- Weather is the event: towering clouds, violet light, a wall of rain that comes over the hills, steam from the road when the sun is back. Everything for rain exists (`sky.rs`, `hours.rain`); see that dry to flooded within a race looks right here first. Humid haze, soft shadows, night falls fast.
+- Lush wet grass, run-off in asphalt then gravel, kerbs in our own yellow and blue, hibiscus hedges and travellers' palms at the paddock, a mosque-like dome or temple in the far villages only as the map's houses give it; the airport's planes low on the horizon.
+- Bends: R592-740 (15), L748-840 (13), down R1004-1192 (0), up R1544-1624 (14), fast L1824-2100 R2104-2276, R2536-2596 R2644-2704 (17), L3113-3196 (13), R3236-3552 (21), L3801-3897, long R4025-4249 (14), L5069-5205 (15).
+
 ## Notes: sound
 
 - Shared voices: `@vektor/racing/sound` (`engineLoops`, `engineVoice`, `tyreVoice`; a car's data is `EngineSheet`, `TyreSheet`). The game's mix: `apps/formula/src/sound`.
@@ -490,3 +549,78 @@ Bends below: metres `s`, L or R; height above the lowest point in brackets.
 - After a change to `montreal.bin` build `formula-wasm` before you look at stills: the road is inside it, and new land beside an old road looks nearly right.
 - Beside the river (560 to 790 and 1400 to 2000, left) and the basin (3200 to 3880, left) there is no room for stands: 1 to 12 m behind the wall. The paddock covers a part of the inner lake.
 - Emulated phone: 186 MB, 189 at its peak. Open: never seen on a real graphics card or phone, not driven by hand, no whole race played in the page.
+
+## Notes: mojave
+
+- Everything of the place is in `circuits/lasvegas.ts`, its hotels in `venue/models/boulevard.ts`: ten, each with one idea, a name in neon (`venue/models/neon.ts`: letters as strokes) and a hall of glass in front.
+  A new one is a `Build` that starts with `podium(..)`. Their places are `bare` in the json, as is that of the big ball and of the towers one knows; whoever moves a hotel moves its circle, too, and runs `country.py` again.
+- A city at night, for every circuit with `look.city`: `look.towers` with `windows` (light behind all panes), `glass` (skins for all from nine storeys on), `edges` (lines of light on roofs), `streets` (lamps along
+  all roads of the map, and the roads in their light). `bare` and `unbuilt` hold for a `city` now.
+- Lines of light are a stuff with `lines` and `atNight`: a pixel wide at least, so signs and edges stand still kilometres away. Whatever is pale (`TRIM`, `STONE`, `PAVING`) glows a little at night, or everything between the windows is black.
+- What moves is in `venue/boulevard.ts` and writes matrices only: the ring on ORBITA, the great wheel, 33 jets that dance (`dance`), a plane that lands in the south, balls of fire over the pits after the flag.
+- `pits.roof: "club"` puts two floors of glass and a party on the garages, for a `bay` of 15.
+- Lamps: `masts.every: 44`; with stands and bridges that is near the 240 which `masts.test.ts` allows. A stand more needs a mast less.
+- Stills at night take three times as long as by day (a hundred real spots in software): 640x360 to look, 1120x630 to judge.
+- Races of the computer: 3 of 6 laps, no hard touch, nobody off the road, best lap 94.3 s. Emulated phone: 118 MB.
+- Open: never seen on a real graphics card or phone, not driven by hand; no headlights on the freeway (from the road one cannot see it).
+  Stills: `/mnt/project-files/formula/lasvegas/`.
+
+## Notes: portphillip
+
+- Everything of the place is in `circuits/melbourne.ts`; what stands and floats there in `venue/models/portphillip.ts`: dinghies, rowing eights, black swans, a clubhouse with verandas, jetty, cricket ground (its origin is its middle), marquees,
+  food trucks, a foot bridge (not placed yet). Stills: `/mnt/project-files/formula/melbourne/`.
+- New in the json under `country`: `edge` (the ground crosses a calm water exactly on its outline, by the distance to the line and not to the 4 m samples), `flat` (metres from the road, metres: takes away hills that the radar measured over crowns of trees;
+  there was one of 5 m in the park), `gums` (share of large trees that become the kind `larch`). Without the keys nothing changes. `lone` takes the map's 2,500 trees of the park.
+- New in `look`: `edge`, a coping of stone all round still water, made in the page from the water's own triangles (`land/edge.ts`); `gums`, eucalypts in place of larches; `towers.tops`, steps, slopes and crowns on the towers of glass.
+  The glass is Las Vegas' (`bec8a02c`, merged here).
+- Where asphalt, gravel and grass meet and none has half, the engine draws nothing, which was a small black patch at the end of gravel beds. The map of grounds (`layCover` in `road/lay.ts`) closes it for all circuits.
+- What floats must lie 7 m from the shore. A pad of `things` is level around the origin of its model, also under a stand on the other side of the road: a large pad with its origin at the edge buried one.
+- The afternoon sun stands at 297 degrees, 21 high: from 274 the main stand put the whole grid into its shade.
+- Banks need trees behind them (`belts` from 43 m on), or the park looks like a meadow. No boards along the lake: they hide it from the car.
+- Emulated phone 135.5 MB, also at its peak (125 before). Road, walls and sim untouched; three races of the computer: 0.3 hard touches, nobody off the road, best lap 86.9 s.
+- Open: never run on a real graphics card or phone, not driven by hand; the boats stand still; `tier=high` was not looked at.
+
+## Notes: anahuac
+
+- `circuits/mexico.ts`. The stadium is `venue.bowls`: a line in the world with rounded corners, and `venue/bowl.ts` sweeps two steep tiers, their seats, people, a painted colonnade behind and level ground along it. It rises to the right of who
+  walks along its line. `shells` puts umbrellas of thin concrete over it. Any circuit can have such a stand where a straight tribune does not fit.
+- Also new for every circuit: `venue.placed`, things by x, z and yaw in the world; `look.town`, colours of a city's plaster, `flat` for no tiled roofs; `look.arrows`, the three colours of `marks`; `look.snow`, the line of far snow.
+- Models in `venue/models/anahuac.ts`: `shell`, `stadium-gate` (53 m between its feet, a "bridge"), `sun-stage`, `paper-garland` and `paper-street` (across the road, 52 m), `copper-hall`, `football-pitch`, `marigolds`, `market`.
+- `country` in the json: `level` evens out the square, because the radar took roofs and trees for hills (the lake bed was 46 m high and low, now 13); `reach` 78 km instead of 40, so the far land holds both volcanoes (65 and 53 km away) with their
+  true shape and bearing; `raised` draws what lies past 42 km 1.6 times higher, as a long lens shows it: that is the only thing here that is not true; `timber` puts wood and bare rock on their slopes, where the map of what grows ends.
+- Haze: hardly any per metre (`haze` 0.000014, or 60 km swallow everything), the smog is `mist`, a layer that one looks over.
+- The road's line is untouched. Walls in the stadium stand closer (15 to 20 m instead of 26, `run` 12), so that the steps do; races of the computer after it (6 of 3 laps, 20 cars): 0.7 hard touches a race, no walls, never off the road, best lap 81.5 s.
+- Emulated phone 142 MB (132 before the work, limit 150). Never seen on a real graphics card or a real phone.
+- One load of a still takes about four minutes in software here: many views in one call.
+
+## Notes: riviera
+
+- Tunnel: `Circuit.tunnel` in `circuits/monaco.ts`, built by `road/tunnel.ts` along the road: ceiling 5.7 m, lamps, open between pillars from `open` on. No rain on the lens in there (`coverOf`,
+  `sky.ts`) and a dry road for the sim: the same metres stand in `ROOFS` in `crates/formula/src/track.rs`. Change both.
+- `Circuit.terraces` (`land/terraces.ts`): walls that hold a hill, one or two steps, arches with shops. The land's grid of 4 m cannot be steep, so it is lowered behind the face and paved over;
+  another road close behind ends the paving. Height comes from the land 12 to 17 m behind the face.
+- Harbour: `harbour`, `tide` and `quay` in `country` of `tracks/monaco.json` make walls of the coast ("quays" in country.bin); `land/harbour.ts` draws them and berths the boats of
+  `land/boats.ts` by itself wherever there is room (`look.boats`). They move a little; guests stand on the large ones.
+- Town: `look.city: "riviera"` takes `land/riviera.ts` and `riviera.wgsl` in place of São Paulo's houses, no texture layer more; the crop's layer holds cut stone (`ashlar.wgsl`).
+  `city.streets` keeps houses up to `houses` metres from the wall, `storeys` guesses heights by area, `crags` turns steep slopes into bare rock, near and far.
+- `land/walks.ts`: whatever land/ builds can say where people stand on it and what blocks a camera; `venue/people.ts` and `show/air.ts` read it.
+- Barriers: kind `fenced`, a rail with the fence of the concrete. Where two roads lie back to back (1282 to 1316, left) only one has the fence.
+- `venue/models/riviera.ts`: palace, fountain, lamp, kiosk, scooters, all ours. No stand fits on the left between 1970 and 2700: the water begins behind the wall.
+- Computers: 3 races of 6 laps, 1.3 hard touches a race, nobody off the road, best lap 72.6 s. Emulated phone 135 MB, limit 150.
+- Stills load slowly here: two at once need three minutes before the first picture. Open: never seen on a real graphics card or phone, not driven by hand, no race played in the page.
+
+## Notes: klangvalley
+
+- `circuits/sepang.ts`; models in `venue/models/klang.ts`: `sail` (one pleat of the woven roof, two bays wide, `sailAt` is its surface), `basket-tower`, `hibiscus`, `travellers-palm`, `shade`, `airliner`.
+- New for every circuit in `venue`: `sails` (those roofs over the `main` stands, which are then built without their own; an even number of bays to a level), `runway` (planes that take off, `venue/planes.ts`), `storms` (`venue/storm.ts`:
+  a wall of rain that needs the two minutes of the forecast to arrive and leaves on the other side; steam over a wet road once the rain is over).
+- Oil palms: `oil` in `country` of the json, head of `country.py`. Sixteen in rows are one picture (`grove`, `growGrove` in `land/palm.ts`), single ones (`oil`) near the road. The lattice stands in both files.
+- **Trap:** every mesh of a tree or thing within its `far` takes places in the engine's list, behind the camera too. At 65,536 it is full and models vanish without a word (here a garage). "pieces hidden" in a still tells: 54,000 was
+  too many, now 15,000. Single trees therefore become pictures from 260 m on.
+- The stands of the two straights stand back to back with 1 to 9 m between their roofs up to s 4750; further on there is room only for an open one.
+- Sun: `from` 281, or the pits throw their shadow over the grid. Rain is violet by `hours.rain`.
+- Stills of rain front and steam need `settle=70` (`sky=1&ticks=300`, `sky=3&ticks=7500`): a cloud shows only a second after it was made. Several views in one load are far cheaper than several loads.
+- Emulated phone: 133 MB. Road, walls and sim untouched. Never seen on a real graphics card or phone, not driven by hand.
+- For every circuit: where asphalt, gravel and grass meet, no ground covered half and the page stayed black; `layCover` now gives the least share to the other two. Slivers a hand wide are left along
+  gravel, because the shader's `fringe` pulls both edges back at once. The cure is in the engine, not done here: in `track_ground.wgsl`, before `w /=`, give the largest share weight if all three are near 0.
+- `"plain worship": true` under `country`: no European steeples in a country without them.

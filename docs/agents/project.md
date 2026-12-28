@@ -17,6 +17,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - The engine is the npm package `vektorama` (`packages/engine`, not published yet: `RELEASING.md` there), in here under the alias `@vektor/engine`: a new package
   takes `"@vektor/engine": "workspace:vektorama@*"`. It has users outside: what `src/api.ts` and the four entry points export is a contract, its guides are
   `README.md`, `AGENTS.md` and `docs/`, also shown on the site. After a change there `pnpm --filter vektorama try` (`PICTURES=0`: 10 s; whole: some minutes) packs it and runs every example.
+- Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
+  `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.
+  A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
@@ -80,12 +83,12 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.
-- Purple Sector, the formula game (`formula`), ten circuits (`?track=0..9`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
+- Purple Sector, the formula game (`formula`), fifteen circuits (`?track=0..14`, one a page; `apps/formula/src/circuits/`): plan, commands, workstreams and contracts in `docs/plan/formula/README.md`. The car, road and drivers are `crates/racing` and `packages/racing`, shared with a street racing game: no rules
   and no names in them. In CI its tests run in `.github/workflows/formula.yml`, not in `ci.yml`: with `CI` set they are skipped unless `FORMULA` is set, too.
   Played whole by keys or thumbs, about a minute a part: `[THUMBS=1] PICTURES=0 pnpm --filter @vektor/formula play out/ [opening|weekend|season|trial|garage]`.
 - Green Wave, the street race through New York (`greenwave`): plan and commands in `docs/plan/greenwave/README.md`. Whole races of the computer:
   `cargo run --release -p greenwave --example races`. In the real page, with link and ghost, about 3 min: `node scripts/play.mjs out/` in
-  `apps/greenwave`, `... out/ fingers` by thumbs on the emulated phone. `?city=` or `CITY=`: `new-york`, `san-francisco`, `paris`, `london`, `tokyo`;
+  `apps/greenwave`, `... out/ fingers` by thumbs on the emulated phone. `?city=` or `CITY=`: `new-york`, `san-francisco`, `paris`, `london`, `tokyo`, `chicago`, `hong-kong`, `rome`, `sydney`, `vienna`;
   how to add one: `docs/plan/greenwave/cities.md`, maps in `packages/cities`. In CI its tests run in `.github/workflows/greenwave.yml`: with `CI` set they are skipped unless `GREENWAVE` is set, too.
 - Voice in Parkour Tag's private rooms: `crates/server/src/voice.rs`, `packages/shell/src/voice.ts`, `voice-chip.ts`. Two browsers hear each
   other, with a page in Cloudflare's place, about 1 min: `node packages/shell/voice.mjs out/`. Another game: `Kind::has_voice`, the route in

@@ -2,6 +2,7 @@
 import type { MeshData } from "./api";
 
 export { meshProblem } from "./meshcheck";
+export { clustered } from "./renderer/meshlets";
 
 export type V3 = readonly [number, number, number];
 

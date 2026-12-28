@@ -1,10 +1,18 @@
 /** Country roads, water and bales. */
-import { type Engine, isLean, type MaterialId, type MeshData, type Rgb } from "@vektor/engine";
+import {
+  type Engine,
+  isLean,
+  type Material,
+  type MaterialId,
+  type MeshData,
+  type Rgb,
+} from "@vektor/engine";
+import { Shape } from "@vektor/shell/shape";
 import { GROUND } from "../road/surfaces";
 import { SURFACES } from "../surfaces";
 import { type Country, FIELDS, FIRST_FIELD, type Land } from "./read";
 
-const ROADS = [
+export const ROAD_KINDS = [
   "motorway",
   "secondary",
   "tertiary",
@@ -124,11 +132,13 @@ export function createRoads(
   roads: Country["roads"],
   heightAt: HeightAt,
   free: (x: number, z: number, reach: number) => boolean,
+  /** At night street lamps stand along them and light them. */
+  lamps?: Rgb,
 ): void {
   const [paved, loose, lines, slabs] = [new Bands(), new Bands(), new Bands(), new Bands()];
   for (const [kind, width, ...line] of roads) {
     const half = width! / 20;
-    const name = ROADS[kind!]!;
+    const name = ROAD_KINDS[kind!]!;
     const points = dense(
       line.map((v) => v / 10),
       STEP,
@@ -151,18 +161,78 @@ export function createRoads(
       }
     }
   }
-  const tiled = (layer: string, tint: number): MaterialId =>
+  const tiled = (layer: string, tint: number, more: Partial<Material> = {}): MaterialId =>
     engine.addMaterial({
       baseColor: [tint, tint, tint * 0.97],
       roughness: 1,
       layer: SURFACES[layer]!,
       tiling: 1 / GROUND.layers[layer]!,
       porosity: 0.6,
+      ...more,
     });
-  paved.build(engine, tiled("asphalt", 1.7));
+  const lit = lamps && {
+    lit: true,
+    atNight: true,
+    emissive: [lamps[0] / 30, lamps[1] / 30, lamps[2] / 30] as const,
+  };
+  if (lamps) createStreetLamps(engine, roads, heightAt, free, lamps);
+  paved.build(engine, tiled("asphalt", 1.7, lit));
   slabs.build(engine, tiled("concrete", 0.85));
   loose.build(engine, tiled("gravel", 0.62), 700);
   lines.build(engine, engine.addMaterial({ baseColor: [0.6, 0.6, 0.58], roughness: 0.6 }), 500);
+}
+
+/** Metres from lamp to lamp, and up to them. */
+const LAMPS = { every: 38, high: 8 } as const;
+/** Places of street lamps beside all roads that have some, by turns left and right: x and z. */
+export function lampsAlong(roads: Country["roads"]): [number, number][] {
+  return roads.flatMap(([kind, width, ...line]) => {
+    if (!LIT.has(ROAD_KINDS[kind!]!)) return [];
+    const points = dense(
+      line.map((v) => v / 10),
+      LAMPS.every,
+    );
+    return points.slice(1).map(([x, z], i): [number, number] => {
+      const [ax, az] = points[i]!;
+      const run = Math.hypot(x - ax, z - az) || 1;
+      const out = (width! / 20 + 1) * (i % 2 ? 1 : -1);
+      return [(x + ax) / 2 - ((z - az) / run) * out, (z + az) / 2 + ((x - ax) / run) * out];
+    });
+  });
+}
+const LIT = new Set(["motorway", "secondary", "tertiary", "unclassified", "residential"]);
+
+/** Only their light: a dot that stays a pixel over kilometres. */
+function createStreetLamps(
+  engine: Engine,
+  roads: Country["roads"],
+  heightAt: HeightAt,
+  free: (x: number, z: number, reach: number) => boolean,
+  emissive: Rgb,
+): void {
+  const lean = isLean(engine.context.quality.tier);
+  const all = lampsAlong(roads).filter(([x, z], i) => (!lean || i % 2 === 0) && free(x, z, 1));
+  if (!all.length) return;
+  const lamp = new Shape(undefined, null, true);
+  lamp.lamp([0, LAMPS.high, 0], 0.22);
+  const transforms = engine.createTransforms(all.length);
+  const matrices = new Float32Array(all.length * 16);
+  all.forEach(([x, z], i) =>
+    matrices.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, heightAt(x, z), z, 1], i * 16),
+  );
+  transforms.write(matrices);
+  engine.addBatch({
+    mesh: engine.addMesh(lamp.build()),
+    material: engine.addMaterial({
+      lines: true,
+      baseColor: [0.3, 0.3, 0.3],
+      atNight: true,
+      emissive,
+    }),
+    transforms,
+    instances: Uint32Array.from({ length: all.length }, (_, i) => i),
+    castsShadow: false,
+  });
 }
 
 export function createWater(
