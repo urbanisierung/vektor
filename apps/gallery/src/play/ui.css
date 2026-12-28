@@ -8,6 +8,27 @@
 body {
   background: #0c0b0a;
 }
+/* The scan over a painting, between the picture and the texts: see plate.ts. */
+.plate {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.plate canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.plate .comes {
+  animation: comes 0.35s;
+}
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
 #hud {
   position: fixed;
   inset: 0;
@@ -75,9 +96,13 @@ kbd {
 kbd:first-child {
   margin-left: 0;
 }
+/* Its buttons, too: they set their own, and would swallow the touches over the picture. */
+.away,
+.away * {
+  pointer-events: none !important;
+}
 .away {
   opacity: 0 !important;
-  pointer-events: none !important;
 }
 .words {
   position: absolute;

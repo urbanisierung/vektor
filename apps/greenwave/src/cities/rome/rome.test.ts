@@ -35,13 +35,33 @@ describe.each(MODELS.map((m) => [m.id, m] as const))("%s", (_, model) => {
           const v = indices[i + k]! * 8;
           return at([vertices[v]!, vertices[v + 1]!, vertices[v + 2]!]);
         });
+        // Only the points of the way that its box can reach: all of them took half a minute in CI.
+        const [low, high] = [0, 1, 2]
+          .map((k) => c.map((v) => v[k]!))
+          .reduce<[number[], number[]]>(
+            ([l, h], along) => [
+              [...l, Math.min(...along)],
+              [...h, Math.max(...along)],
+            ],
+            [[], []],
+          );
+        const close = way.filter(
+          (p) =>
+            high[1]! > p.y + 0.12 &&
+            low[1]! < p.y + 4.5 &&
+            p.x + p.half > low[0]! &&
+            p.x - p.half < high[0]! &&
+            p.z + p.half > low[2]! &&
+            p.z - p.half < high[2]!,
+        );
+        if (close.length === 0) continue;
         // Corners and points between them: great triangles are long.
         for (let a = 0; a <= 8; a++)
           for (let b = 0; a + b <= 8; b++) {
             const [x, y, z] = [0, 1, 2].map(
               (k) => (c[0]![k]! * a + c[1]![k]! * b + c[2]![k]! * (8 - a - b)) / 8,
             ) as [number, number, number];
-            for (const p of way)
+            for (const p of close)
               if (y > p.y + 0.12 && y < p.y + 4.5 && Math.hypot(p.x - x, p.z - z) < p.half) {
                 const key = `${stuff} at ${points.indexOf(p) * 4 - 0} m`;
                 hits.set(key, Math.max(hits.get(key) ?? 0, y - p.y));

@@ -101,6 +101,13 @@ export interface Material {
  * An image on a surface: a note, a screen, a page. All pictures share 64 MiB on tier `high` (21 on `low`), 12.6
  * million texels. When they are used up, a new one is stored at half its size or less, with a warning.
  */
+/** `picture` is shown instead of the material's own between u0, v0 and u1, v1 of its uv. */
+export interface PictureDetail {
+  readonly material: MaterialId;
+  readonly picture: Picture;
+  readonly window: readonly [u0: number, v0: number, u1: number, v1: number];
+}
+
 export interface Picture {
   readonly width: number;
   readonly height: number;
@@ -1429,8 +1436,16 @@ export interface Engine {
   /** Room for meshes that come and go. Before the first frame it costs only its own bytes, later the buffer is copied. */
   reserveMeshes(bytes: number): void;
   addMaterial(material: Material): MaterialId;
-  /** For `Material.picture`. Empty until the first `update`. */
-  createPicture(width: number, height: number): Picture;
+  /**
+   * For `Material.picture`. Empty until the first `update`. With `Quality.lean` pictures are kept at half of their size;
+   * `reduced`: the source was made small for that already, so keep all of it.
+   */
+  createPicture(width: number, height: number, reduced?: boolean): Picture;
+  /**
+   * Finer pictures for parts of what materials show, instead of the ones before; at most 16. For looking at one closely:
+   * only the part in view needs its full resolution.
+   */
+  setPictureDetails(details: readonly PictureDetail[]): void;
   /** Another picture for a material that was made with one, such as a sharper one from close by. */
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;

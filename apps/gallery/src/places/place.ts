@@ -223,6 +223,11 @@ export const wallStop = (work: Work, at: V3, yaw: number, half: Stop["half"]): S
   yaw,
   half,
 });
+/** What `Tools.hang` has hung at the same place. */
+export const hungStop = (work: Work, at: V3, yaw: number, half: Stop["half"]): Stop => ({
+  ...wallStop(work, at, yaw, half),
+  front: 0,
+});
 /** One that stands: `at` is its middle. */
 export const roundStop = (work: Work, at: V3, wide: number, tall: number, yaw = 0): Stop => ({
   work,

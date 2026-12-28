@@ -33,7 +33,7 @@ export interface Gallery {
   /** The copper wave dances. */
   celebrate(): void;
   /** Once per frame, with the visitor's feet. Does not allocate. */
-  update(dt: number, x: number, z: number, room: number): void;
+  update(dt: number, x: number, z: number, room: number, focus?: string): void;
 }
 
 /** What shiny things in a room reflect, from its middle. */
@@ -133,7 +133,7 @@ export async function createGallery(
       rooms.open[SHAFT] = +open;
     },
     celebrate: () => wave?.celebrate(),
-    update(dt, x, z, room) {
+    update(dt, x, z, room, focus) {
       if (room >= 0) here = room;
       hours.update(dt);
       if (here === FOYER || here === HALL) wave?.update(dt, x, z);
@@ -144,7 +144,7 @@ export async function createGallery(
       }
       way?.journey.update(dt, x, z, here === JOURNEY);
       endless?.update(dt, x, z, here === ENDLESS, near(ENDLESS));
-      stream.update(dt, x, z, near);
+      stream.update(dt, x, z, near, focus);
     },
   };
 }

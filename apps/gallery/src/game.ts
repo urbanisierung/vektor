@@ -12,6 +12,7 @@ import { aimed } from "./play/aim";
 import type { Lamp } from "./look/kit";
 import { local } from "./plan";
 import { createCloser, flat } from "./play/closer";
+import { createPlate } from "./play/plate";
 import { createGuide } from "./play/guide";
 import { createHunt, DETAILS } from "./play/hunt";
 import { load, save } from "./play/settings";
@@ -92,14 +93,15 @@ export async function create(
   if (still) return createStill(first, shellSim);
   // It is the one that `main.ts` made.
   const sim = shellSim as WalkSim;
-  const canvas = document.getElementById("view")!;
+  const canvas = document.getElementById("view") as HTMLCanvasElement;
   const root = document.getElementById("hud")!;
   const settings = load();
   const devices = createDevices();
   const sound = createSound();
   const touch = createTouch(root, canvas);
   root.classList.toggle("by-touch", isPhone());
-  const closer = createCloser();
+  const closer = createCloser(isPhone());
+  const plate = isPhone() ? createPlate(canvas) : null;
   const hunt = createHunt(settings.found);
   let paused = true;
   let loaded = false;
@@ -150,7 +152,12 @@ export async function create(
       case "closer":
         if (closer.stop) leave();
         else if (stop && !closer.busy) {
-          closer.to(stop, world.kit.engine.camera.fov, canvas.clientWidth / canvas.clientHeight);
+          closer.to(
+            stop,
+            world.kit.engine.camera.fov,
+            canvas.clientWidth / canvas.clientHeight,
+            plate ? canvas.clientHeight * Math.min(3, devicePixelRatio) : canvas.height,
+          );
           ui.label(stop.work, !flat(stop));
           sound.play("closer");
         }
@@ -344,6 +351,7 @@ export async function create(
         floats: sim.floats,
         look,
         closer,
+        plate,
         hunt,
         get world() {
           return world;
@@ -416,7 +424,8 @@ export async function create(
       );
       const [x, z] = [floats[Walk.pos]!, floats[Walk.pos + 2]!];
       const room = world.room(x, z);
-      if (world.update(dt, x, z)) sound.play("door");
+      if (world.update(dt, x, z, closer.stop?.sheet?.id ?? closer.stop?.work.id))
+        sound.play("door");
       travel.update(dt);
       if (travel.speed > 0.01 && !settings.calm) {
         // The car trembles a little on its rails.
@@ -436,6 +445,13 @@ export async function create(
         stop = paused || ui.huntOpen || cabin ? null : aimed(shown, room, x, z, look.yaw);
       ui.aim(closer.busy ? null : (stop?.work ?? null), "");
       closer.apply(dt, camera.position, camera.target);
+      world.stream.detail.update(
+        dt,
+        plate && closer.stop?.front !== undefined
+          ? null
+          : closer.view(camera.fov, canvas.clientWidth / canvas.clientHeight, canvas.height),
+      );
+      plate?.update(dt, closer, camera.fov);
       if (closer.stop && flat(closer.stop)) {
         const { stop: s } = closer;
         const seen = (closer.distance * Math.tan(camera.fov / 2)) / (2 * s.half[1]);

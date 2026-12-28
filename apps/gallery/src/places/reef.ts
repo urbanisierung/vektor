@@ -19,7 +19,7 @@ import {
   type Tools,
   type Turn,
   turned,
-  wallStop,
+  hungStop,
 } from "./place";
 
 const SMALL_CORALS = [
@@ -543,7 +543,7 @@ async function build(tools: Tools) {
       boulder(stones, [foot[0], 0.02, foot[2]], 0.24, 0.7, 40 + s, 10);
     }
     post(x, z, width / 2, 0.12, 2.4, yaw);
-    return wallStop(WORKS[id], at, yaw, half);
+    return hungStop(WORKS[id], at, yaw, half);
   });
   stops.push(...(await Promise.all(hung)));
 

@@ -9,6 +9,7 @@ import { SHEETS } from "../art/sizes";
 import type { Block } from "../build/things";
 import { type Lamp, random } from "../look/kit";
 import type { Recipe } from "./floors";
+import type { Stop } from "../art/hang";
 import { fbm, pose, type Tools, wallStop } from "./place";
 
 /** Half the hall, and how high the paintings go. The walls are whole numbers of tiles. */
@@ -467,7 +468,9 @@ async function build({ kit, stream }: Tools) {
       /** The stream sharpens what is near: only the one that shows is. */
       const at: [number, number, number] = [0, 0, 1e4];
       await stream.hang(sheet, materials, at, 0);
-      return { work, transforms, data, at, mean };
+      /** What of it finds room between floor and edge. */
+      const v = [up / high, Math.min(1, (up + H) / high)] as const;
+      return { work, transforms, data, at, mean, sheet: { id: sheet, v } };
     }),
   );
   type Painting = (typeof paintings)[number];
@@ -579,16 +582,18 @@ async function build({ kit, stream }: Tools) {
   };
 
   /** What one looks at is whatever hangs there now. */
-  const stop = (at: V3, yaw: number, half: readonly [number, number]) => {
+  const stop = (at: V3, yaw: number, half: readonly [number, number], front = false): Stop => {
     const s = wallStop(paintings[0]!.work, at, yaw, [half[0], half[1]]);
-    return Object.defineProperty({ ...s }, "work", {
-      enumerable: true,
-      get: () => paintings[next < 0 ? now : next]!.work,
+    const here = (): Painting => paintings[next < 0 ? now : next]!;
+    return Object.defineProperties(s, {
+      work: { enumerable: true, get: () => here().work },
+      // The side walls go on with it in a mirror, too wide a part to look at closely.
+      ...(front && { sheet: { enumerable: true, get: () => here().sheet } }),
     });
   };
   return {
     stops: [
-      stop([0, H / 2, -Z + 0.03], 0, [X, H / 2]),
+      stop([0, H / 2, -Z + 0.03], 0, [X, H / 2], true),
       stop([X - 0.03, 3.6, 0], -Math.PI / 2, [5.4, 3.3]),
       stop([-X + 0.03, 3.6, 0], Math.PI / 2, [5.4, 3.3]),
     ],

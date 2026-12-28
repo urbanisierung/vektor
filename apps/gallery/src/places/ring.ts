@@ -10,7 +10,7 @@ import type { Block } from "../build/things";
 import { random } from "../look/kit";
 import { local } from "../plan";
 import type { Recipe } from "./floors";
-import { heightOf, moved, roundStop, type Tools, wallStop } from "./place";
+import { heightOf, moved, roundStop, type Tools, hungStop } from "./place";
 
 /** Metres from the axis to the floor. */
 export const R = 20;
@@ -513,7 +513,7 @@ async function build({ kit, shape, skin, hang, thumb }: Tools) {
         },
         -1,
       );
-      stops.push(wallStop(work, at, yaw, half));
+      stops.push(hungStop(work, at, yaw, half));
     }),
   );
 

@@ -7,7 +7,7 @@ import type { Block } from "../build/things";
 import { random } from "../look/kit";
 import { local } from "../plan";
 import type { Recipe } from "./floors";
-import { createSwarm, fbm, heightOf, pose, type Tools, wallStop } from "./place";
+import { createSwarm, fbm, heightOf, pose, type Tools, hungStop } from "./place";
 
 const LIFT = { at: [0, 0, 14], yaw: Math.PI } as const;
 const COOPER = "Cooper Hewitt, Design Museum";
@@ -446,7 +446,7 @@ async function build({ kit, hang, thumb }: Tools) {
         max: [mid[0] + w + 0.12, 3, mid[2] + d + 0.12],
         yaw,
       });
-      return wallStop(work, at, yaw, half);
+      return hungStop(work, at, yaw, half);
     }),
   );
 
