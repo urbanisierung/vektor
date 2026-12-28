@@ -161,7 +161,7 @@
     visibility: hidden;
   }
 }
-/* A phone on its side: the tabs stand in a column, so that the panel has the height. */
+/* A phone on its side: the tabs stand beside the panel, two in a row for all seven to fit, so that the panel has the height. */
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) {
   .hd-panel {
     display: grid;
@@ -170,7 +170,9 @@
   }
   .hd-panel nav {
     grid-area: 1 / 1 / 4 / 2;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: start;
   }
   .hd-panel > :not(nav) {
     grid-column: 2;
