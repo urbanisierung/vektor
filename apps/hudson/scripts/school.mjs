@@ -190,7 +190,7 @@ const PARTS = {
     await page.getByRole("button", { name: "Fly on", exact: true }).click();
     check(await s.card.isHidden(), "the card is gone");
     await keyboard.press("n");
-    await page.waitForTimeout(300);
+    await page.locator(".cp-badge:visible").first().waitFor();
     const rows = await page.locator(".cp-list li").count();
     const badges = await page.locator(".cp-badge:visible").count();
     check(rows >= 20 && badges === rows, `names: ${rows} rows, ${badges} numbers`);
