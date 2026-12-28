@@ -26,6 +26,8 @@ export function defaultSettings(): Settings {
     reducedMotion: false,
     textScale: 1,
     music: true,
+    cockpit: false,
+    voice: false,
   };
 }
 
@@ -50,7 +52,7 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | null = safeStor
   }
   if (r["units"] === "aviation" || r["units"] === "metric") out.units = r["units"];
   if (r["assist"] === "easy" || r["assist"] === "real") out.assist = r["assist"];
-  for (const k of ["tilt", "invertY", "reducedMotion", "music"] as const) {
+  for (const k of ["tilt", "invertY", "reducedMotion", "music", "cockpit", "voice"] as const) {
     if (typeof r[k] === "boolean") out[k] = r[k];
   }
   if (within(r["sensitivity"], 0.2, 3)) out.sensitivity = r["sensitivity"];

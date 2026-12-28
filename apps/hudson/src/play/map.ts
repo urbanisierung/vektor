@@ -511,6 +511,8 @@ export function createMap(root: HTMLElement, options: MapOptions) {
   );
   // While the map has the keys, none of them flies the aircraft.
   box.addEventListener("keydown", (e) => {
+    // Closed, it keeps the focus until the next frame.
+    if (box.hidden) return;
     e.stopPropagation();
     if (e.key === "Escape") close();
     else if (e.key === "+" || e.key === "=") zoom(1.6);

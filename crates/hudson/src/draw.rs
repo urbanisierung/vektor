@@ -75,6 +75,8 @@ pub mod flag {
     pub const EASING: u32 = 32;
     pub const BRAKES: u32 = 64;
     pub const ROOF: u32 = 128;
+    pub const ENGINE: u32 = 256;
+    pub const RUNS: u32 = 512;
 }
 /// Floats of one leg, one float, one of the others in the air.
 pub const LEG: usize = 3;
@@ -85,7 +87,7 @@ pub const FLOATS: usize = at::TRAFFIC + TRAFFIC * OTHER;
 pub const WORDS: usize = word::TRAFFIC + TRAFFIC;
 
 impl Host for World {
-    const ABI: u32 = 503;
+    const ABI: u32 = 504;
     const FLOATS: usize = FLOATS;
     const WORDS: usize = WORDS;
 
@@ -132,9 +134,12 @@ impl Host for World {
         let wasp = b.aircraft == crate::WASP;
         let feel = &q.feel;
         let turns = if wasp {
-            wasp::TURNS
+            wasp::TURNS.map(|t| t * b.spun)
         } else {
-            [11.7 + 26.6 * sqrt(q.power.max(0.0)) + 0.106 * speed, 0.0]
+            [
+                b.spun * (11.7 + 26.6 * sqrt(q.power.max(0.0))) + 0.106 * speed,
+                0.0,
+            ]
         };
         put(at::TURNS, &[turns[0], turns[1], q.collective, vel.y]);
         put(
@@ -146,7 +151,7 @@ impl Host for World {
                 speed * sqrt(q.density() / 1.225),
                 // The oil warms with the work it does.
                 72.0 + 22.0 * q.power.clamp(0.0, 1.0),
-                (0.05 * turns[0].min(45.0) + 2.0).min(4.4),
+                (0.05 * turns[0].min(45.0) + 2.0 * b.spun).min(4.4),
                 // Full tanks last four hours.
                 (1.0 - b.tick as f32 / 864_000.0).max(0.1),
                 feel.stall,
@@ -154,7 +159,7 @@ impl Host for World {
             ],
         );
         put(at::WIND, &q.wind.to_array());
-        put(at::WASH, &[feel.wash]);
+        put(at::WASH, &[feel.wash * b.spun]);
         put(at::DISC, &q.disc);
         put(at::AHEAD, &[b.ahead.seconds, stick.rudder * 0.4]);
         for (i, leg) in feel.legs.iter().enumerate() {
@@ -215,6 +220,8 @@ impl Host for World {
             (b.autopilot, flag::AUTOPILOT),
             (stick.brakes, flag::BRAKES),
             (feel.on_roof, flag::ROOF),
+            (b.engine, flag::ENGINE),
+            (b.engine && b.spun > crate::RUNS, flag::RUNS),
         ]
         .into_iter()
         .filter(|(on, _)| *on)

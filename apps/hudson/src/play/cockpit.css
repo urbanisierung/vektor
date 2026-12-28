@@ -1,0 +1,105 @@
+.cp {
+  position: fixed;
+  inset: 0;
+  color: #fff;
+  font:
+    calc(14px * var(--text, 1)) / 1.4 system-ui,
+    sans-serif;
+}
+.cp-ring,
+.cp-badge,
+.cp-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+}
+.cp-ring {
+  border: 2px solid #f0cd7a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 14px #f0cd7a88,
+    inset 0 0 10px #f0cd7a44;
+  animation: cp-breathe 2.4s ease-in-out infinite;
+}
+.cp-focus {
+  border-color: #fffc;
+  box-shadow: 0 0 8px #0008;
+  animation: none;
+}
+@keyframes cp-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.calm .cp-ring {
+  animation: none;
+}
+.cp-badge {
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  border-radius: 1em;
+  background: rgb(14 18 26 / 82%);
+  border: 1px solid #f0cd7a;
+  font-size: 0.85em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cp-list {
+  position: absolute;
+  top: 50%;
+  right: max(12px, env(safe-area-inset-right));
+  translate: 0 -50%;
+  max-height: calc(100vh - 90px);
+  margin: 0;
+  padding: 8px 8px 8px 2.6em;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: rgb(14 18 26 / 70%);
+  pointer-events: auto;
+}
+.cp-list button {
+  padding: 0.1em 0.4em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cp-list button:hover {
+  text-decoration: underline;
+}
+.cp-tip {
+  z-index: 1;
+  width: max-content;
+  max-width: min(17em, 40vw);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(14 18 26 / 82%);
+}
+.cp-tip span {
+  margin-left: 0.7em;
+  color: #f0cd7a;
+  font-variant-numeric: tabular-nums;
+}
+.cp-tip p {
+  margin: 0.2em 0 0;
+}
+.cp-tip small {
+  color: #fffb;
+}
+body.cp-uses #view {
+  cursor: pointer;
+}
+body.cp-holds,
+body.cp-holds #view {
+  cursor: grabbing;
+}
+/* Phones: between the lever and the buttons there is room for the numbers only. */
+.touching .cp-list {
+  display: none;
+}
+.touching .cp-badge {
+  font-size: 0.7em;
+}

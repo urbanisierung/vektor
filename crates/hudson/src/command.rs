@@ -31,6 +31,14 @@ pub enum Command {
     Autopilot(bool),
     /// The pilot has taken a picture.
     Picture,
+    /// Stand still on the ground, a roof or, for the Heron, the water: x and z, nose towards a heading, engine on or off.
+    Stand(f32, f32, f32, bool),
+    /// Start or stop the engine. The Wasp's only while it stands.
+    Engine(bool),
+    /// Put the flaps' lever at a share of its way.
+    Flaps(f32),
+    /// After `Put`: as if it had flown at this speed (m/s) for long, the flaps where their lever is.
+    Settle(f32),
 }
 
 impl Command {
@@ -60,6 +68,15 @@ impl Command {
             5 => Self::Machine((a.max(0.0) as u8).min(crate::WASP)),
             6 => Self::Autopilot(a != 0.0),
             7 => Self::Picture,
+            8 => Self::Stand(
+                a.clamp(-20_000.0, 20_000.0),
+                b.clamp(-20_000.0, 20_000.0),
+                c,
+                d != 0.0,
+            ),
+            9 => Self::Engine(a != 0.0),
+            10 => Self::Flaps(a.clamp(0.0, 1.0)),
+            11 => Self::Settle(a.clamp(0.0, 80.0)),
             _ => return None,
         })
     }

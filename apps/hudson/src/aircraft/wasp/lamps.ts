@@ -1,7 +1,7 @@
 /** Position lamps, beacons, strobe and landing light: glass that glows, and real lights that graze the paint. */
 import { type Engine, LightKind } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
-import { type Craft, toWorld } from "../craft";
+import { type Craft, lampsLit, toWorld } from "../craft";
 import type { Joint } from "../rig";
 import { revolve } from "../kite/kit";
 import type { Kit } from "./kit";
@@ -92,8 +92,8 @@ export function buildLamps(kit: Kit) {
 
   const world = new Float64Array(3);
   return (engine: Engine, craft: Craft): void => {
-    const { time, weather, axes } = craft;
-    const dusk = weather.lamps > 0.3;
+    const { time, axes } = craft;
+    const dusk = lampsLit(craft);
     const strobe = time % 0.9 < 0.05;
     const flash = time % 1.3 < 0.18;
     for (let i = 0; i < lamps.length; i++) {
