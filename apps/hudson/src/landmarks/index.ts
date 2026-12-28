@@ -143,7 +143,8 @@ export function createLandmarks(
   const look = (): boolean => {
     let busy = false;
     for (const own of held) {
-      const wants = nearWanted(distance(own.model), own.model.far ?? FAR, own.state === "held");
+      const { far = FAR, ahead } = own.model;
+      const wants = nearWanted(distance(own.model), far, own.state === "held", ahead);
       if (wants && own.state === "none") {
         own.state = "ordered";
         worker.postMessage({ ids: [own.model.id], share: "near" } satisfies Order, []);

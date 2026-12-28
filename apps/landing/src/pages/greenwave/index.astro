@@ -6,13 +6,18 @@ import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
 import bridge from "../../stills/greenwave-bridge.webp";
+import chicago from "../../stills/greenwave-chicago.webp";
 import hero from "../../stills/greenwave-hero.webp";
+import hongKong from "../../stills/greenwave-hong-kong.webp";
 import london from "../../stills/greenwave-london.webp";
 import paris from "../../stills/greenwave-paris.webp";
+import rome from "../../stills/greenwave-rome.webp";
 import sanFrancisco from "../../stills/greenwave-san-francisco.webp";
+import sydney from "../../stills/greenwave-sydney.webp";
 import tokyo from "../../stills/greenwave-tokyo.webp";
 import start from "../../stills/greenwave-start.webp";
 import square from "../../stills/greenwave-square.webp";
+import vienna from "../../stills/greenwave-vienna.webp";
 
 const driving: [string, string[], string][] = [
   ["Steer", ["A", "D", "Arrows"], "Left stick"],
@@ -34,19 +39,19 @@ const questions: Question[] = [
   ],
   [
     "Are those the real cities?",
-    "Streets, outlines of buildings and hills come from open map data. Where the map knows no height of a house, we guessed it, in Tokyo most often. Signs, shops and cars are invented, and the streets are closed for the night: nobody is on foot.",
+    "Streets, outlines of buildings and hills come from open map data. Where the map knows no height of a house, we guessed it, in Tokyo, Rome and Hong Kong most often. Signs, shops and cars are invented, and the streets are closed for the night: nobody is on foot.",
   ],
 ];
 ---
 
 <GamePage
   game="greenwave"
-  title="Green Wave: night races through five cities in your browser"
-  description="Race five rivals through New York, San Francisco, Paris, London or Tokyo at night. Traffic lights run in waves: ride the green and it charges your boost. Send your drive as a link."
+  title="Green Wave: night races through ten cities in your browser"
+  description="Race five rivals at night through ten real cities, from New York and Chicago to Rome, Hong Kong and Sydney. Traffic lights run in waves: ride the green and it charges your boost. Send your drive as a link."
   color="#070a10"
   hero={{ src: hero, alt: "A green coupe chases five rivals down an avenue in Manhattan at night, lit windows and shops on both sides" }}
   name={["Green", "Wave"]}
-  lead="Ten kilometres at night through New York, San Francisco, Paris, London or Tokyo. The traffic lights run in waves. Ride the green one."
+  lead="Ten cities at night, eight to ten kilometres each, from New York to Sydney. The traffic lights run in waves. Ride the green one."
   level={2}
   controls={[{ title: "Driving", rows: driving }]}
   controlsNote="On a phone, hold it sideways. The car accelerates by itself: the left thumb steers, the right one boosts, brakes and drifts."
@@ -77,7 +82,7 @@ const questions: Question[] = [
       </figure>
     </div>
   </Deck>
-  <Deck level={5} id="cities" title="Four more cities">
+  <Deck level={5} id="cities" title="Nine more cities">
     <div class="views">
       <figure>
         <Picture src={sanFrancisco} alt="A green coupe drives through a red tower of the Golden Gate Bridge just after sunset" {...wide} />
@@ -94,6 +99,26 @@ const questions: Question[] = [
       <figure>
         <Picture src={tokyo} alt="The crossing at Shibuya at night, coloured screens on all sides and their light on the wet road" {...wide} />
         <figcaption>Tokyo: from the crossing at Shibuya under the expressway to the Rainbow Bridge.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={chicago} alt="A straight street at night below the steel beams of the elevated railway, lit shops on both sides" {...wide} />
+        <figcaption>Chicago: along the lake, then under the elevated trains.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={hongKong} alt="Neon signs in green, red and blue hang over a wide street between towers, their light on the wet road" {...wide} />
+        <figcaption>Hong Kong: under the neon signs, and back on the motorway above the harbour. Keep left.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={rome} alt="The Colosseum and the Arch of Constantine at night, lit from below, ahead of the road" {...wide} />
+        <figcaption>Rome: along the Tiber to St Peter’s, then round the Colosseum.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={sydney} alt="On the Harbour Bridge at night, steel arch and hangers over the road" {...wide} />
+        <figcaption>Sydney: past the Opera House, and through the arch of the Harbour Bridge. Keep left.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={vienna} alt="The parliament in Vienna with its lit columns, a red tram in front of it" {...wide} />
+        <figcaption>Vienna: past the Opera and around the Ring to the great wheel.</figcaption>
       </figure>
     </div>
   </Deck>

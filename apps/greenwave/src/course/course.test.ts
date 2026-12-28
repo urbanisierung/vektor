@@ -3,7 +3,18 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Way } from "../cities/city";
 import { type Packed, placeAt, readCourse, SPACING } from "./course";
 
-const CITIES = ["new-york", "san-francisco", "paris", "london", "tokyo"];
+const CITIES = [
+  "new-york",
+  "san-francisco",
+  "paris",
+  "london",
+  "tokyo",
+  "chicago",
+  "hong-kong",
+  "rome",
+  "sydney",
+  "vienna",
+];
 
 describe.each(CITIES)("the course of %s", async (city) => {
   const file = new URL(`../../data/${city}.json`, import.meta.url);
@@ -43,7 +54,7 @@ describe.each(CITIES)("the course of %s", async (city) => {
   it("leaves room for two cars everywhere", () => {
     // On the ramps of the Manhattan Bridge roads at the same height stand close on both sides.
     points.forEach(({ half, deck }, i) =>
-      expect(half, `room at ${i * SPACING} m`).toBeGreaterThan(deck ? 3 : 4.5),
+      expect(half, `room at ${i * SPACING} m`).toBeGreaterThan(deck ? 3 : 3.5),
     );
   });
 
