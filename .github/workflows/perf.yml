@@ -51,6 +51,12 @@ jobs:
     needs: build
     runs-on: xcode-27
     timeout-minutes: 30
+    # One after another: who finds no free Mac within 15 minutes makes room for the next.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        turn: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
