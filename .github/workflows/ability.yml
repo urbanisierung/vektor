@@ -62,4 +62,4 @@ jobs:
       - name: Measure
         env:
           PLAYWRIGHT: ../tools/node_modules/playwright/index.js
-        run: xargs node scripts/ability/run.mjs site site/checkpage </dev/null
+        run: node scripts/ability/run.mjs site site/checkpage
