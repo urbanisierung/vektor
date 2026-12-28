@@ -14,6 +14,7 @@ runGame({
   socket: "",
   views: VIEWS,
   phone: { lean: true },
+  cost: 77,
   tier: () => {
     const { quality } = loadSettings();
     return quality === "auto" ? null : quality;

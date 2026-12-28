@@ -39,6 +39,9 @@ const BLOCKED: Record<Exclude<Blocker, null>, { title: string; text: string }> =
   },
 };
 
+/** A game that says for itself how far it is, or what is wrong. */
+const OWN_WORDS = "#start:not([hidden]), .ask-player, #lost, #fatal:not([hidden])";
+
 /** What differs between the games while one is starting. */
 const TEXT: Record<Game, { loading: string; online?: string }> = {
   deck9: {
@@ -88,6 +91,8 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
   const [online, setOnline] = useSignalState<boolean | null>(null);
   const [url, setUrl] = useSignalState("");
   const [ready, setReady] = useSignalState(false);
+  /** The game shows its own progress and its own stop. */
+  const [seen, setSeen] = useSignalState(false);
   const [stuck, setStuck] = useSignalState(false);
   const [handheld, setHandheld] = useSignalState(false);
   const [hint, setHint] = useSignalState(false);
@@ -97,6 +102,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
   const start = (mode: Mode, wanted: Game): void => {
     setActive(wanted);
     setReady(false);
+    setSeen(false);
     setStuck(false);
     setUrl(gameUrl(base, mode, location.search, server, wanted));
     dialog.current?.showModal();
@@ -141,6 +147,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
     if (!url.value || ready.value) return;
     const timer = setInterval(() => {
       const doc = frame.current?.contentDocument;
+      if (!seen.value && doc?.querySelector(OWN_WORDS)) setSeen(true);
       // Hudson has no menu at the start: one is in the air once its loading picture has gone.
       const up =
         ".menu .play, .menu .enter:enabled, .ls-menu button, #menu[data-screen] button, #hud .sheet button, body:not(:has(#loading)) .hd-credit";
@@ -259,13 +266,13 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
               src={url.value}
               title={name}
               allow="fullscreen; autoplay; gamepad"
-              data-ready={ready.value}
+              data-ready={ready.value || seen.value}
               onLoad={() => {
                 if (!frame.current?.contentDocument?.getElementById("hud")) setStuck(true);
               }}
             />
           )}
-          {url.value && !ready.value && (
+          {url.value && !ready.value && !seen.value && (
             <p className="stage-loading" role="status">
               {stuck.value ? (
                 "The game is not loading. Leave it and try again, or reload the page."

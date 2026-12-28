@@ -14,6 +14,7 @@ const place = new URLSearchParams(location.search).get("place");
 runGame({
   sim: async () => createWalk(museumSolids(), START),
   views: VIEWS,
+  cost: 72,
   tier() {
     const { tier } = load();
     return tier === "auto" ? null : tier;

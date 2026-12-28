@@ -1,6 +1,6 @@
 /** The palm house itself: arcades of white cast iron, panes with breath on them, a gallery, ribs that bend over everything. */
 import type { MaterialId } from "@vektor/engine";
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level } from "../../core/level";
 import { ball, turned } from "../../look/forms";
 import { type Kit, Model, random } from "../../look/kit";
@@ -305,23 +305,32 @@ function stair(s: Stock, high: number): Model {
 
 export const STAIRS = [104, 214] as const;
 
-export function buildHouse(kit: Kit, level: Level, s: Stock, floor: (x: number) => number): void {
+export async function buildHouse(
+  kit: Kit,
+  level: Level,
+  s: Stock,
+  floor: (x: number) => number,
+): Promise<void> {
   const [from, to] = [Math.floor((level.left - 26) / BAY), Math.ceil((level.right + 26) / BAY)];
   const fields = Array.from({ length: to - from + 1 }, (_, i) => (from + i) * BAY);
   const spots = fields.map((x) => [x, 0, WALL, 0, 1] as const);
   kit.many(field(s), spots, { crease: 45 });
+  await breathe();
   kit.many(vault(s), spots, { crease: 60 });
+  await breathe();
   kit.many(
     column(s),
     fields.map((x) => [x + 6, 0, COLUMNS, 0, 1] as const),
     { crease: 45 },
   );
+  await breathe();
   kit.many(
     stair(s, GALLERY + 3.6),
     STAIRS.map((x) => [x, floor(x), WALL + 6.2, 0.6, 1] as const),
     { crease: 45 },
   );
 
+  await breathe();
   // Panes: clear, with breath on them where they are cold.
   const glass = new Model();
   const luck = random(77);

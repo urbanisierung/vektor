@@ -398,7 +398,7 @@ export function createBanners(
   if (!banners.length) return;
   const [width, height] = isLean(engine.context.quality.tier) ? [1024, 512] : [2048, 1024];
   const canvas = new OffscreenCanvas(width, height);
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", { willReadFrequently: true });
   if (!g) return;
   paint(g, width, height, home, away);
   const picture = engine.createPicture(width, height);

@@ -7,7 +7,18 @@ import {
   type Quality,
   type Tier,
 } from "@vektor/engine";
-import { askForLess, loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
+import {
+  askForLess,
+  lighter,
+  loadsLess,
+  lostBefore,
+  onGpuLost,
+  pixelRatio,
+  sayLess,
+  timesTooHeavy,
+} from "./comeback";
+import { guard } from "./guard";
+import { type Ability, abilityFor } from "./ability";
 import { createParty, type Party, socketAddress } from "./party";
 import { createVoice, type Voice } from "./voice";
 import { isPhone, readyPhone } from "./phone";
@@ -23,6 +34,7 @@ import {
   TICK_HZ,
 } from "./sim";
 import type { Overlay } from "./stats";
+import { beginStart, endStart, followEngine, isStopped, stopButton } from "./start";
 import { createTrouble } from "./trouble";
 
 const TICK = 1 / TICK_HZ;
@@ -115,6 +127,11 @@ export interface GameOptions {
   /** The player's choice of quality, null for the default. */
   tier(): Tier | null;
   /**
+   * Milliseconds of a frame at 1920 x 1080 on "high" on the reference card (`docs/plan/ability.md`): the graphics check
+   * picks the first settings by it.
+   */
+  cost?: number;
+  /**
    * What a phone gets instead of its tier's: small shadow maps for a world without lamps, for example. `lean` for a game
    * that takes more than 300 MB in Safari otherwise: `docs/plan/phones/engine.md`.
    */
@@ -134,13 +151,18 @@ export interface GameOptions {
 export function qualityFrom(
   params: URLSearchParams,
   setup: Pick<GameOptions, "tier" | "phone">,
+  ability?: Ability,
 ): Partial<Quality> {
   const tier = (params.get("tier") as Tier | null) ?? setup.tier();
   const small = isPhone() && (tier ?? "phone") === "phone";
   const quality: Partial<Quality> = small ? { ...setup.phone } : {};
   if (small && setup.phone?.lean) askForLess();
   delete quality.lean;
-  if (tier) quality.tier = tier;
+  const wanted = tier ?? ability?.tier;
+  if (wanted) quality.tier = wanted;
+  // The address knows what it wants; a saved choice may be what was too heavy.
+  const times = params.has("tier") ? 0 : timesTooHeavy();
+  if (times > 0) quality.tier = lighter(wanted ?? "high", times);
   const scale = Number(params.get("scale"));
   if (scale > 0) quality.renderScale = scale;
   for (const name of params.get("off")?.split(",") ?? []) {
@@ -154,6 +176,15 @@ export function qualityFrom(
   }
   return quality;
 }
+
+/** Where the resolution begins: as the check says, if its tier is the one that is used. */
+export const firstScale = (
+  quality: Partial<Quality>,
+  ability: Ability | undefined,
+): number | undefined =>
+  quality.renderScale === undefined && quality.tier === ability?.tier
+    ? ability?.renderScale
+    : undefined;
 
 /** Moves packets between the sim and the server. Exported for tests. */
 export function createOnline(
@@ -268,6 +299,8 @@ async function start(setup: GameSetup): Promise<void> {
   const params = new URLSearchParams(location.search);
   const still = params.has("shot");
   let parts: GameParts | undefined;
+  if (still) endStart();
+  else beginStart(() => parts?.save?.());
   const trouble = createTrouble();
   addEventListener("error", (e) => {
     // Browsers report this one for layouts that are fine.
@@ -275,19 +308,33 @@ async function start(setup: GameSetup): Promise<void> {
   });
   if (params.has("bench") && typeof GPUDevice !== "undefined")
     (await import("./memory")).countMemory();
-  const quality = qualityFrom(params, setup);
+  const ability = await abilityFor(params, canvas, setup.cost);
+  const quality = qualityFrom(params, setup, ability);
+  const from = firstScale(quality, ability);
   const onLost = onGpuLost(() => parts?.save?.());
   sizeCanvas(canvas);
-  const open = (picturePages: EngineOptions["picturePages"]): Promise<Engine> =>
-    createEngine({
+  let most = 1; // the tier's own scale
+  const open = async (picturePages: EngineOptions["picturePages"]): Promise<Engine> => {
+    const made = await createEngine({
       canvas,
       quality,
       onLost,
       onError: trouble.add,
+      still,
       ...(picturePages && { picturePages }),
     });
+    most = made.context.quality.renderScale;
+    if (from !== undefined) made.setRenderScale(Math.min(from, most));
+    return made;
+  };
   const [first, sim] = await Promise.all([open(setup.picturePages), simOf(setup)]);
   let engine = first;
+  let loading = true;
+  const watch = (): void => {
+    followEngine(engine);
+    guard(engine, () => loading);
+  };
+  if (!still) watch();
   const session: Session = { paused: !still, online: false, name: "", notice: "" };
   const { socket } = setup;
   if (!still && socket !== undefined && !params.has("offline")) {
@@ -344,19 +391,23 @@ async function start(setup: GameSetup): Promise<void> {
     made.bench || tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
-          engine.context.quality.renderScale,
+          most,
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
+          phone,
+          engine.context.quality.renderScale,
         );
   await whenReady(engine, made.bench || tour ? undefined : () => advance(0, 0, 1));
+  loading = false;
   let scaling = await makeScaling();
   overlay = made.bench ?? tour?.overlay;
   if (!overlay && params.has("stats")) overlay = (await import("./stats")).showStats();
   let last = performance.now();
   let owed = 0;
   const draws = createFrameCap(phone, last);
+  const stop = stopButton();
   const loop = (now: number): void => {
-    if (!draws(now)) return void requestAnimationFrame(loop);
+    if (engine.busy || !draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = frameTime(now, last);
     last = now;
@@ -373,6 +424,7 @@ async function start(setup: GameSetup): Promise<void> {
     tour?.fly();
     engine.render(dt * (session.pace ?? 1));
     frame.drawn = true;
+    stop.show(session.paused);
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -386,11 +438,16 @@ async function start(setup: GameSetup): Promise<void> {
     picturePages = setup.picturePages,
   }: Move): Promise<void> => {
     engine.destroy();
+    loading = true;
+    beginStart();
+    stop.show(false);
     engine = frame.engine = await open(picturePages);
+    watch();
     fit();
     await arrive(engine);
     frame.drawn = false;
     await whenReady(engine, () => advance(0, 0, 1));
+    loading = false;
     scaling = await makeScaling();
     arrived?.();
     last = performance.now();
@@ -485,11 +542,15 @@ async function shoot(
 
 /** Needs `<canvas id="view">` and `<div id="fatal" hidden>` in the page. */
 export function runGame(setup: GameSetup): void {
+  if (isStopped()) return;
   start(setup).catch(fail);
 }
 
-function fail(error: unknown): void {
+export function fail(error: unknown): void {
   console.error(error);
+  endStart();
+  // What fails after the graphics are gone fails because of that.
+  if (document.getElementById("lost")) return;
   const fatal = document.getElementById("fatal");
   if (!fatal) return;
   fatal.textContent = error instanceof Error ? error.message : String(error);

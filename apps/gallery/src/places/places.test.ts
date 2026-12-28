@@ -18,7 +18,10 @@ function dry() {
   const seen = { meshes: 0, bad: 0, wide: 0, materials: 0, pictured: new Set<number>() };
   const triangles: number[] = [];
   const engine = {
-    context: { quality: { tier: "high" } },
+    context: {
+      quality: { tier: "high" },
+      device: { queue: { onSubmittedWorkDone: async () => {} } },
+    },
     environment: {},
     lens: { focus: 0, aperture: 0 },
     lights: { data: new Float32Array(256 * 16), count: 0 },

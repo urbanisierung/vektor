@@ -1,4 +1,5 @@
 /** What the browser side of every game shares: the sim module, the frame loop, the look controls. */
+export { type Ability, abilityFor } from "./ability";
 export * from "./boxes";
 export { PACKED_FORMAT, packPicture, packPipeline, packTexture } from "./etc2";
 export * from "./flat";
@@ -18,3 +19,5 @@ export * from "./voice";
 export * from "./voice-chip";
 export type { Overlay } from "./stats";
 export { loadsLess, lostBefore, onGpuLost, pixelRatio, sayLess } from "./comeback";
+export { guard } from "./guard";
+export * from "./start";

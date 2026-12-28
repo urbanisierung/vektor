@@ -1,5 +1,5 @@
 /** What one stands on: snow on masonry, blocks of ice from the lake, logs, slides; and the square behind. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level, Ramp, Solid } from "../../core/level";
 import { ball } from "../../look/forms";
 import { type Kit, Model } from "../../look/kit";
@@ -362,7 +362,7 @@ const line =
     r.y0 + ((r.y1 - r.y0) * (x - r.x)) / r.w;
 
 /** The square in front of the town, and the wall that holds it, deep down where the way has gaps. */
-function square(kit: Kit, level: Level, p: Palette): void {
+async function square(kit: Kit, level: Level, p: Palette): Promise<void> {
   const m = new Model();
   const [x0, x1, step] = [-130, 400, 2.4];
   const n = Math.round((x1 - x0) / step);
@@ -383,7 +383,7 @@ function square(kit: Kit, level: Level, p: Palette): void {
       xs.map((x): V3 => [x, k === 0 ? d : squareAt(level, x, -4.3) + d, -4.62]),
     ),
   );
-  kit.place(m, false);
+  await kit.settle(m, false);
   const wall = new Model();
   const r = dice(64);
   for (let x = -14; x < 272;) {
@@ -412,10 +412,15 @@ function square(kit: Kit, level: Level, p: Palette): void {
   }
   // The brook under the way, frozen.
   slab(wall, p.iceDark, [-20, 280], [-8.4, -8.2], [-4.7, 6]);
-  kit.place(wall);
+  await kit.settle(wall);
 }
 
-export function buildGround(kit: Kit, level: Level, p: Palette, at: (x: number) => Model): void {
+export async function buildGround(
+  kit: Kit,
+  level: Level,
+  p: Palette,
+  at: (x: number) => Model,
+): Promise<void> {
   /** Whether nothing that is as high stands against a place. */
   const free = (x: number, y: number, side: number): boolean =>
     !level.solids.some(
@@ -446,6 +451,7 @@ export function buildGround(kit: Kit, level: Level, p: Palette, at: (x: number) 
           0.32,
         );
   });
+  await breathe();
   level.ramps.forEach((q, i) => {
     const m = at(q.x + q.w / 2);
     const ends = [q.x, q.x + q.w] as const;
@@ -479,5 +485,6 @@ export function buildGround(kit: Kit, level: Level, p: Palette, at: (x: number) 
       });
     }
   }
-  square(kit, level, p);
+  await breathe();
+  await square(kit, level, p);
 }

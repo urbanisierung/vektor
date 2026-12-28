@@ -721,8 +721,7 @@ export function* buildCorrie(engine: Engine, sim: Sim, valley: Valley): Steps<Pa
     },
     jobFor(site, tree).luck,
   );
-  yield;
-  site.finish();
+  yield* site.finishing();
   yield;
 
   const leaves = createLeaves(engine, sim, valley);

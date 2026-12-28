@@ -1,5 +1,5 @@
 /** The old town: half-timbered houses under snow, a church, a great fir with lights, a carousel, people far off, white hills. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level } from "../../core/level";
 import { ball } from "../../look/forms";
 import { type Kit, Model } from "../../look/kit";
@@ -568,7 +568,11 @@ function nearTwig(m: Model, p: Palette, from: V3, to: V3, seed: number): void {
 export const FIR = { x: 104, z: -21, high: 25 } as const;
 export const RIDE = { x: 214, z: -20 } as const;
 
-export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) => void {
+export async function buildTown(
+  kit: Kit,
+  level: Level,
+  p: Palette,
+): Promise<(time: number) => void> {
   const r = dice(2025);
   const near = [
     house(p, 12, 11, 12.5, 3, true),
@@ -576,6 +580,7 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
     house(p, 14, 12, 11, 9, true),
     house(p, 10.5, 11, 9.5, 12, true),
   ];
+  await breathe();
   const far = [
     house(p, 12, 11, 12.5, 4, false),
     house(p, 9.5, 10, 14, 7, false),
@@ -612,8 +617,11 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
       x += w + r(0.4, z > -60 ? 5 : 2.4) * size;
     }
   }
-  near.forEach((m, i) => kit.many(m, a[i]!, { castsShadow: false }));
-  far.forEach((m, i) => kit.many(m, b[i]!, { castsShadow: false }));
+  for (const [i, m] of [...near, ...far].entries()) {
+    await breathe();
+    kit.many(m, [...a, ...b][i]!, { castsShadow: false });
+  }
+  await breathe();
   kit.many(
     church(p),
     [
@@ -624,8 +632,10 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
     { castsShadow: false },
   );
 
+  await breathe();
   const great = fir(p, FIR.high, 8, 5, true);
   kit.many(great, [[FIR.x, squareAt(level, FIR.x, FIR.z), FIR.z, 0, 1]], { castsShadow: false });
+  await breathe();
   const small = fir(p, 9, 3.2, 8, false);
   const woods: (readonly [number, number, number, number, number])[] = [];
   for (let x = -30; x < 285; x += r(9, 17)) {
@@ -639,6 +649,7 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
   }
   kit.many(small, woods, { castsShadow: false });
   for (const seed of [3, 4, 6]) {
+    await breathe();
     const spots: (readonly [number, number, number, number, number])[] = [];
     for (let x = seed * 5 - 20; x < 275; x += r(24, 42)) {
       const z = r(-27, -19);
@@ -648,6 +659,7 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
     kit.many(people(p, seed), spots, { castsShadow: false });
   }
 
+  await breathe();
   // Hills at the end of it all, white against the last light.
   const land = new Model();
   for (const [z, high, seed] of [
@@ -685,6 +697,7 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
     );
   kit.place(air, false);
 
+  await breathe();
   const twigs = new Model();
   for (const [x, y, way, seed] of [
     [15.5, 2.6, -1, 1],
@@ -701,8 +714,9 @@ export function buildTown(kit: Kit, level: Level, p: Palette): (time: number) =>
     nearTwig(twigs, p, [x - way * 2.8, y - 1.1, 5.4], [x + way * 1.1, y + 0.5, 4.8], seed);
     nearTwig(twigs, p, [x - way * 3.2, y - 1.9, 5.8], [x + way * 0.2, y - 0.9, 5.2], seed + 40);
   }
-  kit.place(twigs, false);
+  await kit.settle(twigs, false);
 
+  await breathe();
   const [stand, turns] = carousel(p);
   const ry = squareAt(level, RIDE.x, RIDE.z) + 0.4;
   kit.many(stand, [[RIDE.x, ry, RIDE.z, 0, 1]], { castsShadow: false });

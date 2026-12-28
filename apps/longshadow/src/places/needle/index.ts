@@ -335,6 +335,7 @@ export function* buildNeedle(engine: Engine, sim: Sim, valley: Valley): Steps<Pa
   // Outside, seen from the whole valley.
   const rock = new Site(engine, add(base, [0, 60, 0]), EAST, 260);
   skin(rock.stock("crag", "near"), base, 0.62);
+  yield;
   skin(rock.stock("crag", "far"), base, 2.6);
   yield;
   const outside = new Set<number>([Role.crown, Role.foot, Role.ring]);
@@ -344,8 +345,7 @@ export function* buildNeedle(engine: Engine, sim: Sim, valley: Valley): Steps<Pa
     DRESS,
     deep,
   );
-  yield;
-  rock.finish();
+  yield* rock.finishing();
 
   // The bands reach into each other a little: no light between them.
   const whole = blocks.map((b): Block => {
@@ -363,7 +363,7 @@ export function* buildNeedle(engine: Engine, sim: Sim, valley: Valley): Steps<Pa
     });
     dress(inside, own, DRESS, back);
     if (part === 0) furnish(inside, blocks);
-    inside.finish();
+    yield* inside.finishing();
   }
   return createWorks(engine, sim, { base, hall: HALL, ceiling: CEILING });
 }

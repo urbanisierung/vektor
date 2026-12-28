@@ -81,7 +81,10 @@ function materials(
   };
 }
 
-export function createModel(engine: Engine, entry: Entry, looks = [false, true]): Model {
+export const createModel = (engine: Engine, entry: Entry, looks = [false, true]): Model =>
+  runNow(buildModel(engine, entry, looks));
+
+function* buildModel(engine: Engine, entry: Entry, looks = [false, true]): Steps<Model> {
   const make = (fine: boolean, count: number): { plan: Plan; copies: Copy[] } => {
     const plan = planOf(entry, fine);
     const skins = plan.kit.finish();
@@ -104,6 +107,7 @@ export function createModel(engine: Engine, entry: Entry, looks = [false, true])
     return { plan, copies };
   };
   const fine = make(true, entry.near);
+  yield;
   return { plan: fine.plan, entry, near: fine.copies, far: make(false, entry.far).copies };
 }
 
@@ -120,7 +124,7 @@ export function* buildWardens(
   // All while the game loads: later a frame would wait a tenth of a second for each.
   const models: Model[] = [];
   for (const entry of MACHINES) {
-    models.push(createModel(engine, entry));
+    models.push(yield* buildModel(engine, entry));
     progress?.(models.length / MACHINES.length);
     yield;
   }

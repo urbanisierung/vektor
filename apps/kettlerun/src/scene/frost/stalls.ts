@@ -1,5 +1,5 @@
 /** Stalls: small ones whose snowy roofs one jumps on, and the big ones of the market behind. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Ledge, Level } from "../../core/level";
 import { type Kit, Model } from "../../look/kit";
 import { dice } from "../../look/noise";
@@ -327,8 +327,9 @@ const MARKET: readonly (readonly [number, number, number, number])[] = [
   [241.5, -13.5, 0.2, 1],
   [266.5, -11.5, -0.2, 0],
 ];
-export function market(kit: Kit, level: Level, p: Palette, glows: Glow[]): void {
+export async function market(kit: Kit, level: Level, p: Palette, glows: Glow[]): Promise<void> {
   for (let kind = 0; kind < 3; kind++) {
+    await breathe();
     const spots = MARKET.filter((s) => s[3] === kind).map(([x, z, yaw]) => {
       const y = squareAt(level, x, z) - 0.15;
       glows.push([x, y + H - 2.2, z + 0.9, 2.6], [x, y + 3.6, z + 4.4, 1.5]);

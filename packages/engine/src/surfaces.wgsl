@@ -10,7 +10,7 @@ const TAU = 6.2831853;
 @group(0) @binding(3) var outSurface: texture_storage_2d_array<rgba8unorm, write>;
 @group(0) @binding(4) var mipSrc: texture_2d_array<f32>;
 @group(0) @binding(5) var mipDst: texture_storage_2d_array<rgba8unorm, write>;
-@group(0) @binding(6) var<uniform> layer: u32; // that `generate` paints
+@group(0) @binding(6) var<uniform> part: vec2u; // for `generate`: the layer, and its first row; for `derive`: the first layer
 
 struct Surf {
   tint: vec3f,   // linear multiplier of the material colour
@@ -135,18 +135,20 @@ fn linear(c: vec3f) -> vec3f {
 @compute @workgroup_size(8, 8)
 fn generate(@builtin(global_invocation_id) id: vec3u) {
   let dim = textureDimensions(outAlbedo);
-  if (any(id.xy >= dim) || id.z > 0u) {
+  let at = id.xy + vec2u(0u, part.y);
+  if (any(at >= dim) || id.z > 0u) {
     return;
   }
+  let layer = part.x;
   // Written with v pointing up; the renderer samples walls with v pointing down.
-  var uv = (vec2f(id.xy) + 0.5) / vec2f(dim);
+  var uv = (vec2f(at) + 0.5) / vec2f(dim);
   uv.y = 1.0 - uv.y;
   var sizes = SIZE;
   let px = sizes[layer] * 1000.0 / f32(dim.x); // texel in mm
   let s = paint(layer, uv, px);
   let colour = srgb(clamp(s.tint, vec3f(0.0), vec3f(1.0)));
-  textureStore(outAlbedo, id.xy, 0u, vec4f(colour, clamp(s.height, 0.0, 1.0)));
-  textureStore(outProp, id.xy, 0u,
+  textureStore(outAlbedo, at, 0u, vec4f(colour, clamp(s.height, 0.0, 1.0)));
+  textureStore(outProp, at, 0u,
     vec4f(s.relief, clamp(s.rough, 0.05, 1.0), clamp(s.occ, 0.0, 1.0), 0.0));
 }
 
@@ -163,7 +165,7 @@ fn derive(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   var sizes = SIZE;
-  let texel = sizes[id.z] * 1000.0 / f32(dim.x);
+  let texel = sizes[part.x + id.z] * 1000.0 / f32(dim.x);
   let prop = textureLoad(inProp, p, id.z, 0);
   let gx = relief(p + vec2i(1, 0), dim, id.z) - relief(p - vec2i(1, 0), dim, id.z);
   let gy = relief(p + vec2i(0, 1), dim, id.z) - relief(p - vec2i(0, 1), dim, id.z);

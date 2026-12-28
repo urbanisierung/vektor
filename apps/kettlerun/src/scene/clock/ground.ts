@@ -1,5 +1,5 @@
 /** What one stands on: piers of brick with caps of stone, baulks and ledges of oak, a block of brass. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Ledge, Level, Solid } from "../../core/level";
 import { ball } from "../../look/forms";
 import { type Kit, Model, random } from "../../look/kit";
@@ -343,7 +343,7 @@ function ledgeOf(
     }
 }
 
-export function buildGround(kit: Kit, level: Level, p: Palette): void {
+export async function buildGround(kit: Kit, level: Level, p: Palette): Promise<void> {
   const model = new Model();
   const r = random(23);
   for (const s of level.solids) {
@@ -362,6 +362,7 @@ export function buildGround(kit: Kit, level: Level, p: Palette): void {
       else pier(model, p, s, level, r);
     }
   }
+  await breathe();
   for (const l of level.ledges) {
     const under = level.solids.filter((s) => s.y === DEEP && s.x <= l.x && s.x + s.w >= l.x + l.w);
     ledgeOf(model, p, l, under[0] && under[0].y + under[0].h, r);
@@ -388,5 +389,5 @@ export function buildGround(kit: Kit, level: Level, p: Palette): void {
       16,
     );
   }
-  kit.place(model);
+  await kit.settle(model);
 }

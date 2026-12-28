@@ -11,6 +11,7 @@ import {
 } from "@vektor/plants";
 import type { Engine, Material, MaterialId, MeshData, Transforms } from "@vektor/engine";
 import { Cover, PLANT_STRIDE, PlantKind, type Valley } from "@vektor/longshadow-wasm";
+import type { Steps } from "../../steps";
 import { SURFACES } from "../../surfaces";
 import { GROUND } from "../ground";
 import { type Spot, undergrowth, Under } from "./under";
@@ -103,7 +104,7 @@ function addLevels(
   return first;
 }
 
-export function createPlants(engine: Engine, valley: Valley): void {
+export function* buildPlants(engine: Engine, valley: Valley): Steps {
   const { plants, side, spacing, cover } = valley;
   const shapes = engine.context.quality.tier === "phone" ? FEWER : SHAPES;
   const count = plants.length / PLANT_STRIDE;
@@ -136,6 +137,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
   });
   const trees = new Map<string, Tree>();
   for (const [key, which] of groups) {
+    yield;
     const [kind, shape, rimed] = key.split(",").map(Number) as [number, number, number];
     const instances = new Uint32Array(which);
     if (kind === PlantKind.boulder) {
@@ -165,6 +167,7 @@ export function createPlants(engine: Engine, valley: Valley): void {
     ].filter((p) => p !== undefined);
     engine.addImpostor({ parts, transforms, instances, near: TREE.at(-1)! });
   }
+  yield;
   // Two of three on phones: each takes 200 bytes, and a small screen does not miss them.
   const low = undergrowth(valley);
   createUndergrowth(engine, shapes === SHAPES ? low : low.filter((_, i) => i % 3 > 0), stone);

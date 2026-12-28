@@ -11,6 +11,7 @@ runGame({
   // Rooms come later: `session.online` stays false.
   socket: "",
   views: viewsAlong(new URLSearchParams(location.search), CITY.course),
+  cost: 43,
   tier: () => null,
   phone: { shadowSize: 512, lean: true },
   create,

@@ -43,7 +43,7 @@ export function createPainter(
   const paint: Painter = (index, width, height, time, done) => {
     const { drawing, seed } = brushes[index]!;
     const canvas = canvasOf(width, height);
-    const c = canvas.getContext("2d")!;
+    const c = canvas.getContext("2d", { willReadFrequently: true })!;
     c.reset();
     c.scale(width / drawing.width, height / drawing.height);
     drawing.paint(c, seeded(seed), time);

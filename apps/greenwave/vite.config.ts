@@ -1,6 +1,7 @@
 import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { startPage } from "@vektor/shell/start";
 import { defineConfig, type Plugin } from "vite-plus";
 
 /** The other cities' files beside New York's, as `cities/<id>/`. */
@@ -27,7 +28,7 @@ export default defineConfig({
   base: "./",
   // The city's files, fetched as they come into sight.
   publicDir: "../../packages/newyork/data",
-  plugins: [cities()],
+  plugins: [startPage(), cities()],
   build: { target: "es2023", assetsInlineLimit: 0 },
   worker: { format: "es" },
   test: { testTimeout: 30_000 },

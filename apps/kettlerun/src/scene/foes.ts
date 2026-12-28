@@ -1,4 +1,5 @@
 /** Woodlice, bristles, wasps, spiders, jackdaws: who they are and how they go. Their bodies are in `foes/`. */
+import { breathe } from "@vektor/shell";
 import type { FoeKind } from "../core/level";
 import { AWAY, type Event, F, FOE, GONE, S, type World } from "../core/world";
 import type { Kit } from "../look/kit";
@@ -48,11 +49,12 @@ const SEEN = 22;
 /** Seconds that one tumbles. */
 const FALL = 1.15;
 
-export function createFoes(kit: Kit, world: World): Foes {
+export async function createFoes(kit: Kit, world: World): Promise<Foes> {
   const { level, at } = world;
   const rig = new Rig(kit);
   const herds = new Map<FoeKind, Herd>();
   for (const kind of Object.keys(BREEDS) as FoeKind[]) {
+    await breathe();
     const count = level.foes.filter((f) => f.kind === kind).length;
     if (count > 0) herds.set(kind, BREEDS[kind](kit, rig, count));
   }

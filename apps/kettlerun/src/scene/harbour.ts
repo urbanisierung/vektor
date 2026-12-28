@@ -1,4 +1,5 @@
 /** The harbour on a rainy night: granite that mirrors the lanterns, ships with lit portholes, a lighthouse in the haze. */
+import { breathe } from "@vektor/shell";
 import type { MeshData } from "@vektor/engine";
 import type { Level } from "../core/level";
 import { type Kit, Model } from "../look/kit";
@@ -112,7 +113,7 @@ export const harbour: Theme = {
   // Drawn by `afloat`, which can tilt them.
   carrier: () => new Model(),
   parts: { springs: afloat, pads: buoys, pots: kegs, gates: grating, stove: galley },
-  build(kit: Kit, level) {
+  async build(kit: Kit, level) {
     const p = createPalette(kit);
     // In pieces along the way, so that what is out of the picture costs nothing.
     const models: Model[] = [];
@@ -133,7 +134,9 @@ export const harbour: Theme = {
       const over = level.solids.find((s) => s.y >= g.y + g.h && g.x > s.x && g.x < s.x + s.w);
       if (over) gantry(at(over.x), p, over, g.y);
     }
+    await breathe();
     clutter(at, p, level);
+    await breathe();
     // Piles near the eye in the gaps, out of focus.
     const near = new Model();
     for (const x of [27.5, 45, 83.6, 98, 134, 148.6, 188.4, 201.6, 232]) {
@@ -141,13 +144,19 @@ export const harbour: Theme = {
       pile(near, p, x + 0.8, 4.1, 0.85 + 0.2 * Math.cos(x), 0.27);
     }
     kit.place(near);
-    for (const m of models) if (m) kit.place(m);
+    for (const m of models) {
+      if (m) await kit.settle(m);
+    }
 
     const lines = new Lines(0.045);
     const home = new Model();
     rigging(home, lines, p, level.goal[0] + 8.5, level.goal[1]);
     kit.place(home);
-    MOORED.forEach((ship, i) => vessel(kit, p, ship, i * 7 + 3));
+    for (const [i, ship] of MOORED.entries()) {
+      await breathe();
+      vessel(kit, p, ship, i * 7 + 3);
+    }
+    await breathe();
     const cranes = new Model();
     for (const [x, y, z, tall, way] of [
       [80, 1.6, -24, 36, -1],
@@ -165,8 +174,11 @@ export const harbour: Theme = {
       slab(cranes, p.granite[1]!, [x - w, x + w], [FOOT, y], [z - w * 0.8, z + w * 0.8], 0.06);
     }
     kit.place(cranes, false);
+    await breathe();
     lines.place(kit);
+    await breathe();
     const lamps = town(kit, p, -130, 400);
+    await breathe();
     // The engine draws water only over land: the bed of the basin, out of sight.
     const side = 65;
     kit.engine.setTerrain({

@@ -20,6 +20,8 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
   `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.
   A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
+- No game may block the computer, and all show progress and a stop from the first moment (Adam's rule): `docs/plan/starting.md`. While a game builds its scene, `await inTurn(() => createX())` or
+  `await breathe()` (`@vektor/shell`) stands between any two parts that take over 50 ms; a canvas that becomes a picture while loading needs `willReadFrequently`.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
@@ -97,3 +99,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `packages/plants` are shared with Longshadow: after a change there look at both.
 - Kettle Run, the jump-and-run (`apps/kettlerun`, no wasm, no server): rules, folders, how to prove that a level can be finished and how to play it
   in a browser: `docs/plan/kettlerun.md`.
+- The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.

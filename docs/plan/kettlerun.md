@@ -48,6 +48,8 @@ A new level: a file in `core/levels`, its name in `Level["id"]`, a theme in `sce
 - Flat leaves show nothing from behind: wind their faces for the side that the camera sees.
 - `Backdrop.update` gets no world: what turns with the rules (the cog wheels of the tower) is built as a part.
 - `pendulum.ts` reads the length of its rod from the clock tower's level. Another level with pendulums has to pass it on.
+- A level is built in small steps, so that the page answers and "Stop" works meanwhile: `await breathe()` between parts of a
+  theme, `kit.settle` instead of `kit.place` for a big model.
 - The harbour draws its boats in an own part (`afloat`), because `scene/index.ts` sets carriers level in every frame.
 - `addWater` draws nothing without `setTerrain`.
 - Glow does not fade with opacity: a small bright core and the lens' bloom look better than shells.

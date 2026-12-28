@@ -1,5 +1,5 @@
 /** What the clock drives: the big wheels that one rides, the trains behind them, platforms, all by the ticks of the world. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level, Mover } from "../../core/level";
 import { DT, S } from "../../core/world";
 import { turned } from "../../look/forms";
@@ -236,12 +236,13 @@ function bigWheel(p: Palette, { r, n }: Big): Model {
 }
 
 /** Instead of pads, which this tower has none of: only `Theme.parts` know the world's clock. */
-export const works: Make = (kit, world) => {
+export const works: Make = async (kit, world) => {
   const { level } = world;
   const p = createPalette(kit);
   const train = new Train(p);
   const dials = buildDials(kit, p, train);
   const still = new Model();
+  await breathe();
   const big = bigWheels(level).map((b) => {
     const rate = (TAU * DT) / b.period;
     const count = teeth(b.r);
@@ -360,6 +361,7 @@ export const works: Make = (kit, world) => {
     return wheel;
   });
 
+  await breathe();
   // Small trains on the fronts of the piers, below the way; bigger ones where a wall is high.
   const front = FRONT + 0.36;
   for (const [x, from, side, high = floorAt(level, x) - 2, m = 0.11] of FRONTS) {
@@ -418,8 +420,9 @@ export const works: Make = (kit, world) => {
           8,
         );
   }
+  await breathe();
   const more = buildMovements(kit, level, p, still, train);
-  kit.place(still);
+  await kit.settle(still);
   train.build(kit);
 
   return {

@@ -1,7 +1,7 @@
 /** Who grows where: low and calm behind the way, taller further back, crowns under the roof; water, creepers, the park outside. */
 import { isLean, type MeshData } from "@vektor/engine";
 import { growBush, growTree } from "@vektor/plants";
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level } from "../../core/level";
 import { ball } from "../../look/forms";
 import { type Kit, Model, random } from "../../look/kit";
@@ -23,7 +23,12 @@ const kind = (model: Grown): Kind => ({ model, spots: [] });
 /** Whether nothing hides a stair there. */
 const free = (x: number): boolean => STAIRS.every((q) => Math.abs(q - x) > 4.6);
 
-export function plant(kit: Kit, level: Level, s: Stock, floor: (x: number) => number): void {
+export async function plant(
+  kit: Kit,
+  level: Level,
+  s: Stock,
+  floor: (x: number) => number,
+): Promise<void> {
   const lean = isLean(kit.engine.context.quality.tier);
   const luck = random(2024);
   const pick = <T>(of: readonly T[]): T => of[Math.floor(luck() * of.length)]!;
@@ -37,6 +42,7 @@ export function plant(kit: Kit, level: Level, s: Stock, floor: (x: number) => nu
     wine: kind(bush(s, "heart", s.wine, 9, 1.5, 0.9, 5)),
     orchids: [kind(orchid(s, 2.9, 6, s.orchid)), kind(orchid(s, 3.3, 7, s.pale))],
   };
+  await breathe();
   const middle = [
     kind(bush(s, "split", s.deep, 8, 4.4, 2.6, 8)),
     kind(bush(s, "split", s.green, 7, 3.6, 2.4, 9)),
@@ -45,11 +51,13 @@ export function plant(kit: Kit, level: Level, s: Stock, floor: (x: number) => nu
     kind(fern(s, 4.2, 12)),
     kind(crane(s, 4.8, 13)),
   ];
+  await breathe();
   const tall = {
     bananas: [kind(banana(s, 8.4, 14)), kind(banana(s, 13, 15, false))],
     palms: [kind(palm(s, 15, 16)), kind(palm(s, 20, 17))],
     ferns: [kind(palm(s, 6.4, 18, true)), kind(palm(s, 10.5, 19, true))],
   };
+  await breathe();
   const hung = {
     long: kind(creepers(s, 2.4, 3.4, 6, 20)),
     short: kind(creepers(s, 1.5, 1.7, 4, 21)),
@@ -57,6 +65,7 @@ export function plant(kit: Kit, level: Level, s: Stock, floor: (x: number) => nu
     jugs: kind(pitchers(s, 4, 23)),
   };
 
+  await breathe();
   const beds = terraces(level);
   const taken = (x: number, y: number, z: number): boolean =>
     level.solids.some(
@@ -169,10 +178,16 @@ export function plant(kit: Kit, level: Level, s: Stock, floor: (x: number) => nu
     hung.beard,
     hung.jugs,
   ];
-  for (const { model, spots } of all) kit.many(model, spots, { far: 80, crease: 50 });
+  for (const { model, spots } of all) {
+    await breathe();
+    kit.many(model, spots, { far: 80, crease: 50 });
+  }
+  await breathe();
 
   props(kit, level, s, floor, beds, luck);
+  await breathe();
   water(kit, level, s, floor, beds);
+  await breathe();
   park(kit, level, s, luck, lean);
 }
 

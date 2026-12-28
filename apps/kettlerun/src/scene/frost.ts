@@ -1,4 +1,5 @@
 /** A winter market at blue hour: snow and ice in the last light, strings of bulbs, stalls, a town under snow. */
+import { breathe } from "@vektor/shell";
 import { Model } from "../look/kit";
 import { buildGround } from "./frost/ground";
 import { buildLight } from "./frost/light";
@@ -12,19 +13,25 @@ import { roaster } from "./frost/roaster";
 export const frost: Theme = {
   carrier: sled,
   parts: { springs: drums, thorns: holly, pots: lanterns, gates: portcullis, stove: roaster },
-  build(kit, level) {
+  async build(kit, level) {
     const p = createPalette(kit);
     // In pieces along the way, so that what is out of the picture costs nothing.
     const models: Model[] = [];
     const at = (x: number): Model =>
       (models[Math.max(0, Math.floor((x + 12) / 30))] ??= new Model());
     const glows: Glow[] = [];
-    buildGround(kit, level, p, at);
+    await breathe();
+    await buildGround(kit, level, p, at);
+    await breathe();
     level.ledges.forEach((l, i) => smallStall(at(l.x), p, l, level, i, glows));
-    for (const m of models) if (m) kit.place(m);
-    market(kit, level, p, glows);
-    const turn = buildTown(kit, level, p);
-    const light = buildLight(kit, level, p, glows);
+    for (const m of models) {
+      if (m) await kit.settle(m);
+    }
+    await market(kit, level, p, glows);
+    await breathe();
+    const turn = await buildTown(kit, level, p);
+    await breathe();
+    const light = await buildLight(kit, level, p, glows);
     return {
       update(dt, time, x, y) {
         turn(time);

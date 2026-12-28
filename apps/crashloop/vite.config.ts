@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { startPage } from "@vektor/shell/start";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -15,6 +16,7 @@ export default defineConfig({
   // Some tests walk through the whole building, and CI runs them beside the Rust ones.
   test: { testTimeout: 30_000 },
   plugins: [
+    startPage(),
     {
       // The menu and the site link to it.
       name: "licences",

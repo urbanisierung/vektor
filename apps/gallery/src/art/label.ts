@@ -23,7 +23,7 @@ export function drawCard(
 ): OffscreenCanvas {
   const [w, h] = CARD.pixels;
   const canvas = new OffscreenCanvas(w, h);
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.fillStyle = dark ? "#1b1a19" : "#f6f3ec";
   ctx.fillRect(0, 0, w, h);
   let y = 24;

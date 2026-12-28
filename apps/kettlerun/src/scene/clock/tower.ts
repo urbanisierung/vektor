@@ -1,5 +1,5 @@
 /** The tower itself: the wall with its round openings, buttresses, galleries, the roof of beams, stairs in the depth. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Level } from "../../core/level";
 import { turned } from "../../look/forms";
 import { type Kit, Model, random } from "../../look/kit";
@@ -240,7 +240,7 @@ function weight(model: Model, p: Palette, x: number, y: number, z: number): void
   model.flat(p.iron).box([x, y + 2.25, z], [0.08, 0.5, 0.16], 0.02);
 }
 
-export function buildTower(kit: Kit, level: Level, p: Palette): void {
+export async function buildTower(kit: Kit, level: Level, p: Palette): Promise<void> {
   const model = new Model();
   const r = random(11);
   const edges = [
@@ -252,6 +252,7 @@ export function buildTower(kit: Kit, level: Level, p: Palette): void {
     pierced(model, p, [edges[i]!, edges[i + 1]!], d);
     surround(model, p, d.x, d.y, d.r, r);
   });
+  await breathe();
   // Buttresses where two bays meet, with bands of stone, and a pointed arch from one to the next.
   for (let i = 0; i < edges.length; i++) {
     const x = i === 0 ? -14 : i === edges.length - 1 ? 262 : edges[i]!;
@@ -306,6 +307,7 @@ export function buildTower(kit: Kit, level: Level, p: Palette): void {
     }
     timber(model, p, [l, h], y + 3.4, -9.6, 0.42, [l + 4, h - 4]);
   }
+  await breathe();
   // Out of sight: ends, so that no sun comes around the corner.
   slab(model, p.dim, [-14, -12.4], [-24, TOP], [WALL, 3]);
   slab(model, p.dim, [262, 263.6], [-24, TOP], [WALL, 3]);
@@ -325,5 +327,5 @@ export function buildTower(kit: Kit, level: Level, p: Palette): void {
     chain(model, p.iron, [x, y + 13, z], 13 - 2.6, 1.3);
     weight(model, p, x, y, z);
   }
-  kit.place(model);
+  await kit.settle(model);
 }

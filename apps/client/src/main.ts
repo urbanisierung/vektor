@@ -1,6 +1,15 @@
 import { createDevices, createEngine } from "@vektor/engine";
 import {
+  beginStart,
   createFrameCap,
+  endStart,
+  fail,
+  followEngine,
+  abilityFor,
+  firstScale,
+  guard,
+  isStopped,
+  stopButton,
   createParty,
   createResolution,
   displayInterval,
@@ -32,6 +41,8 @@ import { shoot, shotFrom, VIEWS } from "./shot";
 const TICK = 1 / TICK_HZ;
 /** Longer gaps (a hidden tab) are dropped instead of simulated. */
 const MAX_FRAME = 0.1;
+/** Milliseconds of a frame on the reference card: `docs/plan/ability.md`. */
+const COST = 55;
 
 function element<T extends HTMLElement>(id: string, type: new () => T): T {
   const found = document.getElementById(id);
@@ -45,17 +56,29 @@ async function start(): Promise<void> {
   const bench = params.has("bench");
   if (bench && typeof GPUDevice !== "undefined")
     (await import("@vektor/shell/memory")).countMemory();
-  const quality = qualityFrom(params, { tier: () => loadSettings().tier });
+  const still = params.has("shot");
+  if (still) endStart();
+  else beginStart(() => keepMatch(ui.playing));
+  const ability = await abilityFor(params, canvas, COST);
+  const quality = qualityFrom(params, { tier: () => loadSettings().tier }, ability);
   sizeCanvas(canvas);
   const [engine, sim] = await Promise.all([
     createEngine({
       canvas,
       quality,
       onLost: onGpuLost(() => keepMatch(ui.playing)),
+      still,
     }),
     loadSim(fetch(wasmUrl)),
   ]);
-  if (!params.has("shot") && !params.has("offline")) ui.party = createParty(sim);
+  const most = engine.context.quality.renderScale;
+  engine.setRenderScale(Math.min(firstScale(quality, ability) ?? most, most));
+  let loading = true;
+  if (!still) {
+    followEngine(engine);
+    guard(engine, () => loading);
+  }
+  if (!still && !params.has("offline")) ui.party = createParty(sim);
   const parts = [
     await createContent(engine, sim),
     createGame(engine, sim, element("hud", HTMLElement)),
@@ -110,11 +133,14 @@ async function start(): Promise<void> {
     tour || params.has("scale") || params.has("fixed")
       ? undefined
       : createResolution(
-          engine.context.quality.renderScale,
+          most,
           engine.setRenderScale,
           Math.max(await displayInterval(), phone ? 1 / 60 : 0),
+          phone,
+          engine.context.quality.renderScale,
         );
   await whenReady(engine, tour ? undefined : () => advance(0, 0, 1));
+  loading = false;
   overlay = tour?.overlay;
   if (!tour && params.has("stats")) {
     const shown = (overlay = (await import("@vektor/shell/stats")).showStats());
@@ -130,8 +156,9 @@ async function start(): Promise<void> {
   const draws = createFrameCap(phone, last);
   /** The solo match that is running, as asked of the sim. */
   const running = { round: 0, opponents: -1, skill: -1, mode: -1 };
+  const stop = stopButton();
   const loop = (now: number): void => {
-    if (!draws(now)) return void requestAnimationFrame(loop);
+    if (engine.busy || !draws(now)) return void requestAnimationFrame(loop);
     const begin = overlay ? performance.now() : 0;
     const dt = Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
@@ -165,6 +192,7 @@ async function start(): Promise<void> {
     }
     tour?.fly();
     engine.render(dt);
+    stop.show(ui.menuOpen);
     scaling?.update(dt, engine.stats.gpu, engine.stats.gpuSpan);
     const { renderScale } = engine.context.quality;
     overlay?.frame(now, performance.now() - begin, engine.stats, renderScale);
@@ -179,9 +207,4 @@ function pose(view: readonly number[]) {
   return { eye: [x, y, z] as const, at: [i, j, k] as const };
 }
 
-start().catch((error: unknown) => {
-  console.error(error);
-  const fatal = element("fatal", HTMLElement);
-  fatal.textContent = error instanceof Error ? error.message : String(error);
-  fatal.hidden = false;
-});
+if (!isStopped()) start().catch(fail);

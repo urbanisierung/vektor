@@ -51,14 +51,10 @@ export class Grown extends Model {
     const n = cross(u, v);
     return Math.hypot(...n) < 1e-9 ? [0, 1, 0] : unit(n);
   }
-  override meshes(crease = 40): [MaterialId, MeshData][] {
-    const out = super.meshes(crease);
+  override *each(crease = 40): Generator<[MaterialId, MeshData]> {
+    yield* super.each(crease);
     for (const [material, { vertices, indices }] of this.skins)
-      out.push([
-        material,
-        { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) },
-      ]);
-    return out;
+      yield [material, { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }];
   }
 }
 

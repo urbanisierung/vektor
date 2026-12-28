@@ -1,5 +1,5 @@
 /** What one stands on: beds behind bricks, blocks of stone, floors of cast iron, leaves as strong as boards. */
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Ledge, Level, Solid } from "../../core/level";
 import { ball, turned } from "../../look/forms";
 import { type Kit, Model, random } from "../../look/kit";
@@ -379,20 +379,23 @@ function frond(model: Grown, s: Stock, l: Ledge, level: Level, seed: number): vo
   }
 }
 
-export function buildBeds(kit: Kit, level: Level, s: Stock): void {
+export async function buildBeds(kit: Kit, level: Level, s: Stock): Promise<void> {
   // In pieces along the way, so that what is out of the picture costs nothing.
   const pieces: Grown[] = [];
   const at = (x: number): Grown => (pieces[Math.floor((x + 12) / 40)] ??= new Grown());
-  level.solids.forEach((b, i) => {
+  for (const [i, b] of level.solids.entries()) {
+    await breathe();
     const model = at(b.x);
     if (b.stuff === "stone") {
       stone(model, s, b, 90 + i);
       if (level.gates.some((g) => g.x > b.x && g.x < b.x + b.w)) portal(model, s, b);
     } else bed(model, s, b, level, 20 + i);
-  });
+  }
   level.ledges.forEach((l, i) => {
     if (l.stuff === "iron") iron(at(l.x), s, l, level);
     else frond(at(l.x), s, l, level, 50 + i);
   });
-  for (const piece of pieces) if (piece) kit.place(piece, true, 42);
+  for (const piece of pieces) {
+    if (piece) await kit.settle(piece, true, 42);
+  }
 }

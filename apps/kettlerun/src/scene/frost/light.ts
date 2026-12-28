@@ -140,12 +140,12 @@ const wrap = (v: number, n: number): number => v - Math.floor(v / n) * n;
 
 const FLAKES = 520;
 
-export function buildLight(
+export async function buildLight(
   kit: Kit,
   level: Level,
   p: Palette,
   glows: readonly Glow[],
-): (dt: number, time: number, x: number, y: number) => void {
+): Promise<(dt: number, time: number, x: number, y: number) => void> {
   const { engine } = kit;
   const { environment, lights, lens } = engine;
   const lean = isLean(engine.context.quality.tier);
@@ -192,7 +192,7 @@ export function buildLight(
   strung.forEach(
     ([x, y, z], i) => i % 6 === 3 && flame([x, y - 0.3, z + 0.6], [11, 5.4, 1.9], 9, true),
   );
-  kit.place(m);
+  await kit.settle(m);
   for (const [x, y, z, k] of glows)
     flame([x, y, z], [15 * k, 7.6 * k, 2.8 * k], k > 2 ? 15 : 8.5, k < 2);
 
@@ -223,7 +223,7 @@ export function buildLight(
     }
     before = top;
   }
-  kit.place(s, false);
+  await kit.settle(s, false);
   const fy = squareAt(level, FIR.x, FIR.z);
   for (const [dx, dy, dz] of [
     [-4, 4, 8],

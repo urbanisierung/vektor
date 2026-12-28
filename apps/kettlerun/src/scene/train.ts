@@ -1,4 +1,5 @@
 /** Home on the night train: lit coaches, coal and brass, and a moonlit land that rushes by. */
+import { breathe } from "@vektor/shell";
 import { isLean } from "@vektor/engine";
 import { type Kit, Model } from "../look/kit";
 import { stack } from "./harbour/cargo";
@@ -25,20 +26,22 @@ import type { Theme } from "./types";
 export const train: Theme = {
   carrier: (kit, mover) => (mover.stuff === "hook" ? slung(kit, mover) : trolley(kit, mover)),
   parts: { pads: gangways, pots: churns, gates: door, thorns: valves, stove: plate },
-  build(kit: Kit, level) {
+  async build(kit: Kit, level) {
     const p = createPalette(kit);
     const cars = carsOf(level);
     // In pieces along the way, so that what is out of the picture costs nothing.
     const models: Model[] = [];
     const at = (x: number): Model =>
       (models[Math.max(0, Math.floor((x + 12) / 34))] ??= new Model());
-    cars.forEach((car, i) => {
+    for (const [i, car] of cars.entries()) {
+      await breathe();
       const m = at(car.x);
       if (car.kind === "coach") coach(m, p, car, level, i);
       else if (car.kind !== "engine") goods(m, p, car, i);
       const next = cars[i + 1];
       if (next) coupling(m, p, car.x + car.w, next.x);
-    });
+    }
+    await breathe();
     const [body, dome] = level.solids.filter((s) => s.stuff === "engine");
     level.solids.forEach((s, i) => {
       if (s.y === 0) return;
@@ -51,6 +54,7 @@ export const train: Theme = {
       } else if (s.stuff === "coach") clerestory(m, p, s);
     });
     level.ledges.forEach((l, i) => rack(at(l.x), p, l, level, i));
+    await breathe();
     engine(at(body!.x), p, body!, dome!);
     bigKettle(at(body!.x), p);
     const lamps = new Model();
@@ -65,13 +69,18 @@ export const train: Theme = {
       [223.6, 3],
     ]);
     kit.place(lamps);
-    for (const m of models) if (m) kit.place(m);
+    for (const m of models) {
+      if (m) await kit.settle(m);
+    }
     const steel = new Model();
     rails(steel, p, -160, 440);
     kit.place(steel, false);
 
+    await breathe();
     const roll = wheels(kit, p, cars);
+    await breathe();
     const land = buildLand(kit, p, isLean(kit.engine.context.quality.tier));
+    await breathe();
     const light = buildLight(kit, level, p, cars, flames, land);
     return {
       update(dt, time, x, y) {

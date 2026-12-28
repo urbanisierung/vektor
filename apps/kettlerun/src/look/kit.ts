@@ -1,6 +1,6 @@
 /** Collects what a level is made of: what stands still as one batch per material, what moves with a matrix of its own. */
 import type { Batch, Engine, MaterialId, MeshData, Transforms } from "@vektor/engine";
-import { Flat, Mesher } from "@vektor/shell";
+import { breathe, Flat, Mesher } from "@vektor/shell";
 import type { Level } from "../core/level";
 import { createStuffs, type Stuffs } from "./materials";
 
@@ -31,13 +31,15 @@ export class Model {
   round(material: MaterialId): Mesher {
     return this.part(material).round;
   }
-  meshes(crease = 40): [MaterialId, MeshData][] {
-    const out: [MaterialId, MeshData][] = [];
+  /** One by one, each built when it is asked for. */
+  *each(crease = 40): Generator<[MaterialId, MeshData]> {
     for (const [material, { flat, round }] of this.parts) {
-      if (flat.triangles > 0) out.push([material, flat.build()]);
-      if (round.triangles > 0) out.push([material, round.build(crease)]);
+      if (flat.triangles > 0) yield [material, flat.build()];
+      if (round.triangles > 0) yield [material, round.build(crease)];
     }
-    return out;
+  }
+  meshes(crease = 40): [MaterialId, MeshData][] {
+    return [...this.each(crease)];
   }
 }
 
@@ -66,6 +68,14 @@ export class Kit {
   /** What stands still, at its place in the world. */
   place(model: Model, castsShadow = true, crease = 40): Batch[] {
     return model.meshes(crease).map(([material, data]) => this.raw(material, data, castsShadow));
+  }
+  /** The same for a big model: with a breath before every material. */
+  async settle(model: Model, castsShadow = true, crease = 40): Promise<void> {
+    await breathe();
+    for (const [material, data] of model.each(crease)) {
+      this.raw(material, data, castsShadow);
+      await breathe();
+    }
   }
   /** The same shape many times, standing still: `spots` are x, y, z, yaw and size of each. */
   many(

@@ -7,6 +7,7 @@ import { VIEWS } from "./views";
 runGame({
   sim: async () => createSim(),
   views: VIEWS,
+  cost: 53,
   tier: () => null,
   phone: { shadowSize: 1024 },
   create,
