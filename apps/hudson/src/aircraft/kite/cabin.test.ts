@@ -54,11 +54,11 @@ function world(night: boolean) {
 }
 
 describe("the Kite's cabin", () => {
-  it("stays within 60,000 triangles, with finite vertices", () => {
+  it("stays within 61,000 triangles, with finite vertices", () => {
     const { cabin, meshes } = world(false);
     console.log("cabin triangles", cabin.triangles);
     expect(cabin.triangles).toBeGreaterThan(20_000);
-    expect(cabin.triangles).toBeLessThanOrEqual(60_000);
+    expect(cabin.triangles).toBeLessThanOrEqual(61_000);
     for (const mesh of meshes) expect(mesh.vertices.every(Number.isFinite)).toBe(true);
   });
 

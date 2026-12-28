@@ -11,6 +11,8 @@ export function createAir(
   pilot: Pick<Pilot, "wind" | "hour" | "real">,
   weather: Weather,
   real: () => boolean,
+  /** No wind, for lessons. */
+  calm: () => boolean = () => false,
 ) {
   const wind: [number, number] = [0, 0];
   let wait = 0;
@@ -19,7 +21,8 @@ export function createAir(
     const gusts = clamp((weather.gale - 5) / 15);
     // Warm roofs under a high sun, less under cloud.
     const thermals = 0.35 * clamp(weather.sun[1]) * (1 - 0.7 * weather.cover);
-    pilot.wind(wind[0], wind[1], gusts, thermals);
+    if (calm()) pilot.wind(0, 0, 0, 0);
+    else pilot.wind(wind[0], wind[1], gusts, thermals);
     pilot.hour(weather.hour);
     wait = EVERY;
   };

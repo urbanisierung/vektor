@@ -29,11 +29,23 @@ test("finds, best times, marks and medals are kept, only the better ones", () =>
 
 test("what is stored is not trusted", () => {
   for (const bad of [null, "", "{", "[]", "null", "3"])
-    expect(parseProgress(bad)).toEqual({ found: [], times: {}, marks: {}, medals: {} });
+    expect(parseProgress(bad)).toEqual({
+      found: [],
+      times: {},
+      marks: {},
+      medals: {},
+      lessons: [],
+    });
   const read = parseProgress(
-    '{"found":["a",1,"a",null],"times":{"r":-1,"s":"2","t":50},"marks":{"j":101,"k":99},"medals":{"m":4,"n":3,"__proto__":1}}',
+    '{"found":["a",1,"a",null],"times":{"r":-1,"s":"2","t":50},"marks":{"j":101,"k":99},"medals":{"m":4,"n":3,"__proto__":1},"lessons":["l",2,"l"]}',
   );
-  expect(read).toEqual({ found: ["a"], times: { t: 50 }, marks: { k: 99 }, medals: { n: 3 } });
+  expect(read).toEqual({
+    found: ["a"],
+    times: { t: 50 },
+    marks: { k: 99 },
+    medals: { n: 3 },
+    lessons: ["l"],
+  });
 });
 
 test("bad values are refused and a broken storage does no harm", () => {

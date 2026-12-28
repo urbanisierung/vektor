@@ -9,10 +9,10 @@ import type { Materials } from "./cabin-materials";
 import { SILL } from "./cabin-shell";
 import { EYE, FLOOR } from "./shape";
 
-const CYCLIC: V3 = [EYE[0], FLOOR + 0.02, -0.97];
-const COLLECTIVE: V3 = [0.09, -0.34, -0.44];
+export const CYCLIC: V3 = [EYE[0], FLOOR + 0.02, -0.97];
+export const COLLECTIVE: V3 = [0.09, -0.34, -0.44];
 /** The pedals' rest, and how far they go. */
-const PEDAL = { y: -0.4, z: -1.24, travel: 0.06 };
+export const PEDAL = { y: -0.4, z: -1.24, travel: 0.06 };
 
 /** A boot that the stick comes out of. */
 function boot(build: Build, m: Materials, at: V3, r: number): void {

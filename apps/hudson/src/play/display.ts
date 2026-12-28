@@ -56,11 +56,15 @@ export function createFader(step: number, seconds: number) {
 }
 
 export const HINTS = {
-  keys: ["Arrows or WASD steer", "Shift and Ctrl: more and less power", "Escape: menu. M: map"],
+  keys: [
+    "Arrows or WASD steer",
+    "Shift and Ctrl: more and less power",
+    "Escape: menu and lessons. M: map",
+  ],
   touch: [
     "Right thumb steers",
     "Left thumb: throttle and rudder",
-    "Menu button: aircraft, hour, map",
+    "Menu button: lessons, aircraft, map",
   ],
 } as const;
 

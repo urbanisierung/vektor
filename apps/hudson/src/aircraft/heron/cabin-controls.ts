@@ -15,10 +15,10 @@ import { EYE, FLOOR } from "./shape";
 const SEAT = -EYE[0];
 /** The column's foot on the floor, and where the wheel stands at rest. */
 const FOOT: V3 = [0, FLOOR, -0.5];
-const WHEEL: V3 = [-SEAT, 0.13, -0.39];
+export const WHEEL: V3 = [-SEAT, 0.13, -0.39];
 /** The levers turn about this point behind the panel's face. */
 export const QUADRANT: V3 = [-0.035, 0.145, -0.755];
-const FLAP_AT: V3 = [-0.07, ceiling(-0.3) - 0.025, -0.3];
+export const FLAP_AT: V3 = [-0.07, ceiling(-0.3) - 0.025, -0.3];
 
 function column(build: Build, m: Materials, rig: Rig) {
   const lean = rig.joint(FOOT, [1, 0, 0]);

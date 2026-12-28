@@ -40,7 +40,14 @@ function make(search = "") {
   const craft = {
     axes: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
     position: new Float64Array(3),
-    view: { inside: false, eye: new Float64Array(3) },
+    brake: false,
+    lights: null,
+    view: {
+      inside: false,
+      eye: new Float64Array(3),
+      forward: new Float64Array(3),
+      up: new Float64Array(3),
+    },
     floats,
     weather: { rain: 0, lamps: 0 },
     roll: 0,

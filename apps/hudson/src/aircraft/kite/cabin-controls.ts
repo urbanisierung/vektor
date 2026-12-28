@@ -10,10 +10,13 @@ import { EYE } from "./shape";
 
 const SEAT = -EYE[0];
 /** Where the yokes' columns leave the panel, and the wheels stand at rest. */
-const COLUMN = { y: -0.055, panel: -0.655, wheel: -0.45 };
+export const COLUMN = { y: -0.055, panel: -0.655, wheel: -0.45 };
 /** Flap lever's place on the panel and its travel. */
 export const FLAP = { a: 0.175, top: -0.098, travel: 0.075 };
 export const PLUNGERS = { b: -0.132, carb: -0.052, throttle: 0.018, mixture: 0.088 };
+
+/** The parking brake's handle, under the panel's edge. */
+export const BRAKE = { a: 0.02, b: -0.236, travel: 0.045 };
 
 function yoke(build: Build, m: Materials, rig: Rig, x: number) {
   const column = rig.joint([x, COLUMN.y, COLUMN.wheel], [0, 0, 1], null, [0, 0, 1]);
@@ -240,6 +243,14 @@ export function createControls(build: Build, m: Materials, rig: Rig, f: Frame) {
   );
   label(build.mesh(m.black), floor, "BOTH", 0, 0.035, 0.009, 0.0108);
 
+  // The parking brake: a handle on a rod under the panel's edge, pulled out when it is set.
+  build.mesh(m.panel).box(f.at(BRAKE.a, BRAKE.b, -0.012), [0.024, 0.017, 0.014], 0.004);
+  const brake = rig.joint(f.at(BRAKE.a, BRAKE.b, 0), [1, 0, 0], null, f.out);
+  build.mesh(m.metal, brake).pipe([own.at(0, 0, -0.02), own.at(0, 0, 0.03)], 0.005, 6);
+  build.mesh(m.red, brake).pipe([own.at(-0.03, 0, 0.034), own.at(0.03, 0, 0.034)], 0.0095, 10);
+  label(build.mesh(m.white, rig.root, "day"), f, "BRAKE", BRAKE.a, BRAKE.b + 0.034, 0.0068);
+  label(build.mesh(m.whiteNight, rig.root, "night"), f, "BRAKE", BRAKE.a, BRAKE.b + 0.034, 0.0068);
+
   let wound = 0;
   let begun = false;
   return {
@@ -261,6 +272,8 @@ export function createControls(build: Build, m: Materials, rig: Rig, f: Frame) {
       flap.shift = begun
         ? lagged(flap.shift, -craft.flaps * travel, 0.15, dt)
         : -craft.flaps * travel;
+      const set = craft.brake ? BRAKE.travel : 0;
+      brake.shift = begun ? lagged(brake.shift, set, 0.08, dt) : set;
       // The wheel is wound after the stick, slowly.
       wound = begun ? lagged(wound, craft.pull * 2.5, 1.5, dt) : craft.pull * 2.5;
       trim.angle = wound;

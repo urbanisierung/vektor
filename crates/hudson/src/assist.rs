@@ -168,6 +168,12 @@ fn wings(city: &City, body: &mut Body, aircraft: u8, wish: Stick) -> (Stick, boo
         elevator + (angle - alpha) * 2.2 * firm - (q - rate * steep) * 0.35 * firm
     };
     let bank_wish = if body.feel.carried { 0.0 } else { bank_wish };
+    // Standing with the engine idle, the rudders follow the hand, so that one can try them.
+    let tries = if body.feel.carried {
+        (1.0 - smooth(3.0, 10.0, speed)) * (1.0 - 2.0 * body.power).max(0.0)
+    } else {
+        0.0
+    };
     let clean = GRAVITY / v * sin(bank);
     let steer = if body.feel.carried {
         wish.roll * (1.0 - 0.75 * smooth(6.0, 30.0, speed)) + r * -0.8
@@ -175,8 +181,9 @@ fn wings(city: &City, body: &mut Body, aircraft: u8, wish: Stick) -> (Stick, boo
         2.2 * beta + (clean - r) * 0.9 * firm
     };
     let stick = Stick {
-        roll: ((bank_wish - bank) * 1.6 * firm - p * 0.55 * firm).clamp(-1.0, 1.0),
-        pitch: pitch.clamp(-1.0, 1.0),
+        roll: ((bank_wish - bank) * 1.6 * firm - p * 0.55 * firm + wish.roll * tries)
+            .clamp(-1.0, 1.0),
+        pitch: (pitch + wish.pitch * tries).clamp(-1.0, 1.0),
         rudder: (steer + wish.rudder * 0.7).clamp(-1.0, 1.0),
         ..wish
     };
@@ -234,11 +241,12 @@ fn rotor(city: &City, body: &mut Body, wish: Stick) -> (Stick, bool) {
     }
     let up = (body.rot * Vec3::Y).y.max(0.5);
     let carried = body.feel.carried && wish.throttle < 0.55;
-    let free = if carried { 0.0 } else { 1.0 };
+    // Standing, the stick moves with the hand and does nothing.
+    let (free, tries) = if carried { (0.0, 0.4) } else { (1.0, 0.0) };
     let stick = Stick {
-        pitch: (((nose - pitch) * 3.2 - q * 0.6) * free).clamp(-1.0, 1.0),
-        roll: (((lean - bank) * 3.2 - p * 0.5) * free).clamp(-1.0, 1.0),
-        rudder: ((round * 0.9 + (round - r) * 1.2) * free).clamp(-1.0, 1.0),
+        pitch: (((nose - pitch) * 3.2 - q * 0.6) * free + wish.pitch * tries).clamp(-1.0, 1.0),
+        roll: (((lean - bank) * 3.2 - p * 0.5) * free + wish.roll * tries).clamp(-1.0, 1.0),
+        rudder: ((round * 0.9 + (round - r) * 1.2) * free + wish.rudder * tries).clamp(-1.0, 1.0),
         throttle: wasp::lever(body, frame(WASP).mass * lift / up),
         ..wish
     };

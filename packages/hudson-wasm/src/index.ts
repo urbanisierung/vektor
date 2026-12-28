@@ -10,7 +10,7 @@ export const LEG_STRIDE = 3;
 export const FLOAT_STRIDE = 3;
 export const OTHER_STRIDE = 8;
 /** `Host` in crates/hudson/src/draw.rs. */
-export const LAYOUT: Layout = { abi: 502, floats: 80 + TRAFFIC * 8, words: 16 + TRAFFIC };
+export const LAYOUT: Layout = { abi: 503, floats: 80 + TRAFFIC * 8, words: 16 + TRAFFIC };
 
 /** Offsets into the floats, the same as in `at` of draw.rs. Metres, radians, seconds; shares are 0..1. */
 export const Plane = {
@@ -129,6 +129,10 @@ export const Flag = {
   brakes: 64,
   /** Stands on a roof. */
   roof: 128,
+  /** Switched on. */
+  engine: 256,
+  /** Switched on and turning by itself. */
+  runs: 512,
 } as const;
 export const Ended = { ground: 1, water: 2, building: 3 } as const;
 
@@ -179,6 +183,14 @@ export interface Pilot {
   autopilot(on: boolean): void;
   /** A photograph was taken. For the task it counts between 15:30 and 21:30, the nose towards the skyline. */
   picture(): void;
+  /** Stand still on the ground, a roof or, for the Heron, the water; ends a task. The throttle is the page's to close. */
+  stand(x: number, z: number, heading: number, engine: boolean): void;
+  /** Starts or stops it, which takes about two seconds. The Wasp's only while it stands. */
+  engine(on: boolean): void;
+  /** Puts the flaps' lever at a share of its way; the flaps follow. */
+  flaps(share: number): void;
+  /** After `put`: as if it had flown at this speed (m/s) for long, the flaps where their lever is. */
+  settle(speed: number): void;
 }
 export function openPilot(sim: Sim): Pilot {
   const { command } = sim.exports as unknown as Exports;
@@ -191,6 +203,10 @@ export function openPilot(sim: Sim): Pilot {
     aircraft: (aircraft) => command(5, aircraft, 0, 0, 0),
     autopilot: (on) => command(6, Number(on), 0, 0, 0),
     picture: () => command(7, 0, 0, 0, 0),
+    stand: (x, z, heading, engine) => command(8, x, z, heading, Number(engine)),
+    engine: (on) => command(9, Number(on), 0, 0, 0),
+    flaps: (share) => command(10, share, 0, 0, 0),
+    settle: (speed) => command(11, speed, 0, 0, 0),
   };
 }
 

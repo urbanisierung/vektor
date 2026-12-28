@@ -108,7 +108,7 @@
 .touchpad :is(.menu, .view, .more, .up, .down-flaps, .brakes, .back) {
   right: calc(8px + env(safe-area-inset-right));
 }
-.touchpad :is(.photo, .level, .camera, .hide, .save) {
+.touchpad :is(.photo, .level, .camera, .hide, .look, .names, .save) {
   right: calc(80px + env(safe-area-inset-right));
 }
 .touchpad :is(.menu, .photo, .back, .save) {
@@ -123,15 +123,15 @@
 .touchpad :is(.up, .hide) {
   top: calc(164px + env(safe-area-inset-top));
 }
-.touchpad .down-flaps {
+.touchpad :is(.down-flaps, .look) {
   top: calc(216px + env(safe-area-inset-top));
 }
-.touchpad .brakes {
+.touchpad :is(.brakes, .names) {
   top: calc(268px + env(safe-area-inset-top));
 }
 .touchpad [hidden],
 .touchpad .photo,
-.touchpad:not(.open) :is(.camera, .hide),
+.touchpad:not(.open) :is(.camera, .hide, .look, .names),
 .touchpad:not(.framing) :is(.save, .back),
 .touchpad.framing > :not(.save, .back) {
   display: none;

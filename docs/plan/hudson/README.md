@@ -51,6 +51,7 @@ cd apps/hudson && pnpm shot /tmp/a.png "shot=harbour&settle=3&ticks=3&tier=low" 
 Stills: views in `views.ts`, or `eye=x,y,z&at=x,y,z`; `shot=own&start=0..2&ticks=n` keeps the game's camera; `sun=` degrees up, `from=` its bearing.
 Two at a time at most. Only the first view of a page load has all its tiles. Judge the final look on `tier=high`.
 In the browser: arrows or WASD, Q and E pedals, shift and ctrl throttle, F and R flaps, space brakes, gamepad.
+The cockpit mode and the lessons: `school.md`.
 
 ## How it works
 

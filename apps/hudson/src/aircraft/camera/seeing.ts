@@ -13,7 +13,14 @@ export interface Seeing {
   pitch: number;
   /** The wheel: above 1 is closer. */
   zoom: number;
+  /** Width of the picture by its height. */
+  aspect: number;
+  /** In the cockpit: what the pilot looks at. */
+  glance: Glance;
 }
+
+/** Out over the nose, everything in the cockpit, or the dials from close by. */
+export type Glance = "ahead" | "all" | "dials";
 
 export interface Viewpoint {
   /** `cut`: the first frame of it, or the aircraft has been put elsewhere: nothing swings over. */

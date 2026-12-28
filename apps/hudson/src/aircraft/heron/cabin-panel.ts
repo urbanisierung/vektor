@@ -1,6 +1,7 @@
 /** The Heron's panel: cream enamel, a crackle black plate for flying, engine gauges, radio, map and lamps. */
 import { Flag, Plane } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
+import { lampsLit } from "../craft";
 import type { Making } from "../index";
 import { createCompass, createInstruments, DIALS, HOLE } from "../cockpit/instruments";
 import { createMap, MAP_HEIGHT, MAP_WIDTH } from "../cockpit/gps";
@@ -8,15 +9,18 @@ import {
   type Build,
   frame,
   type Frame,
+  ignition,
   knob,
   label,
   plate,
   rect,
   screw,
+  switched,
   toggle,
   turned,
 } from "../cockpit/panel";
 import { type Cut, polygon, steps } from "../shape";
+import type { Rig } from "../rig";
 import { SURFACES } from "../../surfaces";
 import type { Materials } from "./cabin-materials";
 import { PANEL } from "./shape";
@@ -27,6 +31,10 @@ const [HIGH, FORE] = PANEL.top;
 const HALF = Math.hypot(HIGH - LOW, FORE - BACK) / 2;
 export const panelFrame = (): Frame =>
   frame([0, (LOW + HIGH) / 2, (BACK + FORE) / 2], [1, 0, 0], [0, HIGH - LOW, FORE - BACK]);
+
+/** On the panel: the key, and the switch of the lamps. */
+export const KEY_AT = [-0.432, -0.13] as const;
+export const LAND_AT = [-0.246, -0.13] as const;
 
 const R = 0.048;
 const SMALL = 0.029;
@@ -194,7 +202,7 @@ export function createPanel(making: Making, build: Build, m: Materials) {
     ? createMap(engine.context.device.queue, textures.albedo, SURFACES["gps"]!, cover)
     : null;
 
-  switches(build, m, f, ink);
+  const { key, land } = switches(making.rig, build, m, f, ink);
   placards(build, m, f, ink, white, screws);
 
   return {
@@ -205,6 +213,8 @@ export function createPanel(making: Making, build: Build, m: Materials) {
       const { craft } = making;
       instruments.update(craft);
       compass.update(craft.heading, craft.dt);
+      key.set((craft.flags & Flag.engine) !== 0, craft.dt);
+      land.set(lampsLit(craft));
       for (let i = 0; i < lamps.length; i++) {
         const { bulbs, lit } = lamps[i]!;
         const on = lit();
@@ -218,7 +228,7 @@ export function createPanel(making: Making, build: Build, m: Materials) {
 
 type Text = (text: string, a: number, b: number, size: number, d?: number) => void;
 
-function switches(build: Build, m: Materials, f: Frame, ink: Text): void {
+function switches(rig: Rig, build: Build, m: Materials, f: Frame, ink: Text) {
   const b = -0.13;
   // Magneto switch with its key and tag.
   turned(build.mesh(m.brass), f, -0.432, b, [
@@ -228,7 +238,9 @@ function switches(build: Build, m: Materials, f: Frame, ink: Text): void {
     [0.012, 0.008],
     [0.013, 0],
   ]);
-  plate(build.mesh(m.metal), f, rect(-0.432, b, 0.006, 0.019), 0.024, 0.022);
+  const key = ignition(rig, f, KEY_AT[0], KEY_AT[1], (on, own) =>
+    plate(build.mesh(m.metal, on), own, rect(0, 0, 0.006, 0.019), 0.024, 0.022),
+  );
   build
     .mesh(m.metal)
     .pipe(
@@ -247,9 +259,10 @@ function switches(build: Build, m: Materials, f: Frame, ink: Text): void {
   });
   ["MASTER", "PUMP", "BCN", "LAND", "NAV", "STRB"].forEach((name, i) => {
     const a = -0.36 + i * 0.038;
-    toggle(build.mesh(m.metal), f, a, b, i !== 2 && i !== 3);
+    if (name !== "LAND") toggle(build.mesh(m.metal), f, a, b, i !== 2);
     ink(name, a, b - 0.027, 0.0068);
   });
+  const land = switched(build, rig, m.metal, f, ...LAND_AT);
   plate(build.mesh(m.black), f, rect(-0.265, b + 0.026, 0.22, 0.002), 0.001, 0.001);
   for (const [a, name, material, r] of [
     [-0.115, "STARTER", m.red, 0.012],
@@ -294,6 +307,7 @@ function switches(build: Build, m: Materials, f: Frame, ink: Text): void {
     knob(build.mesh(m.gloss), build.mesh(m.metal), f, a, -0.165, 0.013, 0.026);
     ink(name, a, -0.196, 0.0068);
   }
+  return { key, land };
 }
 
 function placards(

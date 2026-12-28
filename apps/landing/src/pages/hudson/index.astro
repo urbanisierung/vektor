@@ -16,11 +16,15 @@ const flying: [string, string[], string][] = [
   ["More and less power", ["Shift", "Ctrl"], "Triggers"],
   ["Flaps down and up", ["F", "R"], "Right and left bumper"],
   ["Brakes", ["Space"], "A"],
+  ["Engine, parking brake, lights", ["I", "B", "L"], "None"],
   ["Photograph, when a task asks", ["C"], "Y"],
 ];
 const around: [string, string[], string][] = [
   ["Menu", ["Esc", "P"], "Start"],
   ["Map", ["M"], "In the menu"],
+  ["Next view", ["V"], "None"],
+  ["In the cockpit: ahead, all controls, dials", ["1", "2", "3"], "None"],
+  ["In the cockpit: name everything", ["N"], "None"],
   ["Hide the display", ["H"], "None"],
 ];
 const questions: Question[] = [
@@ -30,7 +34,7 @@ const questions: Question[] = [
   ],
   [
     "Do I have to know how to fly?",
-    "No. You start in the air with easy controls: the stick asks for bank and climb. Real controls, which move the rudders, are a setting away.",
+    "No. You start in the air with easy controls: the stick asks for bank and climb. Real controls, which move the rudders, are a setting away. If you want to learn it, the menu has lessons from the pilot's seat, from starting the engine to landing.",
   ],
   [
     "What happens if I hit something?",
@@ -70,6 +74,8 @@ const questions: Question[] = [
 
   <Deck level={6} id="things" title="Things to do, if you like">
     <div class="modes">
+      <p><b>Flying school.</b> Thirteen lessons in the cockpit, from the key to the landing. A mistake repeats only the last part.</p>
+      <p><b>Your hands on it.</b> Point at any dial or lever and it says what it is. Press, pull and drag them.</p>
       <p><b>Sights.</b> Come near one and learn two things about it.</p>
       <p><b>Bridge run.</b> Under the East River bridges, against the clock.</p>
       <p><b>Landings.</b> From JFK to a heliport on the East River, each with a mark.</p>

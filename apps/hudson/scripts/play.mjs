@@ -88,7 +88,7 @@ try {
   await picture("start");
   await page.keyboard.press("Escape");
   await menu.waitFor();
-  for (const name of ["Aircraft", "Place", "Hour", "Weather", "Tasks", "Settings"]) {
+  for (const name of ["Aircraft", "Learn", "Place", "Hour", "Weather", "Tasks", "Settings"]) {
     await tab(name).click();
     check(
       (await menu.getByRole("tabpanel", { name }).locator("button, input, select").count()) > 0,
