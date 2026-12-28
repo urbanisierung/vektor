@@ -98,8 +98,9 @@ export const tiled = (look: Look): Dress => {
       const roofed = clay && kind !== Building.garage && within(ROWS, cx, cz);
       if (roofed && b.roofColour[i]) {
         const told = b.roofColour[i]!;
-        // Red has to lead: blue and green ones are awnings and nets on somebody's picture.
-        if (told >> 11 < ((told >> 5) & 63) / 2 + 3) b.roofColour[i] = 0;
+        // Red has to lead and blue comes last: anything else is no tile.
+        const green = ((told >> 5) & 63) / 2;
+        if (told >> 11 < green + 3 || (told & 31) > green + 1) b.roofColour[i] = 0;
       }
       const paint = (colour: number): void => {
         if (!known) b.colour[i] = colour;
