@@ -45,6 +45,31 @@ const redLead = (r: number, g: number, b: number) =>
     emissive: [r, g, b],
   }) as const;
 
+const sandstone = (r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-limestone", 4),
+    baseColor: [0.57, 0.45, 0.3],
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+const stucco = (base: readonly [number, number, number], r: number, g: number, b: number) =>
+  ({
+    ...plain("lm-limestone", 4),
+    baseColor: base,
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+const tile = (r: number, g: number, b: number) =>
+  ({
+    baseColor: [0.76, 0.74, 0.69],
+    roughness: 0.38,
+    lit: true,
+    atNight: true,
+    emissive: [r, g, b],
+  }) as const;
+
 const table = {
   // Small lamps, only for `Shape.lamp`: a pixel at least, so that they are seen from far away.
   lineLamp: { ...LINE, ...LAMP, emissive: [16, 15, 13] },
@@ -271,6 +296,13 @@ const table = {
     atNight: true,
     emissive: [3.2, 2.2, 1.1],
   },
+  /** Rooms behind tall windows on a grand evening, for a game by night: the glow takes the base colour, so that is bright. */
+  roomWarm: {
+    baseColor: [0.6, 0.5, 0.36],
+    roughness: 0.3,
+    atNight: true,
+    emissive: [1.5, 1.15, 0.7],
+  },
   /** Red glass steps, lit from below at night. */
   floodRed: {
     baseColor: [0.55, 0.03, 0.03],
@@ -458,6 +490,61 @@ const table = {
     atNight: true,
     emissive: [0.42, 0.47, 0.52],
   },
+  /** Rome: ancient brick, the lead of its domes, clay tiles, and the light inside the arches of the Colosseum. */
+  floodBrick: {
+    ...plain("lm-granite", 1.1),
+    baseColor: [0.46, 0.25, 0.145],
+    lit: true,
+    atNight: true,
+    emissive: [1.15, 0.85, 0.55],
+  },
+  floodBrickDim: {
+    ...plain("lm-granite", 1.1),
+    baseColor: [0.46, 0.25, 0.145],
+    lit: true,
+    atNight: true,
+    emissive: [0.3, 0.21, 0.13],
+  },
+  floodLead: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.36, 0.4, 0.42],
+    lit: true,
+    atNight: true,
+    emissive: [0.62, 0.56, 0.46],
+  },
+  floodLeadDim: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.36, 0.4, 0.42],
+    lit: true,
+    atNight: true,
+    emissive: [0.24, 0.21, 0.17],
+  },
+  floodMarbleDim: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.74, 0.73, 0.7],
+    lit: true,
+    atNight: true,
+    emissive: [0.27, 0.235, 0.19],
+  },
+  clayRoof: { ...plain("lm-granite", 2.5), baseColor: [0.34, 0.15, 0.085] },
+  archGlow: {
+    ...plain("lm-limestone", 4),
+    baseColor: [0.6, 0.42, 0.26],
+    lit: true,
+    atNight: true,
+    emissive: [3.4, 2.2, 1.15],
+  },
+  /** Vienna: pale stone that glows only a little, real floodlights do the rest. */
+  floodRing: stucco([0.56, 0.51, 0.43], 0.24, 0.19, 0.13),
+  floodRingDim: stucco([0.5, 0.45, 0.37], 0.14, 0.11, 0.075),
+  floodRingPale: stucco([0.7, 0.65, 0.54], 0.24, 0.2, 0.14),
+  floodRingMarble: stucco([0.72, 0.71, 0.67], 0.24, 0.23, 0.21),
+  /** Sydney: yellow sandstone in the glow of its street, brighter where floodlights reach it; the white tiles of the shells. */
+  floodSandstoneDim: sandstone(0.16, 0.13, 0.1),
+  floodSandstone: sandstone(0.36, 0.3, 0.23),
+  floodSandstoneBright: sandstone(0.78, 0.66, 0.5),
+  floodTile: tile(0.34, 0.35, 0.37),
+  floodTileDim: tile(0.24, 0.25, 0.28),
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

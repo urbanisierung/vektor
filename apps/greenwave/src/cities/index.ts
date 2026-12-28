@@ -39,6 +39,36 @@ export const CITIES: readonly Entry[] = [
     way: "Shibuya to the Rainbow Bridge",
     load: () => import("./tokyo"),
   },
+  {
+    id: "chicago",
+    name: "Chicago",
+    way: "Down the lake shore and under the elevated trains",
+    load: () => import("./chicago"),
+  },
+  {
+    id: "hong-kong",
+    name: "Hong Kong",
+    way: "Central to North Point and back along the harbour",
+    load: () => import("./hong-kong"),
+  },
+  {
+    id: "rome",
+    name: "Rome",
+    way: "Along the Tiber to St Peter's and the Colosseum",
+    load: () => import("./rome"),
+  },
+  {
+    id: "sydney",
+    name: "Sydney",
+    way: "Anzac Bridge to the far end of the Harbour Bridge",
+    load: () => import("./sydney"),
+  },
+  {
+    id: "vienna",
+    name: "Vienna",
+    way: "Along the Ring to the great wheel",
+    load: () => import("./vienna"),
+  },
 ];
 
 /** The number of the city to begin with: that of a ghost, then the one in the address, then the last one. */
