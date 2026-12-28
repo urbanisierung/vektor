@@ -35,7 +35,7 @@ So the engine compiles a few shaders at a time, paints textures in pieces of a f
 the rest it tells you what goes on:
 
 ```ts
-const bar = document.querySelector("progress")!;
+const bar = document.body.appendChild(document.createElement("progress"));
 const watch = setInterval(() => {
   bar.max = Math.max(1, engine.work.asked);
   bar.value = engine.work.done;
