@@ -170,6 +170,10 @@ export interface Stop {
   round?: boolean;
   /** From this many metres more than usual it can be seen. Default: half its width. */
   far?: number;
+  /** An even rectangle, this many metres in front of `at`: the scan itself can be laid over it. */
+  front?: number;
+  /** The sheet that shows here, and its part from top to bottom. Default: all of the one with the work's id. */
+  sheet?: { readonly id: string; readonly v: readonly [number, number] };
 }
 export function stops(): Stop[] {
   return [
@@ -179,6 +183,7 @@ export function stops(): Stop[] {
       at,
       yaw,
       half: [size[0] / 2, size[1] / 2] as const,
+      front: 0.02,
     })),
     ...SCREENS.map((s) => ({
       work: s,

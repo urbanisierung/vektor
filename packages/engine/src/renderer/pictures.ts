@@ -14,6 +14,7 @@ import {
   type MeshData,
   type MeshId,
   type Picture,
+  type PictureDetail,
   type Tier,
   type Transforms,
 } from "../api";
@@ -33,6 +34,8 @@ const GUTTER = 4;
 const MIPS = 5;
 /** Materials with pictures; the size of the uniform in pictures.wgsl. */
 const MAX_MATERIALS = 4096;
+/** Parts of pictures shown finer; the size of the uniform in pictures.wgsl. */
+const MAX_DETAILS = 16;
 /** Meshes up to this size are kept, because a picture may come later. */
 const MAX_TRIANGLES = 4096;
 const FORMAT = "rgba8unorm-srgb";
@@ -117,6 +120,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
         { binding: 3, visibility: FRAGMENT, texture: { viewDimension: "2d-array" } },
         { binding: 4, visibility: FRAGMENT, sampler: {} },
         { binding: 5, visibility: FRAGMENT, buffer: {} },
+        { binding: 6, visibility: FRAGMENT, buffer: {} },
       ],
     });
     const uploads = device.createShaderModule({ label: "picture upload", code: uploadShader });
@@ -160,7 +164,8 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       atlas: createAtlas(PAGE, CELL, limit),
       createPages,
       // All at once where the game says how many: growing holds the old ones and the new ones for a moment.
-      pages: createPages(pages && !phone ? limit : 1),
+      pages: createPages(pages ? limit : 1),
+      details: uniform("picture details", 16 + MAX_DETAILS * 48),
       rects: uniform("picture rectangles", MAX_MATERIALS * 16),
       sampler: device.createSampler({
         magFilter: "linear",
@@ -294,6 +299,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
         { binding: 3, resource: g.pages.createView({ dimension: "2d-array" }) },
         { binding: 4, resource: g.sampler },
         { binding: 5, resource: { buffer: g.rects } },
+        { binding: 6, resource: { buffer: g.details } },
       ],
     }));
 
@@ -360,6 +366,26 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
         },
       };
       return own;
+    },
+
+    setDetails(details: readonly PictureDetail[]): void {
+      if (details.length > MAX_DETAILS) throw new RangeError("too many details");
+      const data = new Float32Array(4 + MAX_DETAILS * 12);
+      let count = 0;
+      for (const { material, picture, window } of details) {
+        const own = materials.get(material);
+        if (!own) throw new RangeError("a material made without a picture");
+        const { shown } = picture as Owned;
+        // Left out for want of room: the material's own is better than nothing.
+        if (shown[2] === 0) continue;
+        const o = 4 + count * 12;
+        data.set(shown, o);
+        data.set(window, o + 4);
+        data[o + 8] = own.own;
+        count++;
+      }
+      data[0] = count;
+      device.queue.writeBuffer(resources().details, 0, data);
     },
 
     addMesh(id: MeshId, data: MeshData): void {
@@ -505,6 +531,7 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       gpu.mirrored?.list.destroy();
       gpu.pages.destroy();
       gpu.rects.destroy();
+      gpu.details.destroy();
     },
   };
 }

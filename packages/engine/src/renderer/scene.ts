@@ -655,6 +655,7 @@ export function createScene(
       return id;
     },
     createPicture: pictures.create,
+    setPictureDetails: pictures.setDetails,
     setPicture: pictures.setPicture,
     createTransforms: (capacity: number): Transforms =>
       pictures.track(geometry.createTransforms(capacity), capacity),

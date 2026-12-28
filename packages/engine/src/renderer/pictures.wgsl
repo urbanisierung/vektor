@@ -6,6 +6,11 @@
 // By material: the picture in texels, x counting on over the pages. No width: nothing to show.
 @group(3) @binding(5) var<uniform> picture_rects: array<vec4f, 4096>;
 
+// Finer pictures for parts of them, see `setPictureDetails`.
+struct Detail { rect: vec4f, window: vec4f, owner: vec4f }
+struct Details { count: vec4f, list: array<Detail, 16> }
+@group(3) @binding(6) var<uniform> picture_details: Details;
+
 const PICTURE_MIPS = 5.0;
 var<private> picture_alpha: f32;
 
@@ -14,17 +19,30 @@ fn surface(in: Varying) -> Surface {
   let world_dy = dpdy(in.world);
   let uv_dx = dpdx(in.uv);
   let uv_dy = dpdy(in.uv);
-  let rect = picture_rects[in.material & MATERIAL];
+  let owner = in.material & MATERIAL;
+  let whole = picture_rects[owner];
+  var rect = whole;
+  var uv = in.uv;
+  var fine = vec2f(1.0);
+  for (var i = 0u; i < u32(picture_details.count.x); i++) {
+    let d = picture_details.list[i];
+    if u32(d.owner.x) == owner && all(in.uv >= d.window.xy) && all(in.uv <= d.window.zw) {
+      fine = 1.0 / (d.window.zw - d.window.xy);
+      uv = (in.uv - d.window.xy) * fine;
+      rect = d.rect;
+      break;
+    }
+  }
   let side = f32(textureDimensions(picture_pages).x);
   let page = floor(rect.x / side);
   // With the camera's sub-pixel jitter a finer level than the pixels ask for only gets sharper.
   let sharpen = select(1.0, 0.7, any(g.jitter != vec2f(0.0)));
-  let dx = uv_dx * rect.zw * sharpen;
-  let dy = uv_dy * rect.zw * sharpen;
+  let dx = uv_dx * fine * rect.zw * sharpen;
+  let dy = uv_dy * fine * rect.zw * sharpen;
   // Half a texel of the level in use, so that no neighbour shines in.
   let level = clamp(0.5 * log2(max(min(dot(dx, dx), dot(dy, dy)), 1e-8)), 0.0, PICTURE_MIPS - 1.0);
   let inset = min(vec2f(0.5 * exp2(ceil(level))), 0.5 * rect.zw);
-  let at = clamp(in.uv * rect.zw, inset, rect.zw - inset) + vec2f(rect.x - page * side, rect.y);
+  let at = clamp(uv * rect.zw, inset, rect.zw - inset) + vec2f(rect.x - page * side, rect.y);
   let sampled = textureSampleGrad(picture_pages, picture_sampler, at / side, i32(page), dx / side, dy / side);
   let texel = select(vec4f(0.0), sampled, rect.z > 0.0);
   if any(material.emissive > vec3f(0.0)) {
@@ -64,7 +82,7 @@ fn surface(in: Varying) -> Surface {
     let gold = smoothstep(0.42, 0.62, 1.0 - c.b / bright) * smoothstep(0.44, 0.56, c.g / bright)
       * (1.0 - smoothstep(0.92, 1.05, c.g / bright)) * smoothstep(0.1, 0.24, c.r);
     // Every leaf lies a little differently, is wrinkled, and is double where it meets the next.
-    let q = in.uv * gilding * vec2f(rect.z / rect.w, 1.0);
+    let q = in.uv * gilding * vec2f(whole.z / whole.w, 1.0);
     let leaf = vec2i(floor(q));
     let crinkle = vec2f(noise(q * 23.0), noise(q * 23.0 + 57.0)) - 0.5;
     let lie = vec2f(hash2(leaf), hash2(leaf + 91)) - 0.5;

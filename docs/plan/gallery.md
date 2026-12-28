@@ -28,6 +28,9 @@ Day, evening and night (`build/hours.ts`, key N) change the sun, the lamps and w
 - On a phone one large painting is sharp at a time: the one looked at closely, or else the nearest. All pictures share few pages there (`PAGES` in `stream.ts`);
   if they are full, a picture is halved or left out, with a warning in the console. After adding works run `... touch`, which fails on such a warning.
 - `play/`: `closer.ts` (E: up to the brush strokes), `guide.ts` (G: the browser's own voice), `hunt.ts` (H: eight details), `sound.ts` (all generated).
+- The closer look in the resolution of the museum's files (`public/art/fine`, tiles by `fine.py`): `art/detail.ts` makes only the part in view, as large as the
+  screen shows it. On computers it goes into the engine (`setPictureDetails`), lit like the painting. A phone's 3D picture has only some 260 lines, so there
+  `play/plate.ts` lays the scan as a plain canvas over every flat work with a `front`; screens, coins and the Quarry keep the engine's.
 - `walk/`: walking, stairs and collision in TypeScript behind the shell's `WalkSim`, 60 steps a second.
 - In the engine for this: `Material.relief` (strokes catch the light), `Material.gilding` (leaves of gold), `Beams.veil` (northern lights),
   `EngineOptions.picturePages`, and pictures in a floor's `Mirror`.
@@ -58,7 +61,7 @@ at a time: the page gives the engine back and makes a new one during the ride (`
 
 All from Smithsonian Open Access, CC0: Smithsonian American Art Museum, National Museum of Asian Art, National Portrait Gallery and,
 for the places, five more of its museums. List: `scripts/assets/works.txt`.
-`pictures.py` fetches and cuts the paintings, `scans.mjs` the sculptures, `diorama.py` makes the valley's layers, `hunt.py` the details, `index.py` the sizes.
+`pictures.py` fetches and cuts the paintings, `scans.mjs` the sculptures, `diorama.py` makes the valley's layers, `hunt.py` the details, `index.py` the sizes. `fine.py` cuts the finest tiles from the same originals.
 Before adding a work check that its record says CC0.
 
 ## See it

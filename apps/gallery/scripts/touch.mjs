@@ -108,8 +108,26 @@ try {
   await hand.up(2);
   await hand.up(1);
   check((await distance()) < far * 0.8, "two fingers go nearer");
+  // The museum's own file lies over the painting, a pixel of it for each of the screen, and moves with it.
+  await page
+    .waitForFunction(() => tour.plate.shown && tour.closer.near === 1, null, { timeout: 20_000 })
+    .then(() => check(true, "the scan lies over the painting"))
+    .catch(() => check(false, "the scan lies over the painting"));
+  await page.waitForTimeout(300);
+  const off = await page.evaluate(() => {
+    const { left, top, right, bottom } = document
+      .querySelector(".plate canvas")
+      .getBoundingClientRect();
+    const { x, y, width, height } = tour.closer.place(1.1, innerWidth, innerHeight);
+    const [u0, v0, u1, v1] = tour.plate.shown.window;
+    const wanted = [x + u0 * width, y + v0 * height, x + u1 * width, y + v1 * height];
+    return Math.max(...[left, top, right, bottom].map((is, i) => Math.abs(is - wanted[i])));
+  });
+  check(off < 1, `it sits on it, ${off.toFixed(2)} pixels off`);
   await picture("closer");
   await button("Step back").tap();
+  await page.waitForTimeout(300);
+  check((await page.locator(".plate canvas").count()) === 0, "and goes with the step back");
   await button("Menu").tap();
   check((await page.locator(".menu:not(.away)").count()) === 1, "the menu opens");
   // oxlint-disable-next-line eslint/no-underscore-dangle

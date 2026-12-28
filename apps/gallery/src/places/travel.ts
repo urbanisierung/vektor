@@ -9,7 +9,7 @@ import type { World } from "./world";
 const RIDE = 2.6;
 const DARK = 0.7;
 /** The places show far fewer pictures than the museum. */
-const FEW = { phone: 2, low: 4, medium: 6, high: 9, ultra: 11 } as const;
+const FEW = { phone: 4, low: 5, medium: 7, high: 10, ultra: 12 } as const;
 export const pagesFor = (id: FloorId): Readonly<Record<keyof typeof PAGES, number>> =>
   id === "museum" ? PAGES : FEW;
 

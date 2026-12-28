@@ -103,3 +103,5 @@ const screen = engine.addMaterial({ baseColor: [0.01, 0.01, 0.01], emissive: [2,
 `update` takes an `ImageBitmap` as well, so a downloaded image is `await createImageBitmap(blob)`. The mesh of a picture has at most 4096 triangles.
 All pictures share a fixed amount of memory, `picturePages` of `createEngine`. With `Quality.lean` they are kept at half of their size: a large image
 is then better decoded at that size (`resizeWidth` of `createImageBitmap`) and given to `createPicture(width, height, true)`, which takes far less memory on its way.
+To look at one closely, `engine.setPictureDetails([{ material, picture, window: [u0, v0, u1, v1] }])` shows a finer picture between those uv: only the part in
+view then needs its full resolution. Give an empty list before you destroy those pictures.

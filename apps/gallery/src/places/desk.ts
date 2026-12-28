@@ -20,6 +20,7 @@ import {
   tilt,
   type Tools,
   turned,
+  hungStop,
   wallStop,
 } from "./place";
 
@@ -390,7 +391,7 @@ async function build({ kit, stand, hang, stream }: Tools) {
           .box(local(at, yaw, 0, 0, -0.03), [wide / 2 + 0.14, high / 2 + 0.14, 0.02], 0.008, yaw);
         for (const k of [0, 1, 2]) rule(1.35 - k * 0.22 + 0.0, k === 2 ? 0.55 : 1.15, u);
         const half = await hang(piece.id, at, yaw, wide, { relief: 0, roughness: 0.85 });
-        stops.push(wallStop({ ...piece, museum: POSTAL }, at, yaw, half));
+        stops.push(hungStop({ ...piece, museum: POSTAL }, at, yaw, half));
       }),
     );
   }

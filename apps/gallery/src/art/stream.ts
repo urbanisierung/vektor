@@ -3,6 +3,7 @@
  * of the nearest ones are fetched when they are needed and given back when others need the room.
  */
 import type { Engine, MaterialId, Picture } from "@vektor/engine";
+import { createDetail } from "./detail";
 import { SHEETS, type Sheet } from "./sizes";
 
 interface Hung {
@@ -22,9 +23,10 @@ const BUDGET = { phone: 1.8e6, low: 4e6, medium: 9e6, high: 15e6, ultra: 24e6 } 
 const SMALL = { phone: 0.35, low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
 /**
  * Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. A phone has pages of a
- * quarter with pictures of half their size (`lean`): three are full from the start, two are for the sharp work.
+ * quarter with pictures of half their size (`lean`): three are full from the start, two are for the sharp work, two for
+ * the part of it that is looked at closely.
  */
-export const PAGES = { phone: 5, low: 6, medium: 9, high: 14, ultra: 17 } as const;
+export const PAGES = { phone: 7, low: 7, medium: 10, high: 15, ultra: 18 } as const;
 
 const texels = ({ sheet }: Hung): number =>
   sheet.sharp[0] * sheet.sharp[1] * sheet.grid[0] * sheet.grid[1];
@@ -109,6 +111,9 @@ export function createStream(engine: Engine) {
   };
 
   return {
+    /** The part of a work that is looked at closely, in its full resolution. */
+    detail: createDetail(engine, (id) => works.find((w) => w.id === id)?.materials),
+
     /** Which works are sharp now. */
     get sharp(): string[] {
       return works.filter((w) => w.state === "sharp").map((w) => w.id);
