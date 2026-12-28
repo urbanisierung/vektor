@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { startPage } from "@vektor/shell/start";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -13,7 +14,7 @@ export default defineConfig({
   // Some tests build a whole level or drive for a minute, and CI runs them beside the Rust ones.
   test: { testTimeout: 30_000 },
   server: { proxy: { "/ws": { target: "ws://127.0.0.1:8080", ws: true } } },
-  plugins: [
+  plugins: [startPage(), 
     {
       // Shaders travel as text: leave out comments and indentation.
       name: "short-wgsl",

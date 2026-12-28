@@ -84,27 +84,39 @@ export function probeWeight(p: ArrayLike<number>, { min, max }: ReflectionProbe)
 }
 
 /**
- * What to capture each frame: every probe whole, nearest first, then one face per frame round robin.
+ * What to capture each frame: every probe once, nearest first and whole unless `most` allows fewer faces, then one face per frame round robin.
  * The returned step is reused.
  */
 export function createSchedule() {
   const done = new Uint8Array(MAX_PROBES);
+  let begun = -1; // the probe of which some faces are there
+  let faces = 0;
+  let stale = false; // some of its faces are of before the last restart
   let probe = 0;
   let face = 0;
   const step = { probe: 0, face: 0, faces: 0, filter: false };
   return {
+    /** Whether each of `count` probes was captured once. */
+    whole(count: number): boolean {
+      const missing = done.indexOf(0);
+      return missing < 0 || missing >= count;
+    },
+    /** Everything again. A probe that is half captured is finished first: `restart` may come every frame. */
     restart(): void {
       done.fill(0);
+      stale = begun >= 0;
       probe = 0;
       face = 0;
     },
     next(
       probes: readonly { position: ArrayLike<number> }[],
       camera: ArrayLike<number>,
+      most = 6,
     ): Readonly<typeof step> {
-      let nearest = -1;
+      let nearest = begun;
       let best = Infinity;
-      for (let i = 0; i < probes.length; i++) {
+      const open = begun < 0 ? probes.length : 0;
+      for (let i = 0; i < open; i++) {
         const at = probes[i]!.position;
         const d = Math.hypot(at[0]! - camera[0]!, at[1]! - camera[1]!, at[2]! - camera[2]!);
         if (!done[i] && d < best) {
@@ -113,11 +125,17 @@ export function createSchedule() {
         }
       }
       if (nearest >= 0) {
-        done[nearest] = 1;
         step.probe = nearest;
-        step.face = 0;
-        step.faces = 6;
-        step.filter = true;
+        step.face = faces;
+        step.faces = Math.min(most, 6 - faces);
+        faces += step.faces;
+        step.filter = faces === 6;
+        begun = step.filter ? -1 : nearest;
+        if (step.filter) {
+          done[nearest] = +!stale;
+          faces = 0;
+          stale = false;
+        }
         return step;
       }
       step.probe = probe;
@@ -147,7 +165,7 @@ export interface CaptureHost {
   ): void;
 }
 
-export function createProbes(ctx: EngineContext, host: CaptureHost) {
+export function createProbes(ctx: EngineContext, host: CaptureHost, share: () => number) {
   const { device } = ctx;
   const size = isLean(ctx.quality.tier) ? 64 : ctx.quality.tier === "ultra" ? 256 : 128;
   const captureMips = Math.log2(size) + 1;
@@ -242,13 +260,14 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
   let capture: ReturnType<typeof createCapture> | undefined;
   let version = 0;
   let dirty = false; // a probe became valid since the last upload
-  const schedule = createSchedule();
+  let schedule = createSchedule();
   let step: ReturnType<typeof schedule.next> | undefined; // the next capture, once chosen
   const restart = (): void => {
     schedule.restart();
     step = undefined;
   };
-  const plan = (camera: ArrayLike<number>) => (step ??= schedule.next(probes, camera));
+  const plan = (camera: ArrayLike<number>) =>
+    (step ??= schedule.next(probes, camera, share() < 1 ? 1 : 6));
   const viewProj = mat4();
   const filterPass: GPUComputePassDescriptor = { label: "probe filter" };
 
@@ -290,7 +309,8 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
     version++;
     // After `entries`: the capture's bind group holds them.
     capture = count ? createCapture(count, maps) : undefined;
-    restart();
+    schedule = createSchedule();
+    step = undefined;
   }
   set([]);
 
@@ -298,6 +318,10 @@ export function createProbes(ctx: EngineContext, host: CaptureHost) {
     set,
     /** The scene changed: capture everything again. What is there stays in use meanwhile. */
     restart,
+    /** Whether some probe shows nothing yet. */
+    get waiting(): boolean {
+      return !schedule.whole(probes.length);
+    },
     /** Where the frame's `record` will capture, so that the light there can be made ready. */
     upcoming: (camera: ArrayLike<number>): Rgb | undefined =>
       capture && probes[plan(camera).probe]!.position,

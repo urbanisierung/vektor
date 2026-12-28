@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { startPage } from "@vektor/shell/start";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -10,7 +11,7 @@ export default defineConfig({
     outDir: process.env["OUT"] ?? "dist",
     emptyOutDir: true,
   },
-  plugins: [
+  plugins: [startPage(), 
     {
       // Shaders travel as text: leave out comments and indentation. The engine looks for one of the comments.
       name: "short-wgsl",

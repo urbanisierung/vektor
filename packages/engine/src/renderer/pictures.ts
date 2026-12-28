@@ -159,7 +159,8 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
       halve: fill("halve"),
       atlas: createAtlas(PAGE, CELL, limit),
       createPages,
-      pages: createPages(1),
+      // All at once where the game says how many: growing holds the old ones and the new ones for a moment.
+      pages: createPages(pages && !phone ? limit : 1),
       rects: uniform("picture rectangles", MAX_MATERIALS * 16),
       sampler: device.createSampler({
         magFilter: "linear",

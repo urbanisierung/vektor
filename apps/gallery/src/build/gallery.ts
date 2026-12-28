@@ -1,5 +1,6 @@
 /** The whole house: rooms, works, light. */
 import type { Engine, ReflectionProbe, Rooms } from "@vektor/engine";
+import { breathe } from "@vektor/shell";
 import { hangPaintings } from "../art/hang";
 import { standScreens, standSculptures, PARTS } from "../art/stand";
 import { createStream, type Stream } from "../art/stream";
@@ -67,15 +68,22 @@ export async function createGallery(
   lift?: (kit: Kit) => void,
 ): Promise<Gallery> {
   const wanted = (id: RoomId): boolean => !only || only.includes(id);
-  const textures = createTextures(engine, PARTS.length, texels);
+  const textures = await createTextures(engine, PARTS.length, texels);
   const kit = new Kit(engine);
   const stream = createStream(engine);
   buildOutside(kit);
   lift?.(kit);
+  await breathe();
   const wave = wanted("foyer") ? buildFoyer(kit) : null;
-  for (const id of ["hall", "long", "cabinet", "gold"] as const) if (wanted(id)) PLAIN[id](kit);
+  for (const id of ["hall", "long", "cabinet", "gold"] as const) {
+    await breathe();
+    if (wanted(id)) PLAIN[id](kit);
+  }
+  await breathe();
   const aurora = wanted("aurora") ? buildAurora(kit) : null;
+  await breathe();
   const way = wanted("journey") ? buildJourney(kit) : null;
+  await breathe();
   const lattice = wanted("endless") ? buildEndless(kit) : null;
   await Promise.all([
     way?.ready,

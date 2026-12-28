@@ -68,7 +68,7 @@ export function startLoop(
     const draws = createFrameCap(phone, last);
     const frame = (now: number): void => {
       request = requestAnimationFrame(frame);
-      if (!draws(now)) return;
+      if (engine.busy || !draws(now)) return;
       // The first frame can carry a time from before the loop was started.
       const dt = Math.min(Math.max(now - last, 0) / 1000, longest);
       last = now;
