@@ -29,8 +29,8 @@ export interface World {
   roomName(room: number): string;
   air(room: number): Air;
   bend: Built["bend"] | undefined;
-  /** Returns whether the doors of the lift have begun to move. */
-  update(dt: number, x: number, z: number): boolean;
+  /** `focus`: the work that the visitor looks at closely. Returns whether the doors of the lift have begun to move. */
+  update(dt: number, x: number, z: number, focus?: string): boolean;
 }
 const everywhere = (): boolean => true;
 export interface Options {
@@ -73,8 +73,8 @@ async function museum(
     roomName: (room) => ROOMS[room]!.name,
     air: (room) => AIRS[ROOMS[room]!.id],
     bend: undefined,
-    update(dt, x, z) {
-      gallery.update(dt, x, z, roomAt(x, z));
+    update(dt, x, z, focus) {
+      gallery.update(dt, x, z, roomAt(x, z), focus);
       const moved = lift!.update(dt, x, z);
       gallery.door(lift!.open > 0 || roomAt(x, z) === roomIndex("lift"));
       return moved;
@@ -114,9 +114,9 @@ async function place(
     roomName: () => name,
     air: () => built.air,
     bend: built.bend?.bind(built),
-    update(dt, x, z) {
+    update(dt, x, z, focus) {
       built.update(dt, x, z);
-      stream.update(dt, x, z, everywhere);
+      stream.update(dt, x, z, everywhere, focus);
       return lift.update(dt, x, z);
     },
   };

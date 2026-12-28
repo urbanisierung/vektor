@@ -75,9 +75,13 @@ kbd {
 kbd:first-child {
   margin-left: 0;
 }
+/* Its buttons, too: they set their own, and would swallow the touches over the picture. */
+.away,
+.away * {
+  pointer-events: none !important;
+}
 .away {
   opacity: 0 !important;
-  pointer-events: none !important;
 }
 .words {
   position: absolute;

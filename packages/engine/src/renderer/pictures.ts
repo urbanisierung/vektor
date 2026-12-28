@@ -311,7 +311,8 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
           }
         : m,
 
-    create(width: number, height: number): Picture {
+    create(width: number, height: number, reduced = false): Picture {
+      const least = reduced ? 0 : less;
       const { atlas } = resources();
       let rect: Rect | null = null;
       const skip = shrinkToFit(
@@ -321,9 +322,9 @@ export function createPictures(ctx: EngineContext, options: PictureOptions, page
           rect = atlas.alloc(w + 2 * GUTTER, h + 2 * GUTTER);
           return rect !== null;
         },
-        less,
+        least,
       );
-      if (skip !== less)
+      if (skip !== least)
         console.warn(
           `pictures: no room for ${width}x${height}, ${skip < 0 ? "left out" : "halved"}`,
         );

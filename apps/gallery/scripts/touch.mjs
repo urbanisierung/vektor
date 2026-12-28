@@ -19,7 +19,11 @@ try {
   const page = await phonePage(browser, { dry: true });
   page.setDefaultTimeout(60_000);
   page.on("pageerror", (e) => failures.push(String(e)));
-  page.on("console", (m) => m.type() === "error" && failures.push(m.text()));
+  // A picture left out hangs there as an even colour.
+  page.on(
+    "console",
+    (m) => (m.type() === "error" || /left out/.test(m.text())) && failures.push(m.text()),
+  );
   await page.goto(`${server.resolvedUrls.local[0]}?tour`);
   const picture = async (name) => {
     if (!out) return;
@@ -90,6 +94,10 @@ try {
   await button("Look closer").tap();
   await page.locator(".label:not(.away)").waitFor();
   await page.waitForTimeout(1500);
+  await page
+    .waitForFunction(() => tour.world.stream.sharp.includes(tour.closer.stop.work.id))
+    .then(() => check(true, "the work gets sharp"))
+    .catch(() => check(false, "the work gets sharp"));
   const distance = () => page.evaluate(() => tour.closer.distance);
   const far = await distance();
   await hand.down(1, 420, 180);

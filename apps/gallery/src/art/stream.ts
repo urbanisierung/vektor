@@ -16,20 +16,23 @@ interface Hung {
   state: "small" | "loading" | "sharp";
 }
 
-/** Texels of sharp tiles that may be there at once. */
+/** Texels of sharp tiles that may be there at once. One work alone may take more: most take 2 to 8 million. */
 const BUDGET = { phone: 1.8e6, low: 4e6, medium: 9e6, high: 15e6, ultra: 24e6 } as const;
 /** The small ones, all together 16 million texels, are made smaller still where memory is short. */
-const SMALL = { phone: 0.25, low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
-/** Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. */
-export const PAGES = { phone: 2, low: 6, medium: 9, high: 14, ultra: 17 } as const;
+const SMALL = { phone: 0.35, low: 0.5, medium: 0.7, high: 1, ultra: 1 } as const;
+/**
+ * Pages of 4 million for them, the valley and the labels: see `picturePages` of the engine. A phone has pages of a
+ * quarter with pictures of half their size (`lean`): three are full from the start, two are for the sharp work.
+ */
+export const PAGES = { phone: 5, low: 6, medium: 9, high: 14, ultra: 17 } as const;
 
 const texels = ({ sheet }: Hung): number =>
   sheet.sharp[0] * sheet.sharp[1] * sheet.grid[0] * sheet.grid[1];
 
-async function bitmap(url: string): Promise<ImageBitmap> {
+async function load(url: string): Promise<Blob> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return createImageBitmap(await response.blob());
+  return response.blob();
 }
 
 const DECODERS = 3;
@@ -53,7 +56,7 @@ function gate(most: number) {
 
 export function createStream(engine: Engine) {
   const works: Hung[] = [];
-  const { tier } = engine.context.quality;
+  const { tier, lean = false } = engine.context.quality;
   const budget = BUDGET[tier];
   // Each decoder takes a core, and the computer has other things to do, too.
   const inTurn = gate(tier === "phone" ? 1 : DECODERS);
@@ -75,18 +78,29 @@ export function createStream(engine: Engine) {
     w.state = "loading";
     busy++;
     try {
-      const tiles = await Promise.all(w.materials.map((_, i) => bitmap(`./art/${w.id}-${i}.avif`)));
-      w.sharp = tiles.map((tile) => {
-        const picture = engine.createPicture(tile.width, tile.height);
+      const tiles = await Promise.all(w.materials.map((_, i) => load(`./art/${w.id}-${i}.avif`)));
+      // One after the other: decoded, those of a folding screen take 30 MB.
+      for (const blob of tiles) {
+        // Where only half of it is kept, the whole would take 30 MB more on its way to the GPU.
+        const tile = await (lean
+          ? createImageBitmap(blob, {
+              resizeWidth: w.sheet.sharp[0] >> 1,
+              resizeHeight: w.sheet.sharp[1] >> 1,
+              resizeQuality: "high",
+            })
+          : createImageBitmap(blob));
+        const picture = engine.createPicture(tile.width, tile.height, lean);
+        w.sharp.push(picture);
         picture.update(tile);
         tile.close();
-        return picture;
-      });
+      }
       show(w, w.sharp);
       w.state = "sharp";
     } catch (error) {
       // It stays as it was; coming closer again tries once more.
       console.warn(`sharp ${w.id}`, error);
+      for (const p of w.sharp) p.destroy();
+      w.sharp = [];
       w.state = "small";
       wait = 5;
     } finally {
@@ -95,6 +109,11 @@ export function createStream(engine: Engine) {
   };
 
   return {
+    /** Which works are sharp now. */
+    get sharp(): string[] {
+      return works.filter((w) => w.state === "sharp").map((w) => w.id);
+    },
+
     /** `materials`: one per tile, made with a picture. Resolves when the small picture is there. */
     async hang(
       id: string,
@@ -106,7 +125,7 @@ export function createStream(engine: Engine) {
       const w: Hung = { id, sheet, materials, at, room, small: [], sharp: [], state: "small" };
       works.push(w);
       await inTurn(async () => {
-        const image = await bitmap(`./art/${id}.avif`);
+        const image = await createImageBitmap(await load(`./art/${id}.avif`));
         const [cols, rows] = sheet.grid;
         const [tw, th] = [Math.floor(image.width / cols), Math.floor(image.height / rows)];
         for (let i = 0; i < materials.length; i++) {
@@ -128,8 +147,17 @@ export function createStream(engine: Engine) {
       if (w.state === "small") show(w, w.small);
     },
 
-    /** Once per frame. `near`: rooms worth it, the visitor's own and its neighbours. */
-    update(dt: number, x: number, z: number, near: (room: number) => boolean): void {
+    /**
+     * Once per frame. `near`: rooms worth it, the visitor's own and its neighbours. `focus`: the work that
+     * the visitor looks at closely, which comes before all others.
+     */
+    update(
+      dt: number,
+      x: number,
+      z: number,
+      near: (room: number) => boolean,
+      focus?: string,
+    ): void {
       wait -= dt;
       if (busy > 0 || wait > 0) return;
       wait = 0.15;
@@ -141,8 +169,10 @@ export function createStream(engine: Engine) {
       for (const w of works) {
         const own = near(w.room);
         const distance =
-          Math.hypot(w.at[0] - x, w.at[2] - z) / Math.max(1, w.sheet.size[0] * 0.6) +
-          (own ? 0 : 12);
+          w.id === focus
+            ? -1
+            : Math.hypot(w.at[0] - x, w.at[2] - z) / Math.max(1, w.sheet.size[0] * 0.6) +
+              (own ? 0 : 12);
         if (w.state === "sharp") {
           used += texels(w);
           if (distance > worst) [far, worst] = [w, distance];
@@ -150,7 +180,7 @@ export function createStream(engine: Engine) {
           [best, score] = [w, distance];
       }
       if (!best) return;
-      if (used + texels(best) > budget) {
+      if (used > 0 && used + texels(best) > budget) {
         // Only a much nearer one takes the place of another.
         if (far && worst > score * 1.35 + 0.5) drop(far);
         return;
@@ -166,7 +196,7 @@ export function createStream(engine: Engine) {
         .toSorted((a, b) => a.d - b.d);
       let used = 0;
       for (const { w } of wanted) {
-        if (w.state !== "small" || used + texels(w) > budget) continue;
+        if (w.state !== "small" || (used > 0 && used + texels(w) > budget)) continue;
         used += texels(w);
         await sharpen(w);
       }

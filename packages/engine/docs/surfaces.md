@@ -101,4 +101,5 @@ const screen = engine.addMaterial({ baseColor: [0.01, 0.01, 0.01], emissive: [2,
 ```
 
 `update` takes an `ImageBitmap` as well, so a downloaded image is `await createImageBitmap(blob)`. The mesh of a picture has at most 4096 triangles.
-All pictures share a fixed amount of memory, `picturePages` of `createEngine`.
+All pictures share a fixed amount of memory, `picturePages` of `createEngine`. With `Quality.lean` they are kept at half of their size: a large image
+is then better decoded at that size (`resizeWidth` of `createImageBitmap`) and given to `createPicture(width, height, true)`, which takes far less memory on its way.

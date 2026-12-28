@@ -416,7 +416,7 @@ export async function create(
       );
       const [x, z] = [floats[Walk.pos]!, floats[Walk.pos + 2]!];
       const room = world.room(x, z);
-      if (world.update(dt, x, z)) sound.play("door");
+      if (world.update(dt, x, z, closer.stop?.work.id)) sound.play("door");
       travel.update(dt);
       if (travel.speed > 0.01 && !settings.calm) {
         // The car trembles a little on its rails.

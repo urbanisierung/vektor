@@ -25,6 +25,8 @@ Day, evening and night (`build/hours.ts`, key N) change the sun, the lamps and w
 - `look/kit.ts`: `Kit` collects the boxes of a room per material; every lamp has a duty (`day`, `always`, `glass`, `self`) for the hours. At most 256 lamps.
 - `art/`: `catalogue.ts` (texts for card and guide), `frames.ts` (profiles, carved corners), `stream.ts` (small pictures at once, sharp tiles near the
   visitor, given back when others need the room), `scans.ts` (the Smithsonian's 3D scans).
+- On a phone one large painting is sharp at a time: the one looked at closely, or else the nearest. All pictures share few pages there (`PAGES` in `stream.ts`);
+  if they are full, a picture is halved or left out, with a warning in the console. After adding works run `... touch`, which fails on such a warning.
 - `play/`: `closer.ts` (E: up to the brush strokes), `guide.ts` (G: the browser's own voice), `hunt.ts` (H: eight details), `sound.ts` (all generated).
 - `walk/`: walking, stairs and collision in TypeScript behind the shell's `WalkSim`, 60 steps a second.
 - In the engine for this: `Material.relief` (strokes catch the light), `Material.gilding` (leaves of gold), `Beams.veil` (northern lights),

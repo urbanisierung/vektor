@@ -1429,8 +1429,11 @@ export interface Engine {
   /** Room for meshes that come and go. Before the first frame it costs only its own bytes, later the buffer is copied. */
   reserveMeshes(bytes: number): void;
   addMaterial(material: Material): MaterialId;
-  /** For `Material.picture`. Empty until the first `update`. */
-  createPicture(width: number, height: number): Picture;
+  /**
+   * For `Material.picture`. Empty until the first `update`. With `Quality.lean` pictures are kept at half of their size;
+   * `reduced`: the source was made small for that already, so keep all of it.
+   */
+  createPicture(width: number, height: number, reduced?: boolean): Picture;
   /** Another picture for a material that was made with one, such as a sharper one from close by. */
   setPicture(material: MaterialId, picture: Picture | null): void;
   createTransforms(capacity: number): Transforms;
