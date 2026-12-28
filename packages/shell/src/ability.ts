@@ -186,7 +186,7 @@ export async function checkAbility(
   signal: AbortSignal,
   needs: Needs,
 ): Promise<Ability> {
-  const label = "Checking your graphics card, only this once";
+  const label = "One-time graphics check";
   const notes: string[] = [];
   const cautious = (): Ability => ({ ...CAUTIOUS, software: false, notes });
   try {
