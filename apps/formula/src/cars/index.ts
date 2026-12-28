@@ -4,6 +4,7 @@ import {
   type Material,
   type MaterialId,
   type MeshData,
+  type Picture,
   type Rgb,
   type Transforms,
 } from "@vektor/engine";
@@ -22,6 +23,7 @@ import {
   Surface,
   Word,
 } from "@vektor/formula-wasm";
+import { breathe } from "@vektor/shell";
 import { Shape } from "@vektor/shell/shape";
 import { teamOf } from "../names";
 import type { Part, Stage } from "../part";
@@ -113,7 +115,7 @@ const limit = (v: number): number => Math.max(-6, Math.min(6, v));
 const every = (n: number, from = 0): Uint32Array<ArrayBuffer> =>
   Uint32Array.from({ length: n }, (_, i) => from + i);
 
-export function createCars(stage: Stage): Part {
+export async function createCars(stage: Stage): Promise<Part> {
   const { engine, sim, view, params, still } = stage;
   const { tier } = engine.context.quality;
   const lean = isLean(tier);
@@ -252,15 +254,23 @@ export function createCars(stage: Stage): Part {
   /** A team's clean picture, for a moment only: canvases count against what a phone gives a page's graphics. */
   const painted = (i: number, use: (canvas: OffscreenCanvas) => void): void => {
     const canvas = new OffscreenCanvas(...size(i));
-    paintTeam(canvas.getContext("2d")!, canvas.width, canvas.height, looks[i]!);
+    // `paintTeam` looks at what it has painted: with the graphics card that would wait for all that the card has to do.
+    paintTeam(
+      canvas.getContext("2d", { willReadFrequently: true })!,
+      canvas.width,
+      canvas.height,
+      looks[i]!,
+    );
     use(canvas);
     canvas.width = 0; // gives its memory back at once
   };
-  const pictures = looks.map((_, i) => {
+  const pictures: Picture[] = [];
+  for (let i = 0; i < looks.length; i++) {
+    await breathe();
     const picture = engine.createPicture(...size(i));
     painted(i, (canvas) => picture.update(canvas));
-    return picture;
-  });
+    pictures.push(picture);
+  }
   const paints = [...TEAMS, ...[0.17, 0.39].map((rough) => ({ ...looks[POTS]!, rough }))].map(
     ({ colors, rough }, i) =>
       material({
@@ -306,10 +316,12 @@ export function createCars(stage: Stage): Part {
       if (shape.triangles) batch(shape.build(), of, group, instances, level);
   };
   for (const level of levels) {
+    await breathe();
     const s = shapeOf(level);
     shared(s.paint.build(), "body", level, teams());
     plain(s, "body", all, level);
     for (const side of [-1, 1]) {
+      await breathe();
       const half = frontHalf(side, level);
       shared(half.paint.build(), "front", level, teams([side < 0 ? 0 : SLOTS]));
       plain(half, "front", every(SLOTS, side < 0 ? 0 : SLOTS), level);
@@ -317,6 +329,7 @@ export function createCars(stage: Stage): Part {
     halves((side) => frontFlaps(side, level).build(), "flaps", level);
     shared(rearFlap(level).build(), "rear", level, teams());
 
+    await breathe();
     const t = tyre(level);
     batch(t.side.build(), wall, "wheels", four, level);
     const rubber = t.tread.build();
@@ -334,6 +347,7 @@ export function createCars(stage: Stage): Part {
       );
       batch(back.build(), matte, "wheels", four, level, false);
     }
+    await breathe();
     if (level < 2) {
       const front = duct(level, true).build();
       const rear = duct(level, false).build();
@@ -353,6 +367,7 @@ export function createCars(stage: Stage): Part {
       batch(mirrored(rear), carbon, "arms", of(2), level, level < 2);
     }
     for (const fast of [false, true]) {
+      await breathe();
       const wheels = (team: number): Uint32Array<ArrayBuffer> =>
         Uint32Array.from(
           [...pair(team)].flatMap((car) =>
@@ -380,6 +395,7 @@ export function createCars(stage: Stage): Part {
       );
     // Two drivers a team, each with a helmet of his or her own.
     for (const [seat, which] of (["helmetA", "helmetB"] as const).entries()) {
+      await breathe();
       const h = helmet(which, level);
       shared(h.paint.build(), "heads", level, seats(seat));
       const mine = Uint32Array.from(paints.flatMap((_, paint) => [...pair(paint, seat)]));
@@ -402,6 +418,7 @@ export function createCars(stage: Stage): Part {
         );
     }
     if (level === 2) continue;
+    await breathe();
     const { suit, belts } = torso(level);
     const overall = TEAMS.map(({ colors }) =>
       material({ baseColor: linear(colors[1]), roughness: 1, layer: cloth, tiling: 1 / 0.06 }),
@@ -447,6 +464,7 @@ export function createCars(stage: Stage): Part {
       );
     for (const side of [-1, 1]) batch(mirrorGlass(side).build(), mirror, "body", all, level, false);
   }
+  await breathe();
   batch(slits().build(), matte, "covers", four, 0, false);
   // Marks of the compounds; far away only the ring is left.
   COMPOUNDS.forEach((compound, k) => {

@@ -7,7 +7,14 @@ import { createSky } from "@vektor/hudson/sky";
 import { loadSurfaces } from "@vektor/hudson/surfaces";
 import { createWeather, type Weather } from "@vektor/hudson/weather";
 import { type Land, readLand } from "@vektor/newyork/tile";
-import type { GameFrame, GameParts, Session, Sim } from "@vektor/shell";
+import {
+  breathe,
+  type GameFrame,
+  type GameParts,
+  inTurn,
+  type Session,
+  type Sim,
+} from "@vektor/shell";
 import { heightOf } from "./course/land";
 import { createCars } from "./cars";
 import { createTraffic } from "./cars/traffic";
@@ -99,6 +106,7 @@ export async function create(
     ),
   ]);
   if (fronts) engine.setCityFronts(fronts);
+  await breathe();
   const stream = createStream(
     engine,
     { tile: nothing },
@@ -123,18 +131,18 @@ export async function create(
       ...(reach && { reach }),
     },
   );
-  const landmarks = createLandmarks(engine, params, models);
-  const own = CITY.build(all);
-  createGates(all);
-  const phantom = createPhantom(all);
+  const landmarks = await inTurn(() => createLandmarks(engine, params, models));
+  const own = await inTurn(() => CITY.build(all));
+  await inTurn(() => createGates(all));
+  const phantom = await inTurn(() => createPhantom(all));
   const play = createPlay(all, phantom);
   // The camera first: others ask where it stands.
   const parts: Part[] = [
     play,
     phantom,
-    createWalls(all),
-    createCars(all),
-    createTraffic(all, CITY.traffic),
+    await inTurn(() => createWalls(all)),
+    await inTurn(() => createCars(all)),
+    await inTurn(() => createTraffic(all, CITY.traffic)),
     ...own,
   ];
   const sky = createSky(engine, weather, params);

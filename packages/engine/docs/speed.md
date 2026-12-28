@@ -28,6 +28,28 @@ Your own loop awaits `engine.ready()` when the scene is built, calls `engine.res
 `engine.render(dt)` for every frame. Without `ready` the first frame waits for one shader after the other, which on a first visit can take many
 seconds; `startLoop` awaits it for you.
 
+## A start that never blocks the computer
+
+All programs share one graphics card: a page that hands it seconds of work at once stops the whole desktop, until the system ends the browser's graphics.
+So the engine compiles a few shaders at a time, paints textures in pieces of a few milliseconds, and hands over the next piece when the last is done. For
+the rest it tells you what goes on:
+
+```ts
+const bar = document.querySelector("progress")!;
+const watch = setInterval(() => {
+  bar.max = Math.max(1, engine.work.asked);
+  bar.value = engine.work.done;
+}, 200);
+await engine.ready();
+clearInterval(watch);
+```
+
+- `engine.busy`: the GPU has enough to do. Skip this frame; `startLoop` does. `engine.late` is how long its oldest unfinished work has taken, `engine.took` the last frame.
+- `engine.unfinished`: shadows or reflections of what is in sight are still missing. On a slow GPU they arrive over several frames; keep a loading picture until it is false.
+- `engine.hold(true)`: no more work in pieces starts until `engine.hold(false)`. Ask the player whether to go on when `engine.late` grows to seconds.
+- `createEngine({ still: true })` for a single picture that must be complete: each frame then does all its work at once.
+- Build large scenes in parts, with `await new Promise((go) => setTimeout(go))` between them, or the page does not react to a click on "Stop".
+
 ## Quality
 
 ```ts

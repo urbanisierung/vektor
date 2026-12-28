@@ -15,7 +15,8 @@ export default defineConfig({
   worker: { format: "es" },
   // Some tests walk through the whole building, and CI runs them beside the Rust ones.
   test: { testTimeout: 30_000 },
-  plugins: [startPage(), 
+  plugins: [
+    startPage(),
     {
       // The menu and the site link to it.
       name: "licences",

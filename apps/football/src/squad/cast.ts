@@ -62,7 +62,7 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
   for (let i = 0; i < PLAYERS; i++) people.push(wearer(i, i % 11));
   for (let i = 0; i < OFFICIALS; i++)
     people.push(personOf(7919 * (i + 1) + squads[0][0]!.seed, 1.76 + 0.03 * i, "official"));
-  const prints = paintPrints(
+  const prints = await paintPrints(
     device,
     { clubs, kits: fixture.kits, names: squads.flat().map((f) => f.name) },
     isLean(quality.tier) ? 0.5 : 1,

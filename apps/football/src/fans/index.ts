@@ -1,6 +1,7 @@
 /** Sixty thousand people: sews their bodies, seats them, and tells the engine every frame how the crowd feels. */
 import { type Fans, FanState } from "@vektor/engine";
 import { Match } from "@vektor/football-wasm";
+import { breathe, inTurn } from "@vektor/shell";
 import { packPoses, sewBodies } from "@vektor/people/fans";
 import type { Pattern } from "../clubs/list";
 import { type Mood, SONGS, type StirKind } from "../mood";
@@ -60,10 +61,11 @@ export function createFans(stage: Stage, seats: Promise<Seats>): Part {
   const asked = params.get("lights");
   let lights = Number(asked ?? 0);
   const dark = fixture.hour >= 19.5 || fixture.hour < 6;
-  const ready = seats.then((taken) => {
+  const ready = seats.then(async (taken) => {
     const { home } = fixture;
     const words = arrange(taken, paintPicture(home.code, home.id.length), workers(places));
-    createBanners(stage, taken.rails);
+    await inTurn(() => createBanners(stage, taken.rails));
+    await breathe();
     fans = engine.addFans({ seats: words, bodies: sewBodies(), poses: packPoses() });
     const { state } = fans;
     const { hour, sky, kits } = fixture;

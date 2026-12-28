@@ -2,6 +2,7 @@
 import type { Batch, BatchDesc, Engine, Material, MaterialId, MeshData } from "@vektor/engine";
 import { PART_STRIDE, type Valley } from "@vektor/longshadow-wasm";
 import type { V3 } from "@vektor/shell";
+import { runNow, type Steps } from "../../steps";
 import { SURFACES } from "../../surfaces";
 import type { Piece as Shape, Stash } from "./stash";
 import { Stock } from "./stock";
@@ -145,6 +146,11 @@ export class Site {
   }
 
   finish(): void {
+    runNow(this.finishing());
+  }
+
+  /** `finish`, one material after the other. */
+  *finishing(): Steps {
     const transforms = this.engine.createTransforms(1);
     const [x, y, z] = this.origin;
     transforms.write(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]));
@@ -154,6 +160,7 @@ export class Site {
     if (!levels.has(this.engine)) levels.set(this.engine, []);
     for (const { stock, name, level } of this.stocks.values()) {
       if (stock.triangles === 0) continue;
+      yield;
       const data = stock.build();
       const all = {
         material: materialOf(this.engine, name, this.stuffs),

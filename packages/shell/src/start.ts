@@ -77,7 +77,7 @@ function write(): void {
     text = "Lighting the scene";
   } else if (part !== undefined) share = BUILT * part;
   // It never goes back, though more work turns up.
-  shown = Math.max(shown, share);
+  shown = Math.min(1, Math.max(shown, share));
   const box = strip();
   box.querySelector("span")!.textContent = text;
   box.querySelector("b")!.textContent = `${Math.round(shown * 100)} %`;
@@ -145,7 +145,8 @@ export function followEngine(made: Engine): void {
 
 export function startPhase(next: "compile" | "light"): void {
   phase = next;
-  if (next === "compile" && engine) base = { ...engine.work };
+  // What is under way already belongs to this part of the bar.
+  if (next === "compile" && engine) base = { asked: engine.work.done, done: engine.work.done };
   write();
 }
 
@@ -155,15 +156,21 @@ export function endStart(): void {
   strip().hidden = true;
 }
 
+let breathed = 0;
 /**
  * Between two pieces of long work while loading: lets the browser draw and answer clicks, "Stop" above all. Costs
  * nothing when it was called a moment ago.
  */
-let breathed = 0;
 export async function breathe(): Promise<void> {
   if (performance.now() - breathed < BREATH) return;
   await new Promise((go) => setTimeout(go));
   breathed = performance.now();
+}
+
+/** One part of a game, made after a breath: `const sky = await inTurn(() => createSky(engine))`. */
+export async function inTurn<T>(make: () => T | Promise<T>): Promise<T> {
+  await breathe();
+  return make();
 }
 
 /** A stop within reach whenever a game's menu is open, and when a frame takes so long that a menu hardly opens. */
@@ -250,7 +257,8 @@ export function isStopped(): boolean {
     [
       { label: "Start again", act: go() },
       { label: "Start with simpler graphics", act: go("less") },
-      { label: "All games", act: () => location.assign("/") },
+      // On the site a game runs in a frame.
+      { label: "All games", act: () => (window.top ?? window).location.assign("/") },
     ],
   );
   return true;

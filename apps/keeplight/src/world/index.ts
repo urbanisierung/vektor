@@ -1,6 +1,7 @@
 /** The night sea: puts islands into it, keeps their lamps, houses and animals as bright as what is remembered. */
 import type { Engine, GrassKind, MaterialId, MeshData, Rgb } from "@vektor/engine";
 import { GROUND } from "@vektor/plants";
+import { breathe, inTurn } from "@vektor/shell";
 import { PER_ISLAND } from "../cards/set";
 import { createHouses } from "./houses";
 import { createLamps, FLAME, type Shown } from "./lamps";
@@ -89,7 +90,7 @@ const mean = (shown: readonly Shown[]): number =>
 export async function createWorld(engine: Engine, texels?: number): Promise<World> {
   setSky(engine);
   const surfaces = loadSurfaces(engine, texels);
-  const sea = createSea();
+  const sea = await inTurn(createSea);
   const layers = NAMES.map((name): MaterialId => {
     const [surface, baseColor, size = 1] = COVERS[name];
     return engine.addMaterial({
@@ -117,12 +118,13 @@ export async function createWorld(engine: Engine, texels?: number): Promise<Worl
   const sow = (): void =>
     engine.setGrass({ density: grass, kinds: NAMES.map((name) => GROWS[name] ?? null) });
   engine.addWater({ mesh: sheet(14000), kind: "sea", clarity: SEA });
-  const plants = createPlants(engine, LANDS);
-  const houses = createHouses(engine, LANDS);
-  const lamps = createLamps(engine, SITES.length * PER_ISLAND);
-  const life = createLife(engine, LANDS);
-  const tower = createLighthouse(engine, sea.home);
+  const plants = await inTurn(() => createPlants(engine, LANDS));
+  const houses = await inTurn(() => createHouses(engine, LANDS));
+  const lamps = await inTurn(() => createLamps(engine, SITES.length * PER_ISLAND));
+  const life = await inTurn(() => createLife(engine, LANDS));
+  const tower = await inTurn(() => createLighthouse(engine, sea.home));
   const stars = createStars(engine);
+  await breathe();
   plants.put(HOME_SLOT, sea.home, 0);
   houses.put(HOME_SLOT, sea.home, 0, 1);
 

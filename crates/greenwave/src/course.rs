@@ -42,7 +42,7 @@ struct City {
     fastest: f32,
 }
 /// In the order of `CITIES` in apps/greenwave/src/cities.
-const FILES: [City; 5] = [
+const FILES: [City; 10] = [
     City {
         file: include_bytes!("../courses/new-york.bin"),
         left: false,
@@ -66,6 +66,31 @@ const FILES: [City; 5] = [
     City {
         file: include_bytes!("../courses/tokyo.bin"),
         left: true,
+        fastest: 62.0,
+    },
+    City {
+        file: include_bytes!("../courses/chicago.bin"),
+        left: false,
+        fastest: 62.0,
+    },
+    City {
+        file: include_bytes!("../courses/hong-kong.bin"),
+        left: true,
+        fastest: 62.0,
+    },
+    City {
+        file: include_bytes!("../courses/rome.bin"),
+        left: false,
+        fastest: 62.0,
+    },
+    City {
+        file: include_bytes!("../courses/sydney.bin"),
+        left: true,
+        fastest: 62.0,
+    },
+    City {
+        file: include_bytes!("../courses/vienna.bin"),
+        left: false,
         fastest: 62.0,
     },
 ];

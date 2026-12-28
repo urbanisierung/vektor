@@ -1,6 +1,6 @@
 import type { Engine } from "@vektor/engine";
 import { openCity } from "@vektor/hudson-wasm";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import { type GameParts, inTurn, type Session, type Sim } from "@vektor/shell";
 import { createAircraft } from "./aircraft";
 import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
@@ -37,10 +37,12 @@ export async function create(
   const city = openCity(sim);
   const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
   // `?hangar`: without the city, for quick stills of the aircraft.
-  const stream = params.has("hangar") ? null : createStream(engine, city);
-  const aircraft = createAircraft({ engine, sim, city, weather, textures, params, session, cover });
-  const landmarks = createLandmarks(engine, params);
-  const life = params.has("hangar") ? null : createLife(engine, weather, still);
+  const stream = params.has("hangar") ? null : await inTurn(() => createStream(engine, city));
+  const aircraft = await inTurn(() =>
+    createAircraft({ engine, sim, city, weather, textures, params, session, cover }),
+  );
+  const landmarks = await inTurn(() => createLandmarks(engine, params));
+  const life = params.has("hangar") ? null : await inTurn(() => createLife(engine, weather, still));
   const parts: Part[] = [createSky(engine, weather, params), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
   let cameraKeys: ((dt: number) => void) | null = null;

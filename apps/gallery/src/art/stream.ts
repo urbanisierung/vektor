@@ -113,7 +113,9 @@ export function createStream(engine: Engine) {
           const [wide, high] = [Math.round(tw * SMALL[tier]), Math.round(th * SMALL[tier])];
           const canvas = new OffscreenCanvas(wide, high);
           const [x, y] = [(i % cols) * tw, Math.floor(i / cols) * th];
-          canvas.getContext("2d")!.drawImage(image, x, y, tw, th, 0, 0, wide, high);
+          canvas
+            .getContext("2d", { willReadFrequently: true })!
+            .drawImage(image, x, y, tw, th, 0, 0, wide, high);
           const picture = engine.createPicture(wide, high);
           picture.update(canvas);
           canvas.width = 0; // gives its memory back at once

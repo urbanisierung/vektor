@@ -1,5 +1,5 @@
 /** Japanese writing for signs, drawn by ourselves as strokes: x to the right and y down in squares of 10 by 10. Common words only, no names. */
-type Stroke = readonly number[];
+export type Stroke = readonly number[];
 const DOTS: readonly Stroke[] = [
   [7.6, 0.6, 8.4, 2],
   [9, 0.2, 9.8, 1.5],
@@ -72,10 +72,15 @@ const GLYPHS: Readonly<Record<string, readonly Stroke[]>> = {
 /** One straight piece of a stroke: its middle, half its length, the direction it runs in. Metres on the sign: x right, y up. */
 export type Piece = readonly [x: number, y: number, half: number, dx: number, dy: number];
 /** The strokes of a word; the first square's upper left corner at 0, `size` metres a square, the next below it or (`flat`) beside it. */
-export function strokes(word: string, size: number, flat = false): Piece[] {
+export function strokes(
+  word: string,
+  size: number,
+  flat = false,
+  glyphs: Readonly<Record<string, readonly Stroke[]>> = GLYPHS,
+): Piece[] {
   const out: Piece[] = [];
   [...word].forEach((letter, n) => {
-    const glyph = GLYPHS[letter];
+    const glyph = glyphs[letter];
     if (!glyph) throw new Error(`no strokes for ${letter}`);
     const [left, top] = flat ? [n * size, 0] : [0, -n * size];
     for (const stroke of glyph)

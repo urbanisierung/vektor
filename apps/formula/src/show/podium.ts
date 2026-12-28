@@ -17,7 +17,7 @@ import {
   type Transforms,
 } from "@vektor/engine";
 import { BONES, type Skinned } from "@vektor/people";
-import { Mesher, type V3 } from "@vektor/shell";
+import { breathe, Mesher, type V3 } from "@vektor/shell";
 import { ISLAND } from "../cars/atlas";
 import { light, paintTeam } from "../cars/livery";
 import { type Team, TEAMS } from "../cars/teams";
@@ -43,6 +43,8 @@ type Ink = OffscreenCanvasRenderingContext2D;
 export interface Podium {
   /** Winner first. Before the ceremony; may take a moment. */
   invite(winners: readonly Winner[]): void;
+  /** The same while the game loads, in pieces. */
+  prepare(winners: readonly Winner[]): Promise<void>;
   /** Seconds into the ceremony; negative: nobody and nothing is there. */
   update(t: number): void;
   /** The chequered flag waved at the line while on; time in seconds. */
@@ -881,7 +883,7 @@ export function createPodium(
       made: new Map(),
       worn: [],
       canvas,
-      ink: canvas.getContext("2d")!,
+      ink: canvas.getContext("2d", { willReadFrequently: true })!,
       picture,
       helmet: rigid("helmet"),
       badges: rigid("badges"),
@@ -948,51 +950,62 @@ export function createPodium(
     for (let i = 0; i < cup.length; i++) cup[i]!.write(cupMatrix);
   };
 
+  /** Yields between its longer steps. */
+  function* invite(winners: readonly Winner[]): Generator<undefined, void> {
+    hide();
+    if (!moulded) {
+      const made = mouldDriver(fine ? 0.5 : 1);
+      moulded = made;
+      skins = Object.fromEntries(
+        ROLES.map((role) => [role, engine.addSkin({ ...made.skins[role], bones: BONES })]),
+      ) as Record<Role, SkinId>;
+      painted = { helmet: engine.addMesh(made.helmet), badges: engine.addMesh(made.badges) };
+    }
+    yield;
+    const size = fine ? 1016 : 2032;
+    sheet ??= new OffscreenCanvas(size, size / 2);
+    const whole = sheet.getContext("2d", { willReadFrequently: true })!;
+    for (let i = 0; i < STEPS.length; i++) {
+      const winner = winners[i];
+      if (!winner) {
+        if (people[i]) people[i]!.there = false;
+        continue;
+      }
+      yield;
+      const person = (people[i] ??= createPerson(i));
+      const team = winner.look ?? TEAMS[winner.team]!;
+      paintTeam(whole, sheet.width, sheet.height, team);
+      yield;
+      paintDriver(person.ink, sheet, team, winner.seat);
+      person.picture.update(person.canvas);
+      colour(person.flag, `step ${i}`, PATTERNS[i]!, team.colors);
+      const look = dress(team);
+      person.worn = ROLES.map((role) => {
+        const key = `${role} ${look[role]}`;
+        let character = person.made.get(key);
+        if (!character) {
+          // The same shape in another colour costs nothing, another shape shares at least the bones.
+          const twin = [...person.made.keys()].find((it) => it.startsWith(`${role} `));
+          const like = twin ? person.made.get(twin) : person.made.values().next().value;
+          character = engine.addCharacter(skins![role], look[role], like);
+          character.visible = false;
+          person.made.set(key, character);
+        }
+        return character;
+      });
+      person.there = true;
+    }
+    if (winners[0]) confetti = colorsOf(TEAMS[winners[0].team]!);
+    invited = true;
+  }
+
   return {
     stand,
     invite(winners) {
-      hide();
-      if (!moulded) {
-        const made = mouldDriver(fine ? 0.5 : 1);
-        moulded = made;
-        skins = Object.fromEntries(
-          ROLES.map((role) => [role, engine.addSkin({ ...made.skins[role], bones: BONES })]),
-        ) as Record<Role, SkinId>;
-        painted = { helmet: engine.addMesh(made.helmet), badges: engine.addMesh(made.badges) };
-      }
-      const size = fine ? 1016 : 2032;
-      sheet ??= new OffscreenCanvas(size, size / 2);
-      const whole = sheet.getContext("2d")!;
-      for (let i = 0; i < STEPS.length; i++) {
-        const winner = winners[i];
-        if (!winner) {
-          if (people[i]) people[i]!.there = false;
-          continue;
-        }
-        const person = (people[i] ??= createPerson(i));
-        const team = winner.look ?? TEAMS[winner.team]!;
-        paintTeam(whole, sheet.width, sheet.height, team);
-        paintDriver(person.ink, sheet, team, winner.seat);
-        person.picture.update(person.canvas);
-        colour(person.flag, `step ${i}`, PATTERNS[i]!, team.colors);
-        const look = dress(team);
-        person.worn = ROLES.map((role) => {
-          const key = `${role} ${look[role]}`;
-          let character = person.made.get(key);
-          if (!character) {
-            // The same shape in another colour costs nothing, another shape shares at least the bones.
-            const twin = [...person.made.keys()].find((it) => it.startsWith(`${role} `));
-            const like = twin ? person.made.get(twin) : person.made.values().next().value;
-            character = engine.addCharacter(skins![role], look[role], like);
-            character.visible = false;
-            person.made.set(key, character);
-          }
-          return character;
-        });
-        person.there = true;
-      }
-      if (winners[0]) confetti = colorsOf(TEAMS[winners[0].team]!);
-      invited = true;
+      for (const _ of invite(winners));
+    },
+    async prepare(winners) {
+      for (const _ of invite(winners)) await breathe();
     },
     update(t) {
       if (!invited || !(t >= 0)) {
