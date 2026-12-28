@@ -68,3 +68,12 @@ test("light that never gets finished does not keep the player waiting", async ()
   await over;
   expect(said.at(-1)).toBe("over");
 });
+
+test("nothing is updated for graphics that are held or lost", async () => {
+  const { engine, asEngine, submit } = waiting();
+  const update = vi.fn();
+  engine.busy = true;
+  void whenReady(asEngine, update);
+  await vi.advanceTimersByTimeAsync(500);
+  expect([update.mock.calls.length, submit.mock.calls.length]).toEqual([1, 0]);
+});

@@ -1553,7 +1553,7 @@ export interface Engine {
   ready(): Promise<void>;
   /** What of the start is asked for and done so far, shaders and textures, for a loading bar. It grows while a scene is built. */
   readonly work: { readonly asked: number; readonly done: number };
-  /** The GPU has enough to do: a frame now would only wait behind others. Skip it, `startLoop` does. */
+  /** The GPU has enough to do: a frame now would only wait behind others. Skip it, `startLoop` does. Always true once the graphics are lost. */
   readonly busy: boolean;
   /** Milliseconds since the oldest work that the GPU has not finished was handed over, 0 for none. */
   readonly late: number;

@@ -17,6 +17,8 @@ export async function whenReady(engine: Engine, update?: () => void): Promise<vo
   update?.();
   const over = engine.ready().then(() => true);
   while (!(await Promise.race([over, frame()]))) {
+    // Nothing can be made for a device that is lost.
+    if (engine.busy) continue;
     update?.();
     // What the game writes to buffers waits until something is submitted.
     engine.context.device.queue.submit([]);
