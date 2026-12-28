@@ -20,4 +20,4 @@
 - The first game checks once, in a second or two, whether the browser uses the graphics card and how fast it is; all games pick their first settings from that. `?check` in the address checks again.
 - Sharper pictures: every computer gets the full resolution as soon as its graphics card has time for it, and a picture drawn smaller is enlarged without teeth on edges.
 - "Graphics" in the menu of every game: whether the browser uses the graphics card, and which quality and resolution it draws.
-- Kettle Run, a jump-and-run with a tin kettle: three levels from the garden over the cellar to the roofs, steam as second jump and burst, for keys, gamepad and thumbs.
+- Kettle Run, a jump-and-run with a tin kettle: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.

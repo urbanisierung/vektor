@@ -4,6 +4,11 @@ import { GROUND, PLANTS } from "@vektor/plants";
 import { indexLayers, loadLayers, type SurfaceSet } from "@vektor/shell/surfaces";
 import type { Level } from "../core/level";
 import wgsl from "./paint.wgsl?raw";
+import { surfaces as glass } from "../scene/glass/surfaces";
+import { surfaces as clock } from "../scene/clock/surfaces";
+import { surfaces as harbour } from "../scene/harbour/surfaces";
+import { surfaces as frost } from "../scene/frost/surfaces";
+import { surfaces as train } from "../scene/train/surfaces";
 
 /** Units that one repeat covers. */
 const HOUSE: SurfaceSet = {
@@ -25,12 +30,27 @@ export type Texture =
   | "gravel"
   | "twigs"
   | "brush"
-  | "beechbark";
+  | "beechbark"
+  /** Of one level alone, from its `surfaces.ts`. */
+  | `own_${string}`;
+
+const OWN: Partial<Record<Level["id"], SurfaceSet | null>> = {
+  glass,
+  clock,
+  harbour,
+  frost,
+  train,
+};
 
 const ALWAYS: readonly Texture[] = ["enamel", "clay", "board", "metal", "brick"];
 const USED: Readonly<Record<Level["id"], readonly Texture[]>> = {
   garden: [...ALWAYS, "turf", "leaves", "limestone", "trodden", "twigs", "brush", "beechbark"],
   cellar: [...ALWAYS, "flags", "cloth", "limestone", "gravel"],
+  glass: [...ALWAYS, "limestone", "trodden", "twigs", "brush", "turf", "own_leaf", "own_pinna"],
+  clock: [...ALWAYS, "limestone"],
+  harbour: [...ALWAYS, "cloth"],
+  frost: [...ALWAYS, "cloth", "limestone", "own_snow", "own_ice"],
+  train: [...ALWAYS, "cloth", "gravel", "own_moon"],
   roof: [...ALWAYS, "cloth", "limestone", "turf"],
 };
 
@@ -65,6 +85,7 @@ export function createStuffs(engine: Engine, level: Level["id"], texels?: number
       ...set,
       layers: Object.fromEntries(Object.entries(set.layers).filter(([name]) => wanted.has(name))),
     }))
+    .concat(OWN[level] ?? [])
     .filter((set) => Object.keys(set.layers).length > 0);
   const index = indexLayers(sets);
   const size = Object.assign({}, ...sets.map((s) => s.layers)) as Record<string, number>;
