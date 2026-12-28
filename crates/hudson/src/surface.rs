@@ -14,8 +14,10 @@ const AREAS: usize = 14;
 
 type Point = (f32, f32);
 
-/// The runways, middle lines from end to end by the map, x and z: a tile holds only those that begin in it.
-pub const RUNWAY_LINES: [(Point, Point); 11] = [
+/// A runway's middle line from end to end by the map, x and z.
+pub type Runway = (Point, Point);
+/// New York's: a tile holds only those that begin in it. Each place has its own, `Place::runways`.
+pub const NEW_YORK: [Runway; 11] = [
     // Teterboro 1/19 and 6/24.
     ((-7623.0, -12_068.0), (-7504.0, -14_198.0)),
     ((-8461.0, -12_963.0), (-7094.0, -14_187.0)),
@@ -158,7 +160,13 @@ impl<'a> Walk<'a> {
 }
 
 /// Paints a tile that `Shapes::read` has found good; `corner` is its place. None: broken.
-pub fn paint(bytes: &[u8], corner: Point, brush: &mut Brush, out: &mut [u8]) -> Option<()> {
+pub fn paint(
+    bytes: &[u8],
+    corner: Point,
+    runways: &[Runway],
+    brush: &mut Brush,
+    out: &mut [u8],
+) -> Option<()> {
     out.fill(0);
     let mut sections = [&bytes[..0]; SECTIONS];
     let mut at = (1 + sections.len()) * 4;
@@ -189,7 +197,7 @@ pub fn paint(bytes: &[u8], corner: Point, brush: &mut Brush, out: &mut [u8]) -> 
         }
         brush.fill(out, kind);
     }
-    for (a, b) in RUNWAY_LINES {
+    for &(a, b) in runways {
         let place = |p: Point| (p.0 - corner.0, p.1 - corner.1);
         let (a, b) = (place(a), place(b));
         let away = |a: f32, b: f32| a.max(b) < -40.0 || a.min(b) > TILE + 40.0;

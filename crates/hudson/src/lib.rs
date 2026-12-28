@@ -1,4 +1,4 @@
-//! Hudson: three small aircraft over the real New York. One player, no server.
+//! Hudson: three small aircraft over the real New York, and over Karlsruhe. One player, no server.
 //! Plan and rules: docs/plan/hudson/README.md.
 
 pub mod air;
@@ -11,6 +11,7 @@ pub mod draw;
 pub mod floats;
 pub mod maths;
 pub mod pilot;
+pub mod place;
 pub mod surface;
 pub mod tasks;
 pub mod traffic;
@@ -23,7 +24,8 @@ use city::City;
 use command::{Command, Weather};
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, DT, Game, Input, MAX_SEATS, Reader, Turn, Who, Writer};
-use tasks::{Landing, Run, State, TASKS};
+use place::STARTS;
+use tasks::{Landing, Run, State};
 use traffic::Dodge;
 
 /// Bits of `Input::buttons`.
@@ -36,9 +38,14 @@ pub mod button {
 
 /// Ticks that the picture rests after a flight has ended, before the aircraft is put back.
 const REST: u32 = 80;
+/// Share of `World::spun` from which the engine pulls.
+pub const RUNS: f32 = 0.9;
 /// Ticks between two places that are remembered, and how many are.
 const REMEMBER: u32 = 60;
 const PLACES: usize = 8;
+
+/// Metres from the middle to where a map inland ends for the player.
+const EDGE: f32 = 20_200.0;
 
 /// Most others in the air at a time.
 pub const TRAFFIC: usize = 24;
@@ -55,6 +62,8 @@ pub mod cue {
     pub const TASK_DONE: u32 = 7;
     pub const TASK_FAILED: u32 = 8;
     pub const LANDED: u32 = 9;
+    /// At the edge of a map inland: turned round.
+    pub const EDGE: u32 = 10;
 }
 
 /// Machines, `World::aircraft`.
@@ -84,6 +93,11 @@ pub struct World {
     pub run: Run,
     pub landing: Landing,
     pub autopilot: bool,
+    /// Turned round in the last tick.
+    pub edge: bool,
+    /// The engine is switched on; `spun`: share of its way to turning by itself.
+    pub engine: bool,
+    pub spun: f32,
     /// The page has taken a picture since the last tick.
     pub picture: bool,
     /// 0 flying, else 1 + `Touch`.
@@ -92,22 +106,12 @@ pub struct World {
     pub since: u32,
 }
 
-/// Where flights begin: place, heading in degrees clockwise from north, speed.
-const STARTS: [(Vec3, f32, f32); 3] = [
-    // Over the Upper Bay, the Statue of Liberty ahead on the left, Lower Manhattan behind it.
-    (Vec3::new(-6000.0, 320.0, 8800.0), 12.0, 55.0),
-    // Down the Hudson, abeam the George Washington Bridge.
-    (Vec3::new(400.0, 400.0, -13_500.0), 208.0, 55.0),
-    // Over the East River, towards the Brooklyn Bridge.
-    (Vec3::new(-1500.0, 300.0, 6500.0), 335.0, 55.0),
-];
-
 impl World {
     fn cruise(aircraft: u8) -> f32 {
         if aircraft == WASP { 35.0 } else { 55.0 }
     }
     fn put(start: u32, aircraft: u8) -> Body {
-        let (pos, heading, _) = STARTS[start as usize % STARTS.len()];
+        let (_, pos, heading) = STARTS[start as usize % STARTS.len()];
         Body::flying(pos, -heading.to_radians(), Self::cruise(aircraft))
     }
     /// Flies on from another place; the picture cuts.
@@ -119,7 +123,23 @@ impl World {
         self.past = [(body.pos, heading); PLACES];
         (self.ended, self.since, self.flaps) = (0, 0, 0.0);
         (self.landing, self.picture) = (Landing::default(), false);
+        (self.engine, self.spun) = (true, 1.0);
         self.places += 1;
+    }
+
+    /// At rest on what carries it at a place; heading clockwise from north.
+    pub fn stand(&mut self, city: &City, x: f32, z: f32, heading: f32, engine: bool) {
+        let ground = city.ground(x, z);
+        let under = city.floor(Vec3::new(x, ground + 2.0, z), 0.0).0;
+        // The legs give a little, and the floats sink in.
+        let pos = Vec3::new(x, under + 1.29, z);
+        self.run = Run::default();
+        self.autopilot = false;
+        self.place(city, Body::flying(pos, -heading, 0.0), -heading);
+        let body = &mut self.plane;
+        body.vel = Vec3::ZERO;
+        (body.power, body.inflow, body.collective) = (0.0, 0.0, 0.0);
+        (self.engine, self.spun) = (engine, f32::from(u8::from(engine)));
     }
 
     /// Back in the air some seconds before the end, level, and away from what was hit.
@@ -195,7 +215,7 @@ impl World {
             Command::Task(None) => self.run = Run::default(),
             Command::Task(Some(index)) => {
                 let can = |t: &&tasks::Task| t.machines & 1 << self.aircraft != 0;
-                if let Some(task) = TASKS.get(index as usize).filter(can) {
+                if let Some(task) = tasks::find(city.place, index as usize).filter(can) {
                     let (pos, heading) = (task.from.0, -task.from.1.to_radians());
                     let speed = Self::cruise(self.aircraft);
                     self.place(city, Body::flying(pos, heading, speed), heading);
@@ -204,6 +224,18 @@ impl World {
                 }
             }
             Command::Autopilot(on) => self.autopilot = on,
+            Command::Stand(x, z, heading, engine) => self.stand(city, x, z, heading, engine),
+            Command::Engine(on) => {
+                if self.aircraft != WASP || self.plane.feel.carried {
+                    self.engine = on;
+                }
+            }
+            Command::Flaps(share) => self.flaps = share,
+            Command::Settle(speed) => {
+                let body = &mut self.plane;
+                body.vel = body.rot * Vec3::NEG_Z * speed + body.wind;
+                body.flaps = self.flaps;
+            }
             Command::Picture => self.picture = true,
         }
     }
@@ -219,6 +251,9 @@ impl World {
         let change =
             i8::from(input.pressed(button::FLAPS_DOWN)) - i8::from(input.pressed(button::FLAPS_UP));
         self.flaps = (self.flaps + f32::from(change) * 0.01).clamp(0.0, 1.0);
+        // It takes some two seconds to start or to run down.
+        self.spun += (f32::from(u8::from(self.engine)) - self.spun) * 0.02;
+        let runs = self.engine && self.spun > RUNS;
         let mut wish = Self::stick(input, self.flaps);
         if wish.roll.abs().max(wish.pitch.abs()) > 0.25 {
             self.autopilot = false;
@@ -235,6 +270,9 @@ impl World {
             );
             self.flaps = wish.flaps;
         }
+        if !runs {
+            wish.throttle = 0.0;
+        }
         let old = self.plane.pos;
         let seconds = self.tick as f32 * DT;
         let body = &mut self.plane;
@@ -250,12 +288,36 @@ impl World {
         } else {
             assist::easy(city, body, self.aircraft, wish)
         };
+        // A rotor at rest lifts nothing.
+        let stick = if self.aircraft == WASP && !runs {
+            Stick {
+                throttle: 0.0,
+                ..stick
+            }
+        } else {
+            stick
+        };
         self.stick = stick;
         let touch = body.step(city, self.aircraft, stick, seconds);
         self.ahead = Ahead {
             seconds: assist::ahead(city, body),
             easing,
         };
+        // Inland the map ends in the middle of the land: turned round there, with a cut.
+        let off = |v: f32| if v.abs() > EDGE { v.signum() } else { 0.0 };
+        let (x, z) = (off(self.plane.pos.x), off(self.plane.pos.z));
+        self.edge = city.place.inland() && (x != 0.0 || z != 0.0) && touch.is_none();
+        if self.edge {
+            let pos = self.plane.pos - Vec3::new(x, 0.0, z) * 300.0;
+            let heading = maths::atan2(x, z);
+            self.place(
+                city,
+                Body::flying(pos, heading, Self::cruise(self.aircraft)),
+                heading,
+            );
+            return;
+        }
+        let body = &mut self.plane;
         if self.tick.is_multiple_of(REMEMBER) {
             let (.., heading) = body.attitude();
             self.past.copy_within(..PLACES - 1, 1);
@@ -289,7 +351,7 @@ impl World {
 }
 
 impl Game for World {
-    const VERSION: u16 = 502;
+    const VERSION: u16 = 504;
     const SEATS: usize = 1;
     const FILL: usize = 0;
     type Level = City;
@@ -316,11 +378,14 @@ impl Game for World {
             plane,
             stick: Stick::default(),
             ahead: Ahead::default(),
-            past: [(plane.pos, -STARTS[start as usize].1.to_radians()); PLACES],
-            others: Dodge::default(),
+            past: [(plane.pos, -STARTS[start as usize].2.to_radians()); PLACES],
+            others: Dodge::new(STARTS[start as usize].0),
             run: Run::default(),
             landing: Landing::default(),
             autopilot: false,
+            edge: false,
+            engine: true,
+            spun: 1.0,
             picture: false,
             flaps: 0.0,
             ended: 0,
@@ -382,12 +447,15 @@ impl Game for World {
         w.f32(self.flaps);
         w.u8(self.ended);
         w.u32(self.since);
+        w.u8(u8::from(self.engine));
+        w.f32(self.spun);
     }
     /// Not sent: `Feel`, the rudders and `Ahead`, which the next tick makes anew, and tasks, as nobody plays online.
     fn read(_: Option<&Self>, r: &mut Reader<'_>) -> Option<Self> {
+        let (tick, start) = (r.u32()?, r.u32()?);
         let world = Self {
-            tick: r.u32()?,
-            start: r.u32()?,
+            tick,
+            start,
             places: r.u32()?,
             aircraft: r.u8()?,
             real: r.u8()? != 0,
@@ -421,14 +489,17 @@ impl Game for World {
                 }
                 past
             },
-            others: Dodge::read(r)?,
+            others: Dodge::read(STARTS.get(start as usize)?.0, r)?,
             run: Run::default(),
             landing: Landing::default(),
             autopilot: false,
+            edge: false,
             picture: false,
             flaps: r.f32()?,
             ended: r.u8()?,
             since: r.u32()?,
+            engine: r.u8()? != 0,
+            spun: r.f32()?,
         };
         let known = world.start < STARTS.len() as u32
             && world.aircraft <= WASP
@@ -477,6 +548,9 @@ impl Game for World {
             (State::Running, State::Done) => push(cue::TASK_DONE, f32::from(b.medal)),
             (State::Running, State::Failed) => push(cue::TASK_FAILED, 0.0),
             _ => {}
+        }
+        if new.edge {
+            push(cue::EDGE, 0.0);
         }
         // While it rests after the end nothing changes, and nothing sounds.
         if old.ended != 0 {
@@ -556,6 +630,42 @@ mod tests {
         assert_eq!(world.run.state, State::None);
         assert_eq!(Command::from_raw(0, [f32::NAN; 4]), None);
         assert_eq!(Command::from_raw(99, [0.0; 4]), None);
+    }
+
+    #[test]
+    fn it_stands_with_a_cold_engine_starts_and_takes_off() {
+        // Without a city all is water; the Heron swims there.
+        let city = City::new();
+        let mut world = World::new(1, u32::from(HERON) << 8);
+        world.command(&city, Command::Stand(300.0, -200.0, 1.0, false));
+        let mut tick = 0;
+        let mut fly = |world: &mut World, seconds: u32, throttle: i16, y: i8| {
+            for _ in 0..seconds * 60 {
+                tick += 1;
+                let mut inputs = [Input::default(); MAX_SEATS];
+                inputs[0] = Input {
+                    pitch: throttle,
+                    y,
+                    ..Input::default()
+                };
+                world.step(&city, &Turn::new(tick, &inputs));
+            }
+        };
+        fly(&mut world, 5, 32_767, 0);
+        assert!(world.plane.feel.carried && world.ended == 0);
+        assert!(world.plane.vel.length() < 1.0, "{}", world.plane.vel);
+        assert_eq!(world.plane.power, 0.0);
+        let (.., heading) = world.plane.attitude();
+        assert!((heading - 1.0).abs() < 0.1, "{heading}");
+        world.command(&city, Command::Engine(true));
+        world.command(&city, Command::Flaps(0.3));
+        fly(&mut world, 45, 32_767, -60);
+        assert!(world.spun > RUNS && world.ended == 0);
+        assert!(world.plane.pos.y > 10.0, "{}", world.plane.pos);
+        // In the air the Wasp's engine cannot be switched off.
+        world.command(&city, Command::Machine(WASP));
+        world.command(&city, Command::Engine(false));
+        assert!(world.engine);
     }
 
     #[test]

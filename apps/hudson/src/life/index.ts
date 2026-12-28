@@ -2,11 +2,13 @@
 import type { Crowd, CrowdPatch, Engine } from "@vektor/engine";
 import { COLUMNS, HALF, TILE } from "@vektor/newyork";
 import type { Part } from "../game";
+import { HERE } from "../places";
 import type { Weather } from "../weather";
 import { boatRecords, wakes } from "./boats";
 import { windAt } from "../weather";
 import { flocks } from "./birds";
 import { cranes, createSteam } from "./places";
+import { KARLSRUHE } from "./karlsruhe";
 import type { Records } from "./records";
 import { buildShapes } from "./shapes";
 import { leavesOn } from "./seasons";
@@ -28,21 +30,26 @@ interface Held {
 
 /** `still`: tiles are loaded by `settle` alone, for the view it is called in. */
 export function createLife(engine: Engine, weather: Weather, still: boolean) {
+  const own = HERE.sim ? KARLSRUHE : undefined;
   const near = engine.context.quality.tier === "phone" ? NEAR : 1;
   const crowd: Crowd = engine.addCrowd({
     // Of the fewer things seen from near by, fewer are drawn.
-    shapes: buildShapes().map((s) => ({ ...s, capacity: Math.ceil(s.capacity * near) })),
-    things: things(leavesOn(weather.day), near),
+    shapes: buildShapes(own?.looks.barges).map((s) => ({
+      ...s,
+      capacity: Math.ceil(s.capacity * near),
+    })),
+    things: things(leavesOn(weather.day), near, own?.looks),
     lanes: LANES,
   });
   const add = ({ data, min, max }: Records): CrowdPatch | null =>
     data.length ? crowd.add(data, min, max) : null;
-  add(boatRecords());
-  add(wakes());
-  add(flocks());
-  add(cranes());
+  add(boatRecords(own?.waters));
+  add(wakes(own?.waters));
+  add(flocks(own?.flocks));
+  add(cranes(own?.quays));
   const blown: [number, number] = [0, 0];
-  const steam = createSteam(engine, () => windAt(weather, 15, blown));
+  // Only New York's streets steam.
+  const steam = own ? null : createSteam(engine, () => windAt(weather, 15, blown));
 
   const held = Object.fromEntries(
     LAYERS.map((layer) => [
@@ -100,8 +107,9 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
       id: best,
       layer,
       column,
+      city: HERE.sim,
       row: (best - column) / COLUMNS,
-      base: document.baseURI,
+      base: new URL(HERE.base, document.baseURI).href,
     };
     worker.postMessage(order, []);
     busy++;
@@ -114,7 +122,7 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
 
   const part: Part = {
     update(dt, time) {
-      steam.update(dt, time);
+      steam?.update(dt, time);
       crowd.night = weather.lamps;
       // Looking through all tiles costs a little: not in every frame.
       if (!still && frame++ % 6 === 0) fill();

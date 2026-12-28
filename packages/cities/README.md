@@ -1,6 +1,6 @@
 # Cities
 
-Maps of real cities beside New York, for Green Wave: the format, the tools and the licence are those of [`packages/newyork`](../newyork/README.md).
+Maps of real cities beside New York, for Green Wave, and Karlsruhe for Hudson: the format, the tools and the licence are those of [`packages/newyork`](../newyork/README.md).
 
 - `places/<city>.json`: `origin` (longitude, latitude; the middle of the grid), `reach` (metres around it with houses and streets, beyond it only land and
   water), `smooth` (size of the filter where the height model took roofs for land), `open` (x, z, radius: tunnels that lie on the ground there, because a course
@@ -8,6 +8,8 @@ Maps of real cities beside New York, for Green Wave: the format, the tools and t
   of the picture, so each needs its model in `apps/greenwave/src/cities/<city>/models`.
 - Beside these: `ground` (x, z, metres: heights known better than the measurement), `sea` (metres above the sea of the water that is the city's 0: Chicago's lake, Vienna's canal)
   and `flat` (x, z, radius: bridges that are none, such as a street over a railway below ground).
+- Only for a map flown over inland, as Karlsruhe's: `country` (fields, orchards, vineyards and the like are kept apart), `river` (z, metres above the sea: its surface
+  falls on the way), `strips` (x, z, x, z, width of grass runways) and `paved` (x, z of the others); `far.py` makes the land beyond, `far.bin`. See `docs/plan/hudson/karlsruhe.md`.
 - `data/<city>`: made by the tools, 4 to 8 MB each. In `packages/newyork/tool`, Python with pyarrow, numpy, scipy, shapely, pillow:
 
 ```bash

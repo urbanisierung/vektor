@@ -264,3 +264,44 @@ export function toggle(metal: Mesher, f: Frame, a: number, b: number, up: boolea
     8,
   );
 }
+
+/** A toggle that goes up and down: one of two copies shows. */
+export function switched(
+  build: Build,
+  rig: Rig,
+  metal: MaterialId,
+  f: Frame,
+  a: number,
+  b: number,
+) {
+  const [up, down] = [rig.joint(), rig.joint()];
+  toggle(build.mesh(metal, up), f, a, b, true);
+  toggle(build.mesh(metal, down), f, a, b, false);
+  return {
+    set(on: boolean): void {
+      up.visible = on;
+      down.visible = !on;
+    },
+  };
+}
+
+/** Radians from the middle to OFF and to BOTH, as the letters stand around the switch. */
+const KEY = Math.PI / 3;
+/** The key: `draw` makes it upright about (0, 0). Turned with the engine. */
+export function ignition(
+  rig: Rig,
+  f: Frame,
+  a: number,
+  b: number,
+  draw: (on: Joint, own: Frame) => void,
+) {
+  const joint = rig.joint(f.at(a, b), f.out);
+  draw(joint, about(f, [0, 0, 0]));
+  joint.angle = -KEY;
+  return {
+    set(on: boolean, dt: number): void {
+      const wanted = on ? -KEY : KEY;
+      joint.angle = wanted + (joint.angle - wanted) * Math.exp(-dt / 0.07);
+    },
+  };
+}

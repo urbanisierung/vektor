@@ -159,6 +159,8 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
 
   return {
     hints,
+    /** Where the instructor's card goes. */
+    box: hud,
     /** H. */
     toggle(): void {
       hud.hidden = !hud.hidden;

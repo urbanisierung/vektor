@@ -11,6 +11,8 @@ export interface Progress {
   marks: Record<string, number>;
   /** 1 bronze, 2 silver, 3 gold, per task. */
   medals: Record<string, Medal>;
+  /** Lessons flown to their end. */
+  lessons: string[];
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -27,6 +29,11 @@ function table<T>(from: unknown, good: (v: unknown) => v is T): Record<string, T
   return out;
 }
 
+const names = (from: unknown): string[] =>
+  Array.isArray(from)
+    ? [...new Set(from.filter((v): v is string => typeof v === "string" && isName(v)))]
+    : [];
+
 /** From storage: anything may be in it. */
 export function parseProgress(text: string | null): Progress {
   let raw: Partial<Record<keyof Progress, unknown>> = {};
@@ -36,12 +43,12 @@ export function parseProgress(text: string | null): Progress {
   } catch {
     // Start anew.
   }
-  const found = Array.isArray(raw.found) ? (raw.found as unknown[]) : [];
   return {
-    found: [...new Set(found.filter((v): v is string => typeof v === "string" && isName(v)))],
+    found: names(raw.found),
     times: table(raw.times, isTime),
     marks: table(raw.marks, isMark),
     medals: table(raw.medals, isMedal),
+    lessons: names(raw.lessons),
   };
 }
 
@@ -96,6 +103,12 @@ export function createProgress(store: Store | undefined = browserStore()) {
       data.found.push(id);
       save();
       return true;
+    },
+    learned: (lesson: string): boolean => data.lessons.includes(lesson),
+    learn(lesson: string): void {
+      if (!isName(lesson) || data.lessons.includes(lesson)) return;
+      data.lessons.push(lesson);
+      save();
     },
     best: (run: string) => own(data.times, run),
     /** True for a new best. */

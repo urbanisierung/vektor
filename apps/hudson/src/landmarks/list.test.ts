@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { SIGHTS } from "./list";
+import { SIGHTS as OF_KARLSRUHE } from "./karlsruhe/list";
+import { SIGHTS as OF_NEW_YORK } from "./list";
 
-describe("SIGHTS", () => {
+describe.each([
+  ["New York", OF_NEW_YORK],
+  ["Karlsruhe", OF_KARLSRUHE],
+] as const)("sights of %s", (_, SIGHTS) => {
   it("has unique kebab-case ids", () => {
     const ids = SIGHTS.map((sight) => sight.id);
     expect(new Set(ids).size).toBe(ids.length);

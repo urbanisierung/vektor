@@ -1,0 +1,213 @@
+import { CityWall } from "@vektor/engine";
+import { areaOf, chance, rectangle, Shape } from "../pitch";
+import { Building, cornerOf, UNIT } from "../tile";
+import type { Dress } from "./index";
+import { streets } from "./paris";
+
+/** Kinds of city_town.wgsl. */
+const Kind = {
+  home: 64,
+  terrace: 65,
+  villa: 66,
+  cube: 67,
+  block: 68,
+  slab: 69,
+  flats: 70,
+  office: 72,
+  works: 74,
+  hall: 75,
+} as const;
+/** What walls are made of there. */
+const Wall = {
+  plaster: 0,
+  brick: 1,
+  timber: 2,
+  concrete: 4,
+  metal: 5,
+  ashlar: 6,
+  cladding: 7,
+} as const;
+
+const rgb = (hex: number): number =>
+  (((hex >> 19) & 31) << 11) | (((hex >> 10) & 63) << 5) | ((hex >> 3) & 31);
+/** Plaster: mostly white and cream, some ochre, a few in the colours of the sixties. */
+const PLASTER = [
+  0xefe9db, 0xe8dfc8, 0xf2efe6, 0xe6d3a8, 0xdfc79a, 0xe9dcc4, 0xd9b98c, 0xe4c7b0, 0xcfd4c4,
+  0xf0e6cf, 0xd8cfc0, 0xc9d2d8,
+].map(rgb);
+/** Clay tiles in all their ages, a few of grey concrete. */
+const TILES = [
+  0x9c4f36, 0x8a4532, 0xa85a3c, 0x7a4132, 0x94523c, 0x6b3d31, 0x8f5a46, 0x59504b, 0x4a4748,
+].map(rgb);
+/** Bitumen, gravel, some with plants. */
+const FLAT = [0x8b8880, 0x7b7974, 0x9a968c, 0x6f7060, 0x77805c].map(rgb);
+const PALE = [0xd9d6cc, 0xc9c6bd, 0xdedbd2, 0xb9bcbc].map(rgb);
+/** Red sandstone out of the northern Black Forest, of which churches, courts and old schools are built. */
+const SANDSTONE = [0xa96a55, 0xb47a62, 0xc9a184].map(rgb);
+const METAL = [0xb4bbbd, 0x8f9aa0, 0xc6c4ba, 0x6f8494].map(rgb);
+
+/** Quarters of closed rows from before the first war: x, z, metres around. */
+const ROWS: readonly (readonly [number, number, number])[] = [
+  [9050, -8450, 1300], // the middle
+  [7300, -8500, 1150], // Weststadt
+  [6100, -8300, 700], // Mühlburg
+  [9900, -7700, 900], // Südstadt
+  [10700, -8700, 1000], // Oststadt
+  [14100, -7450, 450], // Durlach
+  [-5650, 7900, 500], // Rastatt
+  [-3000, 18500, 700], // Baden-Baden
+];
+/** Hearts of old towns and villages with houses of oak and plaster: x, z, metres around. */
+const OLD: readonly (readonly [number, number, number])[] = [
+  [14150, -7500, 330], // Durlach
+  [9300, -1150, 330], // Ettlingen
+  [4050, 18480, 300], // Gernsbach
+  [-1850, 11330, 260], // Kuppenheim
+  [-5130, -60, 420], // Seltz and other villages by the Rhine
+  [-2300, -9870, 420], // Hagenbach
+  [15800, -8590, 260], // Grötzingen
+];
+
+const pickOf = (list: readonly number[], share: number): number =>
+  list[Math.min(list.length - 1, Math.floor(share * list.length))]!;
+const within = (list: readonly (readonly [number, number, number])[], x: number, z: number) =>
+  list.some(([a, c, reach]) => Math.hypot(x - a, z - c) < reach);
+
+/**
+ * Plaster under steep tiled roofs, closed rows in the quarters of the Kaiser's time, oak and plaster in the old towns, flat roofs only on what is
+ * large, high or new.
+ */
+export const dress: Dress = (tile, column, row) => {
+  const b = tile.buildings;
+  const near = streets(tile.roads);
+  const [x0, z0] = cornerOf(column, row);
+  const edges = new Uint8Array(b.points.length / 2);
+  let [ring, at] = [0, 0];
+  for (let i = 0; i < b.rings.length; i++) {
+    const size = b.sizes[ring]!;
+    const from = at;
+    const outline = b.points.subarray(from * 2, (from + size) * 2);
+    for (let r = b.rings[i]!; r > 0; r--) at += b.sizes[ring++]!;
+    if (b.mark[i]) continue;
+    // The same in every tile and on every load.
+    const seed = (Math.imul(outline[0]!, 40503) ^ Math.imul(outline[1]!, 7919) ^ size) >>> 0;
+    const own = (n: number): number => chance(seed, n + 80);
+    let [cx, cz] = [x0, z0];
+    for (let k = 0; k < size; k++) {
+      cx += outline[k * 2]! / size / UNIT;
+      cz += outline[k * 2 + 1]! / size / UNIT;
+    }
+    const high = b.top[i]! / 10;
+    const kind = b.kind[i]!;
+    const area = areaOf(outline as unknown as number[]) / 2 / UNIT / UNIT;
+    const known = b.colour[i]! > 0;
+    // Who drew the map often wrote "red" for tiles: no roof is as red as that.
+    if (b.roofColour[i]! >> 11 > 22 && ((b.roofColour[i]! >> 5) & 63) < 22) b.roofColour[i] = 0;
+    const paint = (colour: number): void => {
+      if (!known) b.colour[i] = colour;
+    };
+    const flat = (): void => {
+      if (!b.roofColour[i]) b.roofColour[i] = pickOf(FLAT, own(1));
+    };
+
+    if (kind === Building.garage || high < 3.2) {
+      paint(pickOf(PALE, own(2)));
+      flat();
+      continue;
+    }
+    const box = rectangle(outline as unknown as number[]);
+    const short = box.short / UNIT;
+    const full = area / ((box.long / UNIT) * short || 1);
+    const lone = b.roof[i] === Shape.flat && b.base[i] === 0;
+    /** Tiles on it: the map knows the height of the ridge, which is now above the walls. */
+    const pitch = (shape: number, steep: number, most: number): void => {
+      if (!b.roofColour[i]) b.roofColour[i] = pickOf(TILES, own(1));
+      if (!lone) return;
+      const rise = Math.min(most, short * steep, high * 0.62);
+      if (rise < 1.4) return;
+      b.roof[i] = shape;
+      b.roofHeight[i] = Math.round(rise * 10);
+      b.top[i]! += Math.round(rise * 4);
+    };
+
+    if (kind === Building.shed) {
+      const steel = area > 700 || own(3) < 0.6;
+      b.kind[i] = steel ? Kind.hall : Kind.works;
+      b.material[i] = steel ? Wall.metal : Wall.brick;
+      paint(steel ? pickOf(METAL, own(2)) : pickOf(SANDSTONE, own(2)));
+      if (!steel && full > 0.7) pitch(Shape.gabled, 0.3, 4);
+      else flat();
+      continue;
+    }
+    if (high > 38) {
+      b.kind[i] = own(3) < 0.6 ? Kind.slab : Kind.office;
+      b.material[i] = own(4) < 0.6 ? Wall.concrete : Wall.cladding;
+      paint(pickOf(PALE, own(2)));
+      flat();
+      continue;
+    }
+    if (kind === Building.civic) {
+      // Old ones of red stone under tiles, those of the sixties flat and of concrete.
+      const old = area < 900 && full > 0.5 && own(3) < 0.6;
+      b.kind[i] = old ? Kind.block : Kind.office;
+      b.material[i] = old ? Wall.ashlar : own(4) < 0.5 ? Wall.concrete : Wall.plaster;
+      paint(pickOf(old ? SANDSTONE : PALE, own(2)));
+      if (old) pitch(Shape.hipped, 0.42, 8);
+      else flat();
+      continue;
+    }
+    const rows = within(ROWS, cx, cz);
+    // Doors and shops look at the street.
+    let [front, best, most] = [-1, 0, 0];
+    if (area > 45)
+      for (let k = 0; k < size; k++) {
+        const n = (k + 1) % size;
+        const [ax, az] = [outline[k * 2]! / UNIT, outline[k * 2 + 1]! / UNIT];
+        const [dx, dz] = [outline[n * 2]! / UNIT - ax, outline[n * 2 + 1]! / UNIT - az];
+        const long = Math.hypot(dx, dz);
+        if (long < 2.5) continue;
+        const street = near(ax + dx / 2, az + dz / 2, dz / long, -dx / long);
+        if (!street) continue;
+        if (rows && high > 9 && own(5) < (street === 2 ? 0.7 : 0.15))
+          edges[from + k] = CityWall.shops;
+        if (street > best || (street === best && long > most))
+          [front, most, best] = [k, long, street];
+      }
+    if (front >= 0) edges[from + front]! |= CityWall.front;
+
+    b.material[i] = Wall.plaster;
+    paint(pickOf(PLASTER, own(2)));
+    if (high < 14 && area < 260 && within(OLD, cx, cz) && own(6) < 0.55) {
+      b.kind[i] = Kind.terrace;
+      b.material[i] = Wall.timber;
+      if (!known) b.colour[i] = PLASTER[Math.floor(own(2) * 3)]!;
+      pitch(Shape.gabled, 0.55, 6.5);
+    } else if (high < 10.5 && area < 330) {
+      // One and two families. The youngest are white boxes.
+      const young = own(3) > 0.93;
+      b.kind[i] = young ? Kind.cube : area > 170 ? Kind.villa : Kind.home;
+      if (young) flat();
+      else if (full > 0.5) pitch(own(7) < 0.8 ? Shape.gabled : Shape.hipped, 0.44, 5.5);
+      else flat();
+    } else if (rows && high > 8 && high < 26 && area < 1100) {
+      b.kind[i] = Kind.block;
+      if (own(4) < 0.16) {
+        b.material[i] = Wall.ashlar;
+        if (!known) b.colour[i] = pickOf(SANDSTONE, own(8));
+      }
+      if (short < 24 && full > 0.45) pitch(own(7) < 0.75 ? Shape.gabled : Shape.hipped, 0.38, 6);
+      else flat();
+    } else if (area > 1300 || high > 21 || short > 20 || full < 0.5) {
+      const work = own(3) < 0.45;
+      b.kind[i] = work ? Kind.office : high > 14 ? Kind.slab : Kind.flats;
+      if (high > 14 && !work) b.material[i] = own(4) < 0.5 ? Wall.concrete : Wall.plaster;
+      flat();
+    } else {
+      // Flats in rows with grass between them, three storeys under a tiled roof.
+      b.kind[i] = own(3) < 0.75 ? Kind.home : Kind.flats;
+      if (own(4) < 0.72) pitch(Shape.gabled, 0.36, 4.8);
+      else flat();
+    }
+  }
+  return { ...tile, buildings: { ...b, edges } };
+};

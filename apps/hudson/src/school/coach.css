@@ -1,0 +1,88 @@
+/* Over the door, above the numbers: the sky, the runway and the dials stay free. */
+.sc-card {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 5.2em);
+  z-index: 1;
+  box-sizing: border-box;
+  width: min(25em, 36vw);
+  padding: 10px 16px 12px;
+  border-radius: 8px;
+  border-left: 3px solid #f0cd7a;
+  background: rgb(14 18 26 / 72%);
+  color: #fff;
+  text-align: left;
+  text-shadow: none;
+  transition: border-color 0.4s;
+}
+.sc-card.good {
+  border-color: #9fd3a5;
+}
+.sc-card p {
+  margin: 0.15em 0 0;
+}
+.sc-card small,
+.sc-keys {
+  color: #fffb;
+}
+.sc-say {
+  font-size: 1.15em;
+}
+.sc-hint {
+  color: #f0cd7a;
+}
+.sc-bar {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: linear-gradient(#9fd3a5, #9fd3a5) no-repeat left / calc(var(--share, 0) * 100%) 100%
+    #fff3;
+}
+.sc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sc-row button {
+  min-height: 2.1em;
+  padding: 0 0.8em;
+  border: 1px solid #fff6;
+  border-radius: 4px;
+  background: #0005;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* A lesson says it all: nothing else talks meanwhile. */
+.learning :is(.hd-hints, .hd-task, .hd-signs, .hd-card) {
+  display: none !important;
+}
+/* By touch the thumbs are below: a flat card at the top, its buttons beside the words. */
+.touching .hd-hud > .sc-card {
+  width: 100%;
+  max-width: 50em;
+  padding: 5px 10px 6px;
+  font-size: 0.82em;
+}
+@media (orientation: landscape) {
+  .touching .sc-card:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+  }
+  .touching .sc-card > * {
+    grid-column: 1;
+  }
+  .touching .sc-card > .sc-row {
+    grid-area: 1 / 2 / 6;
+    flex-wrap: nowrap;
+    align-self: center;
+    margin: 0;
+  }
+}
+.touching .sc-row button {
+  min-height: 44px;
+}

@@ -6,11 +6,14 @@ import { bindCamera } from "./aircraft/camera";
 import { createGround } from "./city/ground";
 import { createStream } from "./city/stream";
 import { createLandmarks } from "./landmarks";
+import { landmarksOf } from "./landmarks/sets";
 import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
+import { createGates } from "./school/gates";
 import { createSky } from "./sky";
+import { HERE } from "./places";
 import { loadSurfaces } from "./surfaces";
 import { advance, createWeather, type Weather } from "./weather";
 
@@ -34,14 +37,24 @@ export async function create(
   const params = new URLSearchParams(location.search);
   weather = createWeather(params);
   const settings = loadSettings();
-  const city = openCity(sim);
-  const [textures, cover] = await Promise.all([loadSurfaces(engine), createGround(engine, city)]);
+  const city = openCity(sim, HERE.sim);
+  const [textures, cover] = await Promise.all([
+    loadSurfaces(engine),
+    createGround(engine, city, HERE.base, true),
+  ]);
   // `?hangar`: without the city, for quick stills of the aircraft.
-  const stream = params.has("hangar") ? null : await inTurn(() => createStream(engine, city));
+  const stream = params.has("hangar")
+    ? null
+    : await inTurn(() =>
+        createStream(engine, city, [], [], {
+          base: HERE.base,
+          ...(HERE.town && { town: HERE.town }),
+        }),
+      );
   const aircraft = await inTurn(() =>
     createAircraft({ engine, sim, city, weather, textures, params, session, cover }),
   );
-  const landmarks = await inTurn(() => createLandmarks(engine, params));
+  const landmarks = await inTurn(() => createLandmarks(engine, params, landmarksOf(HERE)));
   const life = params.has("hangar") ? null : await inTurn(() => createLife(engine, weather, still));
   const parts: Part[] = [createSky(engine, weather, params), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
@@ -68,7 +81,26 @@ export async function create(
     const root = document.getElementById("hud")!;
     // Before `createPlay`, which pauses a flight that is taken up again.
     session.paused = false;
-    play = createPlay({ root, sim, session, weather, settings, city, camera: engine.camera });
+    play = createPlay({
+      root,
+      sim,
+      session,
+      weather,
+      settings,
+      city,
+      camera: engine.camera,
+      views: aircraft.camera,
+      craft: aircraft.craft,
+    });
+    const { coach } = play;
+    parts.push(
+      createGates(engine, {
+        way: () => coach.way,
+        field: () => coach.field,
+        ground: () => coach.ground,
+        rotor: () => coach.lesson?.aircraft === 2,
+      }),
+    );
     cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);
   }
   return {
@@ -83,6 +115,7 @@ export async function create(
     },
     update({ dt, time, drawn }) {
       cameraKeys?.(dt);
+      aircraft.camera.aspect = innerWidth / innerHeight;
       if (!still) advance(weather, session.paused ? 0 : dt);
       if (play) aircraft.camera.reducedMotion = settings.reducedMotion;
       // Lamps that move or burn by the hour are put there anew by every part.

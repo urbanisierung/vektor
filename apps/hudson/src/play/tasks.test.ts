@@ -11,6 +11,7 @@ import {
   hourFor,
   needs,
 } from "./tasks";
+import { KARLSRUHE } from "../places/karlsruhe";
 import { createWeather } from "../weather";
 
 test("every task has a name and one or two plain sentences", () => {
@@ -28,6 +29,13 @@ test("tasks are those of the chosen aircraft, with the index the sim knows", () 
   expect(heli.map((t) => t.id)).toContain("parcel-island");
   expect(heli.map((t) => t.id)).not.toContain("land-jfk");
   for (const t of heli) expect(TASKS[t.index]!.id).toBe(t.id);
+});
+
+test("each city has its own tasks", () => {
+  const there = allTasks(KARLSRUHE);
+  expect(there.length).toBeGreaterThan(8);
+  expect(allTasks().length + there.length).toBe(TASKS.length);
+  for (const t of there) expect(TASKS[t.index]!.id).toBe(t.id);
 });
 
 test("best results and the line in flight", () => {

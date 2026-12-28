@@ -30,7 +30,12 @@ pub fn surface(wind: Vec3, at: Vec3, seconds: f32) -> f32 {
 }
 
 pub fn push(body: &mut Body, city: &City, stick: Stick, seconds: f32, out: &mut Push) {
-    if body.pos.y > 4.0 || city.cover_at(body.pos.x, body.pos.z) != WATER {
+    if city.cover_at(body.pos.x, body.pos.z) != WATER {
+        return;
+    }
+    // Lakes lie higher than the sea.
+    let level = city.ground(body.pos.x, body.pos.z);
+    if body.pos.y > level + 4.0 {
         return;
     }
     let (rot, wind) = (body.rot, body.wind);
@@ -45,7 +50,7 @@ pub fn push(body: &mut Body, city: &City, stick: Stick, seconds: f32, out: &mut 
         for (i, (z, y, rise)) in KEEL.into_iter().enumerate() {
             let arm = Vec3::new(if side == 0 { -APART } else { APART }, y, z);
             let at = body.pos + rot * arm;
-            let depth = (surface(wind, at, seconds) - at.y).min(0.8);
+            let depth = (level + surface(wind, at, seconds) - at.y).min(0.8);
             if depth <= 0.0 {
                 continue;
             }

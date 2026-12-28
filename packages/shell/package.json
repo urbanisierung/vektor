@@ -15,6 +15,7 @@
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",
     "./phone": "./phone.mjs",
+    "./far": "./src/far.ts",
     "./nature": "./src/nature.ts",
     "./surfaces": "./src/surfaces.ts",
     "./bench": "./src/bench.ts",

@@ -57,6 +57,13 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
     get held(): boolean {
       return held;
     },
+    /** What the pilot holds, as of the last `read`. Whoever flies for the pilot may write to it. */
+    stick,
+    /** Puts the lever somewhere. */
+    setThrottle(share: number): void {
+      touch.throttle = null;
+      stick.throttle = lever.throttle = throttle = clamp(share, 0);
+    },
     /** `spring`: a throttle that is let go goes back to the middle, for the Wasp in easy flight. */
     read(out: Controls, spring = false): void {
       const now = performance.now();

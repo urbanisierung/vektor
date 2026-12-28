@@ -4,25 +4,27 @@ import type { Part } from "../game";
 import { collector, type Records } from "./records";
 import { Thing } from "./table";
 
-type Point = readonly [lon: number, lat: number];
+type Point = readonly [number, number];
 const at = ([lon, lat]: Point): [number, number] => [
   (lon + 73.97) * 84_358,
   (40.73 - lat) * 111_050,
 ];
 
-/** Quays: from, to, cranes, and the way their arms reach (radians from +x towards +z). */
-const QUAYS: readonly (readonly [Point, Point, number, number])[] = [
+/** From, to, cranes, and the way their arms reach (radians from +x towards +z). Metres. */
+export type Quay = readonly [from: Point, to: Point, cranes: number, heading: number];
+const PORT: readonly Quay[] = [
   [[-74.1435, 40.6885], [-74.1385, 40.6735], 7, 0],
   [[-74.1555, 40.6765], [-74.1515, 40.6655], 5, 0],
   [[-74.0135, 40.6835], [-74.0165, 40.677], 3, Math.PI],
   [[-74.1785, 40.6445], [-74.1885, 40.6435], 3, -Math.PI / 2],
 ];
+const QUAYS = PORT.map(([from, to, count, heading]): Quay => [at(from), at(to), count, heading]);
 
-export function cranes(): Records {
+export function cranes(quays: readonly Quay[] = QUAYS): Records {
   const out = collector();
-  for (const [from, to, count, heading] of QUAYS) {
-    const [ax, az] = at(from);
-    const [bx, bz] = at(to);
+  for (const [from, to, count, heading] of quays) {
+    const [ax, az] = from;
+    const [bx, bz] = to;
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
       out.thing(Thing.crane, [ax + (bx - ax) * t, 2, az + (bz - az) * t], t, heading, 1);

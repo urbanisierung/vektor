@@ -1,9 +1,11 @@
 /** The menu: plain DOM, driven by mouse, touch and keys alone. It pauses the flight, see `flow.ts`. */
 import { isPhone, type Tier } from "@vektor/engine";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
+import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
 import { tierChoices } from "./settings";
+import { lessonsFor } from "../school/lessons";
 import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
@@ -25,19 +27,21 @@ export interface MenuHost {
   start(task: number): void;
   stop(): void;
   best(id: string): { medal?: number; time?: number; mark?: number };
+  /** The lesson that is flown, or "". */
+  lesson(): string;
+  learned(lesson: string): boolean;
+  /** A lesson by its id; "" ends the one that is flown. */
+  learn(lesson: string): void;
+  /** On the ground with the engine off, without an instructor. */
+  stand(): void;
+  /** Where that is, for the aircraft chosen. */
+  field(): string;
   openMap(): void;
   resume(): void;
 }
 
-const TABS = ["Aircraft", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
+const TABS = ["Aircraft", "Learn", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
 type Tab = (typeof TABS)[number];
-
-/** As `STARTS` in crates/hudson/src/lib.rs. */
-const PLACES = [
-  "Upper Bay, towards Lower Manhattan",
-  "Down the Hudson at the George Washington Bridge",
-  "East River, towards the Brooklyn Bridge",
-];
 
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
@@ -45,7 +49,7 @@ const SKY_NAMES: Readonly<Record<SkyKind, string>> = {
   clear: "Clear",
   scattered: "Scattered clouds",
   overcast: "Overcast",
-  fog: "Fog over the harbour",
+  fog: HERE.fog,
   rain: "Rain",
   snow: "Snow",
 };
@@ -166,9 +170,20 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       host.changed();
     });
 
+  const seat = () =>
+    select(
+      "Fly from",
+      s.cockpit ? "inside" : "outside",
+      [
+        ["outside", "Outside, behind the aircraft"],
+        ["inside", "Inside, in the cockpit"],
+      ],
+      (v) => save("cockpit", v === "inside"),
+    );
+
   const content: Record<Tab, () => Child[]> = {
-    Aircraft: () =>
-      MACHINES.map((name, i) =>
+    Aircraft: () => [
+      ...MACHINES.map((name, i) =>
         pressed(
           button(name, () => {
             host.fly(i);
@@ -177,17 +192,68 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           host.aircraft() === i,
         ),
       ),
-    Place: () =>
-      PLACES.map((name, i) =>
+      seat(),
+    ],
+    Learn: () => {
+      const flown = host.lesson();
+      const go = (id: string) => (): void => {
+        host.learn(id);
+        host.resume();
+      };
+      const count = MACHINES.reduce((n, _, i) => n + lessonsFor(i).length, 0);
+      const done = MACHINES.reduce(
+        (n, _, i) => n + lessonsFor(i).filter((l) => host.learned(l.id)).length,
+        0,
+      );
+      return [
+        el(
+          "p",
+          {},
+          `Learn to fly from the pilot's seat, from turning the key to the landing. Nothing can go wrong for good: a mistake repeats only the last part. ${done} of ${count} done.`,
+        ),
+        ...(flown ? [button("End this lesson", go(""))] : []),
+        check("Hear the instructor", s.voice, (v) => save("voice", v)),
+        ...MACHINES.flatMap((machine, i) => [
+          el("h3", {}, machine),
+          ...lessonsFor(i).map((lesson) => {
+            const b = button("", go(lesson.id));
+            b.className = "hd-lesson";
+            b.append(
+              el("b", {}, lesson.name),
+              el("small", {}, host.learned(lesson.id) ? "Done" : ""),
+              el("span", {}, lesson.about),
+            );
+            return pressed(b, flown === lesson.id);
+          }),
+        ]),
+        el("h3", {}, "On your own"),
+        el("p", {}, `${host.field()}, engine off. Nobody helps, nobody marks.`),
+        button("Stand there", () => {
+          host.stand();
+          host.resume();
+        }),
+      ];
+    },
+    Place: () => [
+      ...HERE.starts.map(({ index, name }) =>
         button(name, () => {
-          host.restart(i);
+          host.restart(index);
           host.resume();
         }),
       ),
+      el("h3", {}, "City"),
+      ...PLACES.map((place) => {
+        const go = button(place.name, () => {
+          if (place === HERE) host.resume();
+          else location.assign(addressOf(place, location.href));
+        });
+        return pressed(go, place === HERE);
+      }),
+    ],
     Hour: () => {
       const w = host.weather;
       return [
-        slider("Time in New York", w.hour, 0, 23.75, 0.25, clock, (v) => {
+        slider(`Time in ${HERE.name}`, w.hour, 0, 23.75, 0.25, clock, (v) => {
           w.hour = v;
           settle(w);
         }),
@@ -278,6 +344,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           ],
           (v) => save("assist", v),
         ),
+        seat(),
         check("Tilt the phone to steer", s.tilt, (v) => save("tilt", v)),
         check("Invert up and down", s.invertY, (v) => save("invertY", v)),
         slider("Sensitivity", s.sensitivity, 0.2, 3, 0.1, percent, (v) => save("sensitivity", v)),

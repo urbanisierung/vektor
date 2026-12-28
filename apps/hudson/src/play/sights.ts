@@ -1,12 +1,9 @@
-/** The sights to find, out of the list of `landmarks`. */
-import { SIGHTS as ALL } from "../landmarks/list";
+/** The sights to find, those of the page's city. */
+import { HERE } from "../places";
 import type { Sight } from "./api";
 
-/** The World Trade Center: named on the map and in the menu, never a sight to find, to mark or to fly to. */
-const QUIET: readonly string[] = ["one-world-trade", "memorial"];
-
-export const SIGHTS: readonly Sight[] = ALL.filter((s) => !QUIET.includes(s.id));
-export const QUIET_SIGHTS: readonly Sight[] = ALL.filter((s) => QUIET.includes(s.id));
+export const SIGHTS: readonly Sight[] = HERE.sights;
+export const QUIET_SIGHTS: readonly Sight[] = HERE.quiet;
 
 /** Metres at which a sight appears, and beyond which it goes again. */
 const NEAR = 600;

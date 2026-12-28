@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { clearOf, type Flight, keepFlight, readFlight } from "./flight";
+import { clearOf, type Flight, keepFlight, readFlight, turnedBack } from "./flight";
 
 const NOW = 1_000_000_000;
 const flight: Flight = {
@@ -71,4 +71,12 @@ describe("the flight to go on with", () => {
     expect(clearOf(12, 10)).toBe(70);
     expect(clearOf(200, 381)).toBe(441);
   });
+});
+
+it("knows when one was turned round at the end of the map", () => {
+  expect(turnedBack(19_901, 500, 20_199, 500)).toBe(true);
+  expect(turnedBack(-300, -19_890, -300, -20_190)).toBe(true);
+  // Flying on, and a journey by the map.
+  expect(turnedBack(20_190, 500, 20_199, 500)).toBe(false);
+  expect(turnedBack(9100, -9000, 20_190, 500)).toBe(false);
 });
