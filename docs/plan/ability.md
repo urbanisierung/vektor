@@ -9,8 +9,8 @@ another graphics card gets a check of its own.
 - Whether the browser draws with the graphics card. With the processor, or without any adapter, the player is told
   which setting to switch on, in the words of the own browser.
 - How fast the card is: `speed.ts` sends work like the lighting of a surface, in bursts that start tiny and aim at 7 ms,
-  with a pause after each. Under a second in all. 1 is the shared M1 of GitHub's `xcode-27` runner, on which all games
-  were measured.
+  with a pause after each. One to two seconds in all. 1 is the shared M1 of GitHub's `xcode-27` runner, on which all games
+  were measured: 16 checks there, in Chrome and WebKit, gave 0.87 to 1.12.
 
 What it cannot find out: how much graphics memory there is. Browsers do not tell, and trying it out is what freezes
 computers. A game that loses its graphics starts simpler the next time (`comeback.ts`).

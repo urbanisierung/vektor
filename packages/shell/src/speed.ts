@@ -5,12 +5,12 @@
  */
 const BURST = 7; // milliseconds that a burst aims at
 const GROWTH = 4; // at most, from one burst to the next
-const BURSTS = 40; // ...that count: under a second in all, a card needs some of it to wake up
+const BURSTS = 40; // ...that count: a card needs some of the time to wake up
 const MOST = 80; // bursts in all
 const LONG = 2; // a burst this long can be measured
 const PATIENCE = 2000; // milliseconds without an answer: the card hangs
-/** Groups of 8 x 8 points a millisecond on the reference. Measured with `?check`, `docs/plan/ability.md`. */
-export const REFERENCE = 100;
+/** Groups of 8 x 8 points a millisecond on the reference. How it was measured: `docs/plan/ability.md`. */
+export const REFERENCE = 830;
 
 const SIZE = 1024;
 const ACROSS = SIZE / 8; // groups in a row

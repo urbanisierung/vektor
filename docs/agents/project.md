@@ -99,3 +99,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `packages/plants` are shared with Longshadow: after a change there look at both.
 - Kettle Run, the jump-and-run (`apps/kettlerun`, no wasm, no server): rules, folders, how to prove that a level can be finished and how to play it
   in a browser: `docs/plan/kettlerun.md`.
+- The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.

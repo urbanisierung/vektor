@@ -178,7 +178,7 @@ export const needsCheck = (params: URLSearchParams, robot = navigator.webdriver)
     !(robot || params.has("shot") || params.has("bench") || params.has("tier")));
 
 /**
- * Reads what is known, or measures for about a second. `step` says what happens and which part of it is done. After a
+ * Reads what is known, or measures for a second or two. `step` says what happens and which part of it is done. After a
  * stop it answers at once, with cautious settings. Rejects only without WebGPU, with a text for the player.
  */
 export async function checkAbility(
