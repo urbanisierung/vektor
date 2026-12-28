@@ -1,6 +1,6 @@
 /** Puts the works on the walls: canvas, frame, card and lamps. */
 import type { MaterialId, MeshData } from "@vektor/engine";
-import type { V3 } from "@vektor/shell";
+import { breathe, type V3 } from "@vektor/shell";
 import type { Kit, RoomKit } from "../look/kit";
 import { local, onWall, type RoomId, roomIndex, YAW } from "../plan";
 import { type Painting, PAINTINGS, SCREENS, SCULPTURES, type Work } from "./catalogue";
@@ -92,7 +92,7 @@ export const placed = (): Placed[] =>
   }));
 
 /** Resolves when the small pictures are there. */
-export function hangPaintings(
+export async function hangPaintings(
   kit: Kit,
   stream: Stream,
   wanted: (work: Painting) => boolean,
@@ -101,6 +101,7 @@ export function hangPaintings(
   const waits: Promise<void>[] = [];
   for (const { work, at, yaw, size } of placed()) {
     if (!wanted(work)) continue;
+    await breathe();
     const r = kit.room(work.room);
     const [w, h] = size;
     const { grid, mean } = SHEETS[work.id]!;

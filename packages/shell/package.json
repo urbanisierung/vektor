@@ -7,6 +7,10 @@
     ".": "./src/index.ts",
     "./sim": "./src/sim.ts",
     "./shape": "./src/shape.ts",
+    "./start": {
+      "types": "./start.d.mts",
+      "default": "./start.mjs"
+    },
     "./wgsl": "./wgsl.mjs",
     "./build-wasm": "./build-wasm.mjs",
     "./shot": "./shot.mjs",

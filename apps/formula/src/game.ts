@@ -1,6 +1,6 @@
 import type { Engine } from "@vektor/engine";
 import { openDesk, openRoad, Prop, USUAL_HELP } from "@vektor/formula-wasm";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import { type GameParts, inTurn, type Session, type Sim } from "@vektor/shell";
 import { createCars } from "./cars";
 import { CIRCUITS } from "./circuits";
 import { CAMERAS, createFeel } from "./feel";
@@ -90,14 +90,14 @@ export async function create(
     show,
     feel,
     ...(bench ? [bench.part] : []),
-    createSky(all),
-    createRoad(all),
-    await createLand(all),
-    await createVenue(all),
-    createCars(all),
-    createCrew(all, engine.context.quality.tier === "phone"),
+    await inTurn(() => createSky(all)),
+    await inTurn(() => createRoad(all)),
+    await inTurn(() => createLand(all)),
+    await inTurn(() => createVenue(all)),
+    await inTurn(() => createCars(all)),
+    await inTurn(() => createCrew(all, engine.context.quality.tier === "phone")),
   ];
-  show.prepare();
+  await show.prepare();
   let blind = still && params.has("watch") ? Number(params.get("ticks")) - 200 : 0;
   if (bench) {
     // The test begins when everything that its first picture shows is there.

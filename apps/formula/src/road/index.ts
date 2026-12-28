@@ -10,6 +10,7 @@ import {
   Word,
 } from "@vektor/formula-wasm";
 import { isLean, TRACK_STATES } from "@vektor/engine";
+import { breathe } from "@vektor/shell";
 import type { Part, Stage } from "../part";
 import { SURFACES } from "../surfaces";
 import { createBarriers } from "./barriers";
@@ -19,7 +20,7 @@ import { createHumps } from "./humps";
 import { createMarks } from "./marks";
 import { GROUND } from "./surfaces";
 
-export function createRoad(stage: Stage): Part {
+export async function createRoad(stage: Stage): Promise<Part> {
   const { engine, road, sim, view, circuit } = stage;
   const { colours } = circuit;
   const { grid } = road.facts;
@@ -51,7 +52,9 @@ export function createRoad(stage: Stage): Part {
     grid: { first: grid.first, step: grid.step, d: grid.d, side: grid.side, places: 20 },
     seed: 7,
   });
-  createBarriers(stage, circuit.barriers);
+  await breathe();
+  await createBarriers(stage, circuit.barriers);
+  await breathe();
   createHumps(stage, circuit.humps);
   if (circuit.marks) createMarks(stage, circuit.marks);
 

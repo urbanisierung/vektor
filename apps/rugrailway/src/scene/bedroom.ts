@@ -1,6 +1,6 @@
 /** The whole picture: the room, the railway in it, its passengers, and what they set off. */
 import { type Engine, isLean, ParticleKind } from "@vektor/engine";
-import { coarsen } from "@vektor/shell";
+import { breathe, coarsen, inTurn } from "@vektor/shell";
 import { loadLayers } from "@vektor/shell/surfaces";
 import type { Laid } from "../core/line";
 import { ROOM } from "../core/room";
@@ -38,13 +38,14 @@ export async function createBedroom(
   await loadLayers(engine, SURFACES, texels ?? (lean ? 512 : 1024));
   const kit = new Kit(engine);
   buildShell(kit);
-  buildFurniture(kit);
+  await inTurn(() => buildFurniture(kit));
+  await breathe();
   buildRug(kit, tier === "phone" ? 7 : lean ? 9 : 13, tier === "phone" ? 5 : lean ? 9 : 15);
-  const track = createTrack(kit, world.net);
-  const trains = createTrains(kit, world);
-  const toys = createToys(kit, world);
-  const shed = createShed(kit, world);
-  const light = createLight(kit);
+  const track = await inTurn(() => createTrack(kit, world.net));
+  const trains = await inTurn(() => createTrains(kit, world));
+  const toys = await inTurn(() => createToys(kit, world));
+  const shed = await inTurn(() => createShed(kit, world));
+  const light = await inTurn(() => createLight(kit));
   coarsen(false);
   const { min, max } = ROOM;
   engine.setReflectionProbes([{ position: [0, 9, 3], min, max }]);

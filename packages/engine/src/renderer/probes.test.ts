@@ -83,6 +83,24 @@ describe("capture schedule", () => {
     expect(order).toEqual([2, 1, 0]);
   });
 
+  test("a slow GPU gets a probe face by face, and finishes it even if everything starts again", () => {
+    const s = createSchedule();
+    const step = () => ({ ...s.next(probes, [19, 0, 0], 1) });
+    const first = [step(), step()];
+    s.restart();
+    first.push(step(), step(), step(), step());
+    expect(first.map((x) => [x.probe, x.face, x.faces])).toEqual(
+      [0, 1, 2, 3, 4, 5].map((face) => [2, face, 1]),
+    );
+    expect(first.map((x) => x.filter)).toEqual([false, false, false, false, false, true]);
+    // Half of it showed what was before: once more.
+    const again = Array.from({ length: 7 }, step);
+    expect(again.map((x) => x.probe)).toEqual([2, 2, 2, 2, 2, 2, 1]);
+    expect(s.whole(3)).toBe(false);
+    for (let i = 0; i < 11; i++) step();
+    expect(s.whole(3)).toBe(true);
+  });
+
   test("then one face per frame, filtering after the sixth", () => {
     const s = createSchedule();
     for (let i = 0; i < 3; i++) s.next(probes, [0, 0, 0]);

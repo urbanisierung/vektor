@@ -107,7 +107,7 @@ const stage = {
     line: false,
   },
 } as unknown as Stage;
-const cars = createCars(stage);
+const cars = await createCars(stage);
 const crew = createCrew(stage, params.has("lean"));
 await crew.settle?.();
 

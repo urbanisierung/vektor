@@ -134,6 +134,8 @@ export function createShadows(
   stats: Stats,
   sight: Sight,
   stadium: () => FloodsDesc | null,
+  /** How much of the work that comes once a frame may do, 0..1. */
+  share: () => number,
 ) {
   const { device } = ctx;
   const { staticSide, dynamicSide } = resources;
@@ -414,11 +416,12 @@ export function createShadows(
       ctx.quality.tier === "phone"
         ? Math.max(6, Math.floor(LEAN_TESTS / Math.max(scene.geometry.pieceBound, 1)))
         : STATIC_VIEWS;
+    const views = Math.max(6, Math.floor(STATIC_VIEWS * share()));
     let done = 0;
     for (; done < n; done++) {
       const l = queue[done]!;
       const map = held[l]!;
-      const most = Math.min(bearable, done < urgent ? STATIC_VIEWS : SPARE_VIEWS);
+      const most = Math.min(bearable, views, done < urgent ? STATIC_VIEWS : SPARE_VIEWS);
       if (fixed.count + (map === Map.cube ? 6 : 1) > most) break;
       const slot = HEADER_WORDS + l * SLOT_WORDS;
       const size = map === Map.cube ? faceSize : 2 * faceSize;
@@ -438,7 +441,8 @@ export function createShadows(
     // Each batch, or cells would keep the bits of maps since redrawn while the queue drains.
     if (done > 0) api.visibilityDirty = true;
     // A probe captured before every map is there would keep the light that leaks through floors.
-    scene.holdProbes(done < urgent);
+    api.waiting = done < urgent;
+    scene.holdProbes(api.waiting);
   };
 
   // --- dynamic maps -----------------------------------------------------------------------------
@@ -639,6 +643,8 @@ export function createShadows(
     feature,
     /** Set when the static maps or the grid's cells changed: the grid then asks them again. */
     visibilityDirty: false,
+    /** Whether a lamp in sight has no map yet. */
+    waiting: false,
   };
   return api;
 }

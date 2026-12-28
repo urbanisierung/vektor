@@ -12,6 +12,7 @@ import {
   type Tier,
 } from "../api";
 import { isWebKit, requestDevice } from "../gpu/device";
+import { createFramePace, paceOf } from "../gpu/pace";
 import { compileAside } from "../gpu/pipelines";
 import { createSurface } from "../gpu/surface";
 import { createTimestamps } from "../gpu/timestamps";
@@ -50,6 +51,11 @@ export interface EngineOptions {
   quality?: Partial<Quality>;
   /** Room for `Picture`s, in pages of 2048 x 2048 texels (21 MiB each) by tier. Default 1 to 4. */
   picturePages?: Readonly<Record<Tier, number>>;
+  /**
+   * All work of the first frames at once, whatever it takes: for stills, which then show the same on every computer.
+   * Otherwise shadow maps and reflections come bit by bit, so that the computer stays usable.
+   */
+  still?: boolean;
   /** The GPU device is gone and nothing more will be drawn. Default: a message over the canvas. */
   onLost?: (message: string, why: string) => void;
   /** The GPU refused something: a shader, a pipeline, a pass. The picture may be black. */
@@ -58,6 +64,11 @@ export interface EngineOptions {
 
 /** The first slot whose passes sample the depth they test. */
 const AFTER_OPAQUE: Slot = "composite";
+/**
+ * WebKit on a Mac: its queue has died, `device.lost` says nothing, and every frame from now on stays black (Deck 9,
+ * 2026-12-28).
+ */
+const NO_ENCODER = /CommandEncoder is null/;
 const LOST = "The graphics device was lost. Reload the page.";
 
 function showMessage(canvas: HTMLCanvasElement, message: string): void {
@@ -74,12 +85,18 @@ export async function createEngine({
   canvas,
   quality: wanted,
   picturePages,
+  still = false,
   onLost = (message) => showMessage(canvas, message),
   onError,
 }: EngineOptions): Promise<Engine> {
   const device = await requestDevice();
+  const webkit = isWebKit(navigator.userAgent);
   // Not in Safari: a module lives there until its pipeline is ready, and all at once are too much for a phone.
-  const compiled = isWebKit(navigator.userAgent) ? null : compileAside(device);
+  const compiled = webkit ? null : compileAside(device);
+  const start = paceOf(device);
+  const pace = createFramePace(device.queue, still);
+  let held = false;
+  const share = (): number => pace.share;
   let lost = false;
   let closed = false;
   void device.lost.then(({ reason, message }) => {
@@ -91,13 +108,15 @@ export async function createEngine({
   });
   const outputFormat = navigator.gpu.getPreferredCanvasFormat();
   // Before all pipelines: they keep Safari's GPU process busy.
-  const surface = createSurface(canvas, device, outputFormat, (why) => {
+  const gone = (why: string): void => {
     if (closed || lost) return;
     lost = true;
-    onLost(LOST, `canvas: ${why}`);
-  });
+    onLost(LOST, why);
+  };
+  const surface = createSurface(canvas, device, outputFormat, (why) => gone(`canvas: ${why}`));
   device.addEventListener("uncapturederror", (e) => {
     console.error(e.error.message);
+    if (webkit && NO_ENCODER.test(e.error.message)) return gone(e.error.message);
     if (!surface.heard(e.error.message)) onError?.(e.error.message);
   });
 
@@ -182,6 +201,7 @@ export async function createEngine({
     sky,
     () => sky.version + volume.version,
     picturePages?.[quality.tier],
+    share,
   );
   const floods = createFloods(context, floodLight, scene, stats);
   const sun = createSun(context, daylight, scene, camera, stats, () => outdoor.ground, sky, floods);
@@ -196,6 +216,7 @@ export async function createEngine({
     stats,
     sight,
     () => floodLight.desc,
+    share,
   );
   const particles = createParticles(context, stadium, camera);
   const impostors = createImpostors(context, scene, stats);
@@ -254,12 +275,14 @@ export async function createEngine({
     for (const f of features) f.warm?.();
   };
   const ready = async (): Promise<void> => {
+    await start.settled();
     if (!compiled) return;
     // Twice: what a game loads meanwhile may need others.
     for (let round = 0; round < 2; round++) {
       warm();
       await compiled();
     }
+    await start.settled();
   };
 
   return {
@@ -329,8 +352,25 @@ export async function createEngine({
         rebuild();
     },
     ready,
+    work: start.work,
+    get busy() {
+      return lost || held || pace.busy;
+    },
+    get late() {
+      return Math.max(pace.late, start.late);
+    },
+    get took() {
+      return pace.took;
+    },
+    get unfinished() {
+      return index === 0 || shadows.waiting || scene.waiting();
+    },
+    hold(value) {
+      held = value;
+      start.hold(value);
+    },
     render(dt) {
-      if (!targets || lost) return;
+      if (!targets || lost || held) return;
       const output = surface.view();
       if (!output) return;
       time += dt;
@@ -340,7 +380,7 @@ export async function createEngine({
       volume.prepare(sky.version, floods.version());
       sight.update(targets.width, targets.height, scene.upcomingProbe());
       globals.write(camera, environment, lights, targets, { index, time, dt }, quality.taa, sight);
-      const encoder = device.createCommandEncoder();
+      let encoder = device.createCommandEncoder();
       frame ??= {
         encoder,
         globals: globals.group,
@@ -366,10 +406,15 @@ export async function createEngine({
             targets.depth, // as large
           );
         for (const f of features) f.passes[slot]?.(frame);
+        // Not in Safari, which stumbles over many submits under way.
+        if (webkit || !pace.pieces) continue;
+        device.queue.submit([encoder.finish()]);
+        frame.encoder = encoder = device.createCommandEncoder();
       }
       daylight.upload();
       timestamps.resolve(encoder);
       device.queue.submit([encoder.finish()]);
+      pace.submitted();
       timestamps.read();
       index++;
       lens.cut = false;

@@ -89,7 +89,7 @@ async function place(
   passable: (open: boolean) => void,
 ): Promise<World> {
   const recipe = await RECIPES[id]();
-  const textures = createTextures(engine, recipe.scans.length, texels, recipe.surfaces);
+  const textures = await createTextures(engine, recipe.scans.length, texels, recipe.surfaces);
   const kit = new Kit(engine, recipe.surfaces);
   const stream = createStream(engine);
   const { environment } = engine;

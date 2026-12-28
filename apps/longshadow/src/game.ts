@@ -15,7 +15,7 @@ import {
   type Valley,
   World,
 } from "@vektor/longshadow-wasm";
-import { createLand } from "./land";
+import { buildLand } from "./land";
 import { CROWD_BYTES } from "./people/crowd";
 import { createPeople } from "./people";
 import { buildPlaces } from "./places";
@@ -92,7 +92,7 @@ export async function create(
   progress(0.3);
   function* build(): Steps<ReturnType<typeof createEnding>> {
     yield;
-    if (!skip.includes("land")) parts.push(createLand(engine, sim, valley));
+    if (!skip.includes("land")) parts.push(yield* buildLand(engine, sim, valley));
     progress(0.4);
     yield;
     if (!skip.includes("places"))
