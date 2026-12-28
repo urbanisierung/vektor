@@ -3,9 +3,10 @@ import type { Views } from "./index";
 
 /** Radians per pixel dragged. */
 const DRAG = 0.005;
+const GLANCES = { Digit1: "ahead", Digit2: "all", Digit3: "dials" } as const;
 
 /**
- * V next view, X photo and back (C, P, M and H are `play`'s); drag looks around, wheel zooms. In a photo: WASD or arrows fly, Shift and
+ * V next view, 1 to 3 the glances in the cockpit, X photo and back (C, P, M and H are `play`'s); drag looks around, wheel zooms. In a photo: WASD or arrows fly, Shift and
  * Ctrl up and down, Q and E turn the horizon, Enter saves. Call the result once per frame.
  */
 export function bindCamera(camera: Views, canvas: HTMLElement): (dt: number) => void {
@@ -16,7 +17,10 @@ export function bindCamera(camera: Views, canvas: HTMLElement): (dt: number) => 
     keys.add(e.code);
     if (e.repeat || e.ctrlKey || e.metaKey) return;
     if (e.code === "KeyV" && camera.view !== "photo") camera.next();
-    else if (e.code === "KeyX") {
+    else if (e.code in GLANCES && camera.view !== "photo") {
+      camera.set("cockpit");
+      camera.glance = GLANCES[e.code as keyof typeof GLANCES];
+    } else if (e.code === "KeyX") {
       if (camera.view === "photo") camera.photo.stop();
       else camera.photo.start();
     } else if (e.code === "Enter" && camera.view === "photo") {

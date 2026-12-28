@@ -1,6 +1,7 @@
 /** The Kite's panel: the standard six, engine gauges, switches, radios, the map and the warning lamps. */
-import { Plane } from "@vektor/hudson-wasm";
+import { Flag, Plane } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
+import { lampsLit } from "../craft";
 import type { Making } from "../index";
 import { createCompass, createInstruments, DIALS, HOLE } from "../cockpit/instruments";
 import { createMap, MAP_HEIGHT, MAP_WIDTH } from "../cockpit/gps";
@@ -9,15 +10,18 @@ import {
   disc,
   frame,
   type Frame,
+  ignition,
   knob,
   label,
   plate,
   rect,
   screw,
+  switched,
   toggle,
   turned,
 } from "../cockpit/panel";
 import { polygon, steps } from "../shape";
+import type { Rig } from "../rig";
 import { SURFACES } from "../../surfaces";
 import type { Materials } from "./cabin-materials";
 import { PANEL } from "./shape";
@@ -28,6 +32,10 @@ const [HIGH, FORE] = PANEL.top;
 const HALF = Math.hypot(HIGH - LOW, FORE - BACK) / 2;
 export const panelFrame = (): Frame =>
   frame([0, (LOW + HIGH) / 2, (BACK + FORE) / 2], [1, 0, 0], [0, HIGH - LOW, FORE - BACK]);
+
+/** On the panel: the key, and the switch of the lamps. */
+export const KEY_AT = [-0.452, -0.128] as const;
+export const LAND_AT = [-0.174, -0.128] as const;
 
 const RADIO = { a: 0.064, width: 0.152 };
 const R = 0.04;
@@ -227,7 +235,7 @@ export function createPanel(making: Making, build: Build, m: Materials) {
     ? createMap(engine.context.device.queue, textures.albedo, SURFACES["gps"]!, cover)
     : null;
 
-  switches(build, m, f, engrave);
+  const { key, land } = switches(making.rig, build, m, f, engrave);
   rightSide(build, m, f, engrave, corners);
 
   return {
@@ -236,6 +244,8 @@ export function createPanel(making: Making, build: Build, m: Materials) {
       const { craft } = making;
       instruments.update(craft);
       compass.update(craft.heading, craft.dt);
+      key.set((craft.flags & Flag.engine) !== 0, craft.dt);
+      land.set(lampsLit(craft));
       for (let i = 0; i < lamps.length; i++) {
         const { bulbs, lit } = lamps[i]!;
         const on = lit();
@@ -285,7 +295,7 @@ function radios(build: Build, m: Materials, f: Frame, engrave: Engrave, corners:
   corners(a, 0.064, width + 0.008, 0.25, 0, 0.0038);
 }
 
-function switches(build: Build, m: Materials, f: Frame, engrave: Engrave): void {
+function switches(rig: Rig, build: Build, m: Materials, f: Frame, engrave: Engrave) {
   const b = -0.128;
   // The key in its switch.
   turned(build.mesh(m.metal), f, -0.452, b, [
@@ -295,19 +305,21 @@ function switches(build: Build, m: Materials, f: Frame, engrave: Engrave): void 
     [0.009, 0.007],
     [0.01, 0],
   ]);
-  plate(build.mesh(m.brass), f, rect(-0.452, b, 0.005, 0.016), 0.02, 0.022);
-  turned(
-    build.mesh(m.brass),
-    f,
-    -0.452,
-    b - 0.004,
-    [
-      [0.028, 0.009],
-      [0.031, 0.009],
-      [0.032, 0],
-    ],
-    10,
-  );
+  const key = ignition(rig, f, KEY_AT[0], KEY_AT[1], (on, own) => {
+    plate(build.mesh(m.brass, on), own, rect(0, 0, 0.005, 0.016), 0.02, 0.022);
+    turned(
+      build.mesh(m.brass, on),
+      own,
+      0,
+      -0.004,
+      [
+        [0.028, 0.009],
+        [0.031, 0.009],
+        [0.032, 0],
+      ],
+      10,
+    );
+  });
   // Its ring and tag, hanging.
   build
     .mesh(m.metal)
@@ -331,9 +343,10 @@ function switches(build: Build, m: Materials, f: Frame, engrave: Engrave): void 
   engrave("MASTER", -0.39, b - 0.024, 0.0062);
   ["PUMP", "BCN", "LAND", "TAXI", "NAV", "STRB"].forEach((name, i) => {
     const a = -0.228 + i * 0.027;
-    toggle(build.mesh(m.metal), f, a, b, i !== 3);
+    if (name !== "LAND") toggle(build.mesh(m.metal), f, a, b, i !== 3);
     engrave(name, a, b - 0.021 - (i % 2) * 0.0005, 0.0055);
   });
+  const land = switched(build, rig, m.metal, f, ...LAND_AT);
   engrave("LIGHTS", -0.16, b + 0.022, 0.0058);
   // Circuit breakers.
   const names = ["FLAP", "INST", "AVN", "GPS", "XPDR", "PITOT", "FUEL", "ALT"];
@@ -377,6 +390,7 @@ function switches(build: Build, m: Materials, f: Frame, engrave: Engrave): void 
     );
     engrave(name, a, at - 0.015, 0.0052);
   });
+  return { key, land };
 }
 
 function rightSide(build: Build, m: Materials, f: Frame, engrave: Engrave, corners: Corners): void {

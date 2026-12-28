@@ -1,4 +1,5 @@
 /** The pedestal in the middle: flight and engine dials, a tablet with the moving map, warning lamps, radio, switches. */
+import { Flag } from "@vektor/hudson-wasm";
 import type { V3 } from "@vektor/shell";
 import { createCompass, createInstruments, DIALS, type Dial, HOLE } from "../cockpit/instruments";
 import { createMap, MAP_HEIGHT, MAP_WIDTH } from "../cockpit/gps";
@@ -6,18 +7,22 @@ import {
   type Build,
   frame,
   type Frame,
+  ignition,
   knob,
   label,
   plate,
   rect,
   screw,
+  switched,
   toggle,
   turned,
 } from "../cockpit/panel";
 import { needleAngle, SCALES } from "../cockpit/scales";
 import { polygon, steps } from "../shape";
 import { SURFACES } from "../../surfaces";
+import { lampsLit } from "../craft";
 import type { Making } from "../index";
+import type { Rig } from "../rig";
 import type { Materials } from "./cabin-materials";
 import { FLOOR, PANEL, roofAt, sideAt } from "./shape";
 
@@ -30,6 +35,9 @@ export const panelFrame = (): Frame =>
 
 /** The engine turns this much faster than the rotor. */
 const GEAR = 6.12;
+/** On the panel: the key, and the switch of the lamps. */
+export const KEY_AT = [-0.055, -0.276] as const;
+export const LAND_AT = [0.065, -0.234] as const;
 const R = 0.036;
 const SMALL = 0.022;
 /** The narrow lower part: half width and where it ends. */
@@ -191,7 +199,7 @@ export function createPanel(making: Making, build: Build, m: Materials) {
   });
 
   tablet(making, build, m, f, engrave);
-  radiosAndSwitches(build, m, f, engrave);
+  const { key, land } = radiosAndSwitches(rig, build, m, f, engrave);
   const column = build.mesh(m.panel);
   // The foot comes down to the floor behind the windows under the feet.
   column.pipe([f.at(0, FOOT.end + 0.03, -0.05), [0, FLOOR - 0.02, -1.02]], 0.045, 14);
@@ -223,6 +231,8 @@ export function createPanel(making: Making, build: Build, m: Materials) {
       const { craft } = making;
       instruments.update(craft);
       compass.update(craft.heading, craft.dt);
+      key.set((craft.flags & Flag.engine) !== 0, craft.dt);
+      land.set(lampsLit(craft));
       for (let i = 0; i < lamps.length; i++) {
         const { bulbs, lit } = lamps[i]!;
         const on = lit();
@@ -281,7 +291,7 @@ function tablet({ rig }: Making, build: Build, m: Materials, f: Frame, engrave: 
 }
 
 /** Radios, keys and switches down the foot. */
-function radiosAndSwitches(build: Build, m: Materials, f: Frame, engrave: Engrave): void {
+function radiosAndSwitches(rig: Rig, build: Build, m: Materials, f: Frame, engrave: Engrave) {
   for (const [i, [name, digits]] of (
     [
       ["COM", "123.05  121.50"],
@@ -298,20 +308,24 @@ function radiosAndSwitches(build: Build, m: Materials, f: Frame, engrave: Engrav
   }
   for (const [i, name] of ["BAT", "ALT", "PUMP", "STRB", "NAV", "LAND"].entries()) {
     const a = -0.065 + i * 0.026;
-    toggle(build.mesh(m.metal), f, a, -0.234, i !== 5);
+    if (name !== "LAND") toggle(build.mesh(m.metal), f, a, -0.234, true);
     engrave(name, a, -0.254, 0.0046);
   }
+  const land = switched(build, rig, m.metal, f, ...LAND_AT);
   // Key, rotor clutch under its red guard, cabin air.
   turned(build.mesh(m.metal), f, -0.055, -0.276, [
     [0, 0.013],
     [0.004, 0.012],
     [0.005, 0.006],
   ]);
-  plate(build.mesh(m.gold), f, rect(-0.055, -0.276, 0.004, 0.013), 0.016, 0.018);
+  const key = ignition(rig, f, KEY_AT[0], KEY_AT[1], (on, own) =>
+    plate(build.mesh(m.gold, on), own, rect(0, 0, 0.004, 0.013), 0.016, 0.018),
+  );
   plate(build.mesh(m.red), f, rect(0, -0.276, 0.024, 0.022), 0.009, 0.014);
   engrave("CLUTCH", 0, -0.293, 0.0045);
   knob(build.mesh(m.red), build.mesh(m.metal), f, 0.055, -0.276, 0.01, 0.018, 8);
   engrave("HEAT", 0.055, -0.294, 0.0045);
+  return { key, land };
 }
 
 /** The leather hood over the dials, with its rolled lip and stitches. */

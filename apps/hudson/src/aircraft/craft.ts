@@ -45,12 +45,18 @@ export interface Craft {
    */
   readonly floats: Float32Array;
   weather: Readonly<Weather>;
+  /** What only the page knows: the parking brake, and the lamps where the pilot has switched them. */
+  brake: boolean;
+  lights: boolean | null;
   /** Written by the camera, before the models read it. */
   readonly view: {
     /** The eye is in the cockpit. */
     inside: boolean;
     /** Where, in the aircraft's axes. */
     readonly eye: Float64Array;
+    /** Line of sight and up, in the same axes. */
+    readonly forward: Float64Array;
+    readonly up: Float64Array;
   };
   dt: number;
   time: number;
@@ -85,7 +91,14 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
     flags: 0,
     floats,
     weather,
-    view: { inside: false, eye: new Float64Array(3) },
+    brake: false,
+    lights: null,
+    view: {
+      inside: false,
+      eye: new Float64Array(3),
+      forward: new Float64Array([0, 0, -1]),
+      up: new Float64Array([0, 1, 0]),
+    },
     dt: 0,
     time: 0,
   };
@@ -140,6 +153,9 @@ export function createCraft(sim: Sim, weather: Readonly<Weather>) {
     },
   };
 }
+
+/** Whether the position and landing lamps burn: as switched, else from dusk on. */
+export const lampsLit = (craft: Craft): boolean => craft.lights ?? craft.weather.lamps > 0.3;
 
 /** A point of the aircraft in the world. */
 export function toWorld(out: Float64Array, craft: Craft, x: number, y: number, z: number): void {

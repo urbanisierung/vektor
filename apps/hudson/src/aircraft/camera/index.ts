@@ -9,7 +9,7 @@ import { clamp, DEG, ease } from "./aim";
 import { createBehind } from "./behind";
 import { createCockpit } from "./cockpit";
 import { createPhoto, type Photo } from "./photo";
-import type { Seeing, Viewpoint } from "./seeing";
+import type { Glance, Seeing, Viewpoint } from "./seeing";
 import { createFlyby, createTower } from "./standing";
 import { createWing } from "./wing";
 
@@ -32,6 +32,10 @@ export interface Views {
   /** Steps of the wheel, above 0 is closer. */
   zoom(steps: number): void;
   recentre(): void;
+  /** Where the pilot looks in the cockpit. */
+  glance: Glance;
+  /** Width of the picture by its height. */
+  aspect: number;
   /** No shake, lean, breathing or tilt. */
   reducedMotion: boolean;
   readonly photo: Photo;
@@ -71,6 +75,8 @@ export function createCamera(
     yaw: 0,
     pitch: 0,
     zoom: 1,
+    aspect: 16 / 9,
+    glance: "all",
   };
   const viewpoints: readonly Viewpoint[] = [
     createBehind(seeing),
@@ -147,6 +153,20 @@ export function createCamera(
     },
     recentre() {
       idle = IDLE;
+    },
+    get glance() {
+      return seeing.glance;
+    },
+    set glance(value) {
+      seeing.glance = value;
+      seeing.yaw = seeing.pitch = 0;
+      seeing.zoom = 1;
+    },
+    get aspect() {
+      return seeing.aspect;
+    },
+    set aspect(value) {
+      seeing.aspect = value;
     },
     get reducedMotion() {
       return seeing.reducedMotion;

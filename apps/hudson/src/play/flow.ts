@@ -3,6 +3,7 @@ import type { Camera } from "@vektor/engine";
 import { createDevices, isPhone } from "@vektor/engine";
 import {
   Aircraft,
+  Button,
   type City,
   Flag,
   openPilot,
@@ -10,12 +11,19 @@ import {
   Plane,
   TASKS,
   TaskState,
+  toControls,
   World,
 } from "@vektor/hudson-wasm";
 import type { Controls, Session, Sim } from "@vektor/shell";
 import { createSound } from "../sound/sound";
 import { heavens, settle, turnTo, type Weather } from "../weather";
+import type { Views } from "../aircraft/camera";
+import { type Craft, lampsLit } from "../aircraft/craft";
+import { type Coach, createCoach } from "../school/coach";
+import { fieldOf, placeOn, schoolOf } from "../school/fields";
+import type { Hands } from "../school/seen";
 import { createAir } from "./air";
+import { createCockpit } from "./cockpit";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
 import { clearOf, keepFlight, readFlight } from "./flight";
@@ -28,8 +36,11 @@ import { nearSight, SIGHTS } from "./sights";
 import { createOutcome, hourFor, TASK_TEXTS } from "./tasks";
 import { createTouch, touch } from "./touch";
 
+const GLANCES = ["all", "dials", "ahead"] as const;
 /** By `Aircraft`. */
 const HEARD: readonly AircraftId[] = ["kite", "heron", "wasp"];
+
+const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 
 export interface PlayHost {
   root: HTMLElement;
@@ -39,12 +50,31 @@ export interface PlayHost {
   settings: Settings;
   city: City;
   camera: Camera;
+  views: Views;
+  craft: Craft;
 }
 
-export function createPlay({ root, sim, session, weather, settings, city, camera }: PlayHost) {
+export function createPlay({
+  root,
+  sim,
+  session,
+  weather,
+  settings,
+  city,
+  camera,
+  views,
+  craft,
+}: PlayHost) {
   const controls = createControls(createDevices(), settings);
+  const hands: Hands = { roll: 0, pitch: 0, rudder: 0, throttle: 0, brake: false };
+  const school = schoolOf(location.search);
   const pad = createTouch(root, settings, {
     hide: () => hud.toggle(),
+    look: () => {
+      if (views.view === "cockpit")
+        views.glance = GLANCES[(GLANCES.indexOf(views.glance) + 1) % GLANCES.length]!;
+      else views.set("cockpit");
+    },
     note: (text) => hud.note(text),
   });
   const sound = createSound();
@@ -55,13 +85,23 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
   /** The map was opened from the menu and leads back there. */
   let fromMenu = false;
   const pilot = openPilot(sim);
-  const air = createAir(pilot, weather, () => settings.assist === "real");
+  /** `coach`, once it is there. */
+  let tutor: Coach | null = null;
+  const isReal = (): boolean => tutor?.real ?? settings.assist === "real";
+  const air = createAir(
+    pilot,
+    weather,
+    () => isReal(),
+    () => !!tutor?.lesson,
+  );
   const outcome = createOutcome(progress);
   /** The aircraft chosen; the sim's words follow at the next frame. */
   let machine: number = sim.words[World.aircraft] ?? Aircraft.light;
   /** The evening tour flies by itself until the stick is touched. */
   let touring = false;
   let real = settings.assist;
+  let seated = settings.cockpit;
+  if (seated) views.set("cockpit");
   air.say();
 
   const stopTour = (): void => {
@@ -72,6 +112,11 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
   const stopTask = (): void => {
     stopTour();
     pilot.task(-1);
+  };
+  const board = (next: number): void => {
+    if (next === machine) return;
+    machine = next;
+    pilot.aircraft(next);
   };
 
   const hud = createHud(root, sim, {
@@ -85,6 +130,52 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     goal: () => (sim.words[World.taskState] === TaskState.running ? null : goal),
     touching: () => touch.active || coarse,
   });
+
+  const cockpit = createCockpit(root, {
+    craft,
+    camera,
+    press: (id) => use(id),
+    flaps: (share) => pilot.flaps(share),
+    asked: (id) => coach.ask(id),
+    asking: () => !!coach.reads,
+    paused: () => session.paused,
+  });
+  /** The key, the parking brake or the lights, by hand or by key. */
+  const use = (id: string): void => {
+    if (id === "key") pilot.engine(!(craft.flags & Flag.engine));
+    else if (id === "brake") hands.brake = machine === Aircraft.light && !hands.brake;
+    else if (id === "lights") craft.lights = !lampsLit(craft);
+  };
+  const coach = createCoach(hud.box, {
+    sim,
+    pilot,
+    city,
+    school,
+    settings,
+    hands,
+    throttle: controls.setThrottle,
+    touching: () => touch.active || coarse,
+    board(aircraft) {
+      stopTask();
+      board(aircraft);
+      views.set("cockpit");
+      views.glance = "all";
+      cockpit.names(false);
+      airborne = false;
+      goal = null;
+      // Daylight and a sky one can see through.
+      if (weather.hour < 8 || weather.hour > 17) weather.hour = 10;
+      if (weather.sky !== "clear") turnTo(weather, "scattered");
+      settle(weather);
+    },
+    changed() {
+      root.classList.toggle("learning", !!coach.lesson);
+      air.say();
+    },
+    mark: cockpit.mark,
+    done: progress.learn,
+  });
+  tutor = coach;
 
   const apply = (): void => {
     root.style.setProperty("--text", String(settings.textScale));
@@ -129,8 +220,14 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
         real = settings.assist;
         air.say();
       }
+      if (settings.cockpit !== seated) {
+        seated = settings.cockpit;
+        views.set(seated ? "cockpit" : "behind");
+      }
     },
     restart: (start) => {
+      coach.stop();
+      hands.brake = false;
       touring = false;
       sim.solo(0, 1, options(start, machine, settings.assist === "real"), 1);
       air.say();
@@ -139,14 +236,15 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     aircraft: () => machine,
     fly: (next) => {
       if (next === machine) return;
+      coach.stop();
       const task = TASKS[sim.words[World.task]! - 1];
       if (task && !(task.machines & (1 << next))) stopTask();
-      machine = next;
-      pilot.aircraft(next);
+      board(next);
     },
     running: () =>
       sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
     start: (index) => {
+      coach.stop();
       stopTour();
       const hour = hourFor(TASKS[index]!.id, weather);
       if (hour !== null) {
@@ -165,6 +263,27 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
       time: progress.best(id),
       mark: progress.mark(id),
     }),
+    lesson: () => coach.lesson?.id ?? "",
+    learned: progress.learned,
+    learn: (id) => (id ? coach.start(id) : coach.stop()),
+    stand: () => {
+      coach.stop();
+      stopTask();
+      const field = fieldOf(school, machine);
+      const [x, z] = placeOn(field, 30, 0);
+      pilot.stand(x, z, field.heading, false);
+      controls.setThrottle(0);
+      hands.brake = machine === Aircraft.light;
+      views.set("cockpit");
+      hud.note(
+        touch.active
+          ? "Tap the key to start the engine."
+          : machine === Aircraft.light
+            ? "I: engine. B: parking brake. N: all names."
+            : "I: engine. N: all names.",
+      );
+    },
+    field: () => fieldOf(school, machine).name,
     openMap,
     resume,
   });
@@ -180,6 +299,7 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     found: progress.found,
     onGoal: (next) => (goal = next),
     onTravel: (x, z) => {
+      coach.stop();
       stopTour();
       pilot.put(x, Math.max(city.top(x, z) + 150, 250), z, sim.floats[Plane.heading]!);
       // Off one goes: not back to the menu.
@@ -199,7 +319,16 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     if (e.key === "Escape" || (e.code === "KeyP" && !typing)) (menu.isOpen ? resume : openMenu)();
     else if (e.code === "KeyM" && !typing) openMap();
     else if (e.code === "KeyH" && !typing) hud.toggle();
-    else return;
+    else if (session.paused) return;
+    else if (e.code === "KeyI") use("key");
+    else if (e.code === "KeyB") use("brake");
+    else if (e.code === "KeyL") use("lights");
+    else if (e.code === "KeyN") {
+      views.set("cockpit");
+      cockpit.names();
+    } else if (coach.press(e.code)) {
+      // The instructor has heard it.
+    } else return;
     e.preventDefault();
   });
   // A phone may drop a hidden page: pause and keep what there is. Desktops fly on as before.
@@ -280,15 +409,41 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
     paused: false,
   };
   let ended = false;
+  let airborne = false;
+  /** The cockpit's keys have been said. */
+  let told = false;
   let waits = true; // the loading picture is still there
 
   comeBack();
 
   return {
+    coach,
     /** For a lost GPU, see `GameParts`. */
     save,
     controls(out: Controls): void {
-      controls.read(out, machine === Aircraft.heli && settings.assist === "easy");
+      // The instructor holds the lever: it does not spring back.
+      controls.read(out, machine === Aircraft.heli && !isReal() && !coach.showing);
+      const { stick } = controls;
+      if (coach.showing && controls.held) coach.show(false);
+      if (coach.showing) {
+        const now = coach.fly();
+        stick.roll = now.roll;
+        stick.pitch = now.pitch;
+        stick.rudder = now.rudder;
+        if (now.throttle !== null)
+          controls.setThrottle(stick.throttle + clamp(now.throttle - stick.throttle, 0.02));
+        if (now.flaps !== null) pilot.flaps(now.flaps);
+        if (now.engine !== null) pilot.engine(now.engine);
+        if (now.brake !== null) hands.brake = now.brake;
+        const { buttons } = out;
+        toControls(stick, out);
+        out.buttons = buttons;
+      }
+      hands.roll = stick.roll;
+      hands.pitch = stick.pitch;
+      hands.rudder = stick.rudder;
+      hands.throttle = stick.throttle;
+      if (hands.brake) out.buttons |= Button.brakes;
       if (controls.held) stopTour();
       // As `toControls` of @vektor/hudson-wasm packs them.
       hud.hints.flown(out.x, out.y, out.pitch / (Math.PI / 2));
@@ -324,10 +479,28 @@ export function createPlay({ root, sim, session, weather, settings, city, camera
         sight = now;
         hud.sight(now, now !== null && progress.find(now.id));
       }
+      if (!session.paused) coach.update(dt);
+      // A small screen has no room for the controls and the runway at once.
+      const outside = f[Plane.height]! > 6;
+      if (coach.lesson && touch.active && outside !== airborne)
+        views.glance = outside ? "ahead" : "all";
+      airborne = outside;
+      // Once off the ground nobody wants it set.
+      if (f[Plane.height]! > 6) hands.brake = false;
+      craft.brake = hands.brake;
+      cockpit.update(dt);
+      if (craft.view.inside && !told && !coach.lesson && drawn) {
+        told = true;
+        hud.note(
+          touch.active
+            ? "More: Look and Names"
+            : "1 ahead, 2 everything, 3 dials. Point at anything. N: all names.",
+        );
+      }
       hud.update(dt);
       pad.sync(
         machine,
-        machine === Aircraft.heli && settings.assist === "easy",
+        machine === Aircraft.heli && !isReal(),
         words[World.flags]!,
         f[Plane.height]!,
       );

@@ -122,6 +122,8 @@ const TEMPLATE = `
 <button type="button" class="more" aria-expanded="false">More</button>
 <button type="button" class="camera">Camera</button>
 <button type="button" class="hide">Hide text</button>
+<button type="button" class="look">Look</button>
+<button type="button" class="names">Names</button>
 <button type="button" class="photo">Photo</button>
 <button type="button" class="level" hidden>Level</button>
 <button type="button" class="hold up" data-bit="${Button.flapsUp}">Flaps up</button>
@@ -142,6 +144,8 @@ type Orientation = typeof DeviceOrientationEvent & { requestPermission?: () => P
 export interface TouchActions {
   /** Hides or shows the display, as H does. */
   hide(): void;
+  /** The next glance in the cockpit. */
+  look(): void;
   note(text: string): void;
 }
 
@@ -383,6 +387,11 @@ export function createTouch(root: HTMLElement, settings: Settings, actions: Touc
   tap(".menu", () => (touch.menu = true));
   tap(".photo", () => (touch.photo = true));
   tap(".view", () => press("KeyV"));
+  tap(".look", actions.look);
+  tap(".names", () => {
+    setMore(false);
+    press("KeyN");
+  });
   tap(".more", () => setMore(!el.classList.contains("open")));
   tap(".camera", frame);
   tap(".back", frame);

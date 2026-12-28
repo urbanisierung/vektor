@@ -29,6 +29,10 @@ export interface Settings {
   /** 0.85..1.6 */
   textScale: number;
   music: boolean;
+  /** One flies from the pilot's seat. */
+  cockpit: boolean;
+  /** The instructor is heard, too. */
+  voice: boolean;
 }
 
 /** What the fingers ask for; `play/controls.ts` adds it to keys and pad. */

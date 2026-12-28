@@ -2,6 +2,7 @@ import { type City, Aircraft, Plane } from "@vektor/hudson-wasm";
 import { describe, expect, test } from "vite-plus/test";
 import type { Craft } from "../craft";
 import type { World } from "../index";
+import { elementsOf } from "../cockpit/elements";
 import { createCamera, VIEW_NAMES } from "./index";
 
 const DEG = Math.PI / 180;
@@ -49,7 +50,14 @@ function fakeCraft() {
     flags: 0,
     floats: new Float32Array(128),
     weather: {} as Craft["weather"],
-    view: { inside: false, eye: new Float64Array(3) },
+    brake: false,
+    lights: null,
+    view: {
+      inside: false,
+      eye: new Float64Array(3),
+      forward: new Float64Array(3),
+      up: new Float64Array(3),
+    },
     dt: 0,
     time: 0,
   };
@@ -126,6 +134,7 @@ const fly = (rate: number) => {
 const seat = () => {
   const s = setup();
   s.views.set("cockpit");
+  s.views.glance = "ahead";
   s.craft.position.set([8000.3, 300.1, -8500.7]);
   s.craft.velocity.fill(0);
   s.craft.power = 0;
@@ -283,6 +292,51 @@ describe("cockpit", () => {
     expect(s.forward()[2]).toBeGreaterThan(0.5);
     for (let i = 0; i < 600; i++) s.step();
     expect(s.forward()[2]).toBeCloseTo(-Math.cos(0.09), 3);
+  });
+});
+
+/** Where a place of the aircraft is in the picture: -1..1 to the right and up. */
+const seen = (s: ReturnType<typeof seat>, aspect: number, at: readonly number[]) => {
+  const { eye, forward, up } = s.craft.view;
+  const [f, u] = [forward, up] as const;
+  const right = [
+    f[1]! * u[2]! - f[2]! * u[1]!,
+    f[2]! * u[0]! - f[0]! * u[2]!,
+    f[0]! * u[1]! - f[1]! * u[0]!,
+  ];
+  const d = at.map((v, c) => v - eye[c]!);
+  const along = (axis: ArrayLike<number>): number => d.reduce((sum, v, c) => sum + v * axis[c]!, 0);
+  const half = along(f) * Math.tan(s.camera.fov / 2);
+  return [along(right) / half / aspect, along(u) / half] as const;
+};
+
+describe("glances", () => {
+  for (const aircraft of [Aircraft.light, Aircraft.sea, Aircraft.heli])
+    for (const aspect of [16 / 9, 844 / 390, 390 / 844])
+      test(`every element of aircraft ${aircraft} is in the picture at ${aspect.toFixed(2)}`, () => {
+        const s = seat();
+        s.craft.kind = aircraft;
+        s.views.reducedMotion = true;
+        s.views.glance = "all";
+        s.views.aspect = aspect;
+        s.step();
+        for (const { id, at } of elementsOf(aircraft)) {
+          const [x, y] = seen(s, aspect, at);
+          expect(Math.abs(x), id).toBeLessThan(0.98);
+          expect(Math.abs(y), id).toBeLessThan(0.98);
+        }
+        // And the horizon.
+        const { forward } = s.craft.view;
+        expect(Math.atan2(-forward[1]!, -forward[2]!)).toBeLessThan(s.camera.fov / 2 - 0.1);
+      });
+
+  test("the head goes over, and is not in the way of one's own look", () => {
+    const s = seat();
+    s.views.glance = "dials";
+    s.step();
+    expect(s.craft.view.eye[1]).toBeGreaterThan(0.4);
+    for (let i = 0; i < 90; i++) s.step();
+    expect(s.craft.view.eye[1]).toBeCloseTo(0.33, 2);
   });
 });
 
