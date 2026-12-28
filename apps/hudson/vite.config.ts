@@ -6,9 +6,9 @@ import { defineConfig, type Plugin } from "vite-plus";
 
 /** Files of the places beside New York, each as `cities/<id>/`. */
 const PLACES = ["karlsruhe", "allgaeu", "dolomites", "venice"];
+const from = (id: string) =>
+  fileURLToPath(new URL(`../../packages/cities/data/${id}`, import.meta.url));
 const places = (): Plugin => {
-  const from = (id: string) =>
-    fileURLToPath(new URL(`../../packages/cities/data/${id}`, import.meta.url));
   let to = "";
   return {
     name: "places",

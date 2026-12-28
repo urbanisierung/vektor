@@ -2,6 +2,8 @@
 import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
+import { HERE } from "../places";
+import { SCHOOLS } from "../school/fields";
 import type { Settings, Sight } from "./api";
 import {
   climbText,
@@ -17,6 +19,8 @@ import {
 } from "./display";
 import "./hud.css";
 import { TASK_TEXTS, taskLine } from "./tasks";
+
+const LESSONS = HERE.id in SCHOOLS;
 
 export interface HudState {
   settings: Settings;
@@ -129,7 +133,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
     }
     const press = !look ? "" : state.touching() ? "Photo button when ready" : "C when ready";
     if (press !== jobKey) jobPhoto.textContent = jobKey = press;
-    if (task.kind === "tour") {
+    if (task.kind === "tour" || task.kind === "route") {
       const flying = (sim.words[World.flags]! & Flag.autopilot) !== 0;
       const line = flying ? "Flying by itself. Move the stick to take over." : "You are flying.";
       if (jobLine.textContent !== line) jobLine.textContent = line;
@@ -239,7 +243,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
         shownTouch = touching;
         const words = touching ? HINTS.touch : HINTS.keys;
         hintLines.forEach((line, i) => {
-          line.textContent = words[i]!;
+          line.textContent = LESSONS ? words[i]! : words[i]!.replace(/( and)? lessons,?/, "");
           line.classList.toggle("done", !(shownHints & (1 << i)));
         });
       }

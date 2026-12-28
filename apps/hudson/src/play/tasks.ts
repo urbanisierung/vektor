@@ -193,8 +193,19 @@ const BEFORE_SUNSET: Readonly<Record<string, number>> = {
   "karlsruhe-tour": 1,
 };
 
+/** Hours at which the stages to Venice begin; an hour and a half passes between two. */
+const STAGE_HOURS: Readonly<Record<string, number>> = {
+  "venice-1": 11,
+  "venice-2": 12.5,
+  "venice-3": 14,
+  "venice-4": 15.5,
+  "venice-4-water": 15.5,
+};
+
 /** The hour to set when the task is chosen, or null to leave the clock as it is. */
 export function hourFor(id: string, weather: Weather): number | null {
+  const fixed = STAGE_HOURS[id];
+  if (fixed !== undefined) return fixed;
   const before = BEFORE_SUNSET[id];
   if (before === undefined) return null;
   const probe: Weather = { ...weather, sun: [0, 1, 0], moon: [0, -1, 0] };
@@ -255,6 +266,8 @@ export function createOutcome(progress: ReturnType<typeof createProgress>) {
     medal: number,
     time: number,
     floats: Float32Array,
+    /** The autopilot flew: nothing is marked. */
+    alone = false,
   ): string | null => {
     if (state === was) return null;
     was = state;
@@ -264,6 +277,7 @@ export function createOutcome(progress: ReturnType<typeof createProgress>) {
     if (state !== TaskState.done) return null;
     let mark: number | undefined;
     if (t.kind === "run") progress.bridgeTime(t.id, time);
+    if (alone) return "Done";
     if (t.kind === "landing") {
       let sum = 0;
       for (let i = 0; i < 4; i++) sum += floats[Plane.marks + i]!;

@@ -463,7 +463,15 @@ export function createTerrain(ctx: EngineContext, scene: Scene, stats: Stats, pa
     infoWords[3] = side;
     // Hills seen from above show every coarse triangle, and the sun's shade over the land (suncity.ts) knows the true height.
     // Land with samples far apart needs few triangles, and one step coarser it would swallow roads and walls that lie on it.
-    info[4] = Math.max(tier.finest * (terrain.streets?.natural ? 3 : 1), SAMPLES * spacing);
+    // Mountains show their outline against the sky: a coarse one would be a cone.
+    const reach = terrain.streets?.peaks
+      ? tier.finest < 100
+        ? 32
+        : 40
+      : terrain.streets?.natural
+        ? 3
+        : 1;
+    info[4] = Math.max(tier.finest * reach, SAMPLES * spacing);
     infoWords[5] = nodes.levels;
     info[6] = tier.far;
     info[7] = tier.relief;

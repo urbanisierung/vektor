@@ -6,6 +6,7 @@ import { isLean, type Engine, type MaterialTextures } from "@vektor/engine";
 import { indexLayers, loadLayers, SIZE, type SurfaceSet } from "@vektor/shell/surfaces";
 import { COCKPIT } from "./aircraft/cockpit/surfaces";
 import { AIRCRAFT } from "./aircraft/surfaces";
+import { HERE } from "./places";
 import { LANDMARKS } from "./landmarks/kit/surfaces";
 
 export { SIZE, surfaceJobs, type SurfaceSet } from "@vektor/shell/surfaces";
@@ -18,9 +19,20 @@ export const SURFACES = indexLayers(SETS);
 export const layersWith = (more: readonly SurfaceSet[]): Readonly<Record<string, number>> =>
   indexLayers([...SETS, ...more]);
 
+/** The last layer is rock, which only the mountains need: elsewhere a phone saves its 3 MB. */
+const here = (): readonly SurfaceSet[] => {
+  if (HERE.peaks) return SETS;
+  const { "lm-dolomite": _, ...layers } = LANDMARKS.layers;
+  return [...SETS.slice(0, -1), { ...LANDMARKS, layers }];
+};
+
 /** On `low` and phones half the pixels: a layer takes 3 MB instead of 11. */
 export const loadSurfaces = (
   engine: Engine,
   more: readonly SurfaceSet[] = [],
 ): Promise<MaterialTextures> =>
-  loadLayers(engine, [...SETS, ...more], isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE);
+  loadLayers(
+    engine,
+    [...(more.length > 0 ? SETS : here()), ...more],
+    isLean(engine.context.quality.tier) ? SIZE / 2 : SIZE,
+  );

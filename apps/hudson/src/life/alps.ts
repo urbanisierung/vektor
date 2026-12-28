@@ -27,7 +27,7 @@ const alpine = ({ town, strips, treeline, flocks, larches }: Valley): Life => ({
   open: clearOf(strips),
   treeline,
   growth: [
-    { area: Area.wood, apart: 10.5, size: 60, bare: 0.08, conifers: 0.8, high: 0.9, grown: 1.35 },
+    { area: Area.wood, apart: 10.5, size: 60, bare: 0.08, conifers: 0.88, high: 0.9, grown: 1.35 },
     // Single trees and small groups on the meadows.
     { area: Area.grass, apart: 24, size: 80, bare: 0.72, conifers: 0.55 },
     { area: Area.farm, apart: 40, size: 90, bare: 0.8, conifers: 0.3 },
@@ -43,7 +43,7 @@ const alpine = ({ town, strips, treeline, flocks, larches }: Valley): Life => ({
       [0.68, 0.04, 0.05],
       [0.8, 0.8, 0.78],
     ],
-    conifers: [...SPRUCE, ...Array.from({ length: larches }, () => LARCH)],
+    conifers: [...SPRUCE, ...SPRUCE, ...Array.from({ length: larches }, () => LARCH)],
     leaves: (tint) => (tint[0] > 1.6 * tint[1] ? [tint[0] * 0.85, tint[0] * 0.6, tint[2]] : tint),
   },
 });

@@ -545,6 +545,30 @@ const table = {
   floodSandstoneBright: sandstone(0.78, 0.66, 0.5),
   floodTile: tile(0.34, 0.35, 0.37),
   floodTileDim: tile(0.24, 0.25, 0.28),
+  /** The Alps: pale rock in beds, one picture for a wall 400 m wide and 500 m high; the ochre of Hohenschwangau. */
+  dolomite: {
+    surface: "lm-dolomite",
+    repeat: [400, 500],
+    roughness: 1,
+    baseColor: [0.5, 0.48, 0.44],
+  },
+  floodYellow: stucco([0.62, 0.47, 0.25], 0.42, 0.36, 0.25),
+  /** Venice: the rose marble of the Doge's Palace, the gold of mosaics, lead roofs gone grey. */
+  floodRose: stucco([0.74, 0.5, 0.4], 0.3, 0.23, 0.17),
+  leadGrey: {
+    ...plain("lm-copper", 5),
+    baseColor: [0.21, 0.235, 0.255],
+    lit: true,
+    atNight: true,
+    emissive: [0.3, 0.26, 0.21],
+  },
+  mosaic: {
+    baseColor: [0.62, 0.4, 0.13],
+    roughness: 0.35,
+    lit: true,
+    atNight: true,
+    emissive: [0.8, 0.7, 0.5],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

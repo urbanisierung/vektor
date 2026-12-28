@@ -284,7 +284,8 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
         let firs = smoothstep(0.45, 0.65, grains(p + 90.0, 260.0));
         c = mix(c * 0.7, mix(crown, vec3f(0.008, 0.017, 0.009), 0.65 * firs), smoothstep(1.0, 4.0, spot.texel));
       }
-      return paint(c, 0.97, 1.0, 1.0);
+      // The softness marks it as wood for `surface` in streets.wgsl.
+      return paint(c, 0.97, select(1.0, 0.973, GARDENS), 1.0);
     }
     case 4u: {
       let c = vec3f(0.47, 0.39, 0.275) * (0.72 + 0.4 * grains(p, 19.0) + 0.14 * grains(p, 0.8));

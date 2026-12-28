@@ -14,6 +14,9 @@ on:
       - crates/netplay/**
       - packages/newyork/data/**
       - packages/cities/data/karlsruhe/**
+      - packages/cities/data/allgaeu/**
+      - packages/cities/data/dolomites/**
+      - packages/cities/data/venice/**
       - Cargo.lock
       - rust-toolchain.toml
       - .github/workflows/hudson.yml

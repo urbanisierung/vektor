@@ -34,5 +34,6 @@ export const dress = tiled({
   rows: ROWS,
   old: [],
   steep: 0.75,
+  clay: true,
   bright: { quarters: [[6000, -3800, 520]], colours: PAINTS },
 });

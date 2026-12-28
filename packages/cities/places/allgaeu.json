@@ -1,1 +1,7 @@
-{"origin": [10.83, 47.48], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "landmarks": [], "mountains": true, "strips": [[-10659, 1230, -10122, 702, 50], [-10972, -11512, -9963, -11383, 50]]}
+{"origin": [10.83, 47.48], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "clearings": [[-6095, -8590, 42], [-6045, -8610, 42], [-6000, -8628, 38]], "landmarks": [
+{"id": 1, "name": "neuschwanstein", "buildings": [[-6095, -8592, 10], [-6052, -8606, 22], [-6030, -8634, 18], [-5998, -8631, 8]]},
+{"id": 2, "name": "hohenschwangau", "buildings": [[-7068, -8392, 20]]},
+{"id": 3, "name": "zugspitze", "buildings": [[11705, 6530, 20], [11605, 6522, 10], [11655, 6555, 42]]},
+{"id": 4, "name": "linderhof", "buildings": [[9838, -10175, 10]]},
+{"id": 5, "name": "ehrenberg", "buildings": [[-8448, 1598, 45]]},
+{"id": 6, "name": "st-mang", "buildings": [[-9862, -9588, 8]]}], "mountains": true, "strips": [[-10659, 1230, -10122, 702, 50], [-10972, -11512, -9963, -11383, 50]]}

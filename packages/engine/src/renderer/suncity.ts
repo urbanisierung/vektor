@@ -21,6 +21,8 @@ const TIERS = {
 /** Metres above the sea between which everything stands. */
 const LOW = -40;
 const RANGE = 700;
+/** The same where there are mountains. */
+const HIGH = 3400;
 const PARAMS = 20;
 
 export type SunCity = ReturnType<typeof createSunCity>;
@@ -31,6 +33,7 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
   const { side, near, top } = TIERS[ctx.quality.tier];
   const { min, spacing, side: samples } = ground.terrain;
   const extent = (samples - 1) * spacing;
+  const range = ground.terrain.streets?.peaks ? HIGH : RANGE;
   const { TEXTURE_BINDING, STORAGE_BINDING, RENDER_ATTACHMENT } = GPUTextureUsage;
   const made: { destroy(): void }[] = [];
   const texture = (
@@ -111,7 +114,7 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
       values[9] = min[1];
       values[10] = extent;
       values[11] = LOW;
-      values[12] = RANGE;
+      values[12] = range;
       values[13] = first;
     }
     forSweep.values[4] = sweepSize;
@@ -200,7 +203,7 @@ export function createSunCity(ctx: EngineContext, daylight: Daylight, ground: Gr
       const share = strips.count / STRIPS;
       const middle = strips.z + (strips.from / STRIPS + 0.5 * share - 0.5) * reach;
       out.set([0, 0, -scale / share, (scale / share) * middle], 4);
-      out.set([0, 1 / RANGE, 0, -LOW / RANGE], 8);
+      out.set([0, 1 / range, 0, -LOW / range], 8);
     },
     /** After the frame's strips: heights, openness, and the shade when the sun has moved or a square is new. */
     record(frame: Frame, sun: ArrayLike<number>): void {

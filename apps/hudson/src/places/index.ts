@@ -24,5 +24,8 @@ export const addressOf = (place: Place, address: string): string => {
   else url.searchParams.set("city", place.id);
   // Of the flight that ends.
   for (const key of ["start", "put"]) url.searchParams.delete(key);
+  // A stage of the way to Venice brought these along, see play/route.ts.
+  if (url.searchParams.has("stage"))
+    for (const key of ["stage", "aircraft", "hour", "sky"]) url.searchParams.delete(key);
   return url.href;
 };

@@ -3,7 +3,8 @@
 //   pnpm --filter @vektor/hudson-wasm build && pnpm --filter @vektor/hudson build
 //   pnpm --filter @vektor/hudson play out/
 // `out/ http://host/hudson/play` plays on a running build instead.
-// `PART=city` plays only the last part: the other city, chosen in the menu, and back again.
+// `PART=city` plays only the part with the other city, chosen in the menu, and back again.
+// `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -29,6 +30,13 @@ const url = new URL(given ? `${given.replace(/\/?$/, "/")}` : server.resolvedUrl
  */
 function muteGpu() {
   window.drawing = false;
+  // For `endStage`: the sim's own exports.
+  const stream = WebAssembly.instantiateStreaming;
+  WebAssembly.instantiateStreaming = async (...args) => {
+    const made = await stream(...args);
+    if (made.instance.exports.command) window.sim = made.instance.exports;
+    return made;
+  };
   let loading = true;
   let first = true;
   const settle = (frames) =>
@@ -135,6 +143,66 @@ try {
     await picture("karlsruhe-tour");
     await change("New York");
   };
+  /** The four stages to Venice, each a page of its own; what is flown in between is skipped. */
+  const route = async () => {
+    const crossing = page.locator(".hd-crossing");
+    const arrive = async (city, stage) => {
+      await page.waitForURL((u) => u.searchParams.get("city") === city);
+      await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
+      check(!(await page.locator("#fatal").isVisible()), `route: ${city} starts`);
+      await task.filter({ hasText: `stage ${stage}` }).waitFor({ timeout: 60_000 });
+      check((await task.innerText()).includes("Flying by itself"), `route: ${city} flies itself`);
+      await picture(`route-${city}`);
+    };
+    /** Carries the aircraft from one goal of the stage to the next; a landing it flies by itself. */
+    const endStage = () =>
+      page.evaluate(async (target) => {
+        const { sim } = window;
+        const until = Date.now() + 600_000;
+        while (document.querySelector(".hd-crossing").hidden) {
+          if (Date.now() > until) throw new Error("the stage does not end");
+          const [x, y, z] = new Float32Array(sim.memory.buffer, sim.floats() + 4 * target, 3);
+          if (y > 100) sim.command(3, x, y, z, 2.5);
+          await new Promise((done) => setTimeout(done, 1500));
+        }
+      }, 64); // `Plane.target` of @vektor/hudson-wasm
+    await page.keyboard.press("Escape");
+    await tab("Place").click();
+    await picture("route-menu");
+    await press("Fly from Karlsruhe to Venice");
+    await arrive("karlsruhe", 1);
+    await page.keyboard.press("Escape");
+    await tab("Tasks").click();
+    await press("Skip to Allgäu Alps");
+    await arrive("allgaeu", 2);
+    check((await tab("Learn").count()) === 0, "route: no lessons where there is no school");
+    await endStage();
+    await crossing.waitFor();
+    // Without a new frame behind it: it goes on by itself in ten seconds.
+    await page.screenshot({ path: join(out, "route-crossing.png") });
+    await page.keyboard.press("Escape");
+    check(await crossing.isHidden(), "route: one can stay");
+    await page.waitForTimeout(12_000);
+    check(page.url().includes("allgaeu"), "route: and then nothing goes on by itself");
+    await page.keyboard.press("Escape");
+    await tab("Place").click();
+    await press("3. Dolomites");
+    await arrive("dolomites", 3);
+    await endStage();
+    await crossing.waitFor();
+    // Not touched: it goes on by itself.
+    await arrive("venice", 4);
+    check(new URL(page.url()).searchParams.get("hour") === "15.5", "route: the day goes on");
+    await endStage();
+    await crossing.getByText("Arrived in Venice").waitFor();
+    await page.screenshot({ path: join(out, "route-arrival.png") });
+    await press("Look around");
+    check(await crossing.isHidden(), "route: arrived, and free to fly");
+  };
+  if (process.env.PART === "route") {
+    await route();
+    throw null;
+  }
   if (process.env.PART === "city") {
     await otherCity();
     throw null;
@@ -217,6 +285,7 @@ try {
   await startTask("Rooftop landing");
   await picture("wasp");
   await otherCity();
+  await route();
 } catch (error) {
   // null: the part that was asked for is over.
   if (error !== null) errors.push(String(error));

@@ -52,6 +52,8 @@ export interface Look {
   steep?: number;
   /** Share of small houses and sheds made of dark boards. */
   boards?: { share: number; colours: readonly number[] };
+  /** The rows are all under tiles: what is flat on the map there gets their colour, whatever it was told. */
+  clay?: boolean;
   /** Where every small house has a strong colour of its own. */
   bright?: { quarters: readonly Quarter[]; colours: readonly number[] };
 }
@@ -66,7 +68,7 @@ const within = (list: readonly Quarter[], x: number, z: number) =>
  */
 export const tiled = (look: Look): Dress => {
   const { plaster: PLASTER, tiles: TILES, stone: STONE, rows: ROWS, old: OLD } = look;
-  const { steep: tilt = 1, boards, bright } = look;
+  const { steep: tilt = 1, boards, bright, clay = false } = look;
   return (tile, column, row) => {
     const b = tile.buildings;
     const near = streets(tile.roads);
@@ -93,11 +95,17 @@ export const tiled = (look: Look): Dress => {
       const known = b.colour[i]! > 0;
       // Who drew the map often wrote "red" for tiles: no roof is as red as that.
       if (b.roofColour[i]! >> 11 > 22 && ((b.roofColour[i]! >> 5) & 63) < 22) b.roofColour[i] = 0;
+      const roofed = clay && kind !== Building.garage && within(ROWS, cx, cz);
+      if (roofed && b.roofColour[i]) {
+        const told = b.roofColour[i]!;
+        // Red has to lead: blue and green ones are awnings and nets on somebody's picture.
+        if (told >> 11 < ((told >> 5) & 63) / 2 + 3) b.roofColour[i] = 0;
+      }
       const paint = (colour: number): void => {
         if (!known) b.colour[i] = colour;
       };
       const flat = (): void => {
-        if (!b.roofColour[i]) b.roofColour[i] = pickOf(FLAT, own(1));
+        if (!b.roofColour[i]) b.roofColour[i] = pickOf(roofed ? TILES : FLAT, own(1));
       };
 
       if (kind === Building.garage || high < 3.2) {

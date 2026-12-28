@@ -198,18 +198,27 @@ impl City {
                 *kind = LAKE;
             }
         }
-        let mut open: Vec<usize> = (0..COVER)
-            .flat_map(|i| [i, (COVER - 1) * COVER + i, i * COVER, i * COVER + COVER - 1])
-            .collect();
-        while let Some(at) = open.pop() {
-            if self.cover[at] != LAKE {
-                continue;
-            }
-            self.cover[at] = WATER;
-            let (x, y) = (at % COVER, at / COVER);
-            for v in y.saturating_sub(1)..=(y + 1).min(COVER - 1) {
-                for u in x.saturating_sub(1)..=(x + 1).min(COVER - 1) {
-                    open.push(v * COVER + u);
+        // Swept over and back until nothing changes: a list of open cells grows large at a sea, and
+        // memory that grows takes the page's views of it away.
+        let last = COVER - 1;
+        let mut change = true;
+        while change {
+            change = false;
+            for turn in 0..2 {
+                for k in 0..COVER * COVER {
+                    let at = if turn == 0 { k } else { COVER * COVER - 1 - k };
+                    if self.cover[at] != LAKE {
+                        continue;
+                    }
+                    let (x, y) = (at % COVER, at / COVER);
+                    let edge = x == 0 || y == 0 || x == last || y == last;
+                    if edge
+                        || (y - 1..=y + 1)
+                            .any(|v| (x - 1..=x + 1).any(|u| self.cover[v * COVER + u] == WATER))
+                    {
+                        self.cover[at] = WATER;
+                        change = true;
+                    }
                 }
             }
         }
