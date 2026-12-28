@@ -13,6 +13,7 @@ runGame({
   // One player, no server: `session.online` stays false.
   socket: "",
   views: { ...VIEWS, ...landmarkViews(new URLSearchParams(location.search)) },
+  cost: 89,
   tier: () => loadSettings().tier,
   // No lamp casts a shadow here; the sun has maps of its own.
   phone: { shadowSize: 512, lean: true },

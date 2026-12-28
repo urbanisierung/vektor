@@ -5,7 +5,9 @@
  */
 import type { Tier } from "@vektor/engine";
 import { isPhone } from "./phone";
+import { pixelRatio } from "./comeback";
 import { createBurst, REFERENCE, speedOf, Stopped, within } from "./speed";
+import { askPlayer, sayStart, stopGame } from "./start";
 
 export interface Ability {
   tier: Tier;
@@ -14,7 +16,7 @@ export interface Ability {
   /** The browser draws with the processor: slow, and the whole computer suffers. */
   software: boolean;
   /** For the player: what is wrong and what helps. */
-  notes: string[];
+  notes: readonly string[];
 }
 
 export interface Needs {
@@ -168,11 +170,12 @@ export async function findOnce(
 
 /**
  * Whether a start of the page needs this at all. Phones have a tier of their own, limited by memory and not by speed.
- * Stills, speed tests and test browsers want the settings they ask for. `?check` measures again, anywhere.
+ * Stills, speed tests and test browsers want the settings they ask for. `?check` measures again.
  */
 export const needsCheck = (params: URLSearchParams, robot = navigator.webdriver): boolean =>
-  params.has("check") ||
-  !(robot || isPhone() || params.has("shot") || params.has("bench") || params.has("tier"));
+  !isPhone() &&
+  (params.has("check") ||
+    !(robot || params.has("shot") || params.has("bench") || params.has("tier")));
 
 /**
  * Reads what is known, or measures for about a second. `step` says what happens and which part of it is done. After a
@@ -243,6 +246,54 @@ export async function checkAbility(
     if (error instanceof NoGraphics) throw error;
     if (!(error instanceof Stopped)) console.warn("The graphics check failed:", error);
     return cautious();
+  }
+}
+
+const ANYWAY = "vektor.software";
+
+/** Whether to go on without a graphics card. A yes holds until the tab is closed. */
+async function goOnSlowly(notes: readonly string[]): Promise<void> {
+  try {
+    if (sessionStorage.getItem(ANYWAY)) return;
+  } catch {}
+  await new Promise<void>((done) =>
+    askPlayer("This game would run without your graphics card", notes, [
+      { label: "Leave the game", act: stopGame },
+      {
+        label: "Start anyway",
+        act() {
+          quietly(() => sessionStorage.setItem(ANYWAY, "1"));
+          done();
+        },
+      },
+    ]),
+  );
+}
+
+/**
+ * For the start of a game, while its loading strip shows and before `qualityFrom`: what this computer can do, or
+ * undefined where nothing is checked.
+ */
+export async function abilityFor(
+  params: URLSearchParams,
+  canvas: HTMLCanvasElement,
+  cost?: number,
+): Promise<Ability | undefined> {
+  if (!needsCheck(params)) return undefined;
+  const left = new AbortController();
+  const leave = (): void => left.abort();
+  addEventListener("pagehide", leave);
+  try {
+    const pixels = canvas.clientWidth * canvas.clientHeight * pixelRatio() ** 2;
+    const found = await checkAbility(sayStart, left.signal, {
+      pixels,
+      ...(cost !== undefined && { cost }),
+    });
+    if (found.software) await goOnSlowly(found.notes);
+    return found;
+  } finally {
+    removeEventListener("pagehide", leave);
+    sayStart("");
   }
 }
 
