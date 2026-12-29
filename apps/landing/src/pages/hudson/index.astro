@@ -5,9 +5,12 @@ import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
+import barcelona from "../../stills/hudson-barcelona.webp";
 import bridges from "../../stills/hudson-bridges.webp";
 import castle from "../../stills/hudson-neuschwanstein.webp";
+import como from "../../stills/hudson-como.webp";
 import karlsruhe from "../../stills/hudson-karlsruhe.webp";
+import rome from "../../stills/hudson-rome.webp";
 import venice from "../../stills/hudson-venice.webp";
 import hero from "../../stills/hudson-hero.webp";
 import night from "../../stills/hudson-night.webp";
@@ -53,11 +56,11 @@ const questions: Question[] = [
 <GamePage
   game="hudson"
   title="Hudson: fly over New York and the Alps in your browser"
-  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to Venice, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
+  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to Venice, Rome or Barcelona, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
   color="#0b1016"
   hero={{ src: hero, alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds" }}
   name={["", "Hudson"]}
-  lead="New York from a small aircraft, street by street, or from Karlsruhe over the Alps to Venice. Built from open map data. You start in the air over the harbour. For one player."
+  lead="New York from a small aircraft, street by street, or from Karlsruhe over the Alps to Venice, Rome or Barcelona. Built from open map data. You start in the air over the harbour. For one player."
   level={5}
   controls={[
     { title: "Flying", rows: flying },
@@ -81,6 +84,8 @@ const questions: Question[] = [
       <p><b>Your hands on it.</b> Point at any dial or lever and it says what it is. Press, pull and drag them.</p>
       <p><b>A second city.</b> Karlsruhe with its fan of streets, the Rhine, castles and hills down to Baden-Baden. The menu has it under Place.</p>
       <p><b>Karlsruhe to Venice.</b> Four stages over the Alps: Neuschwanstein, the Zugspitze, the Drei Zinnen, the Grand Canal. Then down on the grass of the Lido.</p>
+      <p><b>Karlsruhe to Barcelona.</b> Up the Mer de Glace and past Mont Blanc, round Cap de Creus, along Montserrat to the Sagrada Família.</p>
+      <p><b>Karlsruhe to Rome.</b> Down Lake Como, low along the Cinque Terre, then in from the sea and up the Tiber to the Colosseum.</p>
       <p><b>Sights.</b> Come near one and learn two things about it.</p>
       <p><b>Bridge run.</b> Under the East River bridges, against the clock.</p>
       <p><b>Landings.</b> From JFK to a heliport on the East River, each with a mark.</p>
@@ -110,6 +115,18 @@ const questions: Question[] = [
       <figure>
         <Picture src={venice} alt="St Mark's Square with its bell tower, the Doge's Palace and the roofs of Venice" {...wide} />
         <figcaption>Venice, 520 km later.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={como} alt="Lake Como between its mountains, boats on the water" {...wide} />
+        <figcaption>Lake Como, on the way to Rome.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={rome} alt="The Colosseum among the red roofs of Rome" {...wide} />
+        <figcaption>Rome, 880 km from Karlsruhe.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={barcelona} alt="The towers of the Sagrada Família over the blocks of Barcelona" {...wide} />
+        <figcaption>Barcelona, at the end of the longest way.</figcaption>
       </figure>
       <figure>
         <Picture src={night} alt="Midtown Manhattan by night, lit windows as far as you can see" {...wide} />
