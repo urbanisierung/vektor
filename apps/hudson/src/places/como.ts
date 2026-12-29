@@ -8,7 +8,7 @@ export const COMO: Place = {
   base: "cities/como/",
   town: { front: "como", white: true },
   clock: { latitude: 45.98, longitude: 9.24, behind: -1, summer: [88, 297] },
-  peaks: { snow: 2350, trees: 1650 },
+  peaks: { snow: 2350, trees: 1650, rock: [0.68, 0.72, 0.8] },
   lift: 1500,
   valleys: 300,
   starts: [

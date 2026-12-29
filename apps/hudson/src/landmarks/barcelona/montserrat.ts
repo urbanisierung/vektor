@@ -293,10 +293,19 @@ function pillar(kit: Kit, [x, y, z]: V3, r: number, high: number, seed: number):
     );
   }
 }
+/** So wide that neighbours grow into one wall; one that would stand alone in the green is left out. */
+const MASSED = 1.75;
 function pillars(kit: Kit, [ox, oy, oz]: V3, table: readonly number[], first: number): void {
+  const near = (x: number, z: number): number => {
+    let n = 0;
+    for (let i = 0; i < table.length; i += 5)
+      if (Math.hypot(table[i]! - x, table[i + 1]! - z) < 130) n++;
+    return n;
+  };
   for (let i = 0; i < table.length; i += 5) {
     const [x, z, y, r, high] = table.slice(i, i + 5) as [number, number, number, number, number];
-    pillar(kit, [x - ox, y - oy, z - oz], r, high, first + i / 5);
+    if (near(x, z) < 4) continue;
+    pillar(kit, [x - ox, y - oy, z - oz], r * MASSED, high * 1.15, first + i / 5);
   }
 }
 

@@ -8,7 +8,7 @@ export const BARCELONA: Place = {
   base: "cities/barcelona/",
   town: { front: "barcelona", white: true },
   clock: { latitude: 41.455, longitude: 2.02, behind: -1, summer: [88, 297] },
-  peaks: { snow: 4000, trees: 3000 },
+  peaks: { snow: 4000, trees: 3000, rock: [0.85, 0.75, 0.68] },
   starts: [
     { index: 19, name: "In from the sea, towards the Sagrada Família" },
     { index: 20, name: "Along Montserrat to the abbey" },

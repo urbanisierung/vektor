@@ -30,8 +30,14 @@ function picture({ stages, kilometres }: Route, next: number): SVGSVGElement {
     `M${line.map((p) => point(p).map(Math.round).join(" ")).join("L")}Z`;
   for (const sea of SEAS) draw(map, "path", { class: "sea", d: outline(sea) });
   for (const island of ISLANDS) draw(map, "path", { class: "island", d: outline(island) });
+  const at = stages.map(({ clock }) => point([clock.latitude, clock.longitude]));
   for (const [latitude, longitude, size] of PEAKS) {
     const [x, y] = point([latitude, longitude]);
+    // Not behind a name.
+    if (
+      at.some(([p, q], i) => Math.abs(x - p) < 56 && Math.abs(y - 6 - q - (i % 2 ? -24 : 28)) < 24)
+    )
+      continue;
     const top = y - size * 1.25;
     draw(map, "path", { class: "peak", d: `M${x - size} ${y}L${x} ${top}L${x + size} ${y}Z` });
     draw(map, "path", {
@@ -39,7 +45,6 @@ function picture({ stages, kilometres }: Route, next: number): SVGSVGElement {
       d: `M${x - size * 0.36} ${top + size * 0.45}L${x} ${top}L${x + size * 0.36} ${top + size * 0.45}L${x} ${top + size * 0.3}Z`,
     });
   }
-  const at = stages.map(({ clock }) => point([clock.latitude, clock.longitude]));
   at.slice(1).forEach(([x, y], i) => {
     const [fromX, fromY] = at[i]!;
     const line = draw(map, "line", { x1: fromX, y1: fromY, x2: x, y2: y, pathLength: 1 });

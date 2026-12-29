@@ -5,6 +5,7 @@
 // `out/ http://host/hudson/play` plays on a running build instead.
 // `PART=city` plays only the part with the other city, chosen in the menu, and back again.
 // `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
+// `PART=barcelona` and `PART=rome`: those ways, straight through.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -143,8 +144,8 @@ try {
     await picture("karlsruhe-tour");
     await change("New York");
   };
-  /** The four stages to Venice, each a page of its own; what is flown in between is skipped. */
-  const route = async () => {
+  /** The four stages of a way, each a page of its own; what is flown in between is skipped. */
+  const route = async (to = "venice") => {
     const crossing = page.locator(".hd-crossing");
     const arrive = async (city, stage) => {
       await page.waitForURL((u) => u.searchParams.get("city") === city);
@@ -169,8 +170,28 @@ try {
     await page.keyboard.press("Escape");
     await tab("Place").click();
     await picture("route-menu");
-    await press("Fly from Karlsruhe to Venice");
+    const straight = {
+      barcelona: ["Barcelona", "Mont Blanc", "montblanc", "costabrava", "barcelona"],
+      rome: ["Rome", "Lake Como", "como", "cinqueterre", "latium"],
+    }[to];
+    await press(`Fly from Karlsruhe to ${straight?.[0] ?? "Venice"}`);
     await arrive("karlsruhe", 1);
+    if (straight) {
+      const [name, second, ...cities] = straight;
+      await page.keyboard.press("Escape");
+      await tab("Tasks").click();
+      await press(`Skip to ${second}`);
+      for (const [i, city] of cities.entries()) {
+        await arrive(city, i + 2);
+        await endStage();
+        await crossing.waitFor();
+        await page.screenshot({ path: join(out, `route-after-${city}.png`) });
+      }
+      check(new URL(page.url()).searchParams.get("route") === to, "route: still the same one");
+      check(await crossing.getByText(`Arrived in ${name}`).isVisible(), `route: ${name} reached`);
+      await press("Look around");
+      return;
+    }
     await page.keyboard.press("Escape");
     await tab("Tasks").click();
     await press("Skip to Allgäu Alps");
@@ -186,7 +207,7 @@ try {
     check(page.url().includes("allgaeu"), "route: and then nothing goes on by itself");
     await page.keyboard.press("Escape");
     await tab("Place").click();
-    await press("3. Dolomites");
+    await press("To Venice, stage 3: Dolomites");
     await arrive("dolomites", 3);
     await endStage();
     await crossing.waitFor();
@@ -199,8 +220,8 @@ try {
     await press("Look around");
     check(await crossing.isHidden(), "route: arrived, and free to fly");
   };
-  if (process.env.PART === "route") {
-    await route();
+  if (["route", "barcelona", "rome"].includes(process.env.PART)) {
+    await route(process.env.PART === "route" ? "venice" : process.env.PART);
     throw null;
   }
   if (process.env.PART === "city") {

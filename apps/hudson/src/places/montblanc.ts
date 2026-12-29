@@ -8,7 +8,7 @@ export const MONTBLANC: Place = {
   base: "cities/montblanc/",
   town: { front: "montblanc", white: true },
   clock: { latitude: 45.91, longitude: 6.9, behind: -1, summer: [88, 297] },
-  peaks: { snow: 2650, trees: 1950 },
+  peaks: { snow: 2650, trees: 1950, rock: [0.6, 0.63, 0.72] },
   lift: 3300,
   valleys: 1300,
   starts: [

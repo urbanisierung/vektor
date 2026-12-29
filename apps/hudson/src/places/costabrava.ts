@@ -8,7 +8,7 @@ export const COSTABRAVA: Place = {
   base: "cities/costabrava/",
   town: { front: "costabrava", white: true },
   clock: { latitude: 42.2, longitude: 3.17, behind: -1, summer: [88, 297] },
-  peaks: { snow: 4000, trees: 3000 },
+  peaks: { snow: 4000, trees: 3000, rock: [0.55, 0.52, 0.5] },
   starts: [
     { index: 16, name: "Over the sea, towards Cap de Creus" },
     { index: 17, name: "Along the beach to the canals of Empuriabrava" },

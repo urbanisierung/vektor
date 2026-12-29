@@ -213,12 +213,13 @@ export interface Terrain {
    * A half of 20480 is New York: elsewhere gardens and tiled roofs are everywhere, not only far from Manhattan.
    * `gardens` has them everywhere in a world of that size, too.
    * `peaks`: bare rock where it is steep, thin brown grass over the last trees, snow over its line. Metres above 0.
+   * `rock` colours its pale limestone, a factor each for red, green and blue.
    */
   streets?: {
     cover: Uint8Array<ArrayBuffer>;
     natural?: NaturalLand;
     gardens?: boolean;
-    peaks?: { snow: number; trees: number };
+    peaks?: { snow: number; trees: number; rock?: readonly [number, number, number] };
   };
   /** Worked land, at most 240: a value of `cover` from 16 on is `fields[value - 16]`. Not with `streets`. */
   fields?: readonly LandField[];

@@ -27,7 +27,7 @@ export interface Place {
   /** Lines of the loading picture, 520 by 180; none: that of index.html. */
   outline?: string;
   /** Mountains: metres above which snow lies and trees end, see `Terrain.streets`. */
-  peaks?: { snow: number; trees: number };
+  peaks?: { snow: number; trees: number; rock?: readonly [number, number, number] };
   /** Metres that the clouds stand higher than over the sea; none if left out. */
   lift?: number;
   /** How high fog reaches where it lies in valleys, metres; as the sky says if left out. */

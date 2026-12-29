@@ -8,7 +8,7 @@ export const CINQUETERRE: Place = {
   base: "cities/cinqueterre/",
   town: { front: "cinqueterre", white: true },
   clock: { latitude: 44.09, longitude: 9.8, behind: -1, summer: [88, 297] },
-  peaks: { snow: 4000, trees: 3000 },
+  peaks: { snow: 4000, trees: 3000, rock: [0.5, 0.51, 0.52] },
   starts: [
     { index: 24, name: "Along the five villages" },
     { index: 25, name: "Round the island to Portovenere" },

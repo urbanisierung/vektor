@@ -44,6 +44,9 @@ const heightAt = ({ terrain }: Ground, x: number, z: number): number => {
   return heights[j * side + i]!;
 };
 
+/** Rock as it is painted: limestone. */
+const PALE = [1, 1, 1] as const;
+
 export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) {
   const { device } = ctx;
   const tier = ctx.quality.lean ? LESS : TIERS[ctx.quality.tier];
@@ -65,7 +68,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
     }));
   };
 
-  const infoData = new Float32Array(8);
+  const infoData = new Float32Array(12);
   const infoWords = new Uint32Array(infoData.buffer);
 
   function create(ground: Ground, known: Uint8Array<ArrayBuffer>) {
@@ -183,6 +186,7 @@ export function createStreets(ctx: EngineContext, scene: Scene, camera: Camera) 
       infoData[5] = made.ground.terrain.streets?.natural ? 1 : 0;
       infoData[6] = made.ground.terrain.streets?.peaks?.snow ?? 0;
       infoData[7] = made.ground.terrain.streets?.peaks?.trees ?? 0;
+      infoData.set(made.ground.terrain.streets?.peaks?.rock ?? PALE, 8);
       device.queue.writeBuffer(made.info, 0, infoData);
     },
   };

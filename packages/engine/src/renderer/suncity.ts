@@ -22,7 +22,7 @@ const TIERS = {
 const LOW = -40;
 const RANGE = 700;
 /** The same where there are mountains. */
-const HIGH = 3400;
+const HIGH = 4950;
 const PARAMS = 20;
 
 export type SunCity = ReturnType<typeof createSunCity>;

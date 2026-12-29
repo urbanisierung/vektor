@@ -18,7 +18,7 @@ export async function createGround(
   /** One flies there: it has solid landmarks. */
   flown = !base,
   /** Mountains, see `Terrain.streets`. */
-  peaks?: { snow: number; trees: number },
+  peaks?: { snow: number; trees: number; rock?: readonly [number, number, number] },
 ): Promise<Uint8Array> {
   /** Around New York is the sea; around another city that one flies over is more country. */
   const inland = flown && base !== "";
