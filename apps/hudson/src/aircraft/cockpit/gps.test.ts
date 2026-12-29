@@ -86,3 +86,7 @@ it("fills the same part of a texture with half the pixels", () => {
     [2, 16],
   ]);
 });
+
+it("every kind of land has a colour", () => {
+  expect(MAP_COLOURS).toHaveLength(Math.max(...Object.values(Area)) + 1);
+});

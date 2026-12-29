@@ -5,6 +5,7 @@ import { heavens, type Weather } from "../weather";
 import type { Units } from "./api";
 import { distanceText } from "./display";
 import type { createProgress, Medal } from "./progress";
+import { hourAfter } from "./route";
 
 export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }>> = {
   "bridge-run": {
@@ -147,6 +148,125 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     name: "Landing at Sant'Elena",
     about: "Set down on the playing field at the eastern tip of the old city.",
   },
+  "barcelona-1": {
+    name: "To Barcelona, stage 1: Karlsruhe",
+    about:
+      "Over the palace, then south along the Rhine and the Black Forest. It flies by itself; touch the stick to fly yourself.",
+  },
+  "barcelona-2": {
+    name: "To Barcelona, stage 2: Mont Blanc",
+    about:
+      "Up the Mer de Glace between the needles, past the highest mountain of the Alps, down over Chamonix. It flies by itself; touch the stick to fly yourself.",
+  },
+  "barcelona-3": {
+    name: "To Barcelona, stage 3: Costa Brava",
+    about:
+      "Round Cap de Creus, over white Cadaqués and the long bay to the Medes islands. It flies by itself; touch the stick to fly yourself.",
+  },
+  "barcelona-4": {
+    name: "To Barcelona, stage 4: Barcelona",
+    about:
+      "Along Montserrat, over the hills to the Sagrada Família, then down beside the sea. It flies by itself; touch the stick to fly yourself.",
+  },
+  "barcelona-4-water": {
+    name: "To Barcelona, stage 4: on the water",
+    about:
+      "Along Montserrat, over the hills to the Sagrada Família, then down before the beach. It flies by itself; touch the stick to fly yourself.",
+  },
+  "rome-1": {
+    name: "To Rome, stage 1: Karlsruhe",
+    about:
+      "Over the palace, then south along the Black Forest. It flies by itself; touch the stick to fly yourself.",
+  },
+  "rome-2": {
+    name: "To Rome, stage 2: Lake Como",
+    about:
+      "Down the whole lake between the mountains, past Bellagio and the old villas. It flies by itself; touch the stick to fly yourself.",
+  },
+  "rome-3": {
+    name: "To Rome, stage 3: Cinque Terre",
+    about:
+      "Low over the sea along five villages on the cliffs, then round to Portovenere. It flies by itself; touch the stick to fly yourself.",
+  },
+  "rome-4": {
+    name: "To Rome, stage 4: Rome",
+    about:
+      "In from the sea at the mouth of the Tiber, up to the Colosseum and St Peter's, then down at the coast. It flies by itself; touch the stick to fly yourself.",
+  },
+  "rome-4-water": {
+    name: "To Rome, stage 4: on the water",
+    about:
+      "In from the sea at the mouth of the Tiber, up to the Colosseum and St Peter's, then down on the sea. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-emosson": {
+    name: "Emosson landing",
+    about: "A lake behind a dam, almost two thousand metres up, with Mont Blanc across the valley.",
+  },
+  "land-mer-de-glace": {
+    name: "On the glacier",
+    about: "Set down on the ice of the Mer de Glace. The air is thin and the walls are close.",
+  },
+  "land-empuriabrava": {
+    name: "Landing at Empuriabrava",
+    about: "A short runway beside a town of canals, the sea just behind it.",
+  },
+  "land-roses": {
+    name: "Roses landing",
+    about: "The bay lies calm behind the cape. Mind the sails.",
+  },
+  "land-montgri": {
+    name: "Landing at the castle",
+    about:
+      "Set down on the bare hill beside the castle of Montgrí, three hundred metres over the plain.",
+  },
+  "land-el-prat": {
+    name: "Landing at El Prat",
+    about: "A long runway by the sea, the city off to the right.",
+  },
+  "land-beach": {
+    name: "Before the beach",
+    about: "Put the floats down off Barceloneta. Keep clear of the harbour wall.",
+  },
+  "land-montjuic": {
+    name: "Landing on Montjuïc",
+    about: "Set down on the grass beside the castle, high over the harbour.",
+  },
+  "land-bellagio": {
+    name: "Bellagio landing",
+    about: "Where the three arms of the lake meet. Mind the ferries.",
+  },
+  "land-como": {
+    name: "Landing at Como",
+    about: "Down to the end of the lake, where seaplanes have landed for a hundred years.",
+  },
+  "land-magreglio": {
+    name: "On the pass",
+    about: "A meadow high between the two arms of the lake, beside the chapel of the cyclists.",
+  },
+  "land-sarzana": {
+    name: "Landing at Sarzana",
+    about: "A runway beside the river Magra, the marble mountains behind it.",
+  },
+  "land-gulf": {
+    name: "Landing in the gulf",
+    about: "Calm water behind the islands, the port of La Spezia ahead.",
+  },
+  "land-palmaria": {
+    name: "On the island",
+    about: "Set down on top of Palmaria, across the strait from Portovenere.",
+  },
+  "land-fiumicino": {
+    name: "Landing at Fiumicino",
+    about: "Long runways on the flat land by the sea.",
+  },
+  "land-ostia": {
+    name: "Ostia landing",
+    about: "Before the beach of Rome. There is a little swell.",
+  },
+  "land-vatican": {
+    name: "Behind the dome",
+    about: "Set down in the gardens behind St Peter's, where the Pope's helicopter lands.",
+  },
 };
 
 export interface TaskEntry {
@@ -193,19 +313,11 @@ const BEFORE_SUNSET: Readonly<Record<string, number>> = {
   "karlsruhe-tour": 1,
 };
 
-/** Hours at which the stages to Venice begin; an hour and a half passes between two. */
-const STAGE_HOURS: Readonly<Record<string, number>> = {
-  "venice-1": 11,
-  "venice-2": 12.5,
-  "venice-3": 14,
-  "venice-4": 15.5,
-  "venice-4-water": 15.5,
-};
-
 /** The hour to set when the task is chosen, or null to leave the clock as it is. */
 export function hourFor(id: string, weather: Weather): number | null {
-  const fixed = STAGE_HOURS[id];
-  if (fixed !== undefined) return fixed;
+  // The stages of a long way: the first at eleven, the others as the day goes on.
+  const stage = /^(?:venice|barcelona|rome)-(\d)/.exec(id);
+  if (stage) return hourAfter(11, Number(stage[1]) - 1);
   const before = BEFORE_SUNSET[id];
   if (before === undefined) return null;
   const probe: Weather = { ...weather, sun: [0, 1, 0], moon: [0, -1, 0] };

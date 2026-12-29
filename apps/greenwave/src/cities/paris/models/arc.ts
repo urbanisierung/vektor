@@ -1,7 +1,7 @@
 /** The Arc de Triomphe, 1836: 50 m high, 45 m wide, 22 m deep, under floodlights in the middle of its square. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect } from "@vektor/shell/shape";
-import { group, opening } from "./parts";
+import { group, opening } from "@vektor/hudson/landmarks/parts";
 
 const [WIDE, DEEP, HIGH] = [44.8, 22.2, 49.5];
 /** Under the attic. */

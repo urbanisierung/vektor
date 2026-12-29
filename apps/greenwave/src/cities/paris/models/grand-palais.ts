@@ -1,7 +1,7 @@
 /** The Grand Palais, 1900: a nave of glass and iron 190 m long, a dome where the halls cross. Its stone below is the map's. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import type { V3 } from "@vektor/shell/shape";
-import { group } from "./parts";
+import { group } from "@vektor/hudson/landmarks/parts";
 
 const [FOOT, RISE, HALF] = [25, 17.5, 21.5];
 

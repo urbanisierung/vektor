@@ -1,0 +1,290 @@
+/** The life of the places by the lake and the sea on the ways to Barcelona and Rome. */
+import type { Rgb } from "@vektor/engine";
+import { Area } from "@vektor/newyork";
+import type { Flock } from "./birds";
+import { clearOf, type Life, type Strip } from "./life";
+import { Lane, Thing } from "./table";
+
+type Spot = readonly [x: number, z: number, radius: number];
+type Boats = Life["waters"]["routes"];
+/** Pines, holm oaks and cypresses: green all the year. */
+const EVERGREEN: readonly Rgb[] = [
+  [0.09, 0.15, 0.06],
+  [0.11, 0.17, 0.07],
+  [0.07, 0.12, 0.06],
+  [0.12, 0.16, 0.08],
+];
+const RED_WHITE: readonly Rgb[] = [
+  [0.68, 0.04, 0.05],
+  [0.82, 0.82, 0.8],
+];
+
+interface South {
+  town: readonly Spot[];
+  strips?: readonly Strip[];
+  /** Share of evergreens in the woods. */
+  green: number;
+  /** Share of the grass without trees. */
+  bare?: number;
+  boats: Boats;
+  flocks: readonly Flock[];
+  quays?: Life["quays"];
+  cab?: Rgb;
+  trains?: readonly Rgb[];
+  treeline?: number;
+}
+const south = (o: South): Life => ({
+  crowded: (x, z) => o.town.some(([a, b, r]) => Math.hypot(x - a, z - b) < r),
+  open: clearOf(o.strips ?? []),
+  ...(o.treeline !== undefined && { treeline: o.treeline }),
+  growth: [
+    { area: Area.wood, apart: 10, size: 50, bare: 0.14, conifers: o.green, high: 0.5 },
+    { area: Area.grass, apart: 17, size: 60, bare: o.bare ?? 0.7, conifers: o.green * 0.6 },
+    { area: Area.orchard, apart: 9, size: 1, bare: 0.1, conifers: 0 },
+    { area: Area.farm, apart: 40, size: 100, bare: 0.8, conifers: 0.3 },
+    { area: Area.marsh, apart: 16, size: 50, bare: 0.55, conifers: 0 },
+    { area: Area.cemetery, apart: 13, size: 1, bare: 0, conifers: 0.9 },
+  ],
+  waters: { apart: 45, routes: o.boats },
+  flocks: o.flocks,
+  quays: o.quays ?? [],
+  looks: {
+    cab: o.cab ?? [0.86, 0.86, 0.84],
+    trains: o.trains ?? RED_WHITE,
+    conifers: EVERGREEN,
+    // Little turns red there, much stays green or goes yellow.
+    leaves: (tint) => (tint[0] > 1.6 * tint[1] ? [tint[0] * 0.7, tint[0] * 0.58, tint[2]] : tint),
+  },
+});
+/** A round for sails. */
+const round = (x: number, z: number, r: number): Boats[number] => ({
+  lane: Lane.sail,
+  loop: true,
+  line: [
+    [x + r, z],
+    [x + r * 0.2, z + r],
+    [x - r, z + r * 0.3],
+    [x - r * 0.3, z - r * 0.8],
+  ],
+});
+
+export const COSTABRAVA = south({
+  town: [
+    [8906, -9850, 260],
+    [577, -6885, 260],
+    [-17_318, -7407, 420],
+  ],
+  strips: [[-5093, -7084, -4863, -6313, 170]],
+  green: 0.75,
+  bare: 0.82,
+  boats: [
+    {
+      lane: Lane.smallFerry,
+      apart: 40,
+      line: [
+        [1000, -6100],
+        [3200, -4300],
+        [8300, -3300],
+        [10_600, -5600],
+        [10_400, -9000],
+      ],
+    },
+    {
+      lane: Lane.smallFerry,
+      apart: 40,
+      line: [
+        [2900, 17_000],
+        [3900, 17_300],
+        [4900, 17_300],
+      ],
+    },
+    round(10_200, -8300, 900),
+    round(1500, -3800, 1300),
+    round(-1500, -1200, 1100),
+    round(6200, 15_800, 1000),
+  ],
+  flocks: [
+    [4350, 60, 16_900, 60, 110, Thing.gull],
+    [9100, 25, -9700, 30, 90, Thing.gull],
+    [12_300, 50, -13_100, 30, 110, Thing.gull],
+    [-3500, 25, -5000, 30, 120, Thing.gull],
+  ],
+});
+export const BARCELONA = south({
+  town: [
+    [13_040, 7950, 520],
+    [12_515, 7551, 400],
+    [12_882, 5708, 160],
+  ],
+  strips: [
+    [3943, 17_964, 6988, 16_577, 420],
+    [4534, 19_179, 6950, 18_076, 300],
+    [6735, -7591, 7608, -6930, 200],
+  ],
+  green: 0.7,
+  boats: [
+    {
+      lane: Lane.ship,
+      line: [
+        [13_700, 13_400],
+        [15_300, 14_300],
+        [20_000, 15_500],
+      ],
+    },
+    {
+      lane: Lane.ferry,
+      line: [
+        [13_900, 10_200],
+        [14_700, 11_600],
+        [15_700, 13_400],
+        [19_500, 17_000],
+      ],
+    },
+    round(16_600, 9000, 900),
+    round(18_300, 7200, 1000),
+    round(17_800, 11_600, 1200),
+  ],
+  flocks: [
+    [12_515, 70, 7551, 90, 60, Thing.pigeon],
+    [13_300, 35, 8850, 40, 90, Thing.gull],
+    [15_000, 25, 8300, 40, 120, Thing.gull],
+    [12_500, 30, 13_000, 40, 140, Thing.gull],
+  ],
+  // The cranes of the container port.
+  quays: [[[12_050, 13_150], [11_700, 14_250], 6, 0]],
+  // Black and yellow.
+  cab: [0.9, 0.68, 0.05],
+});
+export const COMO = south({
+  town: [
+    [1702, -777, 160],
+    [-12_083, 18_690, 420],
+    [11_836, 13_770, 420],
+  ],
+  green: 0.3,
+  bare: 0.72,
+  treeline: 1650,
+  boats: [
+    {
+      lane: Lane.ferry,
+      line: [
+        [500, -4200],
+        [2300, -2900],
+        [1500, -1500],
+      ],
+    },
+    {
+      lane: Lane.smallFerry,
+      line: [
+        [-12_400, 17_300],
+        [-11_900, 15_400],
+        [-10_300, 13_500],
+        [-8300, 12_000],
+        [-7800, 9000],
+        [-8000, 5200],
+        [-6400, 2700],
+        [-2700, 2300],
+        [200, -900],
+        [2000, -3000],
+        [3400, -7600],
+        [4400, -10_500],
+        [6500, -16_500],
+      ],
+    },
+    round(2700, -5500, 700),
+    round(5500, -14_600, 1100),
+    round(3700, 900, 500),
+  ],
+  flocks: [
+    [1500, 40, -900, 30, 80, Thing.gull],
+    [-12_300, 30, 18_200, 40, 90, Thing.gull],
+    [3000, 30, -3300, 30, 80, Thing.gull],
+  ],
+});
+export const CINQUETERRE = south({
+  town: [
+    [-9291, -4986, 120],
+    [-5645, -1855, 130],
+    [-4989, -1033, 130],
+    [2718, 4331, 160],
+    [1999, -1444, 500],
+  ],
+  strips: [[15_023, 917, 15_038, -184, 220]],
+  green: 0.62,
+  boats: [
+    {
+      lane: Lane.smallFerry,
+      line: [
+        [-12_000, -5000],
+        [-10_100, -4300],
+        [-8000, -2500],
+        [-6300, -1000],
+        [-5500, 0],
+        [-2000, 3000],
+        [1200, 4900],
+      ],
+    },
+    {
+      lane: Lane.ferry,
+      line: [
+        [2600, 200],
+        [4900, 1800],
+        [6100, 5600],
+        [8000, 12_000],
+      ],
+    },
+    {
+      lane: Lane.ship,
+      line: [
+        [4300, 200],
+        [5700, 2600],
+        [6700, 7000],
+        [9500, 15_000],
+      ],
+    },
+    round(6900, 2900, 800),
+    round(-9500, -1500, 1000),
+    round(-3500, 4600, 900),
+  ],
+  flocks: [
+    [-9500, 40, -4800, 30, 90, Thing.gull],
+    [-5900, 40, -1700, 30, 90, Thing.gull],
+    [2400, 45, 4600, 40, 90, Thing.gull],
+    [8600, 30, 1700, 30, 90, Thing.gull],
+  ],
+});
+export const LATIUM = south({
+  town: [
+    [8036, -6508, 700],
+    [6129, -6907, 260],
+    [9305, -5575, 220],
+  ],
+  strips: [
+    [-12_742, 2718, -11_577, 6439, 420],
+    [-8666, 3057, -9823, -657, 420],
+    [-12_257, 4516, -9166, 3373, 420],
+    [17_323, 3554, 18_326, 5501, 420],
+    [9954, -12_989, 10_319, -11_974, 200],
+  ],
+  // Stone pines.
+  green: 0.7,
+  boats: [
+    round(-15_500, 9500, 1100),
+    round(-13_800, 14_200, 1200),
+    round(-17_500, 2500, 1000),
+    {
+      lane: Lane.ship,
+      line: [
+        [-20_000, 9000],
+        [-17_000, 13_500],
+        [-12_500, 19_500],
+      ],
+    },
+  ],
+  flocks: [
+    [8250, 45, -6300, 90, 60, Thing.pigeon],
+    [6500, 60, -6900, 60, 60, Thing.pigeon],
+    [-12_900, 25, 8800, 40, 120, Thing.gull],
+    [-11_000, 25, 11_600, 40, 120, Thing.gull],
+  ],
+});

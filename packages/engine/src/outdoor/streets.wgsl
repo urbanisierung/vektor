@@ -93,11 +93,12 @@ fn alpine(p: vec3f, geo: vec3f, foot: f32, painted_base: vec3f, stony: f32, wood
   let banded = mix(0.65 * noise(vec2f(bed, u / 700.0)) + 0.35 * noise(vec2f(bed * 3.3, u / 160.0)), 0.5, smoothstep(6.0, 22.0, foot));
   let warm = noise(vec2f(u / 420.0, p.y / 260.0 + 3.0));
   var rock = mix(vec3f(0.235, 0.228, 0.215), vec3f(0.34, 0.285, 0.225), warm);
-  rock *= (0.62 + 0.75 * banded) * (1.0 + 1.1 * rib);
+  rock *= paging.rock * (0.62 + 0.75 * banded) * (1.0 + 1.1 * rib);
   // Rubble: grey, in runs of coarse and fine, with what grows between it.
   let runs = noise(vec2f(u / 47.0, dot(p.xz, vec2f(0.62, 0.78)) / 190.0));
   let blocks = mix(noise(p.xz / 4.3), 0.5, smoothstep(1.2, 4.0, foot));
-  let scree = mix(vec3f(0.17, 0.162, 0.148), vec3f(0.285, 0.272, 0.248), 0.5 * runs + 0.3 * mid + 0.2 * wide) * (0.65 + 0.35 * small + 0.35 * blocks);
+  let scree = mix(vec3f(0.17, 0.162, 0.148), vec3f(0.285, 0.272, 0.248), 0.5 * runs + 0.3 * mid + 0.2 * wide) * (0.65 + 0.35 * small + 0.35 * blocks)
+    * mix(vec3f(1.0), paging.rock, 0.7);
 
   let high = p.y + 260.0 * rough;
   let over = smoothstep(paging.trees - 60.0, paging.trees + 220.0, high);
@@ -118,6 +119,39 @@ fn alpine(p: vec3f, geo: vec3f, foot: f32, painted_base: vec3f, stony: f32, wood
   let tilt = vec3f(along.x, 0.0, along.y) * fold * wall * (1.0 - 0.7 * white)
     + vec3f(0.0, (banded - 0.5) * 0.7 * wall * (1.0 - white), 0.0);
   return Alp(base, tilt, max(max(wall, white), max(over, max(stones, stony))));
+}
+
+/** Ice that flows: crevasses across the slope, grit along it and further down, snow on top. */
+fn glacier(at: vec3f, geo: vec3f, foot: f32) -> vec3f {
+  let steep = saturate((1.0 - geo.y) * 6.0);
+  let down = normalize(geo.xz + vec2f(1e-4, 0.0));
+  let near = 1.0 - smoothstep(3.0, 14.0, foot);
+  // Four fixed directions, mixed by the slope: one pattern that turned with it would be torn.
+  let bent = at.xz + 46.0 * vec2f(noise(at.xz / 88.0), noise(at.xz / 88.0 + 31.0))
+    + 9.0 * vec2f(noise(at.xz / 21.0 + 5.0), noise(at.xz / 21.0 + 53.0));
+  var gap = 0.0;
+  var grit = 0.0;
+  var sum = 0.0;
+  for (var i = 0; i < 4; i++) {
+    let turn = 0.7853982 * f32(i);
+    let dir = vec2f(cos(turn), sin(turn));
+    let fits = pow(abs(dot(dir, down)), 10.0);
+    if fits < 0.02 {
+      continue;
+    }
+    let along = dot(bent, dir);
+    let across = dot(bent, vec2f(-dir.y, dir.x));
+    gap += fits * smoothstep(0.62, 0.78, noise(vec2f(along / 11.0, across / 52.0)));
+    grit += fits * smoothstep(0.4, 0.8, noise(vec2f(along / 260.0, across / 31.0)));
+    sum += fits;
+  }
+  gap = gap / sum * smoothstep(0.5, 0.8, noise(at.xz / 240.0 + 3.0) + 0.35 * steep);
+  grit = 0.45 * grit / sum + 0.55 * noise(at.xz / 57.0 + 11.0);
+  let low = 1.0 - smoothstep(-900.0, -100.0, at.y - paging.snow);
+  var ice = mix(vec3f(0.55, 0.66, 0.72), vec3f(0.24, 0.23, 0.215), saturate(0.25 + 0.6 * grit) * low);
+  let snow = smoothstep(-250.0, 250.0, at.y - paging.snow + 260.0 * (noise(at.xz / 90.0) - 0.5));
+  ice = mix(ice, vec3f(0.8, 0.83, 0.88), snow);
+  return mix(ice, vec3f(0.1, 0.24, 0.33), gap * mix(0.25, 0.75, near) * mix(1.0, 0.5, snow));
 }
 
 fn surface(in: Varying) -> Surface {
@@ -171,10 +205,12 @@ fn surface(in: Varying) -> Surface {
     let alp = alpine(in.world, geo, foot, base, saturate(1.0 - abs(soft - 0.6) * 8.0), wood);
     // Roads and squares stay what they are.
     let wild = smoothstep(0.35, 0.65, soft);
-    base = mix(base, alp.base, wild);
-    rough = mix(rough, 0.92, wild * alp.bare);
-    tilt += alp.tilt.xz * wild;
-    heave = alp.tilt.y * wild;
+    // Its paint is blue: where rock meets a wood, `soft` passes through 0.8 as well.
+    let icy = (1.0 - smoothstep(0.02, 0.07, abs(soft - 0.8))) * smoothstep(0.03, 0.09, base.b - base.r);
+    base = mix(mix(base, alp.base, wild), glacier(in.world, geo, foot), icy);
+    rough = mix(rough, 0.92, wild * alp.bare * (1.0 - icy));
+    tilt += alp.tilt.xz * wild * (1.0 - icy);
+    heave = alp.tilt.y * wild * (1.0 - icy);
   }
   let wet = g.wetness * smoothstep(0.4, 0.9, geo.y);
   if wet > 0.0 {

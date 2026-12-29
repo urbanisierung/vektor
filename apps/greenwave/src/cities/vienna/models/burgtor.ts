@@ -1,7 +1,7 @@
 /** The Outer Castle Gate, 1824: five passages between Doric columns under a heavy attic 14.5 m high, a lower wing on each side, 74 m in all. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect, type V3 } from "@vektor/shell/shape";
-import { columns } from "../../paris/models/parts";
+import { columns } from "@vektor/hudson/landmarks/parts";
 
 /** The axis and the middle of the depth. */
 const [X, Z] = [1.15, -6.4];

@@ -5,7 +5,18 @@ import { createServer } from "vite-plus";
 
 const server = await createServer({ appType: "custom", server: { middlewareMode: true } });
 const { solidsOf } = await server.ssrLoadModule("/src/landmarks/kit/solids.ts");
-const places = ["karlsruhe", "allgaeu", "dolomites", "venice"];
+const places = [
+  "karlsruhe",
+  "allgaeu",
+  "dolomites",
+  "venice",
+  "montblanc",
+  "costabrava",
+  "barcelona",
+  "como",
+  "cinqueterre",
+  "latium",
+];
 for (const [models, data] of [
   ["models.ts", "newyork/data"],
   ...places.map((id) => [`${id}/models.ts`, `cities/data/${id}`]),

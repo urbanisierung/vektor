@@ -1,0 +1,13 @@
+{"origin": [9.24, 45.98], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "landmarks": [
+{"id": 1, "name": "bellagio", "buildings": [[1598, -744, 4], [1616, -769, 4], [1610, -796, 4], [1608, -815, 4], [1616, -832, 4], [1624, -857, 4], [1602, -856, 4], [1608, -876, 4], [1704, -886, 4], [1844, -776, 5], [1639, -974, 5]]},
+{"id": 2, "name": "varenna", "buildings": [[3417, -3342, 5], [3319, -3314, 5], [3716, -3070, 5]]},
+{"id": 3, "name": "villa-carlotta", "buildings": [[-709, -711, 8]]},
+{"id": 4, "name": "villa-balbianello", "buildings": [[-2900, 1655, 8], [-2899, 1671, 6], [-2913, 1622, 6]]},
+{"id": 5, "name": "isola-comacina", "buildings": [[-4793, 1609, 8]]},
+{"id": 6, "name": "como-cathedral", "buildings": [[-12092, 18681, 8], [-12140, 18673, 6], [-12150, 18664, 4]]},
+{"id": 7, "name": "tempio-voltiano", "buildings": [[-12744, 18343, 6]]},
+{"id": 8, "name": "aero-club", "buildings": [[-13088, 18444, 8]]},
+{"id": 9, "name": "lecco-campanile", "buildings": [[11533, 13661, 6]]},
+{"id": 10, "name": "ghisallo", "buildings": [[2148, 6190, 6]]},
+{"id": 11, "name": "volta-lighthouse", "buildings": [[-10797, 17095, 8]]}
+], "mountains": true, "lakes": 45000, "weirs": 3, "river": [[-20480, 189], [20480, 189]]}

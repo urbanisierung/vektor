@@ -8,6 +8,7 @@ struct Pages {
   natural: f32, // 1: painted by streets_natural.wgsl
   snow: f32, // metres, of `Terrain.streets.peaks`; 0: no mountains
   trees: f32,
+  rock: vec3f, // colour of the rock, 1: pale limestone
 }
 @group(3) @binding(0) var pages: texture_2d_array<f32>;
 @group(3) @binding(1) var page_sampler: sampler;

@@ -569,6 +569,55 @@ const table = {
     atNight: true,
     emissive: [0.8, 0.7, 0.5],
   },
+  /** Mont Blanc and Lake Como: granite in upright flakes (the dolomites' wall drawn narrow), old snow in its ledges, dark crowns. */
+  alpGranite: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.34, 0.325, 0.32],
+  },
+  alpGraniteRed: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.4, 0.31, 0.255],
+  },
+  alpSnow: { baseColor: [0.79, 0.82, 0.87], roughness: 0.7 },
+  foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
+  ligRed: { ...plain("lm-limestone", 4), baseColor: [0.46, 0.09, 0.055] },
+  ligRose: { ...plain("lm-limestone", 4), baseColor: [0.62, 0.26, 0.2] },
+  ligYellow: { ...plain("lm-limestone", 4), baseColor: [0.72, 0.47, 0.11] },
+  ligOchre: { ...plain("lm-limestone", 4), baseColor: [0.55, 0.25, 0.07] },
+  ligCream: { ...plain("lm-limestone", 4), baseColor: [0.72, 0.6, 0.4] },
+  shutterGreen: { baseColor: [0.035, 0.14, 0.075], roughness: 0.7 },
+  daliRed: { ...plain("lm-limestone", 4), baseColor: [0.42, 0.08, 0.075] },
+  dryStone: { ...plain("lm-granite", 2), baseColor: [0.34, 0.27, 0.18] },
+  castleStone: { ...plain("lm-limestone", 3), baseColor: [0.45, 0.36, 0.23] },
+  rockDark: { ...plain("lm-granite", 8), baseColor: [0.11, 0.09, 0.072] },
+  rockSchist: { ...plain("lm-granite", 8), baseColor: [0.27, 0.21, 0.15] },
+  rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
+  /** Barcelona: the stone of the Sagrada Família, dark on the oldest front, pale on the last towers; Montserrat; the panes of Torre Glòries. */
+  gaudiOld: stucco([0.4, 0.31, 0.215], 0.5, 0.38, 0.25),
+  gaudi: stucco([0.57, 0.46, 0.33], 0.5, 0.4, 0.28),
+  gaudiNew: stucco([0.67, 0.6, 0.49], 0.52, 0.45, 0.35),
+  conglomerate: {
+    surface: "lm-dolomite",
+    repeat: [260, 320],
+    roughness: 1,
+    baseColor: [0.47, 0.385, 0.325],
+  },
+  glassRed: {
+    baseColor: [0.3, 0.035, 0.04],
+    roughness: 0.2,
+    atNight: true,
+    emissive: [2.2, 0.2, 0.25],
+  },
+  glassBlue: {
+    baseColor: [0.035, 0.09, 0.27],
+    roughness: 0.2,
+    atNight: true,
+    emissive: [0.2, 0.5, 2.2],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

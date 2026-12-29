@@ -1,7 +1,7 @@
 /** The belfry of the Hôtel de Ville over its front, with the clock and those who sit beside it. The house below is the map's. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect, type V3 } from "@vektor/shell/shape";
-import { columns, group } from "./parts";
+import { columns, group } from "@vektor/hudson/landmarks/parts";
 
 export const hotelDeVille: Model = {
   id: "hotel-de-ville",

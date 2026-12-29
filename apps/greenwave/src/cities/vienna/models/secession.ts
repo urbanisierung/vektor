@@ -1,7 +1,7 @@
 /** The Secession, Joseph Olbrich 1898: white blocks 9.5 m high, four pylons of 16.5 m and between them the ball of gilded laurel, 9 m across. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect, type V3 } from "@vektor/shell/shape";
-import { opening } from "../../paris/models/parts";
+import { opening } from "@vektor/hudson/landmarks/parts";
 
 /** The axis of the front and the middle of the dome. */
 const [X, Z] = [-0.45, -10.2];

@@ -1,4 +1,4 @@
-/** The life of the two alpine places: spruce and larch up to the last trees, red trains, no boats but on the map. */
+/** The life of the alpine places: spruce and larch up to the last trees, red trains, no boats but on the map. */
 import type { Rgb } from "@vektor/engine";
 import { Area } from "@vektor/newyork";
 import type { Flock } from "./birds";
@@ -75,4 +75,15 @@ export const DOLOMITES = alpine({
     [-1770, 1300, -1930, 40, 40, Thing.pigeon],
   ],
   larches: 3,
+});
+/** Round Mont Blanc: larches turn gold among the spruce, choughs round the summit station. */
+export const MONTBLANC = alpine({
+  town: [[-2370, -1521, 300]],
+  strips: [],
+  treeline: 2000,
+  flocks: [
+    [-976, 3880, 3465, 25, 60, Thing.pigeon],
+    [1363, 1960, -2410, 25, 60, Thing.pigeon],
+  ],
+  larches: 4,
 });

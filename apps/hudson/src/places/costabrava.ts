@@ -1,0 +1,45 @@
+import { SIGHTS } from "../landmarks/costabrava/list";
+import { land, type Place, water } from "./place";
+
+export const COSTABRAVA: Place = {
+  id: "costabrava",
+  name: "Costa Brava",
+  sim: 6,
+  base: "cities/costabrava/",
+  town: { front: "costabrava", white: true },
+  clock: { latitude: 42.2, longitude: 3.17, behind: -1, summer: [88, 297] },
+  peaks: { snow: 4000, trees: 3000, rock: [0.55, 0.52, 0.5] },
+  starts: [
+    { index: 16, name: "Over the sea, towards Cap de Creus" },
+    { index: 17, name: "Along the beach to the canals of Empuriabrava" },
+    { index: 18, name: "From the cliffs to the Medes islands" },
+  ],
+  outline:
+    "M0 150H40L70 120L104 112L132 128V98L140 88L148 98V104H176V90H190V112H214V100H232V124H258V108H276V130H300L330 142M330 142Q350 136 370 142T410 142T450 142T490 142T520 142M150 88L156 74L162 88M100 112L120 80L180 58L240 74L300 66L352 92L400 128L420 142M30 156Q40 150 50 156T70 156M96 164H240M280 160Q290 154 300 160T320 160M356 166H480M430 120L440 96L450 120ZM440 96V88M0 70Q80 44 150 52T330 30",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog over the bay",
+  labels: [
+    land("Cadaqués", 8906, -9850),
+    land("Cap de Creus", 12_000, -13_215),
+    land("Roses", 577, -6885),
+    land("Empuriabrava", -4041, -5219),
+    land("Empúries", -4074, 7252),
+    land("L'Escala", -3051, 8440),
+    land("L'Estartit", 2309, 16_435),
+    land("Montgrí", -3299, 16_000),
+    land("Torroella de Montgrí", -3546, 17_435),
+    land("Figueres", -17_318, -7407),
+    land("Llançà", -1484, -18_101),
+    land("Port de la Selva", 2721, -15_214),
+    land("Castelló d'Empúries", -7834, -6441),
+    land("Peralada", -13_277, -11_993),
+    land("Sant Pere Pescador", -7257, 1333),
+    land("Medes Islands", 4247, 16_880),
+    water("Bay of Roses", 1500, 1500),
+    water("Mediterranean Sea", 13_000, 4000),
+    water("Fluvià", -9500, 2900),
+    water("Muga", -9200, -7300),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

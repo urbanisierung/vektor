@@ -50,6 +50,8 @@ export const Area = {
   vineyard: 27,
   orchard: 28,
   allotments: 29,
+  /** Of glaciers. */
+  ice: 30,
 } as const;
 /**
  * `Tile.roads.extra`, of streets to be marked as in Europe: the game's kind of road + 1 in the low byte, then what
@@ -119,7 +121,13 @@ export interface Town {
     | "vienna"
     | "karlsruhe"
     | "alps"
-    | "venice";
+    | "venice"
+    | "montblanc"
+    | "costabrava"
+    | "barcelona"
+    | "como"
+    | "cinqueterre"
+    | "latium";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */
@@ -305,7 +313,8 @@ export function readLand(bytes: Uint8Array<ArrayBuffer>): Land {
   for (let i = 0, h = 0; i < count; i++) {
     if (i % LAND_SIDE === 0) h = 0;
     h = ((h + (bytes[i]! | (bytes[count + i]! << 8))) << 16) >> 16;
-    heights[i] = h / 10;
+    // Over 3276 m they wrap; no land lies as deep as those then seem to.
+    heights[i] = (h < -1000 ? h + 65_536 : h) / 10;
   }
   return { heights, cover: bytes.slice(count * 2) };
 }

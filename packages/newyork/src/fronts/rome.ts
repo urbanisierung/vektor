@@ -20,7 +20,7 @@ const FLOODED = 8;
 type Pair = readonly [number, number];
 
 /**
- * Churches that carry a dome (apps/greenwave/src/cities/rome/models/domes.ts): `under` the middles of the map's
+ * Churches that carry a dome (apps/hudson/src/landmarks/rome/domes.ts): `under` the middles of the map's
  * buildings below it, `top` metres their walls reach, where the drum begins, `ground` their height above the sea.
  */
 export const CHURCHES: readonly {

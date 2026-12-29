@@ -1,7 +1,7 @@
 /** University (Heinrich von Ferstel, 1884), Italian renaissance: loggia and gable on the middle pavilion, the ramp, a lantern on the dome. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group, opening } from "../../paris/models/parts";
+import { balustrade, columns, group, opening } from "@vektor/hudson/landmarks/parts";
 import { FACE_X, FACE_Y, figure, pediment, row } from "./north-parts";
 
 /** The axis of the middle pavilion. */

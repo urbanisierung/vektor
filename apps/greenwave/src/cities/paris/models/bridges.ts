@@ -1,7 +1,7 @@
 /** The bridges of the Seine that one sees from the quays: arches, cornices and balustrades of stone under the roads of the map. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import type { P2, V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group } from "./parts";
+import { balustrade, columns, group } from "@vektor/hudson/landmarks/parts";
 
 /** The water stands about here. */
 const WATER = 26.5;

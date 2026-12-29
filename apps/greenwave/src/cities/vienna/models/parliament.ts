@@ -1,7 +1,7 @@
 /** Parliament (Theophil Hansen, 1883): Greek portico of eight columns over a great ramp, quadrigas, Pallas Athena 5.5 m in front. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group } from "../../paris/models/parts";
+import { balustrade, columns, group } from "@vektor/hudson/landmarks/parts";
 import { FACE_X, FACE_Y, figure, pediment, quadriga, row } from "./north-parts";
 
 /** The axis of symmetry and the map's fronts: the middle block, the wings, the corner pavilions. */

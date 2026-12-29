@@ -49,6 +49,7 @@ export function dusty(surface: number): number {
     case Area.orchard:
     case Area.allotments:
       return 0.7;
+    case Area.ice:
     case Area.rock:
       return 0.4;
     case Area.marsh:
