@@ -36,6 +36,9 @@
 .hd-crossing .sea {
   fill: #24465c;
 }
+.hd-crossing .island {
+  fill: #1c2530;
+}
 .hd-crossing .way {
   stroke: #f2eee4;
   stroke-opacity: 0.4;

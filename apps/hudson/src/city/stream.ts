@@ -1,4 +1,5 @@
 /** Which tiles of the city are here, and how much of each: `buildBlock` has four levels, one per ring. */
+import { packOf } from "@vektor/newyork/pack";
 import { CITY_REACH, type CityBlock, type Engine, type StreetTile } from "@vektor/engine";
 import type { City } from "@vektor/hudson-wasm";
 import {
@@ -177,9 +178,13 @@ export function createStream(
     if (best < 0) return false;
     const column = best % COLUMNS;
     const row = (best - column) / COLUMNS;
+    // New York lies there tile by tile, the other places in packs.
+    const { name, part } = packOf(column, row);
+    const file = base ? name : `${column}_${row}.bin`;
     const order: Order = {
       id: best,
-      url: new URL(`${base}tiles/${column}_${row}.bin`, document.baseURI).href,
+      url: new URL(`${base}tiles/${file}`, document.baseURI).href,
+      ...(base && { part }),
       column,
       row,
       level: wanted as Order["level"],

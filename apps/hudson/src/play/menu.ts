@@ -4,7 +4,7 @@ import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
-import { KILOMETRES, stageOf, STAGES } from "./route";
+import { type Route, routeOf, ROUTES, stageOf } from "./route";
 import { tierChoices } from "./settings";
 import { SCHOOLS } from "../school/fields";
 import { lessonsFor } from "../school/lessons";
@@ -28,8 +28,8 @@ export interface MenuHost {
   running(): number;
   start(task: number): void;
   stop(): void;
-  /** A stage of the way to Venice, from 0; on another page if its place is another. */
-  stage(stage: number): void;
+  /** A stage of a long way, from 0; on another page if its place is another. */
+  stage(way: Route, stage: number): void;
   /** The autopilot flies on. */
   handOver(): void;
   best(id: string): { medal?: number; time?: number; mark?: number };
@@ -243,10 +243,12 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       ];
     },
     Place: () => [
-      button("Fly from Karlsruhe to Venice", () => {
-        host.stage(0);
-        host.resume();
-      }),
+      ...ROUTES.map((way) =>
+        button(`Fly from Karlsruhe to ${way.name}`, () => {
+          host.stage(way, 0);
+          host.resume();
+        }),
+      ),
       ...HERE.starts.map(({ index, name }) =>
         button(name, () => {
           host.restart(index);
@@ -261,18 +263,23 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         });
         return pressed(go, place === HERE);
       }),
-      el("h3", {}, "Karlsruhe to Venice"),
-      el(
-        "p",
-        {},
-        `${KILOMETRES.at(-1)} km over the Alps in four stages, about fifty minutes in all. The aircraft flies by itself until you touch the stick. Begin here with any stage.`,
-      ),
-      ...STAGES.map((place, i) =>
-        button(`${i + 1}. ${place.name}`, () => {
-          host.stage(i);
-          host.resume();
+      ...ROUTES.flatMap((way) => [
+        el("h3", {}, `Karlsruhe to ${way.name}`),
+        el(
+          "p",
+          {},
+          `${way.kilometres.at(-1)} km ${way.about}. The aircraft flies by itself until you touch the stick. Begin here with any stage.`,
+        ),
+        ...way.stages.map((place, i) => {
+          const go = button(`${i + 1}. ${place.name}`, () => {
+            host.stage(way, i);
+            host.resume();
+          });
+          // Karlsruhe stands in every list.
+          go.setAttribute("aria-label", `To ${way.name}, stage ${i + 1}: ${place.name}`);
+          return go;
         }),
-      ),
+      ]),
     ],
     Hour: () => {
       const w = host.weather;
@@ -321,19 +328,20 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
             host.resume();
           });
           go.setAttribute("aria-label", `${go.textContent} ${task.name}`);
-          const stage = stageOf(HERE);
+          const route = routeOf(task.index);
           const way: Child[] = [];
-          if (running === task.index && task.kind === "route") {
+          if (running === task.index && route) {
+            const next = stageOf(route, HERE) + 1;
             way.push(
               button("Let it fly by itself", () => {
                 host.handOver();
                 host.resume();
               }),
             );
-            if (stage + 1 < STAGES.length)
+            if (next < route.stages.length)
               way.push(
-                button(`Skip to ${STAGES[stage + 1]!.name}`, () => {
-                  host.stage(stage + 1);
+                button(`Skip to ${route.stages[next]!.name}`, () => {
+                  host.stage(route, next);
                   host.resume();
                 }),
               );

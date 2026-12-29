@@ -54,6 +54,8 @@ export interface Look {
   boards?: { share: number; colours: readonly number[] };
   /** The rows are all under tiles: what is flat on the map there gets their colour, whatever it was told. */
   clay?: boolean;
+  /** Share of the houses in closed rows that carry a terrace instead of a pitched roof, and what it is laid with. */
+  terraces?: { share: number; colours: readonly number[] };
   /** Where every small house has a strong colour of its own. */
   bright?: { quarters: readonly Quarter[]; colours: readonly number[] };
 }
@@ -68,7 +70,7 @@ const within = (list: readonly Quarter[], x: number, z: number) =>
  */
 export const tiled = (look: Look): Dress => {
   const { plaster: PLASTER, tiles: TILES, stone: STONE, rows: ROWS, old: OLD } = look;
-  const { steep: tilt = 1, boards, bright, clay = false } = look;
+  const { steep: tilt = 1, boards, bright, clay = false, terraces } = look;
   return (tile, column, row) => {
     const b = tile.buildings;
     const near = streets(tile.roads);
@@ -207,7 +209,10 @@ export const tiled = (look: Look): Dress => {
           b.material[i] = Wall.ashlar;
           if (!known) b.colour[i] = pickOf(STONE, own(8));
         }
-        if (short < 24 && full > 0.45) pitch(own(7) < 0.75 ? Shape.gabled : Shape.hipped, 0.38, 6);
+        if (terraces && own(11) < terraces.share) {
+          if (!b.roofColour[i]) b.roofColour[i] = pickOf(terraces.colours, own(1));
+        } else if (short < 24 && full > 0.45)
+          pitch(own(7) < 0.75 ? Shape.gabled : Shape.hipped, 0.38, 6);
         else flat();
       } else if (area > 1300 || high > 21 || short > 20 || full < 0.5) {
         const work = own(3) < 0.45;

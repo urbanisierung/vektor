@@ -1,0 +1,46 @@
+import { SIGHTS } from "../landmarks/barcelona/list";
+import { land, type Place, water } from "./place";
+
+export const BARCELONA: Place = {
+  id: "barcelona",
+  name: "Barcelona",
+  sim: 7,
+  base: "cities/barcelona/",
+  town: { front: "barcelona", white: true },
+  clock: { latitude: 41.455, longitude: 2.02, behind: -1, summer: [88, 297] },
+  peaks: { snow: 4000, trees: 3000 },
+  starts: [
+    { index: 19, name: "In from the sea, towards the Sagrada Família" },
+    { index: 20, name: "Along Montserrat to the abbey" },
+    { index: 21, name: "Over the hills, the city below" },
+  ],
+  outline:
+    "M0 150H50V126H84V134H110V120H146V150M146 150V110H158V74L163 50L168 74V92H176V58L182 26L188 58V92H194V44L203 8L212 44V92H218V58L224 26L230 58V92H238V74L243 50L248 74V110H262V150M262 128H300V150M300 136H330V150M330 150V88Q342 60 354 88V150M372 150V84H390V150M400 150V84H418V150M418 140H520M203 8V0M199 4H207M0 96Q60 72 110 80T170 70M260 76Q330 48 400 58T520 50M30 164H170M210 170H340M380 162H500",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog over the city",
+  labels: [
+    land("Barcelona", 12_515, 7551),
+    land("Eixample", 12_200, 6300),
+    land("Gothic Quarter", 13_040, 7950),
+    land("Barceloneta", 14_250, 8700),
+    land("Montjuïc", 12_198, 10_172),
+    land("Gràcia", 11_500, 5500),
+    land("Sants", 10_000, 8900),
+    land("Poblenou", 15_300, 6000),
+    land("Tibidabo", 8235, 3609),
+    land("Badalona", 19_022, 777),
+    land("L'Hospitalet", 6733, 10_583),
+    land("El Prat", 5700, 14_700),
+    land("Sant Cugat", 5000, -1800),
+    land("Terrassa", -834, -11_993),
+    land("Sabadell", 7342, -10_328),
+    land("Martorell", -7509, -2221),
+    land("Montserrat", -16_400, -16_000),
+    water("Port of Barcelona", 12_800, 12_600),
+    water("Mediterranean Sea", 17_000, 14_000),
+    water("Llobregat", 2600, 7000),
+    water("Besòs", 16_500, 1000),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

@@ -19,6 +19,12 @@ fn file(place: Place, path: &str) -> Vec<u8> {
         Place::Allgaeu => "cities/data/allgaeu/",
         Place::Dolomites => "cities/data/dolomites/",
         Place::Venice => "cities/data/venice/",
+        Place::MontBlanc => "cities/data/montblanc/",
+        Place::CostaBrava => "cities/data/costabrava/",
+        Place::Barcelona => "cities/data/barcelona/",
+        Place::Como => "cities/data/como/",
+        Place::CinqueTerre => "cities/data/cinqueterre/",
+        Place::Latium => "cities/data/latium/",
     };
     let out = Run::new("gzip")
         .arg("-dc")
@@ -497,7 +503,10 @@ fn nobody_flies_into_the_hills() {
                 };
                 let over = o.pos.y - f.city.ground(o.pos.x, o.pos.z);
                 // Down on runway, pad and water only.
-                let down = matches!(place, Place::Karlsruhe | Place::Venice) && o.pos.y < 210.0;
+                let down = matches!(
+                    place,
+                    Place::Karlsruhe | Place::Venice | Place::Barcelona | Place::Latium
+                ) && o.pos.y < 210.0;
                 let least = if down { 0.0 } else { 150.0 };
                 assert!(
                     over > least,

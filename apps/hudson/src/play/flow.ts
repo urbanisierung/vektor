@@ -33,7 +33,16 @@ import { createHud } from "./hud";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
 import { createProgress } from "./progress";
-import { hourAfter, stageAddress, stageIn, stageOf, STAGES, stageTask } from "./route";
+import {
+  hourAfter,
+  type Route,
+  routeOf,
+  ROUTES,
+  stageAddress,
+  stageIn,
+  stageOf,
+  stageTask,
+} from "./route";
 import { saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
 import { createOutcome, hourFor, TASK_TEXTS } from "./tasks";
@@ -218,16 +227,18 @@ export function createPlay({
 
   /** Seconds until the crossing shows, after a stage has ended; 0: none has. */
   let crossingIn = 0;
+  /** The long way flown last. */
+  let way = ROUTES[0]!;
   const crossing = createCrossing(root, {
-    go: () => leave(stageOf(HERE) + 1, true),
+    go: () => leave(way, stageOf(way, HERE) + 1, true),
     stay: () => pause(false),
-    again: () => leave(0),
+    again: () => leave(way, 0),
   });
   /** To the page of another stage, with the aircraft and the sky there are. `flown`: the day goes on from here. */
-  const leave = (stage: number, flown = false): void => {
+  const leave = (to: Route, stage: number, flown = false): void => {
     const hour = flown ? hourAfter(weather.hour) : hourAfter(11, stage);
     const load = { aircraft: machine, hour, sky: weather.sky };
-    location.assign(stageAddress(stage, load, location.href));
+    location.assign(stageAddress(to, stage, load, location.href));
   };
   const handOver = (): void => {
     touring = true;
@@ -246,6 +257,7 @@ export function createPlay({
       air.say();
     }
     pilot.task(index);
+    way = routeOf(index) ?? way;
     if (TASKS[index]!.kind === "tour" || TASKS[index]!.kind === "route") handOver();
   };
 
@@ -282,9 +294,9 @@ export function createPlay({
     },
     running: () =>
       sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
-    stage: (stage) => {
-      if (stage !== stageOf(HERE)) leave(stage);
-      else startTask(stageTask(stage, machine));
+    stage: (to, stage) => {
+      if (stage !== stageOf(to, HERE)) leave(to, stage);
+      else startTask(stageTask(to, stage, machine));
     },
     handOver,
     start: (index) => startTask(index),
@@ -453,8 +465,8 @@ export function createPlay({
   const begun = stageIn(location.search);
   if (begun) {
     board(begun.aircraft);
-    startTask(stageTask(begun.stage, begun.aircraft), false);
-    hud.note(`Stage ${begun.stage + 1} of ${STAGES.length}: ${HERE.name}`);
+    startTask(stageTask(begun.way, begun.stage, begun.aircraft), false);
+    hud.note(`Stage ${begun.stage + 1} of ${begun.way.stages.length}: ${HERE.name}`);
   } else comeBack();
 
   return {
@@ -520,7 +532,7 @@ export function createPlay({
         const route = TASKS[words[World.task]! - 1]?.kind === "route";
         // At the end one sees the aircraft roll out first.
         if (route && state === TaskState.done)
-          crossingIn = stageOf(HERE) + 1 < STAGES.length ? 0.5 : 5;
+          crossingIn = stageOf(way, HERE) + 1 < way.stages.length ? 0.5 : 5;
         else stopTour();
       }
       if (crossingIn > 0 && !session.paused && (crossingIn -= dt) <= 0) {
@@ -528,7 +540,7 @@ export function createPlay({
         stopTour();
         pause(true);
         hud.hints.menu();
-        crossing.open(stageOf(HERE));
+        crossing.open(way, stageOf(way, HERE));
       }
       const x = f[Plane.pos]!;
       const y = f[Plane.pos + 1]!;

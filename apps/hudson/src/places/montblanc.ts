@@ -1,0 +1,47 @@
+import { SIGHTS } from "../landmarks/montblanc/list";
+import { land, type Place, water } from "./place";
+
+export const MONTBLANC: Place = {
+  id: "montblanc",
+  name: "Mont Blanc",
+  sim: 5,
+  base: "cities/montblanc/",
+  town: { front: "montblanc", white: true },
+  clock: { latitude: 45.91, longitude: 6.9, behind: -1, summer: [88, 297] },
+  peaks: { snow: 2650, trees: 1950 },
+  lift: 3300,
+  valleys: 1300,
+  starts: [
+    { index: 14, name: "Down the valley of Chamonix" },
+    { index: 15, name: "Up the Mer de Glace, between the needles" },
+  ],
+  outline:
+    "M0 150L34 132L58 138L88 104L98 116L112 88L122 106L132 70L140 96L150 62L160 100L172 84L190 112L214 96L232 104L262 70L286 52L312 38Q330 30 348 40L372 60L398 74L420 100L452 112L486 134L520 146M262 70L270 92L284 84L296 108L312 92L330 116L346 94L364 112L380 96M312 38L306 60M348 40L354 64M150 62V44M147 48H153M132 70L126 98M0 90Q60 60 120 40T236 34M20 164H160M196 170H350M392 162H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the valleys",
+  labels: [
+    land("Chamonix", -2370, -1521),
+    land("Les Houches", -7823, 2154),
+    land("Argentière", 2169, -7774),
+    land("Vallorcine", 2479, -13_692),
+    land("Saint-Gervais", -14_500, 2032),
+    land("Courmayeur", 5344, 12_560),
+    land("Trient", 7746, -16_213),
+    land("Orsières", 18_976, -13_215),
+    land("Les Contamines", -13_400, 8900),
+    land("Mont Blanc", -2695, 8595),
+    land("Aiguille du Midi", -976, 3465),
+    land("Aiguille Verte", 5422, -2743),
+    land("Grandes Jorasses", 6824, 4564),
+    land("Dent du Géant", 4004, 5330),
+    land("Le Brévent", -4825, -2654),
+    land("Mont Buet", -3741, -12_737),
+    land("Mont Dolent", 11_270, -1399),
+    water("Mer de Glace", 2300, -300),
+    water("Argentière Glacier", 6600, -3900),
+    water("Lake Emosson", 1300, -18_700),
+    water("Bossons Glacier", -3700, 4200),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

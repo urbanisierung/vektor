@@ -223,6 +223,12 @@ fn fleet(place: Place) -> &'static Fleet {
         Place::Allgaeu => ALLGAEU,
         Place::Dolomites => DOLOMITES,
         Place::Venice => VENICE,
+        Place::MontBlanc => MONT_BLANC,
+        Place::CostaBrava => COSTA_BRAVA,
+        Place::Barcelona => BARCELONA,
+        Place::Como => COMO,
+        Place::CinqueTerre => CINQUE_TERRE,
+        Place::Latium => LATIUM,
     }
 }
 
@@ -485,6 +491,214 @@ static VENICE: &Fleet = {
         (Round(LIGHT, BEACH), 0.7),
         (Land(MARCO_POLO_04), 0.1),
         (Land(MARCO_POLO_04), 0.6),
+    ]
+};
+
+/// Light aircraft: high round the needles of Chamonix.
+const MASSIF: &[Point] = &[
+    [-3500.0, 3900.0, -1000.0, 50.0],
+    [-500.0, 4000.0, -5500.0, 50.0],
+    [3500.0, 4250.0, -6500.0, 50.0],
+    [4500.0, 4450.0, -1000.0, 50.0],
+    [1200.0, 4300.0, 2500.0, 50.0],
+    [-2500.0, 4100.0, 2200.0, 50.0],
+];
+/// Helicopters: up and down the valley of Chamonix.
+const VALLEY: &[Point] = &[
+    [-7700.0, 1950.0, 2000.0, 40.0],
+    [-4500.0, 1950.0, -100.0, 42.0],
+    [-2300.0, 1950.0, -1900.0, 42.0],
+    [-200.0, 2000.0, -4100.0, 42.0],
+    [1300.0, 2050.0, -6200.0, 40.0],
+    [1900.0, 2100.0, -7300.0, 36.0],
+    [1500.0, 2100.0, -8000.0, 34.0],
+    [700.0, 2100.0, -7700.0, 34.0],
+    [100.0, 2050.0, -6400.0, 38.0],
+    [-1200.0, 2000.0, -4700.0, 42.0],
+    [-3100.0, 1950.0, -2700.0, 42.0],
+    [-5000.0, 1950.0, -450.0, 42.0],
+    [-8000.0, 1950.0, 900.0, 38.0],
+    [-8500.0, 1950.0, 1600.0, 34.0],
+];
+/// Light aircraft: round the bay of Roses.
+const BAY: &[Point] = &[
+    [-3500.0, 520.0, -3000.0, 52.0],
+    [-3600.0, 520.0, 4000.0, 52.0],
+    [-1500.0, 520.0, 7600.0, 52.0],
+    [2500.0, 520.0, 5500.0, 52.0],
+    [6000.0, 520.0, 500.0, 52.0],
+    [5500.0, 520.0, -3500.0, 52.0],
+    [1500.0, 520.0, -5200.0, 52.0],
+];
+/// Helicopters: along the rocks of the cape.
+const CAPE: &[Point] = &[
+    [9800.0, 460.0, -6500.0, 42.0],
+    [10_500.0, 460.0, -10_000.0, 42.0],
+    [13_300.0, 460.0, -12_800.0, 42.0],
+    [14_500.0, 460.0, -10_500.0, 42.0],
+    [13_000.0, 460.0, -7000.0, 42.0],
+    [11_000.0, 460.0, -5000.0, 42.0],
+];
+/// Helicopters: along the beaches and round the harbour.
+const BEACHES: &[Point] = &[
+    [17_800.0, 320.0, 7000.0, 42.0],
+    [15_900.0, 320.0, 9200.0, 42.0],
+    [14_900.0, 320.0, 11_200.0, 42.0],
+    [13_500.0, 340.0, 13_300.0, 42.0],
+    [14_800.0, 340.0, 14_400.0, 42.0],
+    [16_500.0, 330.0, 12_500.0, 42.0],
+    [18_200.0, 320.0, 9500.0, 42.0],
+];
+/// Light aircraft: behind the ridge of Collserola.
+const HILLS: &[Point] = &[
+    [9500.0, 1050.0, -1500.0, 52.0],
+    [5000.0, 1050.0, 500.0, 52.0],
+    [500.0, 1000.0, 3500.0, 52.0],
+    [-2500.0, 1000.0, 1500.0, 52.0],
+    [-1000.0, 1000.0, -3500.0, 52.0],
+    [4500.0, 1000.0, -6000.0, 52.0],
+    [9000.0, 1050.0, -5000.0, 52.0],
+];
+/// Seaplanes: up and down the lake.
+const LAKE: &[Point] = &[
+    [-300.0, 640.0, -2500.0, 40.0],
+    [1500.0, 620.0, -4600.0, 40.0],
+    [4300.0, 560.0, -7600.0, 40.0],
+    [5000.0, 620.0, -7000.0, 40.0],
+    [3300.0, 600.0, -3600.0, 40.0],
+    [3200.0, 600.0, -300.0, 40.0],
+    [1600.0, 620.0, -2600.0, 40.0],
+];
+/// Light aircraft: high over both arms of the lake.
+const VILLAS: &[Point] = &[
+    [-3500.0, 1450.0, 500.0, 50.0],
+    [500.0, 1450.0, -3500.0, 50.0],
+    [4500.0, 1500.0, -7000.0, 50.0],
+    [6000.0, 1600.0, -3500.0, 50.0],
+    [5200.0, 1700.0, 1500.0, 50.0],
+    [3500.0, 1700.0, 5500.0, 50.0],
+    [-500.0, 1650.0, 6500.0, 50.0],
+    [-3500.0, 1500.0, 4000.0, 50.0],
+];
+/// Light aircraft: off the five villages.
+const VILLAGES: &[Point] = &[
+    [-14_500.0, 560.0, -1500.0, 50.0],
+    [-9500.0, 560.0, -1500.0, 50.0],
+    [-5000.0, 560.0, 2200.0, 50.0],
+    [-500.0, 560.0, 6000.0, 50.0],
+    [-2500.0, 560.0, 8800.0, 50.0],
+    [-8000.0, 560.0, 4500.0, 50.0],
+    [-13_500.0, 560.0, 1500.0, 50.0],
+];
+/// Helicopters: round the gulf.
+const GULF: &[Point] = &[
+    [3300.0, 480.0, 1500.0, 42.0],
+    [5200.0, 480.0, 100.0, 42.0],
+    [7000.0, 480.0, 1200.0, 42.0],
+    [7600.0, 480.0, 4000.0, 42.0],
+    [6800.0, 480.0, 6500.0, 42.0],
+    [5800.0, 480.0, 5000.0, 42.0],
+    [4700.0, 480.0, 3300.0, 42.0],
+];
+/// Light aircraft: along the beach.
+const COAST: &[Point] = &[
+    [-17_500.0, 560.0, -2500.0, 52.0],
+    [-16_300.0, 560.0, 2500.0, 52.0],
+    [-15_200.0, 560.0, 8500.0, 52.0],
+    [-13_500.0, 560.0, 13_500.0, 52.0],
+    [-9500.0, 560.0, 17_000.0, 52.0],
+    [-10_500.0, 560.0, 19_000.0, 52.0],
+    [-15_500.0, 560.0, 15_000.0, 52.0],
+    [-17_500.0, 560.0, 8500.0, 52.0],
+    [-19_000.0, 560.0, 1500.0, 52.0],
+];
+/// Helicopters: wide round the old city.
+const SEVEN_HILLS: &[Point] = &[
+    [4800.0, 520.0, -9500.0, 42.0],
+    [8000.0, 520.0, -11_000.0, 42.0],
+    [11_500.0, 520.0, -9000.0, 42.0],
+    [12_500.0, 520.0, -5500.0, 42.0],
+    [10_500.0, 520.0, -2500.0, 42.0],
+    [7000.0, 520.0, -2200.0, 42.0],
+    [4600.0, 520.0, -4500.0, 42.0],
+];
+/// El Prat 24R.
+const EL_PRAT_24: Runway = Runway {
+    x: 6988.0,
+    elevation: 4.0,
+    z: 16_577.0,
+    out: [0.910, -0.4145],
+};
+/// Fiumicino 34L.
+const FIUMICINO_34: Runway = Runway {
+    x: -11_577.0,
+    elevation: 2.0,
+    z: 6439.0,
+    out: [0.2988, 0.9543],
+};
+static MONT_BLANC: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, MASSIF), 0.0),
+        (Round(LIGHT, MASSIF), 0.5),
+        (Round(HELI, VALLEY), 0.1),
+        (Round(HELI, VALLEY), 0.6),
+    ]
+};
+static COSTA_BRAVA: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, BAY), 0.0),
+        (Round(LIGHT, BAY), 0.35),
+        (Round(LIGHT, BAY), 0.7),
+        (Round(HELI, CAPE), 0.2),
+        (Round(HELI, CAPE), 0.7),
+    ]
+};
+static BARCELONA: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, BEACHES), 0.0),
+        (Round(HELI, BEACHES), 0.35),
+        (Round(HELI, BEACHES), 0.7),
+        (Round(LIGHT, HILLS), 0.1),
+        (Round(LIGHT, HILLS), 0.45),
+        (Round(LIGHT, HILLS), 0.8),
+        (Land(EL_PRAT_24), 0.1),
+        (Land(EL_PRAT_24), 0.6),
+    ]
+};
+static COMO: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(SEA, LAKE), 0.1),
+        (Round(SEA, LAKE), 0.6),
+        (Round(LIGHT, VILLAS), 0.0),
+        (Round(LIGHT, VILLAS), 0.35),
+        (Round(LIGHT, VILLAS), 0.7),
+    ]
+};
+static CINQUE_TERRE: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, VILLAGES), 0.0),
+        (Round(LIGHT, VILLAGES), 0.35),
+        (Round(LIGHT, VILLAGES), 0.7),
+        (Round(HELI, GULF), 0.2),
+        (Round(HELI, GULF), 0.7),
+    ]
+};
+static LATIUM: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(LIGHT, COAST), 0.0),
+        (Round(LIGHT, COAST), 0.35),
+        (Round(LIGHT, COAST), 0.7),
+        (Round(HELI, SEVEN_HILLS), 0.0),
+        (Round(HELI, SEVEN_HILLS), 0.35),
+        (Round(HELI, SEVEN_HILLS), 0.7),
+        (Land(FIUMICINO_34), 0.1),
+        (Land(FIUMICINO_34), 0.6),
     ]
 };
 
@@ -794,6 +1008,12 @@ mod tests {
             (Place::Allgaeu, [2, 3, 0, 0, 0]),
             (Place::Dolomites, [2, 2, 0, 0, 0]),
             (Place::Venice, [2, 3, 2, 0, 0]),
+            (Place::MontBlanc, [2, 2, 0, 0, 0]),
+            (Place::CostaBrava, [2, 3, 0, 0, 0]),
+            (Place::Barcelona, [3, 3, 2, 0, 0]),
+            (Place::Como, [0, 3, 0, 0, 2]),
+            (Place::CinqueTerre, [2, 3, 0, 0, 0]),
+            (Place::Latium, [3, 3, 2, 0, 0]),
         ] {
             assert!(fleet(place).len() <= COUNT);
             let mut seen = [None; COUNT];

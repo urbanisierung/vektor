@@ -46,6 +46,12 @@ pub const WATER: u8 = 1;
 const LAKE: u8 = 129;
 pub const RUNWAY: u8 = 13;
 
+/// Of a height in the land file. Over 3276 m they wrap; no land lies as deep as those then seem to.
+fn metres(high: i16) -> f32 {
+    let own = i32::from(high);
+    (if own < -1000 { own + 65536 } else { own }) as f32 * 0.1
+}
+
 pub struct City {
     pub place: Place,
     /// Files arrive here.
@@ -367,9 +373,8 @@ impl City {
         );
         let (i, j) = (floor(u).min(last), floor(v).min(last));
         let (fu, fv) = (u - i, v - j);
-        let at = |di: usize, dj: usize| {
-            f32::from(self.heights[(j as usize + dj) * LAND + i as usize + di]) * 0.1
-        };
+        let at =
+            |di: usize, dj: usize| metres(self.heights[(j as usize + dj) * LAND + i as usize + di]);
         // Two triangles, parted from the first corner to the last, as the picture has them.
         let height = if fu > fv {
             at(0, 0) + (at(1, 0) - at(0, 0)) * fu + (at(1, 1) - at(1, 0)) * fv

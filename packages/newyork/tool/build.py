@@ -20,7 +20,7 @@ import shapely
 import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, grey_opening, map_coordinates
+from scipy.ndimage import binary_dilation, gaussian_filter, grey_opening, map_coordinates
 from scipy.spatial import cKDTree
 
 from decks import cut_at_bridges, raise_decks
@@ -162,7 +162,7 @@ def heights():
 height_at = heights()
 
 # --- areas: everything flat that is not a road ---
-AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29)
+AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29, ice=30)
 # What New York has none of, by class of the map; and what covers the ground where the map says nothing.
 COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vineyard="vineyard", allotments="allotments", farmyard="gravel", quarry="gravel", industrial="forecourt", commercial="forecourt", retail="forecourt", works="forecourt", garages="forecourt")
 COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
@@ -195,7 +195,7 @@ def areas():
 
     grass = {"park", "grass", "golf_course", "recreation_ground", "meadow", "garden", "village_green", "fairway", "green", "greenfield", "dog_park"}
     take("land_use", lambda s, c: "grass" if c in grass else "pitch" if c in ("pitch", "track", "playground") else "cemetery" if c in ("cemetery", "grave_yard") else "sand" if c in ("bunker", "beach") else "rail" if c == "railway" else "paved" if c in ("pedestrian", "plaza") else None)
-    take("land", lambda s, c: "wood" if s == "forest" else "sand" if s == "sand" else "marsh" if s == "wetland" else "rock" if c in ("bare_rock", "scree", "shingle") else "grass" if s in ("grass", "shrub") else None)
+    take("land", lambda s, c: "wood" if s == "forest" else "sand" if s == "sand" else "marsh" if s == "wetland" else "rock" if c in ("bare_rock", "scree", "shingle") else "ice" if s == "glacier" and PLACE.get("ice") else "grass" if s in ("grass", "shrub") else None)
     take("infrastructure", lambda s, c: "pier" if s == "pier" else "runway" if c in ("runway", "taxiway", "helipad") else "parking" if c == "parking" else "paved" if c == "apron" else None)
     dry = {"swimming_pool", "cape", "shoal", "fairway", "bay", "strait", "waterfall", "wastewater"}
     take("water", lambda s, c: "pool" if c == "swimming_pool" else None if c in dry else "water")
@@ -222,7 +222,7 @@ def areas():
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
     g, k, guessed = shapely.simplify(g[keep], 0.6), k[keep], guessed[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
-    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
+    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
     if PLACE.get("country"):
         # Lawns in a square lie on its stones, squares in a park on its grass: the smaller on the larger.
         rank |= dict.fromkeys((AREA[n] for n in ("grass", "paved", "parking", "gravel")), rank[AREA["paved"]])
@@ -471,7 +471,7 @@ def level_lakes(high, at, water):
         near = (x > x0 - 40) & (x < x1 + 40) & (z > z0 - 40) & (z < z1 + 40)
         inside = near.copy()
         inside[near] = shapely.contains_xy(lake.buffer(30), x[near], z[near])
-        if inside.sum() > 1 and x1 - x0 < 6000:
+        if inside.sum() > 1 and x1 - x0 < PLACE.get("lakes", 6000):
             high[inside] = np.percentile(high[inside], 25)
 
 
@@ -562,7 +562,7 @@ def main():
         write_rings(tiles, "building", tile, g[i])
         tiles.put(tile, "buildingTop", dm(top[i]))
         tiles.put(tile, "buildingBase", dm(base[i]))
-        tiles.put(tile, "buildingGround", np.round(ground[i] * 10).astype(np.int16))
+        tiles.put(tile, "buildingGround", np.round(ground[i] * 10).astype(np.int32).astype(np.int16))
         tiles.put(tile, "buildingKind", kind[i].astype(np.uint8))
         tiles.put(tile, "buildingRoof", roof[i].astype(np.uint8))
         tiles.put(tile, "buildingRoofHeight", dm(roof_height[i]))
@@ -584,7 +584,7 @@ def main():
         tiles.put(tile, "roadLevel", rl[i].astype(np.uint8))
         tiles.put(tile, "roadWay", way[i].astype(np.uint8))
         tiles.put(tile, "roadBridge", bridge[i].astype(np.uint8))
-        tiles.put(tile, "roadHeight", np.round(np.concatenate([high[k] for k in i]) * 10).astype(np.int16))
+        tiles.put(tile, "roadHeight", np.round(np.concatenate([high[k] for k in i]) * 10).astype(np.int32).astype(np.int16))
         wide = np.array([WIDTH[k] * 4 for k in rk[i]], np.uint8)
         tiles.put(tile, "roadWidth", np.where(ray[i], np.maximum(wide, 40), wide).astype(np.uint8))
 
@@ -657,7 +657,17 @@ def main():
             image.paste(k, mask=hole)
         else:
             draw.polygon(outline, fill=k)
-    if PLACE.get("mountains"):
+    if "weirs" in PLACE:
+        # Rivers run into the sea there. What of them lies higher than this is parted from it: the game has all water
+        # that hangs together with the map's edge at 0.
+        cover = np.array(image)
+        low = np.arange(side) / 2
+        above = map_coordinates(high, np.meshgrid(low, low, indexing="ij"), order=1) > PLACE["weirs"]
+        water = cover == AREA["water"]
+        rim = np.pad(np.zeros((side - 2, side - 2), bool), 1, constant_values=True)
+        cover[water & above & (rim | binary_dilation(water & ~above, np.ones((3, 3), bool)))] = AREA["gravel"]
+        image = Image.fromarray(cover)
+    elif PLACE.get("mountains"):
         # Water that touches the map's edge lies at 0 in the game. No stream up here does.
         edge = ImageDraw.Draw(image)
         water = np.asarray(image) == AREA["water"]
@@ -665,7 +675,7 @@ def main():
             for spot_ in ((i, 0), (i, side - 1), (0, i), (side - 1, i)):
                 if water[spot_[1], spot_[0]]:
                     edge.point(spot_, fill=AREA["gravel"])
-    q = np.round(high * 10).astype(np.int16)
+    q = np.round(high * 10).astype(np.int32).astype(np.int16)  # over 3276 m they wrap; no land lies as deep as they then seem to
     q = np.diff(q, axis=1, prepend=np.int16(0)).astype(np.int16)
     raw = np.frombuffer(q.tobytes(), np.uint8).reshape(-1, 2).T.tobytes() + np.asarray(image).tobytes()
     with open(f"{OUT}/land.bin", "wb") as f:

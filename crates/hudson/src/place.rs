@@ -13,10 +13,18 @@ pub enum Place {
     Allgaeu,
     Dolomites,
     Venice,
+    /// The next three are the way from Karlsruhe to Barcelona.
+    MontBlanc,
+    CostaBrava,
+    Barcelona,
+    /// And these the way to Rome.
+    Como,
+    CinqueTerre,
+    Latium,
 }
 
 /// Where flights begin: place, heading in degrees clockwise from north. Each says in which city it lies.
-pub const STARTS: [(Place, Vec3, f32); 14] = [
+pub const STARTS: [(Place, Vec3, f32); 28] = [
     // Over the Upper Bay, the Statue of Liberty ahead on the left, Lower Manhattan behind it.
     (Place::NewYork, Vec3::new(-6000.0, 320.0, 8800.0), 12.0),
     // Down the Hudson, abeam the George Washington Bridge.
@@ -49,6 +57,50 @@ pub const STARTS: [(Place, Vec3, f32); 14] = [
     (Place::Venice, Vec3::new(8500.0, 350.0, 3300.0), 283.0),
     // From Burano's coloured houses southwards.
     (Place::Venice, Vec3::new(6900.0, 320.0, -6200.0), 222.0),
+    // Down the valley of Chamonix, the white mountain ahead.
+    (
+        Place::MontBlanc,
+        Vec3::new(1500.0, 2900.0, -10_500.0),
+        203.0,
+    ),
+    // Up the Mer de Glace, between the needles.
+    (Place::MontBlanc, Vec3::new(900.0, 3000.0, -3700.0), 148.0),
+    // Over the sea, towards Cap de Creus.
+    (
+        Place::CostaBrava,
+        Vec3::new(15_500.0, 420.0, -11_000.0),
+        295.0,
+    ),
+    // Along the beach of the bay to the canals of Empuriabrava.
+    (Place::CostaBrava, Vec3::new(-3000.0, 350.0, 3500.0), 355.0),
+    // From the cliffs to the Medes islands.
+    (Place::CostaBrava, Vec3::new(4600.0, 380.0, 11_800.0), 180.0),
+    // In from the sea, over the beaches to the Sagrada Familia.
+    (Place::Barcelona, Vec3::new(18_000.0, 480.0, 9600.0), 307.0),
+    // Along the saw-toothed mountain, the abbey ahead.
+    (
+        Place::Barcelona,
+        Vec3::new(-10_500.0, 1200.0, -13_000.0),
+        245.0,
+    ),
+    // Over the ridge of Collserola, the city below.
+    (Place::Barcelona, Vec3::new(5000.0, 950.0, 500.0), 128.0),
+    // Down the lake, Bellagio where it parts.
+    (Place::Como, Vec3::new(3300.0, 520.0, -7600.0), 192.0),
+    // From Argegno northwards, the villas on the left.
+    (Place::Como, Vec3::new(-7900.0, 480.0, 5200.0), 48.0),
+    // Along the five villages, all of them ahead.
+    (
+        Place::CinqueTerre,
+        Vec3::new(-15_800.0, 420.0, -4300.0),
+        105.0,
+    ),
+    // Round the island, the church of Portovenere on its rock.
+    (Place::CinqueTerre, Vec3::new(-600.0, 330.0, 5600.0), 100.0),
+    // In from the sea, over the mouth of the Tiber.
+    (Place::Latium, Vec3::new(-14_800.0, 450.0, 11_600.0), 75.0),
+    // Towards the dome of St Peter's.
+    (Place::Latium, Vec3::new(1800.0, 420.0, -8600.0), 112.0),
 ];
 
 /// Karlsruhe/Baden-Baden 21/03. The grass of the glider fields is no runway.
@@ -61,13 +113,39 @@ const VENICE: [Runway; 3] = [
     ((-191.0, -4886.0), (2036.0, -7348.0)),
 ];
 
+/// Empuriabrava 17/35.
+const COSTA_BRAVA: [Runway; 1] = [((-5093.0, -7084.0), (-4863.0, -6313.0))];
+/// El Prat 06L/24R, 02/20 and 06R/24L, Sabadell 13/31.
+const BARCELONA: [Runway; 4] = [
+    ((3943.0, 17_964.0), (6988.0, 16_577.0)),
+    ((6229.0, 16_182.0), (5411.0, 18_570.0)),
+    ((4534.0, 19_179.0), (6950.0, 18_076.0)),
+    ((6735.0, -7591.0), (7608.0, -6930.0)),
+];
+/// Sarzana 17/35.
+const CINQUE_TERRE: [Runway; 1] = [((15_023.0, 917.0), (15_038.0, -184.0))];
+/// Fiumicino 16R/34L, 16L/34R and 07/25, Ciampino 15/33, Urbe 16/34.
+const LATIUM: [Runway; 5] = [
+    ((-12_742.0, 2718.0), (-11_577.0, 6439.0)),
+    ((-8666.0, 3057.0), (-9823.0, -657.0)),
+    ((-12_257.0, 4516.0), (-9166.0, 3373.0)),
+    ((17_323.0, 3554.0), (18_326.0, 5501.0)),
+    ((9954.0, -12_989.0), (10_319.0, -11_974.0)),
+];
+
 impl Place {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 11] = [
         Self::NewYork,
         Self::Karlsruhe,
         Self::Allgaeu,
         Self::Dolomites,
         Self::Venice,
+        Self::MontBlanc,
+        Self::CostaBrava,
+        Self::Barcelona,
+        Self::Como,
+        Self::CinqueTerre,
+        Self::Latium,
     ];
     /// Anything unknown is New York.
     pub fn from_raw(place: u32) -> Self {
@@ -77,9 +155,13 @@ impl Place {
         match self {
             Self::NewYork => &surface::NEW_YORK,
             Self::Karlsruhe => &KARLSRUHE,
-            // Fields of grass alone.
-            Self::Allgaeu | Self::Dolomites => &[],
+            // Fields of grass alone, or none.
+            Self::Allgaeu | Self::Dolomites | Self::MontBlanc | Self::Como => &[],
             Self::Venice => &VENICE,
+            Self::CostaBrava => &COSTA_BRAVA,
+            Self::Barcelona => &BARCELONA,
+            Self::CinqueTerre => &CINQUE_TERRE,
+            Self::Latium => &LATIUM,
         }
     }
     /// No sea all around it: beyond the map the land goes on, and lakes lie as high as their shores.

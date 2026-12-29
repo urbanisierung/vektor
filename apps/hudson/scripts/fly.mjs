@@ -151,7 +151,20 @@ const browser = await chromium.launch({
 });
 /** `CITY=venice`: the tasks of another place, by its number in the sim. */
 const city = process.env.CITY;
-const place = city ? ["", "karlsruhe", "allgaeu", "dolomites", "venice"].indexOf(city) : 0;
+const PLACES = [
+  "",
+  "karlsruhe",
+  "allgaeu",
+  "dolomites",
+  "venice",
+  "montblanc",
+  "costabrava",
+  "barcelona",
+  "como",
+  "cinqueterre",
+  "latium",
+];
+const place = city ? PLACES.indexOf(city) : 0;
 const errors = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);

@@ -1,5 +1,6 @@
-/** The picture between two stages of the way to Venice: a map, what lies in between, and a moment to stop it. */
-import { KILOMETRES, ON_THE_WAY, STAGES } from "./route";
+/** The picture between two stages of a long way: a map, what lies in between, and a moment to stop it. */
+import { type Degrees, ISLANDS, PEAKS, projection, SEAS } from "./crossing-map";
+import { called, type Route } from "./route";
 import "./crossing.css";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -19,36 +20,18 @@ const draw = (
   return node;
 };
 
-/** Degrees to the 480 by 300 of the picture; south lies to the right, so that the way runs along it. */
-const point = (latitude: number, longitude: number): [number, number] => [
-  54 + (48.93 - latitude) * 104,
-  214 - (longitude - 8.28) * 37,
-];
-/** Peaks along the main ridge and north of it: latitude, longitude, size. */
-const PEAKS: readonly (readonly [number, number, number])[] = [
-  [47.42, 10.98, 13],
-  [47.36, 10.45, 11],
-  [47.1, 11.5, 13],
-  [47.0, 10.7, 15],
-  [47.07, 12.35, 16],
-  [46.96, 11.7, 14],
-  [47.3, 11.6, 11],
-  [46.95, 9.9, 13],
-  [46.62, 12.3, 13],
-  [46.43, 11.85, 14],
-  [46.4, 12.6, 11],
-  [46.75, 11.2, 12],
-  [46.5, 10.55, 16],
-  [46.6, 13.1, 10],
-];
-
-function picture(next: number): SVGSVGElement {
+function picture({ stages, kilometres }: Route, next: number): SVGSVGElement {
   const map = document.createElementNS(SVG, "svg");
   map.setAttribute("viewBox", "0 0 480 260");
   map.setAttribute("preserveAspectRatio", "xMidYMid slice");
   map.setAttribute("aria-hidden", "true");
+  const point = projection(stages.map(({ clock }) => [clock.latitude, clock.longitude]));
+  const outline = (line: readonly Degrees[]): string =>
+    `M${line.map((p) => point(p).map(Math.round).join(" ")).join("L")}Z`;
+  for (const sea of SEAS) draw(map, "path", { class: "sea", d: outline(sea) });
+  for (const island of ISLANDS) draw(map, "path", { class: "island", d: outline(island) });
   for (const [latitude, longitude, size] of PEAKS) {
-    const [x, y] = point(latitude, longitude);
+    const [x, y] = point([latitude, longitude]);
     const top = y - size * 1.25;
     draw(map, "path", { class: "peak", d: `M${x - size} ${y}L${x} ${top}L${x + size} ${y}Z` });
     draw(map, "path", {
@@ -56,13 +39,7 @@ function picture(next: number): SVGSVGElement {
       d: `M${x - size * 0.36} ${top + size * 0.45}L${x} ${top}L${x + size * 0.36} ${top + size * 0.45}L${x} ${top + size * 0.3}Z`,
     });
   }
-  const at = STAGES.map(({ clock }) => point(clock.latitude, clock.longitude));
-  // The Adriatic, beyond Venice.
-  const [seaX] = at.at(-1)!;
-  draw(map, "path", {
-    class: "sea",
-    d: `M${seaX + 8} 0C${seaX - 26} 30 ${seaX - 10} 60 ${seaX + 2} 84S${seaX + 26} 140 ${seaX + 60} 160L480 150V0Z`,
-  });
+  const at = stages.map(({ clock }) => point([clock.latitude, clock.longitude]));
   at.slice(1).forEach(([x, y], i) => {
     const [fromX, fromY] = at[i]!;
     const line = draw(map, "line", { x1: fromX, y1: fromY, x2: x, y2: y, pathLength: 1 });
@@ -70,16 +47,15 @@ function picture(next: number): SVGSVGElement {
   });
   at.forEach(([x, y], i) => {
     draw(map, "circle", { class: i <= next ? "stop flown" : "stop", cx: x, cy: y, r: 5 });
-    // Beside the way, not on it: the first two below it on the right, Venice before the sea.
-    const last = i === at.length - 1;
+    // Above and below the way in turn, so that two that lie close do not meet.
     const place = {
-      x: last ? x - 10 : x + 8,
-      y: y + (last ? 24 : 20),
-      "text-anchor": last ? "end" : "start",
+      x: i === 0 ? x - 8 : i === at.length - 1 ? x + 30 : x,
+      y: y + (i % 2 ? -27 : 24),
+      "text-anchor": i === 0 ? "start" : i === at.length - 1 ? "end" : "middle",
     };
-    draw(map, "text", place, STAGES[i]!.name);
+    draw(map, "text", place, stages[i]!.name);
     if (i > 0)
-      draw(map, "text", { ...place, y: place.y + 15, class: "far" }, `${KILOMETRES[i]} km`);
+      draw(map, "text", { ...place, y: place.y + 14, class: "far" }, `${kilometres[i]} km`);
   });
   return map;
 }
@@ -124,20 +100,19 @@ export function createCrossing(root: HTMLElement, host: CrossingHost) {
   };
 
   /** After stage `done`, from 0. After the last it is the arrival. */
-  const open = (done: number): void => {
+  const open = (way: Route, done: number): void => {
+    const { stages, kilometres } = way;
     const next = done + 1;
-    const there = STAGES[next];
-    const title = there
-      ? `On to ${there.id === "venice" ? "" : "the "}${there.name}`
-      : "Arrived in Venice";
+    const there = stages[next];
+    const title = there ? `On to ${called(there)}` : `Arrived in ${way.name}`;
     box.setAttribute("aria-label", title);
     const panel = document.createElement("div");
     panel.className = "hd-panel";
     const foot = document.createElement("footer");
-    panel.append(words("h2", title), picture(there ? next : done));
+    panel.append(words("h2", title), picture(way, there ? next : done));
     if (there) {
-      const far = KILOMETRES[next]! - KILOMETRES[done]!;
-      panel.append(words("p", `${ON_THE_WAY[next]} These ${far} km pass in a moment.`));
+      const far = kilometres[next]! - kilometres[done]!;
+      panel.append(words("p", `${way.onTheWay[next]} These ${far} km pass in a moment.`));
       let left = WAIT;
       const go = button(`Fly on (${left})`, () => {
         close();
@@ -151,12 +126,7 @@ export function createCrossing(root: HTMLElement, host: CrossingHost) {
         if (left <= 0) go.click();
       }, 1000);
     } else {
-      panel.append(
-        words(
-          "p",
-          `${KILOMETRES[done]} km from Karlsruhe, over the Alps, in a small aircraft. The whole lagoon is yours now.`,
-        ),
-      );
+      panel.append(words("p", `${kilometres[done]} km from Karlsruhe, ${way.arrived}`));
       foot.append(button("Look around", stay), button("Once more from Karlsruhe", host.again));
     }
     panel.append(foot);

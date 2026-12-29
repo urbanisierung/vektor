@@ -68,7 +68,19 @@ test("the offsets are those of draw.rs", async () => {
 test("the tasks are those of tasks.rs", async () => {
   const source = await readFile(file("../../../crates/hudson/src/tasks.rs"), "utf8");
   const machines = { K: 1, H: 2, W: 4 } as Record<string, number>;
-  const places = ["NEW_YORK", "KARLSRUHE", "ALLGAEU", "DOLOMITES", "VENICE"];
+  const places = [
+    "NEW_YORK",
+    "KARLSRUHE",
+    "ALLGAEU",
+    "DOLOMITES",
+    "VENICE",
+    "MONT_BLANC",
+    "COSTA_BRAVA",
+    "BARCELONA",
+    "COMO",
+    "CINQUE_TERRE",
+    "LATIUM",
+  ];
   const tasks = source.matchAll(
     /[ .]task\(\s*([A-Z_]+),\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g,
   );

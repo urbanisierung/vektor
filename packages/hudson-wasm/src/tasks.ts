@@ -24,6 +24,12 @@ const KARLSRUHE = 1;
 const ALLGAEU = 2;
 const DOLOMITES = 3;
 const VENICE = 4;
+const MONT_BLANC = 5;
+const COSTA_BRAVA = 6;
+const BARCELONA = 7;
+const COMO = 8;
+const CINQUE_TERRE = 9;
+const LATIUM = 10;
 
 export const TASKS: readonly Task[] = [
   /** Under the bridges of the East River, against the clock. */
@@ -81,4 +87,34 @@ export const TASKS: readonly Task[] = [
   task("land-lagoon", "landing", H, VENICE),
   /** A playing field. */
   task("land-sant-elena", "landing", W, VENICE),
+  /** From Karlsruhe over Mont Blanc and along the Costa Brava to Barcelona. */
+  task("barcelona-1", "route", K | H | W, KARLSRUHE),
+  task("barcelona-2", "route", K | H | W, MONT_BLANC),
+  task("barcelona-3", "route", K | H | W, COSTA_BRAVA),
+  task("barcelona-4", "route", K | W, BARCELONA),
+  task("barcelona-4-water", "route", H, BARCELONA),
+  /** From Karlsruhe over Lake Como and along the Cinque Terre to Rome. */
+  task("rome-1", "route", K | H | W, KARLSRUHE),
+  task("rome-2", "route", K | H | W, COMO),
+  task("rome-3", "route", K | H | W, CINQUE_TERRE),
+  task("rome-4", "route", K | W, LATIUM),
+  task("rome-4-water", "route", H, LATIUM),
+  /** One landing each on these ways. */
+  task("land-emosson", "landing", H, MONT_BLANC),
+  task("land-mer-de-glace", "landing", W, MONT_BLANC),
+  task("land-empuriabrava", "landing", K, COSTA_BRAVA),
+  task("land-roses", "landing", H, COSTA_BRAVA),
+  task("land-montgri", "landing", W, COSTA_BRAVA),
+  task("land-el-prat", "landing", K, BARCELONA),
+  task("land-beach", "landing", H, BARCELONA),
+  task("land-montjuic", "landing", W, BARCELONA),
+  task("land-bellagio", "landing", H, COMO),
+  task("land-como", "landing", H, COMO),
+  task("land-magreglio", "landing", W, COMO),
+  task("land-sarzana", "landing", K, CINQUE_TERRE),
+  task("land-gulf", "landing", H, CINQUE_TERRE),
+  task("land-palmaria", "landing", W, CINQUE_TERRE),
+  task("land-fiumicino", "landing", K, LATIUM),
+  task("land-ostia", "landing", H, LATIUM),
+  task("land-vatican", "landing", W, LATIUM),
 ];

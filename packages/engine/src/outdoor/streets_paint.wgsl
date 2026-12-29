@@ -368,6 +368,9 @@ fn cover_look(kind: u32, p: vec2f, seed: u32) -> Paint {
     case 19u: {
       return paint(mix(lawn(p), vec3f(0.12, 0.1, 0.06), 0.6), 0.95, 1.0, 1.0);
     }
+    case 30u: { // a glacier; its crevasses come in streets.wgsl
+      return paint(vec3f(0.52, 0.6, 0.66) * (0.85 + 0.25 * grains(p, 30.0)), 0.6, 0.8, 1.0);
+    }
     // Plots of made up towns.
     case 20u: {
       // Mown at the weekend, every garden another day.

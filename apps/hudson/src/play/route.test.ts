@@ -4,45 +4,70 @@ import { KARLSRUHE } from "../places/karlsruhe";
 import { NEW_YORK } from "../places/new-york";
 import { TASK_TEXTS } from "./tasks";
 import { TASKS } from "@vektor/hudson-wasm";
-import {
-  hourAfter,
-  KILOMETRES,
-  ON_THE_WAY,
-  stageAddress,
-  stageIn,
-  stageOf,
-  STAGES,
-  stageTask,
-} from "./route";
+import { projection } from "./crossing-map";
+import { hourAfter, routeOf, ROUTES, stageAddress, stageIn, stageOf, stageTask } from "./route";
 
-test("every aircraft can fly every stage", () => {
-  for (const [stage, place] of STAGES.entries())
-    for (const aircraft of [0, 1, 2]) {
-      const task = TASKS[stageTask(stage, aircraft)]!;
-      expect(task.place).toBe(place.sim);
-      expect(TASK_TEXTS[task.id]!.name).toContain(`stage ${stage + 1}`);
-    }
-  expect(ON_THE_WAY).toHaveLength(STAGES.length);
+const [VENICE, BARCELONA, ROME] = ROUTES as [
+  (typeof ROUTES)[0],
+  (typeof ROUTES)[0],
+  (typeof ROUTES)[0],
+];
+
+test("every aircraft can fly every stage of every way", () => {
+  for (const way of ROUTES) {
+    for (const [stage, place] of way.stages.entries())
+      for (const aircraft of [0, 1, 2]) {
+        const index = stageTask(way, stage, aircraft);
+        const task = TASKS[index]!;
+        expect(task.place).toBe(place.sim);
+        expect(task.machines & (1 << aircraft)).toBeTruthy();
+        expect(TASK_TEXTS[task.id]!.name).toContain(`To ${way.name}, stage ${stage + 1}`);
+        expect(routeOf(index)).toBe(way);
+      }
+    expect(way.onTheWay).toHaveLength(way.stages.length);
+  }
+  expect(routeOf(0)).toBeUndefined();
 });
 
-test("it is about five hundred kilometres to Venice", () => {
-  expect(KILOMETRES).toEqual([0, 250, 400, 520]);
+test("how far it is", () => {
+  expect(VENICE.kilometres).toEqual([0, 250, 400, 520]);
+  expect(BARCELONA.kilometres.at(-1)).toBeGreaterThan(850);
+  expect(ROME.kilometres.at(-1)).toBeGreaterThan(750);
 });
 
 test("a stage takes aircraft, hour and sky along", () => {
   const load = { aircraft: 1, hour: hourAfter(11), sky: "scattered" };
-  const there = stageAddress(1, load, "https://x.dev/play/?city=karlsruhe&start=3&tier=low");
+  const there = stageAddress(ROME, 1, load, "https://x.dev/play/?city=karlsruhe&start=3&tier=low");
   const url = new URL(there);
-  expect(url.search).toBe("?city=allgaeu&tier=low&stage=2&aircraft=1&hour=12.5&sky=scattered");
-  expect(stageIn(url.search, STAGES[1])).toEqual({ stage: 1, aircraft: 1 });
+  expect(url.search).toBe(
+    "?city=como&tier=low&route=rome&stage=2&aircraft=1&hour=12.5&sky=scattered",
+  );
+  expect(stageIn(url.search, ROME.stages[1])).toEqual({ way: ROME, stage: 1, aircraft: 1 });
   expect(hourAfter(23.5)).toBe(1);
   // Another place chosen from the menu begins there as always.
   expect(addressOf(KARLSRUHE, there)).toBe("https://x.dev/play/?city=karlsruhe&tier=low");
 });
 
 test("without a stage in the address the game begins as always", () => {
-  expect(stageIn("?city=allgaeu", STAGES[1])).toBeNull();
+  const second = VENICE.stages[1];
+  expect(stageIn("?city=allgaeu", second)).toBeNull();
   expect(stageIn("?stage=1", NEW_YORK)).toBeNull();
-  expect(stageOf(NEW_YORK)).toBe(-1);
-  expect(stageIn("?stage=2&aircraft=9", STAGES[1])).toEqual({ stage: 1, aircraft: 0 });
+  expect(stageIn("?route=rome&stage=2", second)).toBeNull();
+  expect(stageOf(VENICE, NEW_YORK)).toBe(-1);
+  // An address from before there were several ways.
+  expect(stageIn("?stage=2&aircraft=9", second)).toEqual({ way: VENICE, stage: 1, aircraft: 0 });
+});
+
+test("every way lies whole on its picture, from the left to the right", () => {
+  for (const { stages } of ROUTES) {
+    const all = stages.map(({ clock }) => [clock.latitude, clock.longitude] as const);
+    const at = all.map(projection(all));
+    expect(at[0]![0]).toBeCloseTo(54);
+    expect(at.at(-1)![0]).toBeCloseTo(424);
+    for (const [i, [x, y]] of at.entries()) {
+      if (i > 0) expect(x).toBeGreaterThan(at[i - 1]![0]);
+      expect(y).toBeGreaterThan(50);
+      expect(y).toBeLessThan(215);
+    }
+  }
 });

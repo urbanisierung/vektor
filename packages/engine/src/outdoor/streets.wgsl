@@ -120,6 +120,24 @@ fn alpine(p: vec3f, geo: vec3f, foot: f32, painted_base: vec3f, stony: f32, wood
   return Alp(base, tilt, max(max(wall, white), max(over, max(stones, stony))));
 }
 
+/** Ice that flows: crevasses across the slope, grit along it and further down, snow on top. */
+fn glacier(at: vec3f, geo: vec3f, foot: f32) -> vec3f {
+  let steep = saturate((1.0 - geo.y) * 6.0);
+  let down = normalize(geo.xz + vec2f(1e-4, 0.0));
+  let run = at.xz + 34.0 * vec2f(noise(at.xz / 130.0), noise(at.zx / 130.0 + 7.0));
+  let along = dot(run, down);
+  let across = dot(run, vec2f(-down.y, down.x));
+  let near = 1.0 - smoothstep(3.0, 14.0, foot);
+  let gap = smoothstep(0.52, 0.72, noise(vec2f(along / 9.0, across / 75.0)))
+    * smoothstep(0.35, 0.6, noise(at.xz / 240.0 + 3.0) + 0.35 * steep);
+  let grit = smoothstep(0.45, 0.75, noise(vec2f(along / 420.0, across / 21.0)));
+  let low = 1.0 - smoothstep(-900.0, -100.0, at.y - paging.snow);
+  var ice = mix(vec3f(0.55, 0.66, 0.72), vec3f(0.24, 0.23, 0.215), saturate(0.25 + 0.6 * grit) * low);
+  let snow = smoothstep(-250.0, 250.0, at.y - paging.snow + 260.0 * (noise(at.xz / 90.0) - 0.5));
+  ice = mix(ice, vec3f(0.8, 0.83, 0.88), snow);
+  return mix(ice, vec3f(0.1, 0.24, 0.33), gap * mix(0.35, 0.8, near) * mix(1.0, 0.55, snow));
+}
+
 fn surface(in: Varying) -> Surface {
   let dx = dpdx(in.world.xz);
   let dy = dpdy(in.world.xz);
@@ -171,10 +189,12 @@ fn surface(in: Varying) -> Surface {
     let alp = alpine(in.world, geo, foot, base, saturate(1.0 - abs(soft - 0.6) * 8.0), wood);
     // Roads and squares stay what they are.
     let wild = smoothstep(0.35, 0.65, soft);
-    base = mix(base, alp.base, wild);
-    rough = mix(rough, 0.92, wild * alp.bare);
-    tilt += alp.tilt.xz * wild;
-    heave = alp.tilt.y * wild;
+    // Its paint is blue: where rock meets a wood, `soft` passes through 0.8 as well.
+    let icy = (1.0 - smoothstep(0.02, 0.07, abs(soft - 0.8))) * smoothstep(0.03, 0.09, base.b - base.r);
+    base = mix(mix(base, alp.base, wild), glacier(in.world, geo, foot), icy);
+    rough = mix(rough, 0.92, wild * alp.bare * (1.0 - icy));
+    tilt += alp.tilt.xz * wild * (1.0 - icy);
+    heave = alp.tilt.y * wild * (1.0 - icy);
   }
   let wet = g.wetness * smoothstep(0.4, 0.9, geo.y);
   if wet > 0.0 {

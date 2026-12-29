@@ -3,6 +3,7 @@ import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
 import { FRONTS } from "./fronts";
 import { buildGround } from "./ground";
+import { partOf } from "./pack";
 import { unpackTall } from "./tall";
 import { strip } from "./bare";
 import { MODELLED } from "./modelled";
@@ -11,6 +12,8 @@ import { COLUMNS, cornerOf, MARKED, readTile, type Tile, type Town, UNIT, unpack
 export interface Order {
   id: number;
   url: string;
+  /** The file is a pack, see `pack.ts`: which of its tiles. */
+  part?: number;
   column: number;
   row: number;
   /** How far away it is, see `buildBlock`. */
@@ -88,9 +91,24 @@ const deliverTall = async ({ tall, gone, town }: TallOrder): Promise<void> => {
     scope.postMessage({ skyline: [], error: String(error) }, []);
   }
 };
+/** The packs asked for last: a neighbour often comes from the same one. */
+const packs = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+const packAt = (url: string): Promise<Uint8Array<ArrayBuffer>> => {
+  const known = packs.get(url);
+  if (known) return known;
+  const coming = fetch(url).then(async (response) => {
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  });
+  coming.catch(() => packs.delete(url));
+  packs.set(url, coming);
+  if (packs.size > 4) packs.delete(packs.keys().next().value!);
+  return coming;
+};
 const deliver = async ({
   id,
   url,
+  part,
   column,
   row,
   level,
@@ -100,7 +118,9 @@ const deliver = async ({
   raw,
 }: Order): Promise<void> => {
   try {
-    const bytes = await unpack(await fetch(url));
+    const bytes = await unpack(
+      part === undefined ? await fetch(url) : partOf(await packAt(url), part),
+    );
     const own = dressed(clear(readTile(bytes), column, row, gone), column, row, town);
     const tile = strip(own, cornerOf(column, row), bare);
     const block = buildBlock(tile, column, row, level, town && MARKED);
