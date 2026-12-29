@@ -76,6 +76,17 @@ test("television looks across, the end camera along, a cut is at once", () => {
   expect(live.shot.at[0]).toBeLessThan(-35);
 });
 
+test("the lowest camera height stays over the heads of the stand", () => {
+  const live = createLive();
+  const { floats, words } = scene(0, 0);
+  const [, high, back] = places.gantry;
+  for (const height of [0, 0.25, 0.5, 1]) {
+    live.update(1 / 60, floats, words, view("tele", { height }), places, 16 / 9, 1080, true);
+    const { eye } = live.shot;
+    expect(eye[1]! / eye[2]!).toBeGreaterThanOrEqual(high / back - 1e-4);
+  }
+});
+
 test("a ball put elsewhere is reached by gliding", () => {
   const live = createLive();
   const still = view("tele", { calm: true });

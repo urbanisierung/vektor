@@ -122,9 +122,10 @@ export function createLive(): Live {
 
     // nearer on phones, along the line from the gantry that nothing stands on
     const near = small ? 0.75 : 1;
-    const lift = 0.84 + 0.7 * (view.height - 0.5);
+    const lift = 1 + 0.7 * (view.height - 0.5);
     let ey = places.gantry[1] * near * lift * (wide ? 1.35 : 1);
-    const ez = places.gantry[2] * near;
+    // lower than the gantry are its floor and the heads of the stand: the camera comes down along the same line
+    const ez = places.gantry[2] * near * Math.min(1, lift);
     if (ez <= places.free.z) ey = clamp(ey, 0.6, places.free.roof - 0.1);
 
     const halfHigh = picture / 2;
