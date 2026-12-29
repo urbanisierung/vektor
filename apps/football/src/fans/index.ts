@@ -66,7 +66,7 @@ export function createFans(stage: Stage, seats: Promise<Seats>): Part {
     const words = arrange(taken, paintPicture(home.code, home.id.length), workers(places));
     await inTurn(() => createBanners(stage, taken.rails));
     await breathe();
-    fans = engine.addFans({ seats: words, bodies: sewBodies(), poses: packPoses() });
+    fans = engine.addFans({ seats: words, bodies: sewBodies(), poses: packPoses(), near: 0.75 });
     const { state } = fans;
     const { hour, sky, kits } = fixture;
     const { colours, patterns } = FanState;

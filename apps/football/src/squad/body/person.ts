@@ -293,7 +293,7 @@ export function personOf(
     age,
     brows: 0.4 + 0.6 * r(19),
     boots: [linear(boots[0]), linear(boots[1])],
-    gaze: [0.16 * swing(61), 0.06 * swing(62), 0.1 * r(63)],
+    gaze: [0.16 * swing(61), 0.06 * swing(62), 0.07 * r(63) - 0.05],
   };
 }
 

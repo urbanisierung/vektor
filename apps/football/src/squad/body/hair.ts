@@ -11,18 +11,18 @@ const CROWN = 0.35;
 const RADIUS = 0.092;
 /** Elevation of the lowest hair at angle |az| from the front. */
 const LINE: readonly (readonly [number, number])[] = [
-  [0, 0.8],
-  [0.35, 0.83],
-  [0.62, 0.9],
-  [0.85, 0.74],
-  [1.05, 0.34],
-  [1.27, -0.16],
-  [1.39, -0.14],
-  [1.5, 0.3],
-  [1.8, 0.34],
-  [2.03, 0.02],
-  [2.25, -0.36],
-  [Math.PI, -0.44],
+  [0, 0.57],
+  [0.35, 0.6],
+  [0.62, 0.68],
+  [0.85, 0.52],
+  [1.05, 0.2],
+  [1.27, -0.24],
+  [1.39, -0.22],
+  [1.5, 0.14],
+  [1.8, 0.16],
+  [2.03, -0.1],
+  [2.25, -0.42],
+  [Math.PI, -0.5],
 ];
 export function hairline(az: number): number {
   const a = Math.abs(az);

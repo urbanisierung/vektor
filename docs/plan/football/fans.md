@@ -38,4 +38,8 @@ pixels high, where fewer show, and the sum stays inside the limit. Sewing the bo
 Stills: `mood=goal|goalAway|near|foul|end|jump|clap|scarf|arms|wave|calm`, `show=0..1`, `lights=0..1`, `crowd=0..1`. Close to a stand use
 `tier=low&ticks=2&settle=3` at 960x442 or less; with `settle=2` jumping people look smeared.
 
+**Second round of realism:** heads, eyes and hands of the bodies come from MakeHuman's CC0 data (`apps/football/bake/fans.mjs`), hair and
+hats are laid over the skull, the shader only colours eyes, brows and lips. Near bodies have about 2,200 triangles instead of 787, simple ones
+about 400 instead of 189; to pay for it near ones begin at 0.75 of the distance (`near` of `addFans`). The numbers above are from before.
+
 Open: people beside the pitch cast no shadow on the grass; the walk-out only holds up the choreography.

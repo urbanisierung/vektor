@@ -698,6 +698,8 @@ export interface FansDesc {
   bodies: readonly FanMesh[];
   /** `FAN_POSE_FLOATS` each, the first `FAN_PICTURED` are photographed for far away. See `Pose` in outdoor/fans_body.wgsl. */
   poses: Float32Array<ArrayBuffer>;
+  /** How far away bodies keep their full detail, against what fits some 800 triangles; 1. Heavier bodies want less. */
+  near?: number;
 }
 export const FAN_SEAT_WORDS = 4;
 export const FAN_TYPES = 4;

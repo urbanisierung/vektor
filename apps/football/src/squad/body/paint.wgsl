@@ -83,7 +83,7 @@ fn painted_skin(spot: Spot, tint: vec3f, around: vec2f, hot: f32) -> Painted {
   let drops = smoothstep(0.55, 0.9, cloud.a) * near;
   let wet = max(sweat, g.wetness * g.rain);
   let coat = wet * (0.1 + 0.3 * smoothstep(0.4, 0.7, cloud.r) + 0.3 * drops);
-  return Painted(base, clamp(rough, 0.2, 0.9), tilted(spot, slope(d.data) * near), mix(1.0, d.data.a, near), 1.0,
+  return Painted(base, clamp(rough, 0.2, 0.9), tilted(spot, slope(d.data) * near), mix(1.0, d.data.a, near), 0.55,
     0.7, coat * 0.8, false);
 }
 
@@ -94,8 +94,8 @@ fn face_plane(uv: vec2f) -> vec4f {
 }
 /** Elevation of the lowest hair at angle `a` from the front; as `LINE` of hair.ts. */
 fn hair_line(a: f32) -> f32 {
-  var at = array<vec2f, 12>(vec2f(0.0, 0.8), vec2f(0.35, 0.83), vec2f(0.62, 0.9), vec2f(0.85, 0.74), vec2f(1.05, 0.34),
-    vec2f(1.27, -0.16), vec2f(1.39, -0.14), vec2f(1.5, 0.3), vec2f(1.8, 0.34), vec2f(2.03, 0.02), vec2f(2.25, -0.36), vec2f(3.15, -0.44));
+  var at = array<vec2f, 12>(vec2f(0.0, 0.57), vec2f(0.35, 0.6), vec2f(0.62, 0.68), vec2f(0.85, 0.52), vec2f(1.05, 0.2),
+    vec2f(1.27, -0.24), vec2f(1.39, -0.22), vec2f(1.5, 0.14), vec2f(1.8, 0.16), vec2f(2.03, -0.1), vec2f(2.25, -0.42), vec2f(3.15, -0.5));
   var e = at[0].y;
   for (var k = 1; k < 12; k++) {
     if a > at[k - 1].x {
@@ -266,8 +266,10 @@ fn painted_face(spot_: Spot) -> Painted {
   let oily = max(bell(p, vec2f(0.0, -30.0), vec2f(10.0, 24.0)), bell(p, vec2f(0.0, 55.0), vec2f(36.0, 20.0))) * ahead;
   skin.roughness = mix(0.66 - 0.24 * oily - 0.12 * hot * ahead + 0.24 * (fine.g - 0.5) + 0.35 * (pores.data.b - 0.5) - 0.3 * lip, 0.75, dull);
   skin.coat *= mix(0.2, 0.6, oily) * (1.0 - dull);
-  skin.flesh = mix(0.85, 1.0, ears) * (1.0 - 0.8 * dull);
-  skin.occlusion *= (1.0 - 0.5 * gap) * mix(1.0, pores.data.a, 0.6 * crisp(spot, 0.0016));
+  skin.flesh = mix(0.5, 1.0, ears) * (1.0 - 0.8 * dull);
+  // Little of the sky reaches the sockets, the sides of the nose and the neck under the jaw.
+  let deep = max(0.55 * bell(p, vec2f(31.0, 4.0), vec2f(19.0, 9.0)), 0.35 * bell(p, vec2f(17.0, -22.0), vec2f(8.0, 20.0))) * ahead;
+  skin.occlusion *= (1.0 - deep) * (1.0 - 0.5 * gap) * mix(1.0, pores.data.a, 0.6 * crisp(spot, 0.0016));
   skin.normal = tilted(spot, slope(pores.data) * 2.6 * crisp(spot, 0.0016) * (1.0 - lip * 0.6));
   // Lines that come with the years.
   let fold = 1.0 - smoothstep(0.0, 0.3, abs(fract((p.y + 5.0 * cloud.g - 0.002 * p.x * p.x) / 10.0) - 0.5));
@@ -456,7 +458,9 @@ fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
   var bent = slope(knit.data) * 0.5 * near + slope(fold.data) * 0.14 * (1.0 - heavy) * crisp(spot, 0.03);
   var hollow = 0.0;
   if big > 0.0 && piece >= 4u && piece <= 8u {
-    let folds = folds_at(piece, at) * big;
+    var folds = folds_at(piece, at) * big;
+    // Never steeper than cloth lies, or a pixel at the edge would look away from the eye.
+    folds = vec3f(folds.x, folds.yz / (1.0 + 1.1 * length(folds.yz)));
     bent -= folds.yz;
     // The foot of a steep fold lies in its shade.
     hollow = saturate(length(folds.yz) * 1.2) * (1.0 - smoothstep(0.01, 0.06, folds.x));

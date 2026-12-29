@@ -358,20 +358,43 @@ fn surface(in: Varying) -> Surface {
         base = skin;
         rough = 0.55;
         if p.y > 1.5 && p.z < -0.03 {
-          // A face: hollows of the eyes, eyes, brows, nose and mouth.
+          // The features of the face are in the body; here are their colours. Metres from the eye, x outwards.
           let q = vec2f(abs(p.x), p.y);
-          let eye = length((q - vec2f(0.027, 1.63)) * vec2f(1.0, 1.7));
-          let socket = 1.0 - 0.35 * (1.0 - smoothstep(0.008, 0.026, eye));
-          let pupil = 1.0 - smoothstep(0.0055, 0.0085, eye);
-          let brow = (1.0 - smoothstep(0.003, 0.006, abs(q.y - 1.652 + q.x * 0.1))) * step(0.012, q.x) * step(q.x, 0.045);
-          let mouth = 1.0 - smoothstep(0.003, 0.009, length((q - vec2f(0.0, 1.565)) * vec2f(0.28, 1.0)));
-          let nose = 1.0 - 0.3 * (1.0 - smoothstep(0.004, 0.012, length((q - vec2f(0.009, 1.592)) * vec2f(1.0, 1.5))));
-          base *= socket * nose;
-          base = mix(base, hair, brow * 0.7);
-          base = mix(base, base * vec3f(0.62, 0.32, 0.32), mouth);
-          base = mix(base, vec3f(0.02), pupil);
-          // Cheeks in the cold.
-          base *= mix(vec3f(1.0), vec3f(1.08, 0.88, 0.86), 1.0 - smoothstep(0.01, 0.03, length(q - vec2f(0.038, 1.595))));
+          let male = ((in.word >> 25u) & 3u) != 1u;
+          let e = q - vec2f(0.0287, 1.63);
+          let soft = max(0.0008, width);
+          // Blood in cheeks and nose, a darker ring around the eyes, the shadow of a beard on some.
+          base *= mix(vec3f(1.0), vec3f(1.03, 0.84, 0.82), exp(-dot(e - vec2f(0.014, -0.03), e - vec2f(0.014, -0.03)) / 0.0005) * 0.8);
+          base *= mix(vec3f(1.0), vec3f(1.02, 0.86, 0.84), exp(-dot(q - vec2f(0.0, 1.593), q - vec2f(0.0, 1.593)) / 0.00016) * 0.7);
+          base *= mix(vec3f(1.0), vec3f(0.74, 0.66, 0.66), exp(-dot(e * vec2f(1.0, 1.7), e * vec2f(1.0, 1.7)) / 0.0004));
+          if male {
+            let jaw = smoothstep(1.598, 1.568, p.y + 0.35 * max(0.03 - q.x, 0.0)) * smoothstep(0.35, 0.9, fract(seed * 7.3));
+            base = mix(base, hair * 0.8 + base * 0.15, jaw * 0.6);
+          }
+          let lip = (1.0 - smoothstep(0.75, 1.1, length((q - vec2f(0.0, 1.5585)) / vec2f(0.0235, 0.0082))));
+          base = mix(base, base * select(vec3f(0.95, 0.5, 0.5), vec3f(0.88, 0.64, 0.64), male), lip);
+          let gap = (1.0 - smoothstep(0.0018, 0.003 + soft, abs(p.y - 1.5588 - 0.00012 * q.x / 0.02))) * step(q.x, 0.023);
+          base *= 1.0 - 0.75 * gap;
+          occlusion *= 1.0 - 0.45 * lip;
+          let arch = 1.6475 + 0.0045 * sin(saturate((q.x - 0.011) / 0.04) * 2.4);
+          let along = smoothstep(0.009, 0.014, q.x) * (1.0 - smoothstep(0.043, 0.054, q.x));
+          let brow = (1.0 - smoothstep(0.0012, 0.0032 + soft, abs(q.y - arch) * select(1.5, 1.0, male))) * along;
+          base = mix(base, hair * 0.8 + base * 0.1, brow * 0.75);
+          // Under the eye lies its own shade.
+          let bag = e - vec2f(0.0, -0.0085);
+          base *= 1.0 - 0.3 * exp(-dot(bag / vec2f(0.012, 0.0045), bag / vec2f(0.012, 0.0045)));
+          // The ball of the eye between its lids.
+          let slit = length(e / vec2f(0.0118, 0.0046));
+          let ball = 1.0 - smoothstep(0.88, 1.0 + soft * 60.0, slit);
+          let iris = length(e);
+          let tint = mix(vec3f(0.045, 0.024, 0.012), vec3f(0.1, 0.15, 0.2), step(0.72, fract(seed * 13.7)) * step(f32(in.look.w & 7u), 3.0));
+          var eye = mix(tint, vec3f(0.36, 0.33, 0.31), smoothstep(0.0052, 0.0062, iris));
+          eye = mix(vec3f(0.004), eye, smoothstep(0.0021, 0.0029, iris));
+          eye *= 1.0 - 0.6 * smoothstep(0.0, 0.006, e.y);
+          base = mix(base, eye, ball);
+          let lash = smoothstep(0.72, 0.95, slit) * (1.0 - smoothstep(1.05, 1.3, slit)) * smoothstep(0.0, 0.003, e.y);
+          base = mix(base, vec3f(0.02, 0.014, 0.012), lash * select(0.85, 0.6, male));
+          rough = mix(0.55, 0.25, ball);
         }
       }
       case 1u: { base = hair * (0.55 + 0.9 * noise(vec2f(atan2(p.x, p.z) * 14.0, p.y * 22.0))); rough = 0.6; }
@@ -388,6 +411,16 @@ fn surface(in: Varying) -> Surface {
             let band = step(abs(p.y - 1.08), 0.022) + step(abs(p.y - 0.97), 0.022) + step(abs(abs(p.x) - 0.1), 0.018) * step(1.1, p.y);
             base = mix(base, vec3f(0.62), saturate(band));
           }
+          // A coat has a zip, seams over the shoulders and pockets; a shirt has a hem.
+          let zipped = ((in.word >> 25u) & 3u) == 3u || staff == 2u || staff == 3u;
+          let line_ = max(0.0016, width);
+          if zipped && !sleeve {
+            let zip = (1.0 - smoothstep(line_, 2.0 * line_, abs(p.x))) * step(p.z, 0.0);
+            base = mix(base, mix(vec3f(0.04), accent, 0.3), zip * 0.8);
+            let pocket = (1.0 - smoothstep(line_, 2.0 * line_, abs(abs(p.x) - 0.105 - 0.25 * (p.y - 1.0)))) * step(abs(p.y - 1.0), 0.07) * step(p.z, 0.0);
+            base *= 1.0 - 0.6 * pocket;
+          }
+          base *= 1.0 - 0.35 * (1.0 - smoothstep(line_, 2.0 * line_, abs(p.y - 0.862))) * f32(!sleeve);
           let wrinkle = cloth_noise(p, seed);
           base *= 1.0 - 0.32 * fine * smoothstep(0.45, 0.8, wrinkle);
           let tilt = vec3f(noise(p.yz * 17.0 + seed * 9.0), wrinkle, noise(p.xy * 15.0 + seed * 21.0)) - 0.5;
@@ -414,6 +447,11 @@ fn surface(in: Varying) -> Surface {
       }
       default: { base = vec3f(0.02); rough = 0.4; }
     }
+  }
+  if form == BODY {
+    // At the outline a smooth normal may look away from the eye, and lamps would sparkle there.
+    let to_eye = normalize(g.camera - in.world);
+    n = normalize(n + to_eye * max(0.12 - dot(n, to_eye), 0.0));
   }
   if g.wetness > 0.0 && g.rain > 0.0 {
     rough = mix(rough, rough * 0.6, 0.5 * g.wetness);

@@ -214,7 +214,12 @@ export function createPeople({ engine, sim, view, circuit }: Stage, { seats }: P
   const kept = lean
     ? thinned(seats, Math.min(LEAN_PLACES, Math.ceil((0.65 * seats.length) / 4)))
     : seats;
-  const fans: Fans = engine.addFans({ seats: kept, bodies: sewBodies(), poses: packPoses() });
+  const fans: Fans = engine.addFans({
+    seats: kept,
+    bodies: sewBodies(),
+    poses: packPoses(),
+    near: 0.75,
+  });
   const { state } = fans;
   state.set(circuit.look?.crowd ?? COLOURS, FanState.colours);
   // On a phone as many are seen as without `thinned`.

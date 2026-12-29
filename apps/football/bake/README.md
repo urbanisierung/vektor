@@ -13,6 +13,9 @@ git clone https://github.com/makehumancommunity/makehuman /tmp/makehuman
 node apps/football/bake/anatomy.mjs /tmp/makehuman   # 5 s
 ```
 
+`fans.mjs` makes `packages/people/src/fans/parts.ts` from the same data: four heads (560 and 140 triangles) and a hand for spectators,
+coaches and stewards, here and in the formula game. `node apps/football/bake/fans.mjs`, then `vp fmt` in `packages/people`.
+
 # How the players move
 
 `src/squad/moves/recorded.ts` holds how real people walk, jog, run and kick a ball: `motion.py` makes it from recordings of the
