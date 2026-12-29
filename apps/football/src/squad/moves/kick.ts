@@ -4,10 +4,11 @@
  * so that both can reach. After the meeting the leg swings through and the gait takes it back.
  */
 import { Act, Part, Trick } from "@vektor/football-wasm";
-import { clamp, FOOT, Foot, mix, P, ramp } from "@vektor/people";
+import { clamp, FOOT, Foot, HAND, mix, P, ramp } from "@vektor/people";
 import { ANKLE } from "./gait";
 import { handOut, hermite, sideOf, window, wrap } from "./limbs";
 import type { Mover } from "./mover";
+import { K, SHOT_WIDTH, strike } from "./record";
 
 const enum With {
   inside,
@@ -59,9 +60,9 @@ const SWINGS: Readonly<Record<Exclude<With, With.sole>, Swing>> = {
     fast: 14,
     on: 0.72,
     up: 0.82,
-    after: 0.22,
-    behind: 0.3,
-    beside: 0.2,
+    after: 0.27,
+    behind: 0.27,
+    beside: 0.27,
     wind: 1,
     bend: -0.16,
   },
@@ -117,6 +118,15 @@ const SWINGS: Readonly<Record<Exclude<With, With.sole>, Swing>> = {
     wind: 0.15,
     bend: -0.2,
   },
+};
+/** How far a kick swings like the recorded shot, 0: not at all, drawn by hand. */
+const LIKE: Readonly<Record<Exclude<With, With.sole>, number>> = {
+  [With.laces]: 1,
+  [With.under]: 0.95,
+  [With.inside]: 0.62,
+  [With.outside]: 0,
+  [With.heel]: 0,
+  [With.poke]: 0,
 };
 /** By `About.variant`: with power, placed with a bend, chipped. */
 const SHOTS = [With.laces, With.inside, With.under] as const;
@@ -297,7 +307,7 @@ export class Kick {
     }
     if (t < this.start) return;
     const step = (s.behind - (this.how === With.laces ? 0.2 : 0.17)) * k;
-    const wide = (s.beside + 0.11) * k;
+    const wide = (this.how === With.laces ? 0.31 : s.beside + 0.11) * k;
     const sx = me.meetAt[0]! - this.dx * step + this.dz * ks * wide;
     const sz = me.meetAt[2]! - this.dz * step - this.dx * ks * wide;
     const left = Math.max(me.meetIn, 0);
@@ -356,7 +366,9 @@ export class Kick {
     const room = clamp((span0 - 0.03) / 0.18, 0.2, 1.1) * mix(0.72, 1.1, this.hard);
     const u = this.start + span0 * 0.52;
     const face = Math.atan2(-this.dx, -this.dz);
-    if (t < u) {
+    const like = LIKE[this.how];
+    if (like > 0) this.swing(t, span0, after, like, face);
+    else if (t < u) {
       const e = (t - this.start) / (u - this.start);
       const bx = -this.dx * s.back * room * k + this.dz * -ks * 0.1 * k;
       const bz = -this.dz * s.back * room * k + this.dx * ks * 0.1 * k;
@@ -406,6 +418,101 @@ export class Kick {
     }
   }
 
+  /** The clock of the recording, in which 0.3 s pass from the last step to the ball; a match may allow less. */
+  private clock(t: number, after: number): number {
+    const { whole, start } = this;
+    if (t < whole) return ((t - whole) / Math.max(whole - start, 0.05)) * 0.3;
+    return ((t - whole) / Math.max(after, 0.05)) * 0.27;
+  }
+
+  /** The swinging foot as recorded, brought to this ball: from wherever it is, and through its place at the contact. */
+  private swing(t: number, span: number, after: number, like: number, face: number): void {
+    const { me, i, from } = this;
+    const { k } = me;
+    const s = SWINGS[this.how];
+    const ks = sideOf(i);
+    const tau = this.clock(t, after);
+    strike(R, 0);
+    const [x0, y0, z0] = [R[K.foot]!, R[K.foot + 1]!, R[K.foot + 2]!];
+    strike(R, -0.3);
+    const [x1, y1, z1] = [R[K.foot]!, R[K.foot + 1]!, R[K.foot + 2]!];
+    strike(R, tau);
+    const before = t < this.whole;
+    // Less room or less wish: a smaller swing.
+    const size = like * k * (before ? clamp(0.45 + span / 0.5) : 1) * mix(0.8, 1.1, this.hard);
+    const { dx, dz, cx, cz } = this;
+    /** Against the place at the contact: to the side of the kicking leg, and back. */
+    const put = (x: number, z: number, c: 0 | 1): number =>
+      c === 0 ? -dz * ks * x * size - dx * z * size : dx * ks * x * size - dz * z * size;
+    const sx = R[K.foot]! - x0;
+    const sz = R[K.foot + 2]! - z0;
+    // What the foot was off the recording when it began goes away on the way back.
+    const e = before ? 1 - ramp(0, 0.62, (t - this.start) / Math.max(span, 0.05)) : 0;
+    const offX = from[0]! - cx - put(x1 - x0, z1 - z0, 0);
+    const offZ = from[2]! - cz - put(x1 - x0, z1 - z0, 1);
+    const offY = from[1]! - C[1]! - (y1 - y0) * size;
+    // The hardest shots end higher than the recorded ones.
+    const up = before ? 0 : 0.42 * this.hard * like * ramp(0.02, 0.22, tau) * k;
+    const pitch = before
+      ? mix(from[4]!, mix(-s.hang, C[4]!, ramp(-0.14, -0.005, tau)), 1 - e)
+      : mix(C[4]!, mix(-0.25, 0.2, this.hard), ramp(0.03, 0.25, tau));
+    const yaw = before
+      ? from[3]! + wrap(face - ks * 0.35 - from[3]!) * (1 - e)
+      : C[3]! + wrap(face + ks * 0.25 - C[3]!) * ramp(0.02, 0.22, tau);
+    const there = before ? wrap(C[3]! - yaw) * ramp(-0.12, -0.01, tau) : 0;
+    me.gait.hold(
+      i,
+      me.x + cx + put(sx, sz, 0) + offX * e,
+      Math.max(C[1]! + (R[K.foot + 1]! - y0) * size + offY * e + up, ANKLE * 0.95 * k),
+      me.z + cz + put(sx, sz, 1) + offZ * e,
+      yaw + there,
+      pitch,
+      before ? from[5]! * e : 0,
+    );
+  }
+
+  /** Hips, chest and arms of a recorded shot, for either foot. */
+  private body(like: number, after: number): void {
+    const { me, i, whole, start } = this;
+    const { pose, k } = me;
+    const t = me.since;
+    const ks = sideOf(i);
+    const end = whole + after;
+    const e =
+      window(t, start, mix(start, whole, 0.4), whole + after * 0.75, end + 0.24) *
+      (this.on || t > whole ? 1 : 0);
+    if (e <= 0) return;
+    strike(R, this.clock(t, after));
+    const w = e * Math.sqrt(like);
+    const size = mix(0.6, 1, like) * mix(0.8, 1.05, this.hard);
+    // Against the way the ball goes, as far as the legs let the hips turn.
+    const face = clamp(wrap(Math.atan2(-this.dx, -this.dz) - me.yaw), -0.7, 0.7);
+    const turn = clamp(face + ks * R[K.tilt + 1]! * size, -0.9, 0.9);
+    pose[P.tilt]! += (R[K.tilt]! * size - pose[P.tilt]!) * w;
+    pose[P.tilt + 1]! += (turn - pose[P.tilt + 1]!) * w;
+    pose[P.tilt + 2]! += (ks * R[K.tilt + 2]! * size - pose[P.tilt + 2]!) * w;
+    for (let c = 0; c < 3; c++) {
+      const to = R[K.spine + c]! * size * (c === 0 ? 1 : ks);
+      pose[P.spine + c]! += (to - pose[P.spine + c]!) * w;
+    }
+    pose[P.hips + 1]! += (R[K.hips + 1]! - 0.84) * size * w * k;
+    for (let n = 0; n < 2; n++) {
+      // The arm of the kicking side, then the other one.
+      const o = P.hand + (n === 0 ? i : 1 - i) * HAND;
+      const s = K.own + n * 6;
+      const side = n === 0 ? 1 : -1;
+      const to = [
+        ks * (side * 0.162 + R[s]! * mix(0.75, 1, like)) * k,
+        (1.372 + R[s + 1]!) * k,
+        (0.01 + R[s + 2]!) * k,
+        ks * R[s + 3]!,
+        R[s + 4]!,
+        R[s + 5]!,
+      ] as const;
+      for (let c = 0; c < 6; c++) pose[o + c] = mix(pose[o + c]!, to[c]!, w);
+    }
+  }
+
   /** Hips, chest and arms of the swing, over what the gait has written. */
   write(): void {
     const { me } = this;
@@ -418,13 +525,18 @@ export class Kick {
     const after = s.after * mix(0.75, 1.15, this.hard);
     const { start } = this;
     const u = start + (whole - start) * 0.52;
-    const wind = window(t, start, u, u, whole + 0.03) * s.wind;
-    const swing = window(t, u, whole + 0.07, whole + after * 0.7, whole + after + 0.22);
+    const like = LIKE[this.how];
+    const hand = like > 0 ? 0 : 1;
+    const wind = hand * window(t, start, u, u, whole + 0.03) * s.wind;
+    const swing = hand * window(t, u, whole + 0.07, whole + after * 0.7, whole + after + 0.22);
     const loose = swing * s.wind;
     pose[P.tilt + 1]! += ks * (-0.42 * wind + 0.5 * loose);
     pose[P.spine + 1]! += ks * (0.85 * wind - 0.75 * loose);
+    if (like > 0) this.body(like, after);
     pose[P.spine]! +=
-      0.2 * wind - 0.2 * loose + s.bend * window(t, start, whole, whole, whole + after + 0.2);
+      0.2 * wind -
+      0.2 * loose +
+      s.bend * (like > 0 ? 0.4 : 1) * window(t, start, whole, whole, whole + after + 0.2);
     pose[P.tilt]! += 0.1 * wind + 0.12 * loose;
     const away = clamp((me.meetAt[1]! - 0.3) * 0.8, 0, 0.55);
     pose[P.tilt + 2]! +=
@@ -432,7 +544,7 @@ export class Kick {
       (0.1 * (wind + loose) + away * window(t, start, whole, whole + 0.05, whole + after + 0.2));
     pose[P.spine + 2]! += -ks * 0.05 * (wind + loose);
     // The other arm opens wide and comes across, the arm of the swinging leg goes back.
-    const w = clamp(0.35 + s.wind);
+    const w = hand * clamp(0.35 + s.wind);
     const o = 1 - i;
     handOut(
       pose,
@@ -692,4 +804,5 @@ function contact(
   out[4] = pitch;
 }
 const C = new Float32Array(5);
+const R = new Float32Array(SHOT_WIDTH);
 const V = new Float32Array(3);

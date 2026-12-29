@@ -143,6 +143,7 @@ const rigs = who.map((i, k) => {
     play(scene(n), Math.max(until, 0) + 1, seen, (t) => {
       if (t <= until) mover.update(seen, 0, Match.players, Now.players);
     });
+    cast.pull(i, mover.pose[P.spine + 1]!, mover.pose[P.spine + 2]!);
     // Back to where they are looked at: as if a camera ran beside them.
     const [dx, dz] = [x - rig.at[HIPS]!, z - rig.at[HIPS + 2]!];
     for (let o = 0; o < rig.at.length; o += 3) {

@@ -58,8 +58,8 @@ export function writeLook(out: Float32Array, i: number, p: Person, w: Wear): voi
     [p.boots[1], w.captain ? 1 : 0],
     [p.iris, (p.seed % 4096) / 4096],
     [[p.brows, p.age, HAIRS.indexOf(p.hair.style)], p.man],
-    [w.gloves ?? [0.6, 0.62, 0.6], 0],
-    [linear(w.style?.trim ?? kit.second), 0],
+    [w.gloves ?? [0.6, 0.62, 0.6], 0], // turn of the chest, see `writePull`
+    [linear(w.style?.trim ?? kit.second), 0], // its lean
     [linear(w.style?.fine.colour ?? kit.second), w.style?.fine.alpha ?? 0],
     w.style
       ? [
@@ -69,6 +69,12 @@ export function writeLook(out: Float32Array, i: number, p: Person, w: Wear): voi
       : [[0, 0.05, 0], 0],
   ];
   rows.forEach(([rgb, last], n) => out.set([...rgb, last], (i * ROWS + n) * 4));
+}
+
+/** How the chest is turned to the left and tipped to the left against the hips, radians: it pulls the shirt into folds. */
+export function writePull(out: Float32Array, i: number, turn: number, lean: number): void {
+  out[(i * ROWS + 11) * 4 + 3] = turn;
+  out[(i * ROWS + 12) * 4 + 3] = lean;
 }
 
 /** What changes during a match: 0..1 each. */

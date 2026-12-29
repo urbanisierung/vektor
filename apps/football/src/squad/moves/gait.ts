@@ -5,6 +5,7 @@
  */
 import { clamp, FOOT, Foot, mix, P, type Pose, ramp } from "@vektor/people";
 import { hermite, sideOf, wrap } from "./limbs";
+import { flight, S, stride, STRIDE_WIDTH } from "./record";
 
 /** Of a foot flat on the ground: the ankle's height, the ball of the foot ahead of it, the heel behind. */
 export const ANKLE = 0.105;
@@ -66,13 +67,18 @@ const step = (): Step => ({
   pin: 0,
 });
 
-/** Metres per two steps, and the share of the time a foot stands. */
+/** Metres per two steps, and the share of the time a foot stands (also in bake/motion.py). */
 export const strideAt = (v: number): number => 1.13 * v ** 0.62;
 export const standsAt = (v: number): number =>
-  v < 2.2 ? mix(0.64, 0.53, clamp(v / 2.2)) : mix(0.42, 0.22, ramp(2, 9, v));
+  v < 2.2 ? mix(0.64, 0.5, clamp(v / 2.2)) : mix(0.37, 0.2, clamp((v - 2) / 7));
 
 export class Gait {
   readonly feet = [step(), step()] as const;
+  /** The stride as recorded, now: how each channel of `S` differs from its mean, and the means. */
+  readonly now = new Float32Array(STRIDE_WIDTH);
+  readonly mean = new Float32Array(STRIDE_WIDTH);
+  /** How much they run like each of the recorded people. */
+  private readonly manner: Float32Array;
   /** Where in the stride, 0..1: the left foot comes down at 0, the right one at 0.5. */
   phase = 0;
   /** What the phase has jumped by: hips and arms make up for it slowly. */
@@ -117,7 +123,12 @@ export class Gait {
     private readonly stagger = 0.03,
     /** Own length of stride, about 1. */
     private readonly own = 1,
-  ) {}
+    /** 0..1, habits that make the manner of running. */
+    [a, b, c]: readonly [number, number, number] = [0.5, 0.5, 0.5],
+  ) {
+    const third = (a + b + c) / 3;
+    this.manner = Float32Array.from([a, b, c], (h) => clamp(1.7 * (h - third), -0.8, 1.1));
+  }
 
   /** The stride goes on from another moment. */
   jump(phase: number): void {
@@ -147,9 +158,10 @@ export class Gait {
 
   /** How far ahead of the body feet come down; speed may jump, this must not. */
   private reachOut(much: number): void {
-    // It stands as long before the body as behind it; less far ahead when they push off, further when they brake.
+    // Runners land close to the body and leave far behind it; less far ahead when they push off, further when they brake.
     const half = this.moving
-      ? (0.46 * standsAt(this.speed) * this.stride()) / Math.max(this.speed, 0.3)
+      ? (mix(0.44, 0.35, this.run) * standsAt(this.speed) * this.stride()) /
+        Math.max(this.speed, 0.3)
       : 0;
     const lean = this.moving ? 0.021 : 0.012;
     this.leadX += (this.vx * half - this.pushX * lean - this.leadX) * much;
@@ -359,6 +371,12 @@ export class Gait {
       }
       this.settle(f, i);
     }
+    this.record();
+  }
+
+  /** What is recorded of this moment of the stride, for hips, trunk and arms. */
+  private record(): void {
+    stride(this.now, this.mean, this.speed, this.phase + this.slip, this.manner, this.run);
   }
 
   private fly(f: Step, i: number): void {
@@ -375,8 +393,20 @@ export class Gait {
     const v = Math.max(speed, 0.3);
     const dx = (-this.vx / v) * drift;
     const dz = (-this.vz / v) * drift;
-    f.x = this.x + hermite(f.fromX, dx, home[0]!, dx * 0.8, t);
-    f.z = this.z + hermite(f.fromZ, dz, home[1]!, dz * 0.8, t);
+    // As recorded where the stride has the foot to itself.
+    // Sprinters, whom nobody recorded, lift their knees higher.
+    const free =
+      f.plan > 0 || !this.moving
+        ? 0
+        : ramp(0.5, 1.6, this.ahead) * (1 - 0.8 * ramp(3.8, 7.5, speed));
+    flight(air, speed, t);
+    const go = air[0]!;
+    f.x =
+      this.x +
+      mix(hermite(f.fromX, dx, home[0]!, dx * 0.8, t), f.fromX + (home[0]! - f.fromX) * go, free);
+    f.z =
+      this.z +
+      mix(hermite(f.fromZ, dz, home[1]!, dz * 0.8, t), f.fromZ + (home[1]! - f.fromZ) * go, free);
     const far = Math.hypot(home[0]! - f.fromX, home[1]! - f.fromZ);
     const ease = t * t * (3 - 2 * t);
     f.yaw = f.fromYaw + wrap(home[2]! - f.fromYaw) * ease;
@@ -388,14 +418,21 @@ export class Gait {
         : mix(walk, (0.2 + 0.27 * ramp(2.5, 7.5, speed)) * back, run) * k;
     // The heel comes up early, the knee carries it through, then it drops.
     const arc = Math.sin(Math.PI * t ** mix(0.85, 0.72, run));
-    f.y = mix(f.fromY, ANKLE * k, ramp(0, 0.75, t)) + high * arc;
+    f.y = mix(
+      mix(f.fromY, ANKLE * k, ramp(0, 0.75, t)) + high * arc,
+      mix(f.fromY, ANKLE * k, t) + air[1]! * k,
+      free,
+    );
     const slow = ramp(0.2, 1.3, speed) * (1 - run);
     const hang = f.plan > 0 ? 0.25 : mix(0.22 * slow, 0.95 + 0.25 * sprint, run) * back;
     const lands = this.strike();
-    f.pitch =
+    f.pitch = mix(
       f.fromPitch * ramp(0.5, 0, t) -
-      hang * Math.sin(Math.PI * clamp(t * 1.35)) +
-      lands * ramp(0.5, 1, t);
+        hang * Math.sin(Math.PI * clamp(t * 1.35)) +
+        lands * ramp(0.5, 1, t),
+      mix(f.fromPitch, mix(air[2]!, lands, ramp(0.7, 1, t)), ramp(0, 0.25, t)),
+      free,
+    );
     f.toe = f.fromToe * ramp(0.3, 0, t);
   }
 
@@ -450,25 +487,25 @@ export class Gait {
       pose[o + Foot.toe] = f.toe;
       pose[o + Foot.knee] = mix(0.14, 0.02, run) + 0.25 * this.guard;
     }
-    const phase = this.phase + this.slip;
     const walk = ramp(0.2, 1.3, speed) * (1 - run);
-    const stands = standsAt(speed);
-    // Over the standing leg highest in a walk, lowest in a run.
-    const middle = Math.cos(4 * Math.PI * (phase - stands / 2));
-    const sway = Math.cos(2 * Math.PI * (phase - stands / 2));
     const push = Math.hypot(this.leanAhead, this.leanAside);
-    const bob = (0.028 * walk - mix(0.036, 0.026, sprint) * run) * middle + 0.036 * walk;
     const low =
-      mix(0.04, 0.03, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
-    pose[P.hips]! += -sway * 0.02 * walk * k;
-    pose[P.hips + 1] = (0.918 + bob - low) * k + this.drop;
-    const turn = Math.sin(2 * Math.PI * (phase - stands / 2));
-    const swing = (0.12 * walk + mix(0.16, 0.24, sprint) * run) * clamp(this.ahead / 3, -1, 1);
-    // The side whose foot is behind lags; the chest turns against it and stays with what they look at.
-    pose[P.tilt + 1]! += this.hips - turn * swing;
-    pose[P.spine + 1]! += turn * swing * 1.8 - this.hips * 0.8;
-    pose[P.tilt + 2]! += sway * (0.05 * walk + 0.04 * run);
-    pose[P.spine + 2]! += -sway * (0.065 * walk + 0.055 * run);
+      mix(0.026, 0.02, sprint) * run + 0.0085 * push * ramp(0.3, 2, speed) + 0.13 * this.guard;
+    const { now } = this;
+    // Of somebody who goes ahead; backwards the hips turn the other way, sideways hardly.
+    const much = clamp(speed / 1.1);
+    const way = clamp(this.ahead / Math.max(speed, 0.6), -1, 1) * much;
+    const more = 1 + 0.25 * sprint;
+    pose[P.hips]! += now[S.hips]! * much * k;
+    pose[P.hips + 1] = (0.918 + 0.04 * walk + now[S.hips + 1]! * much - low) * k + this.drop;
+    pose[P.hips + 2]! += now[S.hips + 2]! * way * k;
+    for (let n = 0; n < 3; n++) {
+      const by = (n === 1 ? way : much) * more;
+      pose[P.tilt + n]! += now[S.tilt + n]! * by;
+      pose[P.spine + n]! += now[S.spine + n]! * by;
+    }
+    pose[P.tilt + 1]! += this.hips;
+    pose[P.spine + 1]! -= this.hips * 0.8;
 
     // The body leans into what it does: half by the hips' way, half by the feet's (see `aim`).
     const cruise = 0.03 * walk + (0.09 + 0.03 * sprint) * run * clamp(this.ahead / 3, -0.6, 1);
@@ -486,14 +523,36 @@ export class Gait {
   }
 
   /** Swing of the arm on side i, -1 behind .. 1 in front: against the leg of that side. */
-  arm(i: number): number {
+  swing(i: number): number {
     return -Math.cos(2 * Math.PI * (this.phase + this.slip + i * 0.5 - 0.02));
+  }
+
+  /**
+   * The arm on side i as recorded, into `out`: wrist from the shoulder (x away from the body, of a body of 1.7 m), and where
+   * the elbow points. The other arm does the same half a stride later.
+   */
+  arm(i: number, out: Float32Array): void {
+    let { now, mean } = this;
+    if (i === 1) {
+      stride(other, middle, this.speed, this.phase + this.slip + 0.5, this.manner, this.run);
+      now = other;
+      mean = middle;
+    }
+    // Faster than anybody recorded they swing wider; backwards the other way round.
+    const swing = (1 + 0.45 * this.sprint) * clamp(this.ahead / 1.4, -0.8, 1);
+    for (let c = 0; c < 6; c++) {
+      const o = S.wrist + c;
+      out[c] = (mean[o]! + now[o]! * swing) * (c === 0 || c === 3 ? -1 : 1);
+    }
   }
 }
 
 /** Into -0.5..0.5. */
 const wrapTurn = (a: number): number => a - Math.round(a);
 const home = new Float32Array(3);
+const air = new Float32Array(3);
+const other = new Float32Array(STRIDE_WIDTH);
+const middle = new Float32Array(STRIDE_WIDTH);
 
 /** Puts the ankle of a standing foot: around the ball of the foot when the heel is up, around the heel when the toes are. */
 function roll(f: Step, k: number): void {

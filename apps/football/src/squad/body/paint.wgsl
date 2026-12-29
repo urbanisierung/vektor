@@ -236,9 +236,9 @@ fn painted_face(spot_: Spot) -> Painted {
   var zone = beard_area(p, select(kind, 3u, kind >= 4u), 5.0 + 4.0 * fine.g) * (1.0 - lip) * smoothstep(-0.4, 0.05, plane.w);
   var strength = dense;
   if kind >= 4u {
-    let own = beard_area(p, kind, 6.0) * (1.0 - lip);
+    let own = beard_area(p, kind, 8.0 + 5.0 * fine.g) * (1.0 - lip);
     strength = 1.0;
-    zone = max(zone * dense, own * (0.35 + 0.6 * hairs.a));
+    zone = max(zone * dense, own * (0.3 + 0.5 * hairs.a));
   }
   let near = 1.0 - smoothstep(0.35, 1.1, mm);
   let dots = mix(0.62, 0.35 + 0.65 * smoothstep(0.15, 0.7, hairs.a), near);
@@ -327,7 +327,7 @@ fn painted_hair(spot_: Spot) -> Painted {
     // As `face_plane`: millimetres around and up.
     let kind = u32(row(1u).w + 0.5);
     // Dense in the middle, single short hairs at the edge.
-    let area = beard_area(vec2f(a * 90.0, d.y * 112.0), kind, select(13.0, 6.0, kind >= 4u));
+    let area = beard_area(vec2f(a * 90.0, d.y * 112.0), kind, 13.0);
     grown = area * (0.45 + 0.55 * area) * mix(0.8, 1.0, f32(kind == 3u)) * (0.65 + 0.7 * tuft);
   } else {
     grown = smoothstep(-0.06, 0.42, el - own_line(a) + 0.24 * (tuft - 0.45) + 0.2 * (s.albedo.a - 0.5));
@@ -376,45 +376,61 @@ fn hump(x: f32, w: f32) -> f32 {
   return exp(-x * x / (w * w));
 }
 
+/** Soft pleats: round on top, narrower in the valleys, long along `p.y`. */
+fn pleat(p: vec2f, m: mat2x2f) -> vec3f {
+  let n = swell(p);
+  let r = sqrt(n.x * n.x + 0.02);
+  return vec3f(1.0 - r, -n.x / r * (n.yz * m));
+}
+
 /** Folds of a piece of the kit at its own coordinates: height in metres, and its change. They run where the cloth is pulled. */
 fn folds_at(region: u32, q: vec2f) -> vec3f {
   let seed = row(9u).w * 91.0 + f32(region) * 7.0;
-  let p = q + 0.05 * swell(q * 6.0 + seed).yz * vec2f(0.25, 0.25);
+  let p = q + 0.022 * swell(q * 3.1 + seed).yz * vec2f(0.4, 0.4);
   switch region {
     case 4u, 5u: {
+      // x grows to the wearer's right on both sides, so a turn pulls chest and back in opposite ways.
+      let front = select(-1.0, 1.0, region == 4u);
+      let turn = clamp(row(11u).w, -0.8, 0.8);
+      let lean = clamp(row(12u).w, -0.6, 0.6);
       let side = abs(p.x);
       let s = select(-1.0, 1.0, p.x > 0.0);
       let edge = smoothstep(0.02, 0.1, side);
-      // From the armpits across chest and back, down to the belly.
-      let to = vec2f(side - 0.215, p.y - 1.375);
+      // From the armpits across chest and back; more on the side that is pulled away.
+      let to = vec2f(side - 0.215, p.y - 1.36);
       let far = max(length(to), 0.02);
       let round = atan2(to.x, -to.y);
       let across = vec2f(-to.y * s, to.x) / (far * far);
       let along = vec2f(to.x * s, to.y) / far;
-      var h = 0.009 * ridge(vec2f(round * 3.0 + seed + s * 5.0, far * 4.0), mat2x2f(vec2f(3.0 * across.x, 4.0 * along.x), vec2f(3.0 * across.y, 4.0 * along.y)))
-        * edge * smoothstep(0.03, 0.09, far) * (1.0 - smoothstep(0.14, 0.32, far));
-      // Around the waist, where the trunk bends.
-      h += 0.007 * ridge(vec2f(p.x * 4.0 + seed, p.y * 15.0 + 4.0 * side), mat2x2f(vec2f(4.0, 4.0 * s), vec2f(0.0, 15.0)))
-        * hump(p.y - 1.085, 0.08) * (0.25 + 0.75 * smoothstep(0.03, 0.16, side));
-      // Long slack drapes to the hem.
-      h += 0.008 * ridge(vec2f(p.x * 7.0 + p.y * 2.0 + seed, p.y * 2.2), mat2x2f(vec2f(7.0, 0.0), vec2f(2.0, 2.2)))
-        * (1.0 - smoothstep(1.05, 1.25, p.y));
+      let drawn = 0.55 + 1.1 * saturate(0.25 - turn * s * front);
+      var h = 0.0055 * drawn * pleat(vec2f(round * 2.7 + seed + s * 5.0, far * 1.8), mat2x2f(vec2f(2.7 * across.x, 1.8 * along.x), vec2f(2.7 * across.y, 1.8 * along.y)))
+        * edge * smoothstep(0.03, 0.1, far) * (1.0 - smoothstep(0.13, 0.34, far));
+      // A turned chest winds the cloth: long folds from one shoulder to the other hip.
+      let slant = sign(turn + 1e-4) * front;
+      let wound = abs(turn);
+      let f = vec2f(9.0, -9.0 * slant);
+      h += 0.021 * wound * pleat(vec2f(dot(p, f) + seed, dot(p, vec2f(slant, 1.0)) * 1.3), mat2x2f(vec2f(f.x, 1.3 * slant), vec2f(f.y, 1.3)))
+        * hump(p.y - 1.15, 0.17);
+      // On the side to which it bends the waist is pressed together.
+      let pressed = 0.22 + 2.4 * saturate(lean * s * -1.0) + 0.5 * wound;
+      h += 0.0068 * pressed * pleat(vec2f(p.x * 2.6 + seed, p.y * 13.0 + 3.0 * side), mat2x2f(vec2f(2.6, 3.0 * s), vec2f(0.0, 13.0)))
+        * hump(p.y - 1.1, 0.075) * (0.2 + 0.8 * smoothstep(0.02, 0.15, side));
+      // From there it hangs in long soft drapes.
+      h += 0.0095 * pleat(vec2f(p.x * 7.5 + p.y * 1.2 + seed, p.y * 0.9), mat2x2f(vec2f(7.5, 0.0), vec2f(1.2, 0.9)))
+        * (1.0 - smoothstep(1.0, 1.27, p.y));
       // Between collar and shoulder seam.
-      h += 0.003 * ridge(vec2f(p.y * 16.0 + p.x * 4.0, p.x * 5.0 + seed), mat2x2f(vec2f(4.0, 5.0), vec2f(16.0, 0.0))) * smoothstep(1.38, 1.43, p.y) * edge;
-      // Small creases between the large ones, crossing them.
-      h += 0.0036 * ridge(vec2f(p.x * 17.0 + p.y * 11.0 + seed, p.y * 13.0 - p.x * 5.0), mat2x2f(vec2f(17.0, -5.0), vec2f(11.0, 13.0)));
-      h += 0.0018 * ridge(vec2f(p.x * 31.0 - p.y * 19.0, p.y * 24.0 + p.x * 9.0 + seed), mat2x2f(vec2f(31.0, 9.0), vec2f(-19.0, 24.0)));
-      let calm = (1.0 - smoothstep(0.12, 0.19, side)) * smoothstep(1.1, 1.16, p.y);
-      return 1.25 * h * (1.0 - 0.4 * calm);
+      h += 0.0022 * pleat(vec2f(p.y * 13.0 + p.x * 4.0, p.x * 3.0 + seed), mat2x2f(vec2f(4.0, 3.0), vec2f(13.0, 0.0))) * smoothstep(1.38, 1.43, p.y) * edge;
+      let calm = (1.0 - smoothstep(0.1, 0.17, side)) * smoothstep(1.12, 1.2, p.y);
+      return 11.0 * h * (1.0 - 0.5 * calm);
     }
     case 6u: {
-      return 0.006 * ridge(vec2f(p.x * 6.0 + seed, p.y * 12.0 + p.x * 8.0), mat2x2f(vec2f(6.0, 8.0), vec2f(0.0, 12.0))) * smoothstep(0.02, 0.1, p.y)
-        + 0.004 * ridge(vec2f(p.x * 14.0 + seed, p.y * 4.0), mat2x2f(vec2f(14.0, 0.0), vec2f(0.0, 4.0)));
+      return 0.036 * pleat(vec2f(p.x * 6.0 + seed, p.y * 12.0 + p.x * 8.0), mat2x2f(vec2f(6.0, 8.0), vec2f(0.0, 12.0))) * smoothstep(0.02, 0.1, p.y)
+        + 0.006 * pleat(vec2f(p.x * 14.0 + seed, p.y * 4.0), mat2x2f(vec2f(14.0, 0.0), vec2f(0.0, 4.0)));
     }
     case 7u: {
       // From the crotch over the thigh, and down from the waistband.
-      return 0.008 * ridge(vec2f(p.x * 7.0 + p.y * 7.0 + seed, p.y * 5.0 - p.x * 4.0), mat2x2f(vec2f(7.0, -4.0), vec2f(7.0, 5.0)))
-        + 0.005 * ridge(vec2f(p.x * 15.0 + seed, p.y * 2.6), mat2x2f(vec2f(15.0, 0.0), vec2f(0.0, 2.6)));
+      return 0.055 * pleat(vec2f(p.x * 7.0 + p.y * 7.0 + seed, p.y * 5.0 - p.x * 4.0), mat2x2f(vec2f(7.0, -4.0), vec2f(7.0, 5.0)))
+        + 0.028 * pleat(vec2f(p.x * 15.0 + seed, p.y * 1.6), mat2x2f(vec2f(15.0, 0.0), vec2f(0.0, 1.6)));
     }
     case 8u: {
       // Socks slip a little: rings at the ankle and below the knee.
@@ -433,18 +449,18 @@ fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
   let fold = tile(spot, CRUMPLE, at, vec2f(1.0));
   let cloud = tile(spot, GRIME, at, vec2f(1.0)).albedo;
   let soaked = max(row(0u).w * 0.55 * smoothstep(0.35, 0.75, cloud.r + 0.25 * cloud.g), g.wetness * g.rain);
-  var base = color * mix(0.9, knit.albedo.r, near) * mix(1.0, fold.albedo.r, 0.5);
+  var base = color * mix(0.9, knit.albedo.r, near) * mix(1.0, fold.albedo.r, 0.2);
   base *= 1.0 - 0.38 * soaked;
   let dirt = row(7u).w * smoothstep(0.52, 0.8, cloud.r * 0.6 + cloud.g * 0.55);
   base = mix(base, mix(vec3f(0.06, 0.075, 0.02), vec3f(0.09, 0.055, 0.03), cloud.b), dirt * 0.75);
-  var bent = slope(knit.data) * 0.5 * near + slope(fold.data) * 0.6 * (1.0 - heavy) * crisp(spot, 0.03);
+  var bent = slope(knit.data) * 0.5 * near + slope(fold.data) * 0.14 * (1.0 - heavy) * crisp(spot, 0.03);
   var hollow = 0.0;
   if big > 0.0 && piece >= 4u && piece <= 8u {
     let folds = folds_at(piece, at) * big;
     bent -= folds.yz;
     // The foot of a steep fold lies in its shade.
-    hollow = saturate(length(folds.yz) * 0.9) * (1.0 - saturate(folds.x / 0.006));
-    base *= 1.0 - 0.2 * hollow;
+    hollow = saturate(length(folds.yz) * 1.2) * (1.0 - smoothstep(0.01, 0.06, folds.x));
+    base *= 1.0 - 0.34 * hollow;
   }
   // Thin pale cloth lets a little of the skin through where it rests on it, more when wet.
   if piece >= 4u && piece <= 6u {
@@ -453,7 +469,7 @@ fn painted_cloth(spot: Spot, color: vec3f, at: vec2f, heavy: f32) -> Painted {
     base = mix(base, base * mix(vec3f(1.0), row(0u).rgb, 0.7), rests * light * (0.16 + 0.3 * soaked));
   }
   // Light sinks into loose cloth between the folds.
-  base *= 0.86 + 0.2 * smoothstep(0.35, 0.75, cloud.r * 0.4 + fold.albedo.r * 0.6);
+  base *= 0.94 + 0.09 * smoothstep(0.35, 0.75, cloud.r);
   return Painted(base, 0.93 - 0.35 * soaked, tilted(spot, bent), fold.data.a * mix(1.0, knit.data.a, near) * (1.0 - 0.5 * hollow), 0.0,
     1.1 * (1.0 - soaked), 0.12 * soaked, false);
 }

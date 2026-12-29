@@ -266,15 +266,15 @@ export function personOf(
       : Math.min(HAIR.length - 1, Math.floor(r(6) ** (tone < 2 ? 0.8 : 1.5) * HAIR.length));
   const b = r(7);
   const beard: BeardStyle =
-    b < 0.3
+    b < 0.32
       ? "none"
-      : b < 0.58
+      : b < 0.68
         ? "stubble"
-        : b < 0.78
+        : b < 0.88
           ? "short"
-          : b < 0.88
+          : b < 0.95
             ? "full"
-            : b < 0.94
+            : b < 0.98
               ? "goatee"
               : "moustache";
   const boots = role === "official" ? BOOTS[0] : BOOTS[Math.floor(r(9) * BOOTS.length)]!;

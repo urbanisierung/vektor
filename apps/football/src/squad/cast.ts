@@ -8,7 +8,7 @@ import { type Footballer, squadOf } from "../clubs/squads";
 import { apart, type Fixture } from "../fixture";
 import { createBodies, type Only } from "./body/bodies";
 import { express } from "./body/express";
-import { ROWS, type Wear, writeLook, writeState } from "./body/look";
+import { ROWS, type Wear, writeLook, writePull, writeState } from "./body/look";
 import { boneRest, type Person, personOf } from "./body/person";
 import { paintPrints } from "./body/prints";
 
@@ -104,6 +104,7 @@ export async function createCast(engine: Engine, fixture: Fixture, only?: Only) 
       return boneRest(kind, head).map((v) => v * scale);
     },
     look: (i: number, sweat: number, dirt: number): void => writeState(data, i, sweat, dirt),
+    pull: (i: number, turn: number, lean: number): void => writePull(data, i, turn, lean),
     write: (): void => bodies.figures.write(),
     /** Draws a person as `rig` stands, `mood` effort, joy, anger, pain; null: not at all. */
     show(i: number, rig: Rig | null, mood?: ArrayLike<number>): void {
