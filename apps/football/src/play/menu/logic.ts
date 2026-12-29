@@ -25,6 +25,8 @@ export interface Choice {
   help: number;
   ends?: number;
   drill?: number;
+  /** In the school: `Lesson`. */
+  lesson?: number;
   final?: boolean;
   contest?: "cup" | "league";
   round?: number;
@@ -42,6 +44,7 @@ export const queryFor = (c: Choice): Record<string, string> => ({
   help: String(c.help),
   ends: String(c.ends ?? 0),
   drill: String(c.drill ?? 0),
+  lesson: String(c.lesson ?? 0),
   final: c.final ? "1" : "0",
   contest: c.contest ?? "",
   round: String(c.round ?? 0),
@@ -56,6 +59,7 @@ const matchOf = (p: URLSearchParams): string =>
     p.get("final") ?? "0",
     p.get("contest") ?? "",
     p.get("round") ?? "0",
+    p.get("lesson") ?? "0",
   ]);
 
 /** Whether the match standing in the page is another one than `changes` ask for. */

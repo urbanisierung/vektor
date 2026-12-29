@@ -5,6 +5,8 @@ import { openFixture } from "../../fixture";
 import type { Part, Stage } from "../../part";
 import { menuMusic, setVolumes } from "../../sound";
 import type { Input } from "../api";
+import type { School } from "../school";
+import { graduated } from "../school/screens";
 import { createRecord } from "../record";
 import { saveSettings, type Settings, write } from "../settings";
 import { CUP, cupScreen, LEAGUE, leagueScreen, loadCup, loadLeague } from "./contest";
@@ -30,7 +32,12 @@ const pads = (): number => {
   }
   return bits;
 };
-export function createMenu(stage: Stage, settings: Settings, input: Input): Part {
+export function createMenu(
+  stage: Stage,
+  settings: Settings,
+  input: Input,
+  school: School | null = null,
+): Part {
   if (stage.still) return { update() {} };
   const { session, view, board, params, fixture } = stage;
   const root = h("div", { id: "menu", role: "dialog", "aria-label": "Menu", hidden: true });
@@ -58,6 +65,12 @@ export function createMenu(stage: Stage, settings: Settings, input: Input): Part
     setVolumes(settings.volumes);
     board.help(0, settings.help);
     board.help(1, settings.help);
+    if (school) {
+      // The lessons say up and right, and mean what the television camera shows.
+      view.kind = "tele";
+      view.replays = "none";
+      board.help(0, 0);
+    }
   };
 
   const draw = (keep: boolean): void => {
@@ -107,6 +120,7 @@ export function createMenu(stage: Stage, settings: Settings, input: Input): Part
     stage,
     settings,
     input,
+    school,
     draft: { ...settings.last, pads: "home,none", side: "home" },
     team: fixture.pads[0] === "away" ? 1 : 0,
     lineups: [eleven(), eleven()],
@@ -200,6 +214,11 @@ export function createMenu(stage: Stage, settings: Settings, input: Input): Part
     else if (e.code === "KeyP" && mode === "pause") menu.resume();
   });
 
+  if (school)
+    school.onEnd = () => {
+      session.paused = true;
+      show("pause", pause, graduated);
+    };
   input.onPause = () => {
     if (mode === "closed" || mode === "half") {
       session.paused = true;

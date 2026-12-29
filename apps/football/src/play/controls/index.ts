@@ -1,5 +1,14 @@
 /** Keys, two gamepads and touch into `Controls`, and what one feels of the match. */
-import { About, Button, CueKind, Flag, Now, Phase, PLAYER_WORDS } from "@vektor/football-wasm";
+import {
+  About,
+  Button,
+  CueKind,
+  Drill,
+  Flag,
+  Now,
+  Phase,
+  PLAYER_WORDS,
+} from "@vektor/football-wasm";
 import { type Controls, createPad, Cue, CUE_STRIDE } from "@vektor/shell";
 import "@vektor/shell/pad.css";
 import type { Stage } from "../../part";
@@ -52,7 +61,8 @@ export function createInput(stage: Stage, settings: Settings): Input {
   const two = fixture.pads[1] !== "none";
   const teams = fixture.pads.map((side) => (side === "away" ? 1 : 0));
   let active = true;
-  let device: Device = "keys";
+  // A phone says so before the first touch; everything else until its first press has keys.
+  let device: Device = matchMedia("(hover: none) and (pointer: coarse)").matches ? "touch" : "keys";
   let clock = 0;
   /** Keys that are down, with when they came down, and when a tapped one is let go. */
   const held = new Set<string>();
@@ -66,6 +76,8 @@ export function createInput(stage: Stage, settings: Settings): Input {
   const before = [0, 0, 0, 0];
   const pads: (Gamepad | null)[] = [null, null];
   const stick = [0, 0];
+  /** What the first player pressed last, the stick as on screen. */
+  const pressed = { x: 0, y: 0, buttons: 0 };
   const other: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   /** Per pad: seconds for which auto switch holds its button, and until it may again. */
   const switching = [0, 0];
@@ -206,6 +218,7 @@ export function createInput(stage: Stage, settings: Settings): Input {
   /** One person's controls. `who` 0 has the keys and the touch screen too. */
   const fill = (out: Controls, who: 0 | 1): void => {
     out.x = out.y = out.buttons = out.yaw = out.pitch = 0;
+    if (who === 0) pressed.x = pressed.y = pressed.buttons = 0;
     if (!active || seen.replay) return;
     let x = 0;
     let y = 0;
@@ -249,6 +262,11 @@ export function createInput(stage: Stage, settings: Settings): Input {
       if (shot.curved) out.buttons |= Button.finesse;
     }
     if (settings.autoSprint && Math.hypot(x, y) > 0.95) out.buttons |= Button.sprint;
+    if (who === 0) {
+      pressed.x = x;
+      pressed.y = y;
+      pressed.buttons = out.buttons;
+    }
     if (switching[who]! > 0) {
       // Without the stick the sim takes the nearest, not the one pointed at.
       x = y = 0;
@@ -319,7 +337,14 @@ export function createInput(stage: Stage, settings: Settings): Input {
       resting[who] = Math.max(0, resting[who]! - dt);
       const led = seen.words[Now.leads + who]!;
       const team = teams[who]!;
-      if (!settings.autoSwitch || !active || seen.replay || resting[who]! > 0) continue;
+      if (
+        !settings.autoSwitch ||
+        fixture.drill === Drill.school ||
+        !active ||
+        seen.replay ||
+        resting[who]! > 0
+      )
+        continue;
       if (led >= 22 || seen.words[Now.phase] !== Phase.play || attacking(seen.words, team))
         continue;
       if (seen.words[Now.players + led * PLAYER_WORDS + About.flags]! & Flag.gone) continue;
@@ -346,6 +371,13 @@ export function createInput(stage: Stage, settings: Settings): Input {
       if (!two) return;
       fill(other, 1);
       board.second(other);
+    },
+    now(action) {
+      if (action === "up") return pressed.y > 0.35;
+      if (action === "down") return pressed.y < -0.35;
+      if (action === "left") return pressed.x < -0.35;
+      if (action === "right") return pressed.x > 0.35;
+      return (pressed.buttons & Button[action]) !== 0;
     },
     capture(kind, got) {
       capturing = { kind, got };

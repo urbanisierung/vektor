@@ -4,6 +4,7 @@ import {
   Body,
   Count,
   CueKind,
+  Drill,
   Match,
   NONE,
   Now,
@@ -73,6 +74,8 @@ export function createHud(
   const clubs = [fixture.home, fixture.away] as const;
   const squads = clubs.map(squadOf);
   const drill = fixture.drill;
+  /** The school has its own card. */
+  const school = drill === Drill.school;
   const camera = stage.engine.camera;
   const record = createRecord();
 
@@ -87,7 +90,7 @@ export function createHud(
   let score: HTMLElement;
   let clock: HTMLElement | null = null;
   if (drill) {
-    el("span", bug).textContent = DRILLS[drill]!;
+    el("span", bug).textContent = DRILLS[drill] ?? "";
     score = el("span", bug, "fl-score");
   } else {
     crest(0);
@@ -192,8 +195,8 @@ export function createHud(
       show(skip, view.skippable);
       if (view.skippable) say(skip, input.device === "touch" ? "Tap to skip" : "Press to skip");
       show(match, live);
-      show(bug, live);
-      show(canvas, live && settings.radar);
+      show(bug, live && !school);
+      show(canvas, live && settings.radar && !school);
       if (!live || session.paused) {
         show(kicks, false);
         show(strap, false);
@@ -232,7 +235,8 @@ export function createHud(
       }
 
       // Words for what happens, the latest wins.
-      if (goal) {
+      // A success in a drill counts as a goal, but nobody has scored it.
+      if (goal && !drill) {
         const scorer = squads[goal.own ? 1 - goal.side : goal.side]![goal.player]!;
         announce(
           `Goal · ${clubs[goal.side].name}`,
@@ -349,9 +353,9 @@ export function createHud(
         if (teachNow) text ??= teachText(teachNow, input.device, settings);
       }
       // A drill says how it is played: at the start, and again every forty seconds.
-      if (drill && phase === Phase.play && (drilled += dt) % 40 < 9)
+      if (drill && !school && phase === Phase.play && (drilled += dt) % 40 < 9)
         text ??= drills(input.device, settings)[drill - 1]![1];
-      show(hint, !!text);
+      show(hint, !!text && !school);
       if (text) say(hint, text);
     },
   };

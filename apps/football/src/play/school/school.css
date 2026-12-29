@@ -1,0 +1,200 @@
+.sl,
+.sl-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sl[hidden] {
+  display: none;
+}
+.sl {
+  pointer-events: none;
+}
+.sl-ground path {
+  fill: #ffd35c2e;
+  stroke: var(--lamp);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.sl-card {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: min(760px, 94vw);
+  padding: 8px 16px;
+  border-top: 3px solid var(--lamp);
+  border-radius: 2px 14px 2px 14px;
+  background: var(--plate);
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  transition: border-color 0.3s;
+}
+.sl-card[data-verdict="good"] {
+  border-color: #6fd08c;
+}
+.sl-card p {
+  margin: 0;
+}
+.sl-task {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  margin-top: 6px;
+}
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sl-head b {
+  flex: 1;
+  text-align: left;
+  font: 800 24px/1 var(--display-font);
+  text-transform: uppercase;
+}
+.sl-card small {
+  color: var(--ink-soft);
+}
+.sl-dots {
+  display: flex;
+  gap: 6px;
+}
+.sl-dots i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink-soft);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.sl-dots .done {
+  border-color: #6fd08c;
+  background: #6fd08c;
+}
+.sl-caps {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.sl-caps:empty {
+  display: none;
+}
+.sl kbd {
+  display: inline-block;
+  padding: 0 0.45em;
+  border: 1px solid var(--ink-soft);
+  border-radius: 4px;
+  font:
+    700 0.92em/1.4 system-ui,
+    sans-serif;
+}
+.sl-caps kbd {
+  min-width: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  background: #1d2a23;
+  font-size: 20px;
+  line-height: 38px;
+  /* A tap is over in a moment: it glows on. */
+  transition:
+    background 0.35s,
+    color 0.35s;
+}
+.sl-caps kbd.hold::after {
+  content: "hold";
+  margin-left: 0.5em;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.sl-caps kbd.down {
+  background: var(--lamp);
+  color: var(--night);
+  translate: 0 2px;
+  transition: none;
+}
+.sl-verdict {
+  flex: 1;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--lamp);
+  animation: sl-in 0.25s ease-out;
+}
+[data-verdict="good"] .sl-verdict {
+  color: #6fd08c;
+}
+@keyframes sl-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-verdict {
+    animation: none;
+  }
+}
+.sl-share {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: linear-gradient(var(--lamp), var(--lamp)) no-repeat left /
+    calc(var(--share, 0) * 100%) 100% #fff3;
+}
+.sl-share[hidden] {
+  display: none;
+}
+.sl-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sl-foot small {
+  flex: none;
+}
+.sl-foot button {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid #f4f1e838;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sl-foot button:hover {
+  border-color: var(--lamp);
+}
+/* The thumbs are below: a flat card at the top. */
+.sl.by-touch .sl-card {
+  top: max(6px, env(safe-area-inset-top));
+  bottom: auto;
+  width: min(560px, 62vw);
+  padding: 5px 12px 6px;
+  font-size: 13px;
+}
+.sl.by-touch .sl-head b {
+  font-size: 18px;
+}
+.sl.by-touch .sl-task {
+  min-height: 0;
+  margin-top: 2px;
+}
+.sl.by-touch .sl-foot {
+  margin-top: 2px;
+}
+.sl.by-touch .sl-foot button {
+  min-height: 44px;
+}

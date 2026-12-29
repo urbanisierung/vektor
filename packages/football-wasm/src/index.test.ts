@@ -43,6 +43,8 @@ test("the offsets and numbers are those of the crate", async () => {
     ["ball", "Grass", contract.Grass],
     ["pad", "Help", contract.Help],
     ["rules", "Phase", contract.Phase],
+    ["school", "Lesson", contract.Lesson],
+    ["school", "Verdict", contract.Verdict],
     ["rules", "Ends", contract.Ends],
     ["referee", "Why", contract.Why],
   ] as const) {

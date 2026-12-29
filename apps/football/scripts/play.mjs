@@ -1,9 +1,9 @@
 // Smoke test of the built game in headless Chromium: every menu screen, a short match by keys, a league
 // match played to the result, then a match by touch on two phone sizes, a cup round, a penalty shootout,
-// the six drills, and one and two gamepads with changed keys. Fails on any console error.
+// the six drills, the school's 17 lessons, and one and two gamepads with changed keys. Fails on any console error.
 //   pnpm --filter @vektor/football-wasm build && pnpm --filter @vektor/football build
 //   pnpm --filter @vektor/football play out/
-// `out/ http://host/football/play` plays on a running build instead. `ONLY=keys|menu|touch|cup|shootout|training|pads` runs one part.
+// `out/ http://host/football/play` plays on a running build instead. `ONLY=keys|menu|touch|cup|shootout|training|school|school-touch|pads` runs one part.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -96,6 +96,7 @@ function on(page) {
     },
     /** Draws for a moment, so that the ground is behind the page's own things. */
     async picture(name) {
+      if (process.env.PICTURES === "0") return;
       await page.evaluate(() => (window.drawing = true));
       await page.waitForTimeout(5000);
       await page.screenshot({ path: join(out, `${name}.png`), timeout: 600_000 });
@@ -422,6 +423,182 @@ async function training() {
   await page.context().close();
 }
 
+/** Runs in the page: the middle of something, and its words. */
+function onScreen() {
+  window.middle = (q) => {
+    const r = document.querySelector(q)?.getBoundingClientRect();
+    return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null;
+  };
+  window.words = (q) => document.querySelector(q)?.textContent ?? "";
+}
+
+/**
+ * The school from the menu to its last lesson, by keys, with what stands on the screen: the ring, the name under
+ * the player, the card. `FROM=5 TO=8` plays
+ * four of them; `PICTURES=0` saves most of the time.
+ */
+async function school() {
+  const page = await desk();
+  await page.addInitScript(onScreen);
+  const ui = on(page);
+  await ui.open("");
+  await ui.screen("main");
+  await ui.press("lessons");
+  await ui.screen("lessons");
+  await ui.picture("school-list");
+  await ui.fits("lessons");
+  await ui.press("controls");
+  await ui.screen("controls");
+  await ui.picture("school-controls");
+  await ui.fits("controls");
+  await ui.press("back");
+  const from = Number(process.env.FROM ?? 1);
+  if (from > 1) await ui.press(`lesson:${from - 1}`);
+  else await ui.press("learn");
+  await page.waitForURL(/drill=7/);
+  await ui.loaded();
+  const card = page.locator(".sl-card");
+  await card.waitFor();
+  const state = () =>
+    page.evaluate(() => {
+      return {
+        at: Number.parseInt(window.words(".sl-head small")),
+        title: window.words(".sl-head b"),
+        done: document.querySelectorAll(".sl-dots .done").length,
+        all: document.querySelectorAll(".sl-dots i").length,
+        say: window.words(".sl-say"),
+        verdict: window.words(".sl-verdict"),
+        ring: window.middle(".sl-ground path"),
+        me: window.middle(".fl-tag"),
+        over: document.querySelector("#menu").dataset.screen === "graduated",
+      };
+    });
+  const down = (...names) => Promise.all(names.map((k) => page.keyboard.down(k)));
+  const up = (...names) => Promise.all(names.map((k) => page.keyboard.up(k)));
+  const chord = async (names, ms) => {
+    await down(...names);
+    await page.waitForTimeout(ms);
+    await up(...names);
+  };
+  const [U, D, L, R] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  /** Arrow keys towards the ring as one sees it. */
+  const toward = ({ ring, me }) => {
+    if (!ring || !me) return [];
+    // The camera looks down at a slant: up on the screen is further than it looks.
+    const [dx, dy] = [ring[0] - me[0], (ring[1] - me[1]) * 1.6];
+    const far = Math.hypot(dx, dy) || 1;
+    return [
+      ...(Math.abs(dx) / far > 0.38 ? [dx > 0 ? R : L] : []),
+      ...(Math.abs(dy) / far > 0.38 ? [dy > 0 ? D : U] : []),
+    ];
+  };
+  const run = (more) => async (s) => {
+    await chord([...toward(s), ...more], 250);
+  };
+  const shoot = (more) => async (s) => {
+    await chord([R, s.done % 2 ? U : D].slice(0), 60);
+    await chord([R, s.done % 2 ? D : U, "KeyD", ...more], 380);
+  };
+  const plays = [
+    run([]),
+    run(["ShiftLeft"]),
+    (s) => chord([R, ...[[], [U], [D]][s.done], "KeyS"], 130),
+    () => chord([R, "KeyS"], 800),
+    (s) => chord([R, s.done ? D : U, "KeyW"], 150),
+    () => chord([R, "KeyA"], 400),
+    shoot([]),
+    shoot(["KeyQ"]),
+    (s) => chord([...[[], [U], [L]][s.done], "KeyE"], 90),
+    async () => {
+      await chord(["KeyR"], 100);
+      await page.waitForTimeout(500);
+      await chord([U, R, "KeyW"], 150);
+    },
+    (s) => chord([...[[], [U], [D]][s.done], "Space"], 90),
+    async () => {
+      // Close to him, then in his way.
+      await chord(["KeyS"], 1500);
+      await chord(["KeyQ"], 7000);
+    },
+    async () => {
+      await down("KeyS");
+      for (let i = 0; i < 6; i++) {
+        await page.waitForTimeout(450);
+        await chord(["KeyD"], 80);
+      }
+      await up("KeyS");
+    },
+    async () => {
+      await down("KeyS", "ShiftLeft");
+      for (let i = 0; i < 6; i++) {
+        await page.waitForTimeout(450);
+        await chord(["KeyA"], 80);
+      }
+      await up("KeyS", "ShiftLeft");
+    },
+    (s) => chord([s.done ? "KeyC" : "KeyR"], 3000),
+    async (s) => {
+      await page.waitForTimeout(1500);
+      const side = s.done ? D : U;
+      await chord([side], 500);
+      if (s.done) {
+        await down("ShiftLeft");
+        await chord([side], 420);
+        await up("ShiftLeft");
+      }
+      await chord(["KeyD"], 430);
+    },
+    async () => {
+      await page.waitForTimeout(1500);
+      await chord([U], 550);
+      await chord(["KeyD"], 370);
+    },
+  ];
+  check((await state()).at === from, `school: begins with lesson ${from}`);
+  const to = Number(process.env.TO ?? plays.length);
+  for (let n = from; n <= to; n++) {
+    let s = await state();
+    const first = s.title;
+    await ui.picture(`school-${n}`);
+    await ui.clear(`lesson ${n}`);
+    const words = [];
+    let tries = 0;
+    const end = Date.now() + 180_000;
+    while (s.at === n && !s.over && Date.now() < end) {
+      if (s.done < s.all) {
+        tries++;
+        await plays[n - 1](s);
+      }
+      // Until it has been judged and the next scene stands.
+      const quick = n <= 2;
+      await page.waitForTimeout(quick ? 30 : 2600);
+      const next = await state();
+      if (next.verdict !== s.verdict) words.push(next.verdict);
+      s = next;
+    }
+    check(
+      s.at !== n || s.over,
+      `lesson ${n}, ${first}: passed after ${tries} (${words.join(" | ")})`,
+    );
+    if (s.at === n && !s.over) await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+  }
+  if (to < plays.length) return page.context().close();
+  await ui.screen("graduated");
+  await ui.picture("school-end");
+  const passed = await saved(page, "floodlight.school");
+  check(passed?.length === plays.length - from + 1, `school: ${passed?.length} lessons are kept`);
+  await ui.press("lessons");
+  await ui.press("lesson:12");
+  await ui.menu.waitFor({ state: "hidden" });
+  await page.waitForTimeout(1500);
+  check((await state()).at === 13, "school: back to a lesson, without a new page");
+  await page.keyboard.press("Escape");
+  await ui.screen("pause");
+  await ui.picture("school-pause");
+  await page.context().close();
+}
+
 /** Runs in the page: two standard gamepads of which the script holds the buttons. */
 function fakePads() {
   window.fakePads = [];
@@ -630,6 +807,47 @@ async function pads() {
   await page.context().close();
 }
 
+/** Two lessons of the school by thumbs, on an emulated phone. */
+async function schoolByTouch() {
+  const page = await watch(await phonePage(browser));
+  const ui = on(page);
+  await ui.open("&drill=7&go=1&intro=0&minutes=1&lesson=2");
+  const card = page.locator(".sl-card");
+  await card.waitFor();
+  const { width, height } = page.viewportSize();
+  const hand = await fingers(page);
+  const press = async (name, ms) => {
+    const box = await page.locator(`.pad-hold.${name}`).boundingBox();
+    await hand.down(2, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(ms);
+    await hand.up(2);
+  };
+  await hand.down(1, width * 0.2, height * 0.6);
+  await hand.up(1);
+  await page.locator(".pad-hold.b").waitFor();
+  check((await card.innerText()).includes("tap Pass"), "school by touch: names the button");
+  await ui.picture("school-touch");
+  await ui.clear("school by touch");
+  for (let tries = 0; tries < 8; tries++) {
+    const done = await page.locator(".sl-dots .done").count();
+    const title = await card.locator("b").textContent();
+    if (title !== "Short pass") break;
+    await hand.down(1, width * 0.2, height * 0.6);
+    await hand.move(1, width * 0.2 + 45, height * 0.6 + [0, -45, 45, 0][done]);
+    await press("b", 150);
+    await hand.up(1);
+    await page.waitForTimeout(3000);
+  }
+  check(
+    (await card.locator("b").textContent()) === "Long pass",
+    "school by touch: a lesson passed",
+  );
+  await page.locator(".sl-foot button", { hasText: "Skip" }).tap();
+  await page.waitForTimeout(1000);
+  check((await card.locator("b").textContent()) === "Through ball", "school by touch: skip");
+  await page.context().close();
+}
+
 /** By touch on a phone held sideways. */
 async function touch(width, height) {
   const tag = `touch-${width}x${height}`;
@@ -709,6 +927,8 @@ try {
   if (!only || only === "cup") await cup();
   if (!only || only === "shootout") await shootout();
   if (!only || only === "training") await training();
+  if (!only || only === "school") await school();
+  if (!only || only === "school-touch") await schoolByTouch();
   if (!only || only === "pads") await pads();
 } catch (error) {
   errors.push(String(error));
