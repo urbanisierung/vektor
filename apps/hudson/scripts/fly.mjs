@@ -1,6 +1,7 @@
 // Long flights in the built game in headless Chromium, faster than time. Nothing is drawn.
 //   pnpm --filter @vektor/hudson fly tasks 0/3     every task to its end with each aircraft, a third of them;
 //                                                  after it the name of one task, if wanted
+//                                                  `CITY=venice` before it: the tasks of that place
 //   pnpm --filter @vektor/hudson fly late          JFK to the George Washington Bridge at 150 m: is a tile late?
 //   pnpm --filter @vektor/hudson fly hour          an hour of evening tours: does the memory grow?
 // Exits 1 on any console error and when something is not as it should be. Needs `build` and Playwright.
@@ -148,6 +149,9 @@ const browser = await chromium.launch({
     "--js-flags=--expose-gc",
   ],
 });
+/** `CITY=venice`: the tasks of another place, by its number in the sim. */
+const city = process.env.CITY;
+const place = city ? ["", "karlsruhe", "allgaeu", "dolomites", "venice"].indexOf(city) : 0;
 const errors = [];
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -193,11 +197,12 @@ async function tasks() {
   const { TASKS } = await import("../../../packages/hudson-wasm/src/tasks.ts");
   const [mine, of] = part.split("/").map(Number);
   const only = process.argv[4];
-  const list = TASKS.flatMap((task, index) =>
-    [0, 1, 2]
-      .filter((a) => task.machines & (1 << a))
-      .map((aircraft) => ({ ...task, index, aircraft })),
-  )
+  const list = TASKS.filter((task) => task.place === place)
+    .flatMap((task, index) =>
+      [0, 1, 2]
+        .filter((a) => task.machines & (1 << a))
+        .map((aircraft) => ({ ...task, index, aircraft })),
+    )
     .filter((t) => !only || t.id === only)
     .filter((_, i) => i % of === mine);
   const machines = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
@@ -359,7 +364,9 @@ async function hour() {
 try {
   await page.addInitScript(prepare, SPEED);
   const url = server.resolvedUrls.local[0];
-  await page.goto(`${url}?tier=${mode === "tasks" ? "low" : "high"}&scale=0.5&fixed`);
+  await page.goto(
+    `${url}?${city ? `city=${city}&` : ""}tier=${mode === "tasks" ? "low" : "high"}&scale=0.5&fixed`,
+  );
   await page.locator("#loading").waitFor({ state: "detached", timeout: 300_000 });
   await { tasks, late: acrossTown, hour }[mode]();
 } catch (error) {

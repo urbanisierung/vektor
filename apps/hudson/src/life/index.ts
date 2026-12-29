@@ -8,7 +8,7 @@ import { boatRecords, wakes } from "./boats";
 import { windAt } from "../weather";
 import { flocks } from "./birds";
 import { cranes, createSteam } from "./places";
-import { KARLSRUHE } from "./karlsruhe";
+import { lifeOf } from "./lives";
 import type { Records } from "./records";
 import { buildShapes } from "./shapes";
 import { leavesOn } from "./seasons";
@@ -30,7 +30,7 @@ interface Held {
 
 /** `still`: tiles are loaded by `settle` alone, for the view it is called in. */
 export function createLife(engine: Engine, weather: Weather, still: boolean) {
-  const own = HERE.sim ? KARLSRUHE : undefined;
+  const own = lifeOf(HERE.sim);
   const near = engine.context.quality.tier === "phone" ? NEAR : 1;
   const crowd: Crowd = engine.addCrowd({
     // Of the fewer things seen from near by, fewer are drawn.

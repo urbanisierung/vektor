@@ -1,13 +1,14 @@
-/** Writes `landmarks.bin` of New York and Karlsruhe from the models: `node src/landmarks/solids.mjs` in apps/hudson. */
+/** Writes `landmarks.bin` of every place from the models: `node src/landmarks/solids.mjs` in apps/hudson. */
 import { writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { createServer } from "vite-plus";
 
 const server = await createServer({ appType: "custom", server: { middlewareMode: true } });
 const { solidsOf } = await server.ssrLoadModule("/src/landmarks/kit/solids.ts");
+const places = ["karlsruhe", "allgaeu", "dolomites", "venice"];
 for (const [models, data] of [
   ["models.ts", "newyork/data"],
-  ["karlsruhe/models.ts", "cities/data/karlsruhe"],
+  ...places.map((id) => [`${id}/models.ts`, `cities/data/${id}`]),
 ]) {
   const { MODELS } = await server.ssrLoadModule(`/src/landmarks/${models}`);
   const bytes = solidsOf(MODELS);

@@ -23,6 +23,8 @@ export const LANDMARKS: SurfaceSet = {
     "lm-road": 14.4,
     /** Adverts of Times Square, see screens.ts. */
     "lm-screens": 16,
+    /** A whole wall of the Dolomites, see `dolomite` in stuffs.ts. Stays the last: `loadSurfaces` leaves it out where no mountains are. */
+    "lm-dolomite": 400,
   },
   drawn: { "lm-screens": drawScreens },
   wgsl,

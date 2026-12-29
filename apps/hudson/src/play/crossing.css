@@ -1,0 +1,72 @@
+.hd-crossing {
+  background: rgb(14 18 26 / 62%);
+}
+.hd-crossing .hd-panel {
+  overflow-y: auto;
+}
+.hd-crossing h2,
+.hd-crossing p {
+  margin: 0;
+}
+.hd-crossing h2 {
+  font-size: 1.35em;
+  font-weight: 600;
+}
+.hd-crossing svg {
+  width: 100%;
+  min-height: 0;
+  max-height: 52vh;
+  border-radius: 4px;
+  background: #1c2530;
+}
+.hd-crossing text {
+  fill: #f2eee4;
+  font-size: 13px;
+}
+.hd-crossing .far {
+  fill: #b9b4a8;
+  font-size: 11px;
+}
+.hd-crossing .peak {
+  fill: #34404b;
+}
+.hd-crossing .snow {
+  fill: #c9d1d8;
+}
+.hd-crossing .sea {
+  fill: #24465c;
+}
+.hd-crossing .way {
+  stroke: #f2eee4;
+  stroke-opacity: 0.4;
+  stroke-width: 2;
+  stroke-dasharray: 0.02 0.03;
+}
+.hd-crossing .flown,
+.hd-crossing .now {
+  stroke: #e3b46a;
+  stroke-opacity: 1;
+  stroke-dasharray: none;
+}
+.hd-crossing .now {
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  animation: hd-way 2.4s ease-out both;
+}
+.hd-crossing .stop {
+  fill: #1c2530;
+  stroke: #f2eee4;
+  stroke-width: 2;
+}
+.hd-crossing .stop.flown {
+  fill: #e3b46a;
+  stroke: #e3b46a;
+}
+@keyframes hd-way {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.calm .hd-crossing .now {
+  animation: none;
+}

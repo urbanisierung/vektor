@@ -28,10 +28,12 @@ import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
 import { HERE } from "../places";
 import { clearOf, keepFlight, readFlight, turnedBack } from "./flight";
+import { createCrossing } from "./crossing";
 import { createHud } from "./hud";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
 import { createProgress } from "./progress";
+import { hourAfter, stageAddress, stageIn, stageOf, STAGES, stageTask } from "./route";
 import { saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
 import { createOutcome, hourFor, TASK_TEXTS } from "./tasks";
@@ -214,6 +216,39 @@ export function createPlay({
     map.open();
   };
 
+  /** Seconds until the crossing shows, after a stage has ended; 0: none has. */
+  let crossingIn = 0;
+  const crossing = createCrossing(root, {
+    go: () => leave(stageOf(HERE) + 1, true),
+    stay: () => pause(false),
+    again: () => leave(0),
+  });
+  /** To the page of another stage, with the aircraft and the sky there are. `flown`: the day goes on from here. */
+  const leave = (stage: number, flown = false): void => {
+    const hour = flown ? hourAfter(weather.hour) : hourAfter(11, stage);
+    const load = { aircraft: machine, hour, sky: weather.sky };
+    location.assign(stageAddress(stage, load, location.href));
+  };
+  const handOver = (): void => {
+    touring = true;
+    pilot.autopilot(true);
+  };
+
+  /** `daytime`: with the hour that suits it. */
+  const startTask = (index: number, daytime = true): void => {
+    coach.stop();
+    stopTour();
+    crossingIn = 0;
+    const hour = daytime ? hourFor(TASKS[index]!.id, weather) : null;
+    if (hour !== null) {
+      weather.hour = hour;
+      heavens(weather);
+      air.say();
+    }
+    pilot.task(index);
+    if (TASKS[index]!.kind === "tour" || TASKS[index]!.kind === "route") handOver();
+  };
+
   const menu = createMenu(root, {
     settings,
     weather,
@@ -247,20 +282,12 @@ export function createPlay({
     },
     running: () =>
       sim.words[World.taskState] === TaskState.running ? sim.words[World.task]! - 1 : -1,
-    start: (index) => {
-      coach.stop();
-      stopTour();
-      const hour = hourFor(TASKS[index]!.id, weather);
-      if (hour !== null) {
-        weather.hour = hour;
-        heavens(weather);
-        air.say();
-      }
-      pilot.task(index);
-      if (TASKS[index]!.kind !== "tour") return;
-      touring = true;
-      pilot.autopilot(true);
+    stage: (stage) => {
+      if (stage !== stageOf(HERE)) leave(stage);
+      else startTask(stageTask(stage, machine));
     },
+    handOver,
+    start: (index) => startTask(index),
     stop: stopTask,
     best: (id) => ({
       medal: progress.medalOf(id),
@@ -314,6 +341,10 @@ export function createPlay({
 
   addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (crossing.isOpen) {
+      if (e.key === "Escape") crossing.leave();
+      return;
+    }
     // The map keeps its own keys; this is for when it has lost the focus.
     if (map.isOpen) {
       if (e.key === "Escape") map.close();
@@ -340,7 +371,7 @@ export function createPlay({
     if (!document.hidden || !(touch.active || isPhone())) return;
     pad.away();
     saveSettings(settings);
-    if (!menu.isOpen && !map.isOpen) openMenu();
+    if (!menu.isOpen && !map.isOpen && !crossing.isOpen) openMenu();
   });
   // iOS drops pages and takes the GPU: the flight is kept, and a phone goes on where it was.
   const store = ((): Storage | undefined => {
@@ -419,7 +450,12 @@ export function createPlay({
   let told = false;
   let waits = true; // the loading picture is still there
 
-  comeBack();
+  const begun = stageIn(location.search);
+  if (begun) {
+    board(begun.aircraft);
+    startTask(stageTask(begun.stage, begun.aircraft), false);
+    hud.note(`Stage ${begun.stage + 1} of ${STAGES.length}: ${HERE.name}`);
+  } else comeBack();
 
   return {
     coach,
@@ -460,7 +496,8 @@ export function createPlay({
         document.getElementById("loading")?.remove();
       }
       if (controls.menuPressed()) {
-        if (map.isOpen) map.close();
+        if (crossing.isOpen) crossing.leave();
+        else if (map.isOpen) map.close();
         else if (menu.isOpen) resume();
         else openMenu();
       }
@@ -470,10 +507,28 @@ export function createPlay({
       const picture = controls.picturePressed();
       if (picture && !session.paused && root.classList.contains("picturing")) pilot.picture();
       const state = words[World.taskState]!;
-      const ending = outcome(words[World.task]!, state, words[World.medal]!, f[Plane.taskTime]!, f);
+      const ending = outcome(
+        words[World.task]!,
+        state,
+        words[World.medal]!,
+        f[Plane.taskTime]!,
+        f,
+        touring,
+      );
       if (ending) {
         hud.note(ending);
+        const route = TASKS[words[World.task]! - 1]?.kind === "route";
+        // At the end one sees the aircraft roll out first.
+        if (route && state === TaskState.done)
+          crossingIn = stageOf(HERE) + 1 < STAGES.length ? 0.5 : 5;
+        else stopTour();
+      }
+      if (crossingIn > 0 && !session.paused && (crossingIn -= dt) <= 0) {
+        crossingIn = 0;
         stopTour();
+        pause(true);
+        hud.hints.menu();
+        crossing.open(stageOf(HERE));
       }
       const x = f[Plane.pos]!;
       const y = f[Plane.pos + 1]!;

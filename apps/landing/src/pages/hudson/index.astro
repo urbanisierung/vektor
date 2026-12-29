@@ -6,7 +6,9 @@ import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
 import bridges from "../../stills/hudson-bridges.webp";
+import castle from "../../stills/hudson-neuschwanstein.webp";
 import karlsruhe from "../../stills/hudson-karlsruhe.webp";
+import venice from "../../stills/hudson-venice.webp";
 import hero from "../../stills/hudson-hero.webp";
 import night from "../../stills/hudson-night.webp";
 import wasp from "../../stills/hudson-wasp.webp";
@@ -50,12 +52,12 @@ const questions: Question[] = [
 
 <GamePage
   game="hudson"
-  title="Hudson: fly over New York and Karlsruhe in your browser"
-  description="Fly a light aircraft, a seaplane or a small helicopter over New York or the Upper Rhine around Karlsruhe, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
+  title="Hudson: fly over New York and the Alps in your browser"
+  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to Venice, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
   color="#0b1016"
   hero={{ src: hero, alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds" }}
   name={["", "Hudson"]}
-  lead="New York from a small aircraft, street by street, or Karlsruhe and the edge of the Black Forest. Built from open map data. You start in the air over the harbour. For one player."
+  lead="New York from a small aircraft, street by street, or from Karlsruhe over the Alps to Venice. Built from open map data. You start in the air over the harbour. For one player."
   level={5}
   controls={[
     { title: "Flying", rows: flying },
@@ -78,6 +80,7 @@ const questions: Question[] = [
       <p><b>Flying school.</b> Thirteen lessons in the cockpit, from the key to the landing. A mistake repeats only the last part.</p>
       <p><b>Your hands on it.</b> Point at any dial or lever and it says what it is. Press, pull and drag them.</p>
       <p><b>A second city.</b> Karlsruhe with its fan of streets, the Rhine, castles and hills down to Baden-Baden. The menu has it under Place.</p>
+      <p><b>Karlsruhe to Venice.</b> Four stages over the Alps: Neuschwanstein, the Zugspitze, the Drei Zinnen, the Grand Canal. Then down on the grass of the Lido.</p>
       <p><b>Sights.</b> Come near one and learn two things about it.</p>
       <p><b>Bridge run.</b> Under the East River bridges, against the clock.</p>
       <p><b>Landings.</b> From JFK to a heliport on the East River, each with a mark.</p>
@@ -99,6 +102,14 @@ const questions: Question[] = [
       <figure>
         <Picture src={karlsruhe} alt="Karlsruhe Palace with its gardens in autumn, the forest behind it" {...wide} />
         <figcaption>Karlsruhe: the palace from which all the streets run out.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={castle} alt="Neuschwanstein Castle above dark firs, the plain and its lakes behind it" {...wide} />
+        <figcaption>Neuschwanstein, on the way to Venice.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={venice} alt="St Mark's Square with its bell tower, the Doge's Palace and the roofs of Venice" {...wide} />
+        <figcaption>Venice, 520 km later.</figcaption>
       </figure>
       <figure>
         <Picture src={night} alt="Midtown Manhattan by night, lit windows as far as you can see" {...wide} />

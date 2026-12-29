@@ -1,6 +1,6 @@
 /** Makes the records of tiles off the main thread. */
 import { type Land, readLand, readTile, unpack } from "@vektor/newyork";
-import { KARLSRUHE } from "./karlsruhe";
+import { lifeOf } from "./lives";
 import { type Records, trafficOf, treesOf } from "./records";
 
 export type Layer = "traffic" | "major" | "trees";
@@ -35,7 +35,7 @@ const deliver = async ({ data: { id, layer, column, row, base, city } }: Message
       read(`tiles/${column}_${row}.bin`).then(readTile),
       land,
     ]);
-    const country = city ? KARLSRUHE : undefined;
+    const country = lifeOf(city);
     const records =
       layer === "trees"
         ? treesOf(tile, column, row, ground, country)

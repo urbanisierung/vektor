@@ -17,6 +17,8 @@ pub enum Kind {
     Errand,
     /// Flies by itself.
     Tour,
+    /// A stage of a long way: the page goes on to the next place where it ends.
+    Route,
 }
 /// The numbers of `StepKind` in packages/hudson-wasm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +44,7 @@ pub struct Step {
 }
 
 pub struct Task {
+    pub place: Place,
     pub id: &'static str,
     pub kind: Kind,
     /// Bits `1 << KITE` and so on: who can do it.
@@ -76,6 +79,7 @@ const fn land(x: f32, y: f32, z: f32, radius: f32, heading: f32) -> Step {
     step(What::Land, x, y, z, radius, heading)
 }
 const fn task(
+    place: Place,
     id: &'static str,
     kind: Kind,
     machines: u8,
@@ -83,6 +87,7 @@ const fn task(
     steps: &'static [Step],
 ) -> Task {
     Task {
+        place,
         id,
         kind,
         machines,
@@ -92,9 +97,16 @@ const fn task(
     }
 }
 
+const NEW_YORK: Place = Place::NewYork;
+const KARLSRUHE: Place = Place::Karlsruhe;
+const ALLGAEU: Place = Place::Allgaeu;
+const DOLOMITES: Place = Place::Dolomites;
+const VENICE: Place = Place::Venice;
+
 /// New ones go to the end: saves know them by their id, the page by their index.
-pub static TASKS: [Task; 24] = [
+pub static TASKS: [Task; 36] = [
     task(
+        NEW_YORK,
         "bridge-run",
         Kind::Run,
         K | H | W,
@@ -119,6 +131,7 @@ pub static TASKS: [Task; 24] = [
         ],
     ),
     task(
+        NEW_YORK,
         "land-jfk",
         Kind::Landing,
         K,
@@ -126,6 +139,7 @@ pub static TASKS: [Task; 24] = [
         &[land(16_464.0, 3.0, 11_174.0, 2600.0, 301.0)],
     ),
     task(
+        NEW_YORK,
         "land-laguardia",
         Kind::Landing,
         K,
@@ -133,6 +147,7 @@ pub static TASKS: [Task; 24] = [
         &[land(7971.0, 3.0, -5649.0, 1800.0, 122.0)],
     ),
     task(
+        NEW_YORK,
         "land-newark",
         Kind::Landing,
         K,
@@ -140,6 +155,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-16_035.0, 3.0, 3346.0, 2600.0, 206.0)],
     ),
     task(
+        NEW_YORK,
         "land-teterboro",
         Kind::Landing,
         K,
@@ -147,6 +163,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-7521.0, 3.0, -13_898.0, 1400.0, 183.0)],
     ),
     task(
+        NEW_YORK,
         "land-east-river",
         Kind::Landing,
         H,
@@ -154,6 +171,7 @@ pub static TASKS: [Task; 24] = [
         &[land(240.0, 0.0, -500.0, 600.0, -1.0)],
     ),
     task(
+        NEW_YORK,
         "land-upper-bay",
         Kind::Landing,
         H,
@@ -161,6 +179,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-5750.0, 0.0, 5150.0, 600.0, -1.0)],
     ),
     task(
+        NEW_YORK,
         "land-heliport",
         Kind::Landing,
         W,
@@ -168,6 +187,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-178.0, 2.0, -1372.0, 25.0, -1.0)],
     ),
     task(
+        NEW_YORK,
         "land-roof",
         Kind::Landing,
         W,
@@ -175,6 +195,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-1560.0, 64.2, -2288.0, 22.0, -1.0)],
     ),
     task(
+        NEW_YORK,
         "photo-sunset",
         Kind::Errand,
         K | H | W,
@@ -182,6 +203,7 @@ pub static TASKS: [Task; 24] = [
         &[step(What::Look, -5300.0, 300.0, 5600.0, 900.0, 47.0)],
     ),
     task(
+        NEW_YORK,
         "parcel-pier",
         Kind::Errand,
         H | W,
@@ -192,6 +214,7 @@ pub static TASKS: [Task; 24] = [
         ],
     ),
     task(
+        NEW_YORK,
         "parcel-island",
         Kind::Errand,
         W,
@@ -199,6 +222,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-3950.0, 6.0, 4480.0, 70.0, -1.0)],
     ),
     task(
+        NEW_YORK,
         "evening-tour",
         Kind::Tour,
         K | H | W,
@@ -232,6 +256,7 @@ pub static TASKS: [Task; 24] = [
     Task {
         times: [405.0, 445.0, 520.0],
         ..task(
+            KARLSRUHE,
             "murg-run",
             Kind::Run,
             K | H | W,
@@ -252,6 +277,7 @@ pub static TASKS: [Task; 24] = [
         )
     },
     task(
+        KARLSRUHE,
         "land-fkb",
         Kind::Landing,
         K,
@@ -260,6 +286,7 @@ pub static TASKS: [Task; 24] = [
     ),
     // Grass, 1000 m.
     task(
+        KARLSRUHE,
         "land-baldenau",
         Kind::Landing,
         K,
@@ -267,6 +294,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-4894.0, 2.0, 6181.0, 550.0, 52.7)],
     ),
     task(
+        KARLSRUHE,
         "land-rhine",
         Kind::Landing,
         H,
@@ -274,6 +302,7 @@ pub static TASKS: [Task; 24] = [
         &[land(300.0, 0.0, -7300.0, 700.0, -1.0)],
     ),
     task(
+        KARLSRUHE,
         "land-goldkanal",
         Kind::Landing,
         H,
@@ -282,6 +311,7 @@ pub static TASKS: [Task; 24] = [
     ),
     // Beside the old tower.
     task(
+        KARLSRUHE,
         "land-turmberg",
         Kind::Landing,
         W,
@@ -290,6 +320,7 @@ pub static TASKS: [Task; 24] = [
     ),
     // Samples for the laboratory.
     task(
+        KARLSRUHE,
         "parcel-clinic",
         Kind::Errand,
         W,
@@ -298,6 +329,7 @@ pub static TASKS: [Task; 24] = [
     ),
     // From the spa gardens up to where the paragliders start.
     task(
+        KARLSRUHE,
         "parcel-merkur",
         Kind::Errand,
         W,
@@ -305,6 +337,7 @@ pub static TASKS: [Task; 24] = [
         &[land(-30.0, 546.0, 18_330.0, 60.0, -1.0)],
     ),
     task(
+        KARLSRUHE,
         "parcel-rheinstetten",
         Kind::Errand,
         K | W,
@@ -315,6 +348,7 @@ pub static TASKS: [Task; 24] = [
         ],
     ),
     task(
+        KARLSRUHE,
         "photo-palace",
         Kind::Errand,
         K | H | W,
@@ -322,6 +356,7 @@ pub static TASKS: [Task; 24] = [
         &[step(What::Look, 9080.0, 330.0, -11_400.0, 900.0, 180.0)],
     ),
     task(
+        KARLSRUHE,
         "karlsruhe-tour",
         Kind::Tour,
         K | H | W,
@@ -347,6 +382,158 @@ pub static TASKS: [Task; 24] = [
             by(-900.0, 330.0, -6500.0, 400.0),
         ],
     ),
+    // --- From Karlsruhe over the Alps to Venice, a place a stage ---
+    task(
+        KARLSRUHE,
+        "venice-1",
+        Kind::Route,
+        K | H | W,
+        (9100.0, 400.0, -13_600.0, 180.0),
+        &[
+            by(9100.0, 420.0, -9300.0, 400.0),
+            by(14_600.0, 480.0, -7000.0, 500.0),
+            by(17_000.0, 620.0, -3500.0, 500.0),
+            by(19_000.0, 750.0, 300.0, 900.0),
+        ],
+    ),
+    // The Forggensee and the castles, up the Lech to Reutte, along the Plansee, round the Eibsee
+    // below the wall of the Zugspitze, past Ehrwald to the Fern Pass.
+    task(
+        ALLGAEU,
+        "venice-2",
+        Kind::Route,
+        K | H | W,
+        (-10_500.0, 1400.0, -15_500.0, 140.0),
+        &[
+            by(-7800.0, 1350.0, -12_200.0, 400.0),
+            by(-5000.0, 1250.0, -10_300.0, 350.0),
+            by(-8300.0, 1350.0, -9300.0, 350.0),
+            by(-11_000.0, 1500.0, -6000.0, 500.0),
+            by(-9000.0, 1650.0, -1000.0, 500.0),
+            by(-6500.0, 1650.0, -900.0, 300.0),
+            by(-4200.0, 1700.0, 200.0, 300.0),
+            by(-2400.0, 1750.0, 1100.0, 300.0),
+            by(200.0, 1850.0, -300.0, 300.0),
+            by(3000.0, 2050.0, 200.0, 400.0),
+            by(8500.0, 2350.0, 1200.0, 500.0),
+            by(11_200.0, 2450.0, 3900.0, 400.0),
+            by(8500.0, 2550.0, 5200.0, 500.0),
+            by(6500.0, 2650.0, 8500.0, 500.0),
+            by(5000.0, 2700.0, 13_500.0, 900.0),
+        ],
+    ),
+    // The Drei Zinnen, Misurina, Cortina, the Giau Pass, Monte Pelmo.
+    task(
+        DOLOMITES,
+        "venice-3",
+        Kind::Route,
+        K | H | W,
+        (-500.0, 2800.0, -17_200.0, 125.0),
+        &[
+            by(4000.0, 2800.0, -14_000.0, 400.0),
+            by(10_500.0, 2750.0, -12_300.0, 400.0),
+            by(13_000.0, 2700.0, -9500.0, 400.0),
+            by(7500.0, 2600.0, -6800.0, 400.0),
+            by(-1700.0, 2500.0, -1900.0, 500.0),
+            by(-8000.0, 2700.0, 2500.0, 300.0),
+            by(-6000.0, 2750.0, 5500.0, 300.0),
+            by(-5200.0, 2700.0, 9500.0, 400.0),
+            by(1000.0, 2700.0, 8500.0, 400.0),
+            by(1500.0, 2600.0, 13_000.0, 900.0),
+        ],
+    ),
+    // Beside the long bridge, down the Grand Canal, past San Marco and out over the lagoon to the Lido.
+    task(
+        VENICE,
+        "venice-4",
+        Kind::Route,
+        K | W,
+        (-5000.0, 900.0, -10_500.0, 180.0),
+        &[
+            by(-4900.0, 650.0, -5000.0, 500.0),
+            by(-2300.0, 380.0, 500.0, 350.0),
+            by(-1200.0, 320.0, 1300.0, 300.0),
+            by(-200.0, 300.0, 2100.0, 300.0),
+            by(800.0, 280.0, 3300.0, 400.0),
+            // The grass of the Lido, 1000 m.
+            land(3560.0, 2.0, 2540.0, 420.0, 53.9),
+        ],
+    ),
+    task(
+        VENICE,
+        "venice-4-water",
+        Kind::Route,
+        H,
+        (-5000.0, 900.0, -10_500.0, 180.0),
+        &[
+            by(-4900.0, 650.0, -5000.0, 500.0),
+            by(-2300.0, 380.0, 500.0, 350.0),
+            by(-1200.0, 320.0, 1300.0, 300.0),
+            by(-200.0, 260.0, 2100.0, 300.0),
+            land(500.0, 0.0, 4600.0, 700.0, -1.0),
+        ],
+    ),
+    // --- One landing each on the way ---
+    // Grass, 760 m, between the mountains.
+    task(
+        ALLGAEU,
+        "land-reutte",
+        Kind::Landing,
+        K,
+        (-12_800.0, 1000.0, 3340.0, 45.5),
+        &[land(-10_500.0, 856.0, 1070.0, 400.0, 45.5)],
+    ),
+    task(
+        ALLGAEU,
+        "land-plansee",
+        Kind::Landing,
+        H,
+        (1300.0, 1230.0, -900.0, 239.0),
+        &[land(-1100.0, 976.0, 480.0, 600.0, -1.0)],
+    ),
+    // Snow, half a kilometre below the summit.
+    task(
+        ALLGAEU,
+        "land-zugspitze",
+        Kind::Landing,
+        W,
+        (14_500.0, 2850.0, 8300.0, 285.0),
+        &[land(11_200.0, 2561.0, 7280.0, 60.0, -1.0)],
+    ),
+    // The meadow by the lakes, before the north walls of the Drei Zinnen.
+    task(
+        DOLOMITES,
+        "land-drei-zinnen",
+        Kind::Landing,
+        W,
+        (8800.0, 2650.0, -14_800.0, 125.0),
+        &[land(12_140.0, 2345.0, -12_760.0, 60.0, -1.0)],
+    ),
+    task(
+        VENICE,
+        "land-marco-polo",
+        Kind::Landing,
+        K,
+        (-1900.0, 180.0, -3300.0, 42.1),
+        &[land(150.0, 2.0, -5560.0, 1600.0, 42.1)],
+    ),
+    task(
+        VENICE,
+        "land-lagoon",
+        Kind::Landing,
+        H,
+        (-5000.0, 170.0, 5600.0, 57.0),
+        &[land(-2800.0, 0.0, 4200.0, 700.0, -1.0)],
+    ),
+    // A playing field at the eastern tip of the old city.
+    task(
+        VENICE,
+        "land-sant-elena",
+        Kind::Landing,
+        W,
+        (3300.0, 150.0, 4100.0, 315.0),
+        &[land(1911.0, 2.0, 2693.0, 40.0, -1.0)],
+    ),
 ];
 
 /// How a landing went.
@@ -365,13 +552,9 @@ pub struct Landing {
     still: f32,
 }
 
-/// The first task of Karlsruhe; those before it are New York's.
-const KARLSRUHE: usize = 13;
-
 /// A task, if it is one of the place.
 pub fn find(place: Place, index: usize) -> Option<&'static Task> {
-    let there = (index >= KARLSRUHE) == (place == Place::Karlsruhe);
-    TASKS.get(index).filter(|_| there)
+    TASKS.get(index).filter(|t| t.place == place)
 }
 
 /// Nearest runway: metres from its middle line, metres from its nearer end, its direction.
@@ -594,6 +777,7 @@ impl Run {
         self.medal = match (task.kind, step.what) {
             (Kind::Run, _) => task.times.iter().filter(|t| self.time <= **t).count() as u8,
             (Kind::Tour, _) => 0,
+            (Kind::Route, what) if what != What::Land => 0,
             (_, What::Land) => {
                 let mean = landing.mean();
                 [0.5, 0.7, 0.88].iter().filter(|m| mean >= **m).count() as u8

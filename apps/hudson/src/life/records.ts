@@ -134,6 +134,8 @@ export interface Country {
   open?(x: number, z: number): boolean;
   /** A park that is a forest but for its meadows. */
   park?: true;
+  /** Metres above the sea where forests thin out and end. */
+  treeline?: number;
   growth: readonly Growth[];
 }
 interface Growth {
@@ -441,6 +443,15 @@ export function treesOf(
   const plant = (x: number, z: number, conifers = 0, high = conifers, grown = 1) => {
     if (country.open?.(x, z)) return;
     const y = groundAt(land, x, z);
+    if (country.treeline !== undefined) {
+      if (y > country.treeline - 260 * hash(x, z, 14) ** 2) return;
+      // Nothing holds on to a wall of rock.
+      const steep = Math.hypot(
+        groundAt(land, x + 12, z) - groundAt(land, x - 12, z),
+        groundAt(land, x, z + 12) - groundAt(land, x, z - 12),
+      );
+      if (steep > 24 * (0.95 + 0.35 * hash(x, z, 15))) return;
+    }
     const share = conifers + (high - conifers) * clamp((y - 90) / 60, 1);
     out.thing(
       hash(x, z, 4) < share ? Thing.conifer : Thing.tree,

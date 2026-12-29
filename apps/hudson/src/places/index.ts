@@ -1,11 +1,14 @@
+import { ALLGAEU } from "./allgaeu";
+import { DOLOMITES } from "./dolomites";
 import { KARLSRUHE } from "./karlsruhe";
 import { NEW_YORK } from "./new-york";
 import type { Place } from "./place";
+import { VENICE } from "./venice";
 
 export type { Label, Place } from "./place";
 
 /** In the order of the menu. */
-export const PLACES: readonly Place[] = [NEW_YORK, KARLSRUHE];
+export const PLACES: readonly Place[] = [NEW_YORK, KARLSRUHE, ALLGAEU, DOLOMITES, VENICE];
 
 export const placeOf = (search: string): Place => {
   const id = new URLSearchParams(search).get("city");
@@ -21,5 +24,8 @@ export const addressOf = (place: Place, address: string): string => {
   else url.searchParams.set("city", place.id);
   // Of the flight that ends.
   for (const key of ["start", "put"]) url.searchParams.delete(key);
+  // A stage of the way to Venice brought these along, see play/route.ts.
+  if (url.searchParams.has("stage"))
+    for (const key of ["stage", "aircraft", "hour", "sky"]) url.searchParams.delete(key);
   return url.href;
 };

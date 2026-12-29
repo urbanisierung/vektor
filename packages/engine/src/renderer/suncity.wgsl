@@ -75,7 +75,9 @@ fn sweep(@builtin(global_invocation_id) id: vec3u) {
     line -= texel * rise;
     // Before the texel's own height: nothing shades itself.
     if column < side {
-      textureStore(out, vec2u(column, id.x), line);
+      // Half floats know heights over 1000 m to one or two metres: a wide edge hides the steps.
+      let coarse = smoothstep(vec4f(600.0), vec4f(1000.0), line);
+      textureStore(out, vec2u(column, id.x), line - coarse * vec4f(6.0, 1.5, 6.0, 1.5));
     }
     if all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)) {
       line = max(line, textureSampleLevel(both, smooth_clamp, uv, 0.0).rrgg);

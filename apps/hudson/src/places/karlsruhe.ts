@@ -1,8 +1,5 @@
 import { SIGHTS } from "../landmarks/karlsruhe/list";
-import type { Label, Place } from "./place";
-
-const land = (name: string, x: number, z: number): Label => ({ name, x, z, water: false });
-const water = (name: string, x: number, z: number): Label => ({ name, x, z, water: true });
+import { land, type Place, water } from "./place";
 
 export const KARLSRUHE: Place = {
   id: "karlsruhe",

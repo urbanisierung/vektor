@@ -6,6 +6,8 @@ struct Pages {
   lamps: f32, // 0..1 how far the street lamps are on
   half: f32, // metres, of the world
   natural: f32, // 1: painted by streets_natural.wgsl
+  snow: f32, // metres, of `Terrain.streets.peaks`; 0: no mountains
+  trees: f32,
 }
 @group(3) @binding(0) var pages: texture_2d_array<f32>;
 @group(3) @binding(1) var page_sampler: sampler;

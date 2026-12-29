@@ -1,0 +1,45 @@
+import { SIGHTS } from "../landmarks/venice/list";
+import { land, type Place, water } from "./place";
+
+export const VENICE: Place = {
+  id: "venice",
+  name: "Venice",
+  sim: 4,
+  base: "cities/venice/",
+  town: { front: "venice", white: true },
+  clock: { latitude: 45.45, longitude: 12.34, behind: -1, summer: [88, 297] },
+  starts: [
+    { index: 11, name: "Over the lagoon, beside the long bridge" },
+    { index: 12, name: "In from the open sea, past the Lido" },
+    { index: 13, name: "From Burano across the lagoon" },
+  ],
+  outline:
+    "M0 150H60M60 150V128H96V118H128V150M128 128H166V112H176V58H174L182 30L190 58H188V150M188 122H262V150M196 150V134Q202 126 208 134V150M214 150V134Q220 126 226 134V150M232 150V134Q238 126 244 134V150M262 118H292Q296 94 310 88Q324 94 328 118H352V150M306 88V80H314V88M352 132H420V150M372 132V122H404V132M420 138H520M0 88Q70 60 130 76T300 48M340 70Q400 50 520 64M30 164Q40 158 50 164T70 164M100 170H240M270 162H300M330 168Q340 162 350 168T370 168M400 164H510",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog over the lagoon",
+  labels: [
+    land("San Marco", -20, 1650),
+    land("Cannaregio", -900, 700),
+    land("Dorsoduro", -1100, 2100),
+    land("Castello", 900, 1500),
+    land("Giudecca", -900, 2800),
+    land("Lido", 2600, 3700),
+    land("Murano", 1000, -800),
+    land("Burano", 6000, -3800),
+    land("Torcello", 6200, -5200),
+    land("Mestre", -8600, -4800),
+    land("Marghera", -9200, -2600),
+    land("Mira", -16_000, 1600),
+    land("Favaro", -4800, -6400),
+    land("Cavallino", 9600, 0),
+    land("Jesolo", 18_400, -9300),
+    land("Malamocco", -200, 8800),
+    land("Pellestrina", -2700, 18_000),
+    water("Venetian Lagoon", -3200, 5000),
+    water("Grand Canal", -600, 1750),
+    water("Adriatic Sea", 9000, 9500),
+    water("Brenta", -14_000, 700),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

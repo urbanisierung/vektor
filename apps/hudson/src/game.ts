@@ -40,7 +40,7 @@ export async function create(
   const city = openCity(sim, HERE.sim);
   const [textures, cover] = await Promise.all([
     loadSurfaces(engine),
-    createGround(engine, city, HERE.base, true),
+    createGround(engine, city, HERE.base, true, HERE.peaks),
   ]);
   // `?hangar`: without the city, for quick stills of the aircraft.
   const stream = params.has("hangar")

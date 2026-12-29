@@ -229,3 +229,57 @@ fn paint_lm_road(uv: vec2f, px: f32) -> Surf {
   s.occ = 1.0;
   return s;
 }
+
+// A wall of dolomite, 400 m wide and 500 m high in one picture: beds one above the other, chimneys and cracks, dark water streaks, and
+// yellow and rust where rock broke off below the middle and rain does not reach.
+fn paint_lm_dolomite(uv: vec2f, px: f32) -> Surf {
+  let sway = 0.006 * noise(uv, vec2i(4, 3), 3u) + 0.0015 * noise(uv, vec2i(23, 11), 4u);
+  let y = uv.y + sway;
+  // The nearest joint between two thick beds, which are of different heights.
+  let p = y * 34.0;
+  let row = i32(floor(p));
+  var joint = 9.0;
+  var bed = row;
+  for (var k = -1; k <= 1; k++) {
+    let id = wrap(vec2i(0, row + k), vec2i(1, 34));
+    let edge = f32(row + k) + 0.8 * rand4(id, 5u).x;
+    if (edge <= p) { bed = id.y; }
+    joint = min(joint, abs(p - edge));
+  }
+  let r = rand4(vec2i(0, bed), 7u);
+  let thin = noise(vec2f(uv.x, y), vec2i(5, 170), 9u);
+  let lean = uv.x + 0.007 * noise(uv, vec2i(9, 7), 11u) + 0.002 * noise(uv, vec2i(40, 30), 12u);
+  // Chimneys run up and down, sway, and end somewhere.
+  let c = (lean + 0.012 * noise(uv, vec2i(6, 5), 13u)) * 26.0;
+  var deep = 0.0;
+  for (var k = -1; k <= 1; k++) {
+    let q = rand4(wrap(vec2i(i32(floor(c)) + k, 0), vec2i(26, 1)), 17u);
+    let there = smoothstep(-0.15, 0.2, noise(vec2f(q.y, uv.y), vec2i(9, 4), 19u));
+    deep = max(deep, there * (1.0 - smoothstep(0.02, 0.05 + 0.13 * q.z, abs(c - floor(c) - f32(k) - q.x))));
+  }
+  let fine = 1.0 - smoothstep(0.0, 0.12, abs(noise(vec2f(lean, uv.y), vec2i(64, 9), 14u)));
+  let gate = smoothstep(-0.1, 0.35, noise(uv, vec2i(8, 9), 15u));
+  let crack = max(deep * 0.85, fine * gate * 0.32);
+  let ledge = (1.0 - smoothstep(0.03, 0.2, joint)) * smoothstep(-0.35, 0.25, noise(uv, vec2i(13, 34), 16u));
+  let lumps = fbm(uv, vec2i(26, 34), 6u, 21u);
+  let grain = fbm(uv, vec2i(150, 180), 3u, 27u);
+  let cloud = fbm(uv, vec2i(3, 4), 5u, 31u);
+  let run = fbm(vec2f(lean, uv.y), vec2i(58, 3), 4u, 41u);
+  let wet = smoothstep(0.08, 0.5, run + 0.35 * noise(uv, vec2i(7, 5), 43u));
+  let fallen = fbm(vec2f(uv.x, y), vec2i(5, 5), 4u, 51u) + 0.2 * cos(TAU * (uv.y - 0.36)) + 0.08 * (r.x - 0.5);
+  let yellow = smoothstep(0.1, 0.3, fallen);
+  let rust = smoothstep(0.12, 0.45, fbm(vec2f(lean, y), vec2i(19, 9), 5u, 57u)) * yellow;
+  var s: Surf;
+  s.tint = vec3f(0.8, 0.79, 0.765) * (0.9 + 0.18 * r.y) * (1.0 + 0.28 * cloud + 0.22 * lumps + 0.2 * grain + 0.1 * thin);
+  s.tint = mix(s.tint, s.tint * vec3f(1.2, 0.97, 0.66), yellow * 0.8);
+  s.tint = mix(s.tint, s.tint * vec3f(1.0, 0.68, 0.42), rust * 0.75);
+  s.tint *= 1.0 - 0.5 * wet * (1.0 - 0.6 * yellow);
+  s.tint = mix(s.tint, vec3f(0.92, 0.9, 0.85), 0.35 * ledge);
+  s.tint *= 1.0 - 0.6 * crack;
+  s.tint *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.05, joint));
+  s.height = 0.5;
+  s.relief = 1500.0 * lumps + 420.0 * grain + 260.0 * thin + 700.0 * smoothstep(0.0, 0.3, joint) + 500.0 * r.z - 1700.0 * crack;
+  s.rough = 0.93;
+  s.occ = 1.0 - 0.55 * crack - 0.2 * (1.0 - smoothstep(0.0, 0.1, joint));
+  return s;
+}

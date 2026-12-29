@@ -6,6 +6,7 @@ A map of rings around the origin, as packages/engine/src/outdoor/beyond.wgsl wan
 """
 import gzip
 import math
+import os
 import struct
 import sys
 import urllib.request
@@ -56,16 +57,36 @@ def heights():
 
 high = heights()
 # The river's height is taken off, as in the map (build.py), and the earth bends away behind its edge.
-high -= np.interp(z, *zip(*PLACE["river"]))
+if "river" in PLACE:
+    high -= np.interp(z, *zip(*PLACE["river"]))
 past = np.maximum(np.maximum(np.abs(x), np.abs(z)) - HALF, 0)
-high = np.maximum(high, 1) - past * past / (2 * EARTH)
-
 SIDE, STEP = 4096, 36.0
+where = [z / STEP + SIDE / 2, x / STEP + SIDE / 2]
+at = lambda ring: [((lon - LON0) * KX / STEP + SIDE / 2, (LAT0 - lat) * KZ / STEP + SIDE / 2) for lon, lat, *_ in ring.coords]
+
+
+def sea():
+    """1 where salt water lies: the map has lagoons as shapes, but of the open sea only that no land is there."""
+    if not os.path.exists(f"{SOURCE}/far_water.parquet"):
+        return 0
+    sheet = Image.new("L", (SIDE, SIDE))
+    pen = ImageDraw.Draw(sheet)
+    for water in pq.read_table(f"{SOURCE}/far_water.parquet").to_pylist():
+        for shape in shapely.get_parts(shapely.from_wkb(water["geometry"])):
+            if shape.geom_type == "Polygon" and (water["class"] in ("lagoon", "tidal_channel") or shape.area * KX * KZ > 4e6):
+                pen.polygon(at(shape.exterior), fill=255)
+                for hole in shape.interiors:
+                    pen.polygon(at(hole), fill=0)
+    return ndimage.map_coordinates(np.asarray(sheet, np.float32) / 255, where, order=1)
+
+
+# The harbour's sheet is level out to the horizon and shows wherever the land here lies below it, so no land may.
+high = np.where(sea() > 0.5, -9, np.maximum(np.maximum(high, 1) - past * past / (2 * EARTH), 1))
+
 wanted = dict(forest=0, crop=1, grass=1, urban=2, barren=3)
 sheets = [Image.new("L", (SIDE, SIDE)) for _ in range(4)]
 drawing = [ImageDraw.Draw(s) for s in sheets]
 table = pq.read_table(f"{SOURCE}/far_cover.parquet").to_pylist()
-at = lambda ring: [((lon - LON0) * KX / STEP + SIDE / 2, (LAT0 - lat) * KZ / STEP + SIDE / 2) for lon, lat, *_ in ring.coords]
 for land in table:
     # The same land is in there once more for each scale of a map, ever coarser.
     if land["subtype"] not in wanted or land["cartography"]["max_zoom"] < 15:
@@ -77,7 +98,6 @@ for land in table:
         pen.polygon(at(shape.exterior), fill=255)
         for hole in shape.interiors:
             pen.polygon(at(hole), fill=0)
-where = [z / STEP + SIDE / 2, x / STEP + SIDE / 2]
 cover = []
 for sheet in sheets:
     near = np.asarray(sheet, np.float32)

@@ -94,6 +94,59 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     about:
       "Round Karlsruhe and over the first hills in the evening light. Sit back; touch the stick to fly yourself.",
   },
+  "venice-1": {
+    name: "To Venice, stage 1: Karlsruhe",
+    about:
+      "Over the palace and the Turmberg, then south-east along the Black Forest. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-2": {
+    name: "To Venice, stage 2: Allgäu Alps",
+    about:
+      "Past Neuschwanstein, along the Plansee and below the Zugspitze to the Fern Pass. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-3": {
+    name: "To Venice, stage 3: Dolomites",
+    about:
+      "Round the Drei Zinnen, over Cortina and the Giau Pass, past Monte Pelmo. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-4": {
+    name: "To Venice, stage 4: Venice",
+    about:
+      "Over the Grand Canal and San Marco, then down on the grass of the Lido. It flies by itself; touch the stick to fly yourself.",
+  },
+  "venice-4-water": {
+    name: "To Venice, stage 4: on the water",
+    about:
+      "Over the Grand Canal and San Marco, then down on the lagoon. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-reutte": {
+    name: "Landing between mountains",
+    about: "A short strip of grass in the valley of the Lech. The Alps begin at both sides of it.",
+  },
+  "land-plansee": {
+    name: "Plansee landing",
+    about: "Down the long lake between the slopes, almost a thousand metres above the sea.",
+  },
+  "land-zugspitze": {
+    name: "Below the summit",
+    about: "Set down on the high plateau under the top of the Zugspitze. The air is thin there.",
+  },
+  "land-drei-zinnen": {
+    name: "At the Drei Zinnen",
+    about: "A meadow by three small lakes, before the north walls of the three peaks.",
+  },
+  "land-marco-polo": {
+    name: "Landing at Marco Polo",
+    about: "A long runway at the edge of the lagoon, the city off to the right.",
+  },
+  "land-lagoon": {
+    name: "Lagoon landing",
+    about: "Calm water, a little deeper than one can stand. Mind the boats.",
+  },
+  "land-sant-elena": {
+    name: "Landing at Sant'Elena",
+    about: "Set down on the playing field at the eastern tip of the old city.",
+  },
 };
 
 export interface TaskEntry {
@@ -140,8 +193,19 @@ const BEFORE_SUNSET: Readonly<Record<string, number>> = {
   "karlsruhe-tour": 1,
 };
 
+/** Hours at which the stages to Venice begin; an hour and a half passes between two. */
+const STAGE_HOURS: Readonly<Record<string, number>> = {
+  "venice-1": 11,
+  "venice-2": 12.5,
+  "venice-3": 14,
+  "venice-4": 15.5,
+  "venice-4-water": 15.5,
+};
+
 /** The hour to set when the task is chosen, or null to leave the clock as it is. */
 export function hourFor(id: string, weather: Weather): number | null {
+  const fixed = STAGE_HOURS[id];
+  if (fixed !== undefined) return fixed;
   const before = BEFORE_SUNSET[id];
   if (before === undefined) return null;
   const probe: Weather = { ...weather, sun: [0, 1, 0], moon: [0, -1, 0] };
@@ -202,6 +266,8 @@ export function createOutcome(progress: ReturnType<typeof createProgress>) {
     medal: number,
     time: number,
     floats: Float32Array,
+    /** The autopilot flew: nothing is marked. */
+    alone = false,
   ): string | null => {
     if (state === was) return null;
     was = state;
@@ -211,6 +277,7 @@ export function createOutcome(progress: ReturnType<typeof createProgress>) {
     if (state !== TaskState.done) return null;
     let mark: number | undefined;
     if (t.kind === "run") progress.bridgeTime(t.id, time);
+    if (alone) return "Done";
     if (t.kind === "landing") {
       let sum = 0;
       for (let i = 0; i < 4; i++) sum += floats[Plane.marks + i]!;

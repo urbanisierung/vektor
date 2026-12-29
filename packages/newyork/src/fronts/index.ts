@@ -8,6 +8,8 @@ import { dress as hongKong } from "./hong-kong";
 import { dress as rome } from "./rome";
 import { dress as sydney } from "./sydney";
 import { dress as karlsruhe } from "./karlsruhe";
+import { dress as alps } from "./alps";
+import { dress as venice } from "./venice";
 import { dress as vienna } from "./vienna";
 import { dress as tokyo } from "./tokyo";
 
@@ -28,4 +30,6 @@ export const FRONTS: Record<NonNullable<Town["front"]>, Dress> = {
   sydney,
   vienna,
   karlsruhe,
+  alps,
+  venice,
 };

@@ -4,7 +4,9 @@ import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
+import { KILOMETRES, stageOf, STAGES } from "./route";
 import { tierChoices } from "./settings";
+import { SCHOOLS } from "../school/fields";
 import { lessonsFor } from "../school/lessons";
 import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
@@ -26,6 +28,10 @@ export interface MenuHost {
   running(): number;
   start(task: number): void;
   stop(): void;
+  /** A stage of the way to Venice, from 0; on another page if its place is another. */
+  stage(stage: number): void;
+  /** The autopilot flies on. */
+  handOver(): void;
   best(id: string): { medal?: number; time?: number; mark?: number };
   /** The lesson that is flown, or "". */
   lesson(): string;
@@ -42,6 +48,8 @@ export interface MenuHost {
 
 const TABS = ["Aircraft", "Learn", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
 type Tab = (typeof TABS)[number];
+/** Lessons need an airfield that is prepared for them. */
+const SHOWN = TABS.filter((name) => name !== "Learn" || HERE.id in SCHOOLS);
 
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
@@ -153,7 +161,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
 
   let tab: Tab = "Aircraft";
   const s = host.settings;
-  const tabButtons = TABS.map((name) => {
+  const tabButtons = SHOWN.map((name) => {
     const b = button(name, () => show(name));
     b.setAttribute("role", "tab");
     tabs.append(b);
@@ -235,13 +243,17 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       ];
     },
     Place: () => [
+      button("Fly from Karlsruhe to Venice", () => {
+        host.stage(0);
+        host.resume();
+      }),
       ...HERE.starts.map(({ index, name }) =>
         button(name, () => {
           host.restart(index);
           host.resume();
         }),
       ),
-      el("h3", {}, "City"),
+      el("h3", {}, "Fly elsewhere"),
       ...PLACES.map((place) => {
         const go = button(place.name, () => {
           if (place === HERE) host.resume();
@@ -249,6 +261,18 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         });
         return pressed(go, place === HERE);
       }),
+      el("h3", {}, "Karlsruhe to Venice"),
+      el(
+        "p",
+        {},
+        `${KILOMETRES.at(-1)} km over the Alps in four stages, about fifty minutes in all. The aircraft flies by itself until you touch the stick. Begin here with any stage.`,
+      ),
+      ...STAGES.map((place, i) =>
+        button(`${i + 1}. ${place.name}`, () => {
+          host.stage(i);
+          host.resume();
+        }),
+      ),
     ],
     Hour: () => {
       const w = host.weather;
@@ -297,12 +321,30 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
             host.resume();
           });
           go.setAttribute("aria-label", `${go.textContent} ${task.name}`);
+          const stage = stageOf(HERE);
+          const way: Child[] = [];
+          if (running === task.index && task.kind === "route") {
+            way.push(
+              button("Let it fly by itself", () => {
+                host.handOver();
+                host.resume();
+              }),
+            );
+            if (stage + 1 < STAGES.length)
+              way.push(
+                button(`Skip to ${STAGES[stage + 1]!.name}`, () => {
+                  host.stage(stage + 1);
+                  host.resume();
+                }),
+              );
+          }
           return [
             el("h3", {}, task.name),
             el("p", {}, task.about),
             ...(other ? [el("p", {}, `${other.text}. Start changes over.`)] : []),
             ...(best ? [el("p", {}, `Best: ${best}`)] : []),
             go,
+            ...way,
           ];
         }),
         el("p", {}, `Sights found: ${found.length} of ${SIGHTS.length}`),
@@ -364,8 +406,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     const at = [...panel.children].indexOf(document.activeElement!);
     tab = next;
     tabButtons.forEach((b, i) => {
-      b.setAttribute("aria-selected", String(TABS[i] === next));
-      b.tabIndex = TABS[i] === next ? 0 : -1;
+      b.setAttribute("aria-selected", String(SHOWN[i] === next));
+      b.tabIndex = SHOWN[i] === next ? 0 : -1;
     });
     panel.setAttribute("aria-label", next);
     panel.replaceChildren(...content[next]());
@@ -382,8 +424,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (across && target.getAttribute("role") === "tab") {
-      const next = wrap(TABS.indexOf(tab), across, TABS.length);
-      show(TABS[next]!);
+      const next = wrap(SHOWN.indexOf(tab), across, SHOWN.length);
+      show(SHOWN[next]!);
       tabButtons[next]!.focus();
     } else if (e.key === "Tab" || (down && !(target instanceof HTMLSelectElement))) {
       // The focus stays inside.
@@ -400,8 +442,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       map.textContent = touch.active ? "Map" : "Map (M)";
       show(tab);
       // By touch no ring around a tab.
-      (touch.active ? box : tabButtons[TABS.indexOf(tab)]!).focus();
-      if (touch.active) tabButtons[TABS.indexOf(tab)]!.scrollIntoView({ block: "nearest" });
+      (touch.active ? box : tabButtons[SHOWN.indexOf(tab)]!).focus();
+      if (touch.active) tabButtons[SHOWN.indexOf(tab)]!.scrollIntoView({ block: "nearest" });
     },
     close(): void {
       box.hidden = true;

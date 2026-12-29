@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
-import { addressOf, placeOf } from "./index";
+import { addressOf, placeOf, PLACES } from "./index";
 import { KARLSRUHE } from "./karlsruhe";
 import { NEW_YORK } from "./new-york";
 
@@ -18,9 +18,12 @@ test("the starts are those of place.rs", () => {
     new URL("../../../../crates/hudson/src/place.rs", import.meta.url),
     "utf8",
   );
-  const there = [...source.matchAll(/\(Place::(\w+), Vec3::new/g)].map(([, name]) => name);
-  for (const place of [NEW_YORK, KARLSRUHE])
+  const all = source.match(/enum Place \{([^}]*)\}/)![1]!.match(/^ {4}[A-Z]\w+/gm)!;
+  const names = all.map((name) => name.trim());
+  const there = [...source.matchAll(/\(\s*Place::(\w+),\s*Vec3::new/g)].map(([, name]) => name);
+  expect(PLACES.map((p) => p.sim)).toEqual(names.map((_, i) => i));
+  for (const place of PLACES)
     expect(place.starts.map((s) => s.index)).toEqual(
-      there.flatMap((name, i) => (name === place.name.replace(" ", "") ? [i] : [])),
+      there.flatMap((name, i) => (name === names[place.sim] ? [i] : [])),
     );
 });

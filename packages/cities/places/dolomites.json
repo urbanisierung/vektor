@@ -1,0 +1,4 @@
+{"origin": [12.16, 46.52], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "landmarks": [
+{"id": 1, "name": "cortina", "buildings": [[-1777, -1935, 6], [-1804, -1937, 8]]},
+{"id": 2, "name": "locatelli", "buildings": [[11527, -12986, 6]]},
+{"id": 3, "name": "auronzo", "buildings": [[10425, -10239, 6]]}], "mountains": true}

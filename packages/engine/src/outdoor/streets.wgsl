@@ -58,6 +58,68 @@ fn pond_tilt(xz: vec2f, foot: f32) -> vec2f {
   return (1.0 - smoothstep(0.1, 0.6, foot)) * 0.03 * (bumps(xz + way, 0.7) + bumps(xz * 0.8 - way, 2.1));
 }
 
+// Walls of pale rock, debris under them, autumn grass and the first snow, by slope and height.
+struct Alp {
+  base: vec3f,
+  tilt: vec3f,
+  bare: f32, // how much of it is no longer what the pages have
+}
+fn alpine(p: vec3f, geo: vec3f, foot: f32, painted_base: vec3f, stony: f32, wood: f32) -> Alp {
+  let wide = noise(p.xz / 310.0 + 5.0);
+  let mid = noise(p.xz / 71.0 + 17.0);
+  let small = mix(noise(p.xz / 14.0), 0.5, smoothstep(4.0, 14.0, foot));
+  let rough = 0.5 * wide + 0.3 * mid + 0.2 * small - 0.5;
+  // Along the wall and up it: a pattern laid on from above would be drawn out there.
+  let flat_ = length(geo.xz);
+  let along = select(vec2f(1.0, 0.0), vec2f(-geo.z, geo.x) / max(flat_, 1e-4), flat_ > 1e-3);
+  let u = dot(p.xz, vec2f(0.78, -0.62)) + 0.35 * dot(p.xz, vec2f(0.62, 0.78));
+  let steep = 1.0 - smoothstep(0.66, 0.86, geo.y);
+  // Gullies and ribs down the wall, and ledges across it.
+  var rib = 0.0;
+  var fold = 0.0;
+  var sizes = array<f32, 5>(290.0, 96.0, 37.0, 13.0, 4.7);
+  for (var i = 0; i < 5; i++) {
+    let size = sizes[i];
+    let seen = 1.0 - smoothstep(size * 0.2, size * 0.6, foot);
+    if seen <= 0.0 {
+      continue;
+    }
+    let q = vec2f(u / size, p.y / (size * 3.5)) + 13.7 * f32(i);
+    let h = noise(q);
+    fold += seen * (h - noise(q + vec2f(0.3, 0.0))) / 0.3 * 0.55;
+    rib += seen * (h - 0.5) * (0.5 - 0.08 * f32(i));
+  }
+  let bed = p.y / 27.0 + 2.6 * wide + 0.004 * u;
+  let banded = mix(0.65 * noise(vec2f(bed, u / 700.0)) + 0.35 * noise(vec2f(bed * 3.3, u / 160.0)), 0.5, smoothstep(6.0, 22.0, foot));
+  let warm = noise(vec2f(u / 420.0, p.y / 260.0 + 3.0));
+  var rock = mix(vec3f(0.235, 0.228, 0.215), vec3f(0.34, 0.285, 0.225), warm);
+  rock *= (0.62 + 0.75 * banded) * (1.0 + 1.1 * rib);
+  // Rubble: grey, in runs of coarse and fine, with what grows between it.
+  let runs = noise(vec2f(u / 47.0, dot(p.xz, vec2f(0.62, 0.78)) / 190.0));
+  let blocks = mix(noise(p.xz / 4.3), 0.5, smoothstep(1.2, 4.0, foot));
+  let scree = mix(vec3f(0.17, 0.162, 0.148), vec3f(0.285, 0.272, 0.248), 0.5 * runs + 0.3 * mid + 0.2 * wide) * (0.65 + 0.35 * small + 0.35 * blocks);
+
+  let high = p.y + 260.0 * rough;
+  let over = smoothstep(paging.trees - 60.0, paging.trees + 220.0, high);
+  let grass = mix(vec3f(0.098, 0.082, 0.032), vec3f(0.135, 0.098, 0.05), mid) * (0.75 + 0.5 * small);
+  let stones = max(over * smoothstep(0.94, 0.8, geo.y + 0.12 * rough), smoothstep(paging.trees + 250.0, paging.trees + 620.0, high));
+  // Where the map has rubble as one sheet, meadows reach into it.
+  let rubble = smoothstep(0.2, 0.75, stony * (0.55 + 1.5 * (mid + 0.6 * wide - 0.5) + 0.5 * (small - 0.5)));
+  let meadow = mix(painted_base, grass, max(0.85 * over, stony));
+  var base = mix(meadow, scree, 0.92 * max(stones, rubble * (0.6 + 0.4 * smoothstep(0.3, 0.6, runs))));
+  // Under trees only what is truly steep is bare.
+  let wall = 1.0 - smoothstep(0.7, 0.85, geo.y + 0.16 * rough + 0.12 * rib - 0.09 * stony + 0.13 * wood);
+  base = mix(base, rock, wall);
+  // It lies longer in the shade of the north and in gullies, and slides off what is steep.
+  let lies = high - 240.0 * geo.z - 320.0 * rib * steep;
+  let white = smoothstep(paging.snow - 90.0, paging.snow + 110.0, lies)
+    * smoothstep(0.6, 0.8, geo.y - 0.22 * rib + 0.14 * (banded - 0.5));
+  base = mix(base, vec3f(0.79, 0.82, 0.87) * (0.93 + 0.07 * small), white);
+  let tilt = vec3f(along.x, 0.0, along.y) * fold * wall * (1.0 - 0.7 * white)
+    + vec3f(0.0, (banded - 0.5) * 0.7 * wall * (1.0 - white), 0.0);
+  return Alp(base, tilt, max(max(wall, white), max(over, max(stones, stony))));
+}
+
 fn surface(in: Varying) -> Surface {
   let dx = dpdx(in.world.xz);
   let dy = dpdy(in.world.xz);
@@ -99,6 +161,21 @@ fn surface(in: Varying) -> Surface {
   } else {
     base *= 1.0 - green * (0.3 + 0.35 * smoothstep(0.3, 0.6, noise(xz / 45.0)));
   }
+  var heave = 0.0;
+  if paging.snow > 0.0 && !lake {
+    // From afar a wood is the dark of its conifers, where no single tree is drawn any more.
+    let wood = smoothstep(0.955, 0.968, soft) * (1.0 - smoothstep(0.978, 0.99, soft));
+    let afar = wood * smoothstep(1800.0, 3200.0, distance(in.world, g.camera));
+    let crowns = 0.55 * noise(xz / 23.0) + 0.45 * noise(xz / 130.0);
+    base = mix(base, mix(vec3f(0.008, 0.017, 0.009), vec3f(0.027, 0.036, 0.013), crowns), afar);
+    let alp = alpine(in.world, geo, foot, base, saturate(1.0 - abs(soft - 0.6) * 8.0), wood);
+    // Roads and squares stay what they are.
+    let wild = smoothstep(0.35, 0.65, soft);
+    base = mix(base, alp.base, wild);
+    rough = mix(rough, 0.92, wild * alp.bare);
+    tilt += alp.tilt.xz * wild;
+    heave = alp.tilt.y * wild;
+  }
   let wet = g.wetness * smoothstep(0.4, 0.9, geo.y);
   if wet > 0.0 {
     let hard = 1.0 - smoothstep(0.45, 0.8, soft);
@@ -128,7 +205,7 @@ fn surface(in: Varying) -> Surface {
     tilt = pond_tilt(xz, foot);
     material.emissive = vec3f(0.0);
   }
-  let n = normalize(select(geo, vec3f(0.0, 1.0, 0.0), lake) + vec3f(tilt.x, 0.0, tilt.y));
+  let n = normalize(select(geo, vec3f(0.0, 1.0, 0.0), lake) + vec3f(tilt.x, heave, tilt.y));
   var out: Surface;
   out.base = min(base, vec3f(0.95));
   out.metallic = 0.0;
