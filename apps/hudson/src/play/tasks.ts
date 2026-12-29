@@ -229,7 +229,7 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
   },
   "land-montjuic": {
     name: "Landing on Montjuïc",
-    about: "Set down at the castle on the hill, high over the harbour.",
+    about: "Set down on the grass beside the castle, high over the harbour.",
   },
   "land-bellagio": {
     name: "Bellagio landing",

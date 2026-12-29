@@ -46,6 +46,8 @@ export const MAP_COLOURS: readonly (readonly number[])[] = [
   [120, 124, 60],
   [84, 128, 62],
   [92, 128, 76],
+  // Ice.
+  [198, 214, 224],
 ];
 
 /** What covers the land at a place of the world; water outside the map. */

@@ -77,6 +77,7 @@ const COLOURS = [
   "#d3d08f",
   "#c3d69a",
   "#cfdcae",
+  "#eef4f8",
 ];
 /** Road kinds of tool/build.py, drawn in this order: width in pixels of the page, colour, pixels per metre from which on. */
 const ROADS: readonly { kinds: number[]; width: number; colour: string; from: number }[] = [
