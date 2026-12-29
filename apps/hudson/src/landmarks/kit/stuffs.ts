@@ -569,6 +569,21 @@ const table = {
     atNight: true,
     emissive: [0.8, 0.7, 0.5],
   },
+  /** Mont Blanc and Lake Como: granite in upright flakes (the dolomites' wall drawn narrow), old snow in its ledges, dark crowns. */
+  alpGranite: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.215, 0.2, 0.185],
+  },
+  alpGraniteRed: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.245, 0.185, 0.15],
+  },
+  alpSnow: { baseColor: [0.79, 0.82, 0.87], roughness: 0.7 },
+  foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
