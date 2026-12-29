@@ -584,6 +584,18 @@ const table = {
   },
   alpSnow: { baseColor: [0.79, 0.82, 0.87], roughness: 0.7 },
   foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
+  ligRed: { ...plain("lm-limestone", 4), baseColor: [0.46, 0.09, 0.055] },
+  ligRose: { ...plain("lm-limestone", 4), baseColor: [0.62, 0.26, 0.2] },
+  ligYellow: { ...plain("lm-limestone", 4), baseColor: [0.72, 0.47, 0.11] },
+  ligOchre: { ...plain("lm-limestone", 4), baseColor: [0.55, 0.25, 0.07] },
+  ligCream: { ...plain("lm-limestone", 4), baseColor: [0.72, 0.6, 0.4] },
+  shutterGreen: { baseColor: [0.035, 0.14, 0.075], roughness: 0.7 },
+  daliRed: { ...plain("lm-limestone", 4), baseColor: [0.42, 0.08, 0.075] },
+  dryStone: { ...plain("lm-granite", 2), baseColor: [0.34, 0.27, 0.18] },
+  castleStone: { ...plain("lm-limestone", 3), baseColor: [0.45, 0.36, 0.23] },
+  rockDark: { ...plain("lm-granite", 8), baseColor: [0.11, 0.09, 0.072] },
+  rockSchist: { ...plain("lm-granite", 8), baseColor: [0.27, 0.21, 0.15] },
+  rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;
