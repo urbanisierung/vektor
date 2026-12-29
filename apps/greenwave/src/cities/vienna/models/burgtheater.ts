@@ -1,7 +1,7 @@
 /** Burgtheater (Semper and Hasenauer, 1888): the bowed middle with two storeys of arches, Apollo and two muses on the attic, long wings. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect, type V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group, opening, up } from "../../paris/models/parts";
+import { balustrade, columns, group, opening, up } from "@vektor/hudson/landmarks/parts";
 import { FACE_Y, figure, pediment, row } from "./north-parts";
 
 /** The bowed front, a hand's breadth and more before the map's: corners x, z and the bays between them. */

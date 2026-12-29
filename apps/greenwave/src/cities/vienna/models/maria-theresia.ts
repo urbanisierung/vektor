@@ -1,7 +1,7 @@
 /** The monument of Maria Theresa, 1888, 19 m high between the two museums: she on her throne above, four riders around the plinth. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { circle, rect, type V3 } from "@vektor/shell/shape";
-import { columns, group } from "../../paris/models/parts";
+import { columns, group } from "@vektor/hudson/landmarks/parts";
 import { horse } from "./horse";
 
 export const mariaTheresia: Model = {

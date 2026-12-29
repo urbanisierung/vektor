@@ -4,7 +4,7 @@
  */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { circle, type P2, rect, type V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group, opening } from "../../paris/models/parts";
+import { balustrade, columns, group, opening } from "@vektor/hudson/landmarks/parts";
 
 /** A regular octagon with a face to the front. */
 const eight = (r: number): P2[] => circle(0, 0, r, 8, Math.PI / 8);

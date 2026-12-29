@@ -1,7 +1,7 @@
 /** The dome of the Invalides, 1706: lead and twelve gilded trophies, 107 m to the point of its spire. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { columns } from "./parts";
+import { columns } from "@vektor/hudson/landmarks/parts";
 
 const ring = (n: number, r: number, y: number, turn = 0): V3[] =>
   Array.from({ length: n }, (_, i) => {

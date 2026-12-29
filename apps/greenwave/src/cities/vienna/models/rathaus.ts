@@ -1,7 +1,7 @@
 /** Town hall (Friedrich von Schmidt, 1883), neo-Gothic: the 98 m tower with the iron Rathausmann, arcades, galleries. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { balustrade } from "../../paris/models/parts";
+import { balustrade } from "@vektor/hudson/landmarks/parts";
 import { around, disc, FACE_X, FACE_Y, figure, openSpire, pinnacle, pointed } from "./north-parts";
 
 /** The map's front of the house behind the tower, at z. */

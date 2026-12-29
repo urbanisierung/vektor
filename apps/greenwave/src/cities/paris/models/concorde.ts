@@ -1,7 +1,7 @@
 /** The Place de la Concorde: the obelisk of Luxor with its golden point, two fountains, columns with lanterns. */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { columns, group } from "./parts";
+import { columns, group } from "@vektor/hudson/landmarks/parts";
 
 function fountain(kit: Kit, z: number): void {
   const [stone, bronze] = [kit.near("floodGranite"), kit.near("floodCopperDim")];

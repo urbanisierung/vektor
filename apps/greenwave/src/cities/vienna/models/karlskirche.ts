@@ -4,7 +4,7 @@
  */
 import type { Kit, Model } from "@vektor/hudson/landmarks/model";
 import { type P2, rect, type V3 } from "@vektor/shell/shape";
-import { columns, group, opening } from "../../paris/models/parts";
+import { columns, group, opening } from "@vektor/hudson/landmarks/parts";
 
 /** The oval of the drum: wider from front to back. `r` across, two metres more along. */
 const oval = (r: number, n = 24): P2[] =>

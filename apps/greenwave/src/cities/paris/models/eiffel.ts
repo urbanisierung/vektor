@@ -2,7 +2,7 @@
 import type { Model } from "@vektor/hudson/landmarks/model";
 import type { Shape, V3 } from "@vektor/shell/shape";
 import { type P2, rect } from "@vektor/shell/shape";
-import { between, up } from "./parts";
+import { between, up } from "@vektor/hudson/landmarks/parts";
 
 const FOOT = 37.6;
 /** Half its width from outside to outside, by height. */

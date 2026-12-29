@@ -596,6 +596,28 @@ const table = {
   rockDark: { ...plain("lm-granite", 8), baseColor: [0.11, 0.09, 0.072] },
   rockSchist: { ...plain("lm-granite", 8), baseColor: [0.27, 0.21, 0.15] },
   rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
+  /** Barcelona: the stone of the Sagrada Família, dark on the oldest front, pale on the last towers; Montserrat; the panes of Torre Glòries. */
+  gaudiOld: stucco([0.4, 0.31, 0.215], 0.5, 0.38, 0.25),
+  gaudi: stucco([0.57, 0.46, 0.33], 0.5, 0.4, 0.28),
+  gaudiNew: stucco([0.67, 0.6, 0.49], 0.52, 0.45, 0.35),
+  conglomerate: {
+    surface: "lm-dolomite",
+    repeat: [260, 320],
+    roughness: 1,
+    baseColor: [0.47, 0.385, 0.325],
+  },
+  glassRed: {
+    baseColor: [0.3, 0.035, 0.04],
+    roughness: 0.2,
+    atNight: true,
+    emissive: [2.2, 0.2, 0.25],
+  },
+  glassBlue: {
+    baseColor: [0.035, 0.09, 0.27],
+    roughness: 0.2,
+    atNight: true,
+    emissive: [0.2, 0.5, 2.2],
+  },
 } satisfies Record<string, Stuff>;
 
 export type StuffName = keyof typeof table;

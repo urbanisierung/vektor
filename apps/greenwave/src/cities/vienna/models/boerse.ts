@@ -1,7 +1,7 @@
 /** Stock Exchange (Theophil Hansen, 1877): white columns over an arcade before red brick, cornices and figures on the corner pavilions. */
 import type { Model } from "@vektor/hudson/landmarks/model";
 import { rect, type V3 } from "@vektor/shell/shape";
-import { balustrade, columns, group, opening } from "../../paris/models/parts";
+import { balustrade, columns, group, opening } from "@vektor/hudson/landmarks/parts";
 import { FACE_X, FACE_Y, figure, row } from "./north-parts";
 
 export const boerse: Model = {
