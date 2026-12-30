@@ -181,7 +181,7 @@ body:has(:is(#start, #loading):not([hidden])) .coach {
   display: grid;
   place-items: center;
   /* Below is the button that stops the game. */
-  padding: 12px 12px 68px;
+  padding: 12px 12px calc(68px + env(safe-area-inset-bottom));
   background: rgb(0 0 0 / 45%);
   pointer-events: auto;
 }
