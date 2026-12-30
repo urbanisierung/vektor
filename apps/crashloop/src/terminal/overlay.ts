@@ -75,7 +75,7 @@ export function createOverlay(
   const loading = el("span", "loading");
   const close = el("button", "", "✕");
   close.setAttribute("aria-label", "Leave the terminal");
-  const book = el("button", "", "Handbook", el("span", "f", " F1"));
+  const book = el("button", "", "Handbook", el("span", "f", " F3"));
   const phone = el("button", "", "Phone", el("span", "f", " F2"));
   const wrap = el("button", "wrap", "Wrap");
   let wrapped = localStorage.getItem(WRAP) === "1";
