@@ -63,7 +63,9 @@ try {
     await page.screenshot({ path: `${out}/${name}${phone ? "-phone" : ""}.png` });
     await page.evaluate(() => (window.drawing = false));
   };
-  await page.goto(`${server.resolvedUrls.local[0]}?offline&learn&tier=low&${QUERY}`);
+  await page.goto(
+    `${server.resolvedUrls.local[0]}?offline&learn&tier=${phone ? "phone" : "low"}&${QUERY}`,
+  );
   const coach = page.locator(".coach");
   await coach.waitFor({ state: "attached" });
   await page.waitForFunction(
