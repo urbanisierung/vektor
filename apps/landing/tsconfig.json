@@ -4,7 +4,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node", "@webgpu/types", "vite-plus/client", "astro/client"]
+    "types": ["node", "@webgpu/types", "astro/client", "vite-plus/client"]
   },
   "include": ["src", "astro.config.mjs"]
 }

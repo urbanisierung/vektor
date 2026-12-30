@@ -14,3 +14,17 @@ export const full = {
   widths: [640, 960, 1280, 1600],
   sizes: "(max-aspect-ratio: 16/9) 178vh, 100vw",
 };
+
+/** A still on half of the page. */
+export const half = {
+  ...pictures,
+  widths: [480, 800, 1200, 1600],
+  sizes: "(min-width: 60rem) 50vw, 100vw",
+};
+
+/** A still on a card of the front page. */
+export const thumb = {
+  ...pictures,
+  widths: [240, 360, 480, 720, 960],
+  sizes: "(min-width: 80rem) 18vw, (min-width: 48rem) 30vw, 46vw",
+};

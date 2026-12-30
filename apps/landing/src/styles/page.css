@@ -352,35 +352,97 @@
     line-height: 1.6;
   }
 
-  /* Between the games */
-  .games {
+  /* On top of every page: home, the list of all games, the engine. */
+  .bar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    column-gap: clamp(1rem, 3vw, 2rem);
+    column-gap: clamp(1rem, 3vw, 2.25rem);
     padding: 0.35rem clamp(1.25rem, 5vw, 5rem);
     border-block-end: 1px solid var(--cascivo-color-border);
-    font-size: 1rem;
+    font-size: 1.125rem;
   }
 
-  .games a {
-    color: inherit;
-    padding-block: 0.4rem;
+  .bar > :is(a, button) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding: 0;
+    border: 0;
     border-block-end: 2px solid transparent;
+    background: none;
+    color: inherit;
+    font: inherit;
     text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
   }
 
-  .games a:hover,
-  .games a[aria-current] {
+  .bar > :is(a, button):hover,
+  .bar > a[aria-current] {
     border-color: var(--cascivo-color-accent);
   }
 
-  .games .site {
+  .bar > button::after {
+    content: "";
+    inline-size: 0.45em;
+    block-size: 0.45em;
+    margin: -0.2em 0 0 0.55em;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+
+  .bar .site {
     margin-inline-end: auto;
     font-family: var(--deck-sign);
     font-size: 1.5rem;
     font-weight: 700;
     text-transform: uppercase;
+  }
+
+  #all-games {
+    position: absolute;
+    inset: 3.5rem clamp(0.75rem, 5vw, 5rem) auto auto;
+    box-sizing: border-box;
+    inline-size: min(46rem, 100vw - 1.5rem);
+    max-block-size: calc(100dvh - 4.5rem);
+    margin: 0;
+    padding: 0.75rem;
+    overflow-y: auto;
+    border: 1px solid var(--cascivo-color-border);
+    border-radius: 3px;
+    background: var(--cascivo-color-surface);
+    color: var(--cascivo-color-text);
+    box-shadow: 0 1rem 3rem rgb(0 0 0 / 45%);
+  }
+
+  #all-games ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 50% - 0.25rem), 1fr));
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #all-games a {
+    display: grid;
+    padding: 0.5rem;
+    padding-inline-start: 0.625rem;
+    overflow-wrap: anywhere;
+    border-inline-start: 3px solid var(--stripe);
+    color: inherit;
+    line-height: 1.3;
+    text-decoration: none;
+  }
+
+  #all-games a:is(:hover, [aria-current]) {
+    background: var(--cascivo-color-surface-2);
+  }
+
+  #all-games span {
+    color: var(--cascivo-color-foreground-muted);
+    font-size: 1rem;
   }
 
   h1,
@@ -787,75 +849,223 @@
     font-size: 1rem;
   }
 
-  /* The chooser */
+  /* The front page: what this is, the engine beside it, and all games on one shelf. */
   .intro {
     display: grid;
+    gap: 1.5rem clamp(2rem, 5vw, 5rem);
+    padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 5vw, 5rem) 0;
+  }
+
+  .intro-text {
+    display: grid;
+    align-content: center;
     gap: 1rem;
-    padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1.25rem, 5vw, 5rem) 1.75rem;
   }
 
   .intro h1 {
-    font-size: clamp(4rem, 8vw, 7rem);
+    font-size: clamp(4rem, 10vw, 9rem);
   }
 
   .intro .play:not(:has([role="alert"])) {
     display: contents;
   }
 
-  .game {
+  .engine {
     position: relative;
     display: grid;
     align-content: end;
-    min-block-size: clamp(28rem, 100svh - 20rem, 44rem);
+    min-block-size: clamp(15rem, 27vw, 24rem);
     overflow: hidden;
+    border-radius: 3px;
     isolation: isolate;
-    border-block-start: 4px solid var(--stripe);
+    color: #fff;
   }
 
-  .game picture {
+  .engine picture {
     position: absolute;
     inset: 0;
     z-index: -1;
   }
 
-  .game picture::after {
+  .engine picture::after {
     content: "";
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(0deg, rgb(6 8 12 / 94%), rgb(6 8 12 / 70%) 30%, transparent 65%),
-      linear-gradient(75deg, rgb(6 8 12 / 60%), transparent 45%);
+    background: linear-gradient(0deg, rgb(12 9 14 / 92%), rgb(12 9 14 / 62%) 38%, transparent 72%);
   }
 
-  .game img {
+  .engine img {
     block-size: 100%;
     object-fit: cover;
+    object-position: 50% 35%;
   }
 
-  .game-text {
+  .engine-text {
+    display: grid;
+    gap: 0.35rem;
+    padding: clamp(1rem, 2vw, 1.75rem);
+  }
+
+  .engine h2 {
+    font-size: clamp(1.75rem, 3vw, 2.75rem);
+  }
+
+  .engine h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* The whole picture leads to the engine; the links above it to their own pages. */
+  .engine h2 a::after,
+  .card h3 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .engine-links {
+    display: flex;
+    gap: 1.75rem;
+    font-weight: 600;
+  }
+
+  .engine-links a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: var(--cascivo-color-accent);
+  }
+
+  .shelf {
     display: grid;
     gap: 1rem;
-    max-inline-size: 36rem;
-    padding: 12rem clamp(1.25rem, 5vw, 5rem) clamp(1.5rem, 4vw, 3.5rem);
+    padding: clamp(1.75rem, 3vw, 2.5rem) clamp(1.25rem, 5vw, 5rem) clamp(3rem, 6vw, 5rem);
   }
 
-  .game-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.5rem;
+  .shelf h2 {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
   }
 
-  .game-actions > a:last-child {
+  .shelf ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem 0.875rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .card {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-items: start;
+    gap: 0.75rem;
+  }
+
+  .card picture {
+    inline-size: 100%;
+    overflow: hidden;
+    border-block-end: 3px solid var(--stripe);
+    border-radius: 3px 3px 0 0;
+  }
+
+  .card img {
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    transition: scale 0.25s ease-out;
+  }
+
+  .card:hover img {
+    scale: 1.04;
+  }
+
+  .card-text {
+    display: grid;
+    align-content: start;
+  }
+
+  .card h3 {
+    margin: 0;
+    font-family: var(--deck-sign);
+    font-size: clamp(1.375rem, 2vw, 1.75rem);
+    font-weight: 700;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .card h3 a {
     color: inherit;
+    text-decoration: none;
   }
 
-  .game-actions > a:first-child {
-    min-block-size: 3.25rem;
-    padding-inline: 1.75rem;
-    font-size: 1.125rem;
+  .card:hover h3 a {
+    text-decoration: underline;
+    text-decoration-color: var(--stripe);
+    text-underline-offset: 0.15em;
+  }
+
+  .kind {
+    color: var(--cascivo-color-foreground-muted);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .about {
+    display: none;
+    margin-block-start: 0.4rem;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .card > a {
+    position: relative;
+    min-block-size: 2.75rem;
+    padding-inline: 1.5rem;
+    font-size: 1rem;
     font-weight: 600;
     text-decoration: none;
+  }
+
+  /* Two in a row: the last of an odd number takes both places. */
+  @media (width < 48rem) {
+    .card:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+
+    .card:last-child:nth-child(odd) img {
+      aspect-ratio: 21 / 10;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card img {
+      transition: none;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .shelf ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2rem 1.25rem;
+    }
+
+    .about {
+      display: block;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .intro {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+
+  @media (min-width: 80rem) {
+    .shelf ul {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
   }
 
   /* The game */
@@ -915,16 +1125,6 @@
     align-items: center;
     justify-content: center;
     gap: 0.75rem;
-  }
-
-  /* A finger needs 44 px. */
-  @media (pointer: coarse) {
-    .games a,
-    .game-actions > a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 2.75rem;
-    }
   }
 
   @media (min-width: 60rem) {
