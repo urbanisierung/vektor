@@ -1,15 +1,15 @@
 # Landing page: the Vektor site
 
 Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` shows the engine and one card for each of the
-fourteen games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/` and `/kettlerun/` are their pages (`layouts/GamePage.astro`, colours per
+fifteen games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/`, `/kettlerun/` and `/plumb/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` and `rugrailway` are light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
 - **The list of games** is `src/lib/shelf.ts`: kind, two short sentences, still and colour of each, in the order shown. The front page's cards
   and the bar's "All games" (a `popover`, no script) both come from it. A new game: an entry there and in `GAMES`; the count follows.
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight` and `kettlerun`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight`, `kettlerun` and `plumb`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/,plumb/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
