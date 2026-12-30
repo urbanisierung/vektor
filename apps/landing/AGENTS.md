@@ -54,8 +54,7 @@ needs to `dist/`, the game included.
 - `kettlerun-*` (hero, pond, cellar, roofs) and its icons are still copies of Keeplight's: replace them under the same names and check the alt texts.
 - `greenwave-*` come from `apps/greenwave` `shot`: commands in `docs/plan/greenwave/README.md`.
 - `rugrailway-*` come from `apps/rugrailway` `shot`: commands in `docs/plan/rugrailway.md`.
-- `happypath-*` are pictures of the game itself at 1280x720 (hero: case 5 with both twins on their way). It is `flat` in `GAMES`: no WebGPU,
-  so its buttons work in every browser.
+- `happypath-*` come from `apps/happypath` `shot`: commands in `docs/plan/happypath.md`.
 - `gallery-*` come from `apps/gallery` (`pnpm --filter @vektor/gallery shot`): hero `shot=hall`, `long`, `gold`, `valley`.
 - A game with `soloOnly` in `GAMES` (all but Deck 9, Parkour Tag and Drone Heist) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in

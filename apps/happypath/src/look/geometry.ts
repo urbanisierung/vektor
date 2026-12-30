@@ -1,5 +1,4 @@
-import type { Box, Case, Flow, Point } from "../rules/bpmn";
-import type { State } from "../rules/play";
+import type { Box, Flow, Point } from "../rules/bpmn";
 
 /** A line with its length at every corner, to walk along. */
 export interface Track {
@@ -17,20 +16,6 @@ export function trackOf(points: Point[]): Track {
   return { points, at, length: at[at.length - 1]! };
 }
 
-export function along(track: Track, distance: number): Point & { angle: number } {
-  const { points, at } = track;
-  const d = Math.max(0, Math.min(track.length, distance));
-  let i = 1;
-  while (i < points.length - 1 && at[i]! < d) i++;
-  const [a, b] = [points[i - 1]!, points[i]!];
-  const k = (d - at[i - 1]!) / (at[i]! - at[i - 1]! || 1);
-  return {
-    x: a.x + (b.x - a.x) * k,
-    y: a.y + (b.y - a.y) * k,
-    angle: Math.atan2(b.y - a.y, b.x - a.x),
-  };
-}
-
 export const centre = (b: Box): Point => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 export const inBox = (b: Box, p: Point, more = 0): boolean =>
@@ -45,8 +30,8 @@ function facing(b: Box, p: Point): Point & { nx: number; ny: number } {
   return { x: c.x, y: dy > 0 ? b.y + b.h : b.y, nx: 0, ny: Math.sign(dy) || 1 };
 }
 
-/** The corners of a line made round. */
-function rounded(points: Point[], radius = 14): Point[] {
+/** The corners of a line made round: with a large radius like a bow, with a small one like a corner that was worn off. */
+export function rounded(points: Point[], radius = 14): Point[] {
   const list: Point[] = [points[0]!];
   for (let i = 1; i < points.length - 1; i++) {
     const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
@@ -54,7 +39,12 @@ function rounded(points: Point[], radius = 14): Point[] {
     const r = Math.min(radius, ab / 2, bc / 2);
     const from = { x: b.x + ((a.x - b.x) / ab) * r, y: b.y + ((a.y - b.y) / ab) * r };
     const to = { x: b.x + ((c.x - b.x) / bc) * r, y: b.y + ((c.y - b.y) / bc) * r };
-    for (let k = 0; k <= 6; k++) list.push(curve(from, b, b, to, k / 6));
+    const soft = radius > 20 ? 0.56 : 1;
+    const [p, q] = [from, to].map((e) => ({
+      x: e.x + (b.x - e.x) * soft,
+      y: e.y + (b.y - e.y) * soft,
+    })) as [Point, Point];
+    for (let k = 0; k <= 8; k++) list.push(curve(from, p, q, to, k / 8));
   }
   list.push(points[points.length - 1]!);
   return list;
@@ -75,41 +65,4 @@ export function thread(flow: Flow, to: Box | Point): Track {
   const b = { x: a.x + ((next.x - a.x) / out) * pull, y: a.y + ((next.y - a.y) / out) * pull };
   const c = { x: end.x + end.nx * pull, y: end.y + end.ny * pull };
   return trackOf(Array.from({ length: 41 }, (_, i) => curve(a, b, c, end, i / 40)));
-}
-
-/** Where a flow runs now. */
-export function flowTrack(c: Case, s: State, flow: Flow): Track {
-  const to = s.targets[flow.id];
-  return to ? thread(flow, c.nodes.get(to)!.box) : trackOf(rounded(flow.points));
-}
-
-/** Where a token stands at a node: on the lower rim of a task, so that its name can be read. */
-export function standing(b: Box, task: boolean): Point {
-  return task ? { x: b.x + b.w / 2, y: b.y + b.h } : centre(b);
-}
-
-/** The distance from a point to a line. */
-export function distanceTo(track: Track, p: Point): number {
-  let best = Infinity;
-  for (let i = 1; i < track.points.length; i++) {
-    const [a, b] = [track.points[i - 1]!, track.points[i]!];
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const k = Math.max(
-      0,
-      Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
-    );
-    best = Math.min(best, Math.hypot(a.x + dx * k - p.x, a.y + dy * k - p.y));
-  }
-  return best;
-}
-
-/** Everything a case takes up. */
-export function boundsOf(c: Case): Box {
-  const boxes = [...c.nodes.values()].flatMap((n) => (n.label ? [n.box, n.label] : [n.box]));
-  for (const pool of c.pools) if (pool.box) boxes.push(pool.box);
-  const points = [...c.flows.values()].flatMap((f) => f.points);
-  const xs = [...boxes.flatMap((b) => [b.x, b.x + b.w]), ...points.map((p) => p.x)];
-  const ys = [...boxes.flatMap((b) => [b.y, b.y + b.h]), ...points.map((p) => p.y)];
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }

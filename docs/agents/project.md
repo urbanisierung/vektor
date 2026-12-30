@@ -86,7 +86,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
   `scripts/assets/works.txt`, only with a CC0 record. The five places that its lift goes to: `src/places/`, stills with `place=reef&shot=reef`.
 - Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No server; its blocks fall by `packages/physics`.
-- Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
+- Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. It builds a 3D world from the diagram. No wasm, no server.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
   to build). One game at a time: more starve each other in software and lose the connection.

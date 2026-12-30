@@ -8,23 +8,23 @@
     <bpmn:startEvent id="night" name="Night shift">
       <bpmn:outgoing>f1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:subProcess id="letter" name="The love letter">
+    <bpmn:subProcess id="letter" happy:scene="post" name="The love letter">
       <bpmn:incoming>f1</bpmn:incoming>
       <bpmn:outgoing>f2</bpmn:outgoing>
     </bpmn:subProcess>
-    <bpmn:subProcess id="dog" name="The lost dog">
+    <bpmn:subProcess id="dog" happy:scene="kennel" name="The lost dog">
       <bpmn:incoming>f2</bpmn:incoming>
       <bpmn:outgoing>f3</bpmn:outgoing>
     </bpmn:subProcess>
-    <bpmn:subProcess id="pension" name="Grandma's pension">
+    <bpmn:subProcess id="pension" happy:scene="kitchen" name="Grandma's pension">
       <bpmn:incoming>f3</bpmn:incoming>
       <bpmn:outgoing>f4</bpmn:outgoing>
     </bpmn:subProcess>
-    <bpmn:subProcess id="tape" name="The tape">
+    <bpmn:subProcess id="tape" happy:scene="machine" name="The tape">
       <bpmn:incoming>f4</bpmn:incoming>
       <bpmn:outgoing>f5</bpmn:outgoing>
     </bpmn:subProcess>
-    <bpmn:subProcess id="house" name="The house with two names">
+    <bpmn:subProcess id="house" happy:scene="door" name="The house with two names">
       <bpmn:incoming>f5</bpmn:incoming>
       <bpmn:outgoing>f6</bpmn:outgoing>
     </bpmn:subProcess>

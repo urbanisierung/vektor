@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vite-plus/test";
-import { findBlocker, gameUrl, needsGpu, pageUrl, serverAnswers, soloOnly } from "./game";
+import { findBlocker, gameUrl, pageUrl, serverAnswers, soloOnly } from "./game";
 
 const adapter = (found: unknown) => ({ requestAdapter: async () => found as GPUAdapter | null });
 
@@ -129,18 +129,15 @@ test("Green Wave is driven alone, from its own folder", () => {
   expect(soloOnly("greenwave")).toBe(true);
 });
 
-test("Happy Path needs no graphics card, the others do", () => {
+test("Happy Path is played alone, from its own folder", () => {
   expect(gameUrl("/", "solo", "", "", "happypath")).toBe("/happypath/play/index.html?offline=");
   expect(soloOnly("happypath")).toBe(true);
-  expect(needsGpu("happypath")).toBe(false);
-  expect(needsGpu("wayleave")).toBe(true);
 });
 
 test("Keeplight is played alone, from its own folder", () => {
   expect(pageUrl("/", "keeplight")).toBe("/keeplight/");
   expect(gameUrl("/", "solo", "", "", "keeplight")).toBe("/keeplight/play/index.html?offline=");
   expect(soloOnly("keeplight")).toBe(true);
-  expect(needsGpu("keeplight")).toBe(true);
 });
 
 test("Plumb is played alone, from its own folder", () => {
@@ -152,5 +149,4 @@ test("Kettle Run is played alone, from its own folder", () => {
   expect(pageUrl("/", "kettlerun")).toBe("/kettlerun/");
   expect(gameUrl("/", "solo", "", "", "kettlerun")).toBe("/kettlerun/play/index.html?offline=");
   expect(soloOnly("kettlerun")).toBe(true);
-  expect(needsGpu("kettlerun")).toBe(true);
 });

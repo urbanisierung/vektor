@@ -79,7 +79,6 @@ export const GAMES = {
     page: "happypath/",
     socket: "",
     soloOnly: true,
-    flat: true,
   },
   keeplight: {
     name: "Keeplight",
@@ -119,9 +118,6 @@ export type Game = keyof typeof GAMES;
 
 /** A single player game: no socket, and online play is not offered anywhere. */
 export const soloOnly = (game: Game): boolean => "soloOnly" in GAMES[game];
-
-/** A flat game draws without WebGPU and runs in any browser. */
-export const needsGpu = (game: Game): boolean => !("flat" in GAMES[game]);
 
 /** `base` with one slash at its end. */
 export const root = (base: string): string => base.replace(/\/?$/, "/");

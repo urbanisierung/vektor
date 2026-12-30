@@ -6,13 +6,13 @@
     happy:par="10"
     happy:hint1="The stamp counter works. It is only that no arrow leads there."
     happy:hint2="“Return to sender” ends in a loose thread, and loose threads can lead elsewhere."
-    happy:hint3="Press Redraw and drag the red end from “Read the envelope” to the stamp counter. Then walk on.">
+    happy:hint3="Open the map and drag the red end from “Read the envelope” to the stamp counter. Then walk on.">
     <bpmn:documentation>Dear Ida, it begins. It has been on its way to her since 1962, going round in the same circle, because somebody drew it that way.</bpmn:documentation>
     <bpmn:startEvent id="found" name="Behind a radiator">
       <bpmn:documentation>Third floor, 1962. Somebody pushed it behind a radiator to think about it for a minute.</bpmn:documentation>
       <bpmn:outgoing>f1</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:userTask id="read" name="Read the envelope" happy:gives="letter">
+    <bpmn:userTask id="read" happy:scene="desk" name="Read the envelope" happy:gives="letter">
       <bpmn:documentation>Blue ink. Ida Maro, third floor. It never had a stamp.</bpmn:documentation>
       <bpmn:incoming>f1</bpmn:incoming>
       <bpmn:incoming>f4</bpmn:incoming>
@@ -34,7 +34,7 @@
       <bpmn:documentation>Nobody has come by since 1962. The clerk is overjoyed. No arrow has ever led here.</bpmn:documentation>
       <bpmn:outgoing>f6</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:manualTask id="carry" name="Climb three floors">
+    <bpmn:manualTask id="carry" happy:scene="stairs" name="Climb three floors">
       <bpmn:documentation>The lift is another case. You take the stairs.</bpmn:documentation>
       <bpmn:incoming>f5</bpmn:incoming>
       <bpmn:outgoing>f7</bpmn:outgoing>
@@ -45,7 +45,7 @@
       <bpmn:outgoing>f8</bpmn:outgoing>
       <bpmn:outgoing>f9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="knock" name="Knock at Maro">
+    <bpmn:userTask id="knock" happy:scene="door" name="Knock at Maro">
       <bpmn:documentation>Slippers. A chain. A very long moment.</bpmn:documentation>
       <bpmn:incoming>f8</bpmn:incoming>
       <bpmn:outgoing>f10</bpmn:outgoing>

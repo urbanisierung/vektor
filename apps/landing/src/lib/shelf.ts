@@ -129,10 +129,10 @@ export const SHELF: readonly Card[] = [
   {
     game: "happypath",
     kind: "BPMN puzzle",
-    text: "You are the token in a BPMN diagram. When the process is wrong, redraw it.",
+    text: "A BPMN diagram becomes a world. You are the hare that runs through it, and redraws what is wrong.",
     still: happypath,
-    alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
-    stripe: "#ff6242",
+    alt: "A hare in a teal courier's coat and a red scarf runs through an open gate and over a stone bridge",
+    stripe: "#e0523a",
   },
   {
     game: "rugrailway",

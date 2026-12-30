@@ -35,7 +35,7 @@ const iconPath = (name: string): string | undefined => (PATHS as Record<string, 
 
 /** Strokes (or fills) an icon with its middle at a point. */
 export function drawIcon(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   name: string,
   x: number,
   y: number,

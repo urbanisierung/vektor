@@ -24,6 +24,7 @@ const GAMES = {
   wayleave: "/wayleave/play/",
   greenwave: "/greenwave/play/",
   rugrailway: "/rugrailway/play/",
+  happypath: "/happypath/play/",
   keeplight: "/keeplight/play/",
   kettlerun: "/kettlerun/play/",
   plumb: "/plumb/play/",

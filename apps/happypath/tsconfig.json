@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node", "vite-plus/client"],
+    "types": ["node", "@webgpu/types", "vite-plus/client"],
     "lib": ["ES2024", "DOM", "DOM.Iterable"]
   },
   "include": ["src"]
