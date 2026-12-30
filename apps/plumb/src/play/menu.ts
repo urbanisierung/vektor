@@ -1,7 +1,8 @@
-/** A paper tag on two threads: the beginning, how to play, settings, a break and the results. */
-import { isPhone } from "@vektor/shell";
+/** A paper tag on two threads: the beginning, settings, a break and the results. */
+import { isPhone, learned } from "@vektor/shell";
 import { el } from "./dom";
 import { clock, type Kept } from "./keep";
+import { GAME } from "./learn";
 
 export interface Menu {
   readonly open: boolean;
@@ -14,12 +15,13 @@ interface Acts {
   /** Begins or goes on. */
   play(): void;
   again(): void;
+  learn(): void;
+  /** The page with all keys. */
+  keys(): void;
   changed(): void;
   pressed(): void;
 }
 const row = (...nodes: Node[]): HTMLElement => el("div", { cls: "row" }, ...nodes);
-const line = (key: string, text: string): HTMLElement =>
-  el("li", {}, el("b", {}, key), el("span", {}, text));
 
 export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
   const tag = el("div", { cls: "tag" });
@@ -46,27 +48,6 @@ export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
     if (!isPhone()) tag.querySelector<HTMLElement>(".play")?.focus();
   };
   let from = (): void => menu.home();
-  const how = (): void => {
-    const phone = isPhone();
-    show(
-      "",
-      el("h2", {}, "How to play"),
-      el(
-        "ul",
-        { cls: "keys" },
-        line(phone ? "Left thumb" : "A D or arrows", "Walk. At an edge Pim hops if the next island is near enough."), // prettier-ignore
-        line(phone ? "Round button" : "Space", "Lift, throw, untie, light. It says what it does."),
-        line(phone ? "Arrow at the top" : "R", "Step back: everything stands as when you came to this island."), // prettier-ignore
-      ),
-      el(
-        "p",
-        {},
-        "All islands hang on one mobile. What gets heavier sinks, and the other end of its beam rises. Pim weighs something, too.",
-      ),
-      !phone && el("p", {}, "Gamepad: stick, A to act, Y for a step back, Start for a break."),
-      row(button("Back", () => from(), "play")),
-    );
-  };
   const slider = (name: "sound" | "music", text: string): HTMLElement =>
     el(
       "label",
@@ -93,7 +74,7 @@ export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
       row(button("Back", () => from(), "play")),
     );
   const more = (): HTMLElement[] => [
-    button("How to play", how, "quiet"),
+    button("Keys", acts.keys, "quiet"),
     button("Settings", settings, "quiet"),
   ];
   const menu: Menu = {
@@ -110,7 +91,11 @@ export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
           {},
           "The whole world hangs on threads, and tonight the lamp at its end is dark. Pim the dormouse goes to light it. Every step tips the balance.",
         ),
-        row(button("Play", acts.play, "play"), ...more()),
+        row(
+          button("Play", acts.play, "play"),
+          button("Learn to play", acts.learn, learned(GAME) ? "quiet" : ""),
+          ...more(),
+        ),
         kept.best > 0 && el("p", { cls: "best" }, `Your best: ${clock(kept.best)}`),
       );
     },
@@ -120,7 +105,7 @@ export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
         "",
         el("h2", {}, "A short break"),
         row(button("Go on", acts.play, "play"), button("Start again", acts.again)),
-        row(...more()),
+        row(button("Learn to play", acts.learn, "quiet"), ...more()),
       );
     },
     results(run) {

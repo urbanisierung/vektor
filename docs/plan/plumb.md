@@ -18,7 +18,7 @@ garden, an orchard, a windmill, a washhouse with a village below it, and the lam
 | `src/core/`  | the game without a picture, 60 steps a second. `level.ts` weights and lengths, `world.ts` rules, `route.ts` the way to the lamp and a program that walks it, `sim.ts` |
 | `src/look/`  | shapes, surfaces (`paint.wgsl`), fur and bones                                                                                                                        |
 | `src/scene/` | `islands.ts`, `ground.ts`, `houses.ts`, `beams.ts`, `things.ts`, `air.ts` clouds, sun and dusk, `pim.ts`                                                              |
-| `src/play/`  | camera, hands, words, menu, sound, what is saved (`localStorage`, `plumb`)                                                                                            |
+| `src/play/`  | camera, hands, words, menu, sound, the lesson (`learn.ts`), what is saved (`localStorage`, `plumb`)                                                                   |
 
 `world.test.ts` walks the way twice with the same bits, walks it slowly, and proves that six short cuts are shut. After a change to `level.ts` run it first.
 
