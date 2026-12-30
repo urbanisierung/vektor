@@ -172,7 +172,7 @@ export const spider: Breed = (kit, rig, count) => {
   return {
     hide: (i) => hideAll(kit, parts, i),
     pose(i, a) {
-      // Turns slowly on its thread, and looks for the kettle.
+      // Turns slowly on its thread, and looks for Tilly.
       const look = a.gone ? 0 : Math.max(-0.75, Math.min(0.75, a.kx * 0.16));
       const yaw = look + 0.14 * Math.sin(a.time * 0.9 + a.seed);
       const roll = 0.05 * Math.sin(a.time * 1.4 + a.seed);

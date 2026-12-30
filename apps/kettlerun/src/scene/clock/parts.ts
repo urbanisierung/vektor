@@ -474,7 +474,7 @@ export const pots: Make = (kit, world) => {
   };
 };
 
-/** A burner for spirit, sunk into the stone, under an arch of brass with a bell that rings when the kettle is there. */
+/** A burner for spirit, sunk into the stone, under an arch of brass with a bell that rings when Tilly is there. */
 export const stove: Make = (kit, world) => {
   const [x, y] = world.level.goal;
   const { stuff } = kit;

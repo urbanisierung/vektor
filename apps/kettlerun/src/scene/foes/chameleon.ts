@@ -303,12 +303,12 @@ export const chameleon: Breed = (kit, rig, count) => {
       rig.part(heads[0]! + i, 0, hy, hz, turn, nod);
       if (heat > 0.12) rig.part(heads[1]! + i, 0, hy, hz, turn, nod, 0, grown);
       else kit.hide(heads[1]! + i);
-      // Each eye minds its own business until there is a kettle to aim at.
+      // Each eye minds its own business until there is an otter to aim at.
       const near = Math.hypot(a.kx, a.ky) < 13 && !a.gone;
       const ahead = a.kx * a.way;
       const c = Math.cos(a.yaw);
       const s = Math.sin(a.yaw);
-      // The way to the kettle, as the head sees it.
+      // The way to Tilly, as the head sees it.
       const [lx, ly, lz] = [a.kx * c, a.ky - 0.3, a.kx * s];
       for (let k = 0; k < 2; k++) {
         const side = k ? 1 : -1;

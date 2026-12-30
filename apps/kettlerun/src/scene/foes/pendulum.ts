@@ -172,7 +172,7 @@ export const pendulum: Breed = (kit, rig, count) => {
       rig.at(px, py, 0, 0, 0, turn);
       rig.part(rods + i, 0, 0, 0, 0, 0, 0, 1, l - R, 1);
       rig.part(bobs + i, 0, -l, 0);
-      // It never loses sight of the kettle.
+      // It never loses sight of Tilly.
       const away = Math.hypot(a.kx, a.ky - 0.3) || 1;
       const [ex, ey] = [a.kx / away, (a.ky - 0.3) / away];
       const [c, s] = [Math.cos(turn), Math.sin(turn)];

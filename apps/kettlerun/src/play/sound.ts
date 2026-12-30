@@ -1,5 +1,5 @@
 /**
- * Every sound is made here: a tin kettle's feet, lid and whistle, what it meets, what one hears in each level, and the
+ * Every sound is made here: Tilly's boots and voice, her kettle's lid and whistle, what it meets, what one hears in each level, and the
  * tunes of `tunes.ts`. Nothing is loaded.
  */
 import { resumeSound } from "@vektor/shell";
@@ -296,6 +296,13 @@ export function createSound(level: Level["id"]): Sound {
     ring(f * 3.87, gain * 0.2, long * 0.35, "sine", wait);
   };
 
+  /** An otter's squeak: a short whistle that slides, with a little breath in it. */
+  const chirp = (f: number, to: number, gain: number, long: number, wait = 0): void => {
+    ring(f, gain, long, "sine", wait, to, 0.012);
+    ring(f * 2, gain * 0.22, long * 0.8, "triangle", wait, to * 2, 0.012);
+    burst("bandpass", (f + to) * 0.9, 6, gain * 0.35, long * 0.5, wait);
+  };
+
   const emit = (track: number, midi: number, at: number, long: number): void => {
     const { voice, gain } = sequencer.tune.tracks[track]!;
     const f = hertz(midi);
@@ -331,15 +338,16 @@ export function createSound(level: Level["id"]): Sound {
     if (!ctx || ctx.state !== "running") return;
     switch (kind) {
       case "jump":
-        tin(1450, 0.07, 0.07);
-        return ring(330, 0.1, 0.16, "triangle", 0.01, 660);
+        tin(1450, 0.02, 0.05, 0.02);
+        return chirp(620, 1080, 0.06, 0.1);
       case "walljump":
-        tin(980, 0.09, 0.08);
-        return ring(392, 0.1, 0.15, "triangle", 0.01, 740);
+        burst("lowpass", 900, 0.7, 0.14, 0.05);
+        return chirp(740, 1240, 0.06, 0.1);
       case "puff":
+        chirp(880, 1560, 0.05, 0.13, 0.03);
         return burst("bandpass", 1500, 0.8, 0.22, 0.24, 0, 3600);
       case "dash":
-        ring(220, 0.07, 0.22, "triangle", 0, 520);
+        chirp(980, 1480, 0.05, 0.2);
         return burst("bandpass", 2800, 0.7, 0.3, 0.34, 0, 900, 0.02);
       case "slam":
         return ring(900, 0.08, 0.22, "triangle", 0, 240, 0.03);
@@ -349,7 +357,8 @@ export function createSound(level: Level["id"]): Sound {
         return burst("lowpass", 700, 0.6, 0.3, 0.14);
       case "land": {
         const hard = Math.min(1, n / 25);
-        tin(520, 0.02 + 0.09 * hard, 0.08);
+        tin(1180, 0.008 + 0.03 * hard, 0.07, 0.02);
+        ring(130, 0.03 + 0.1 * hard, 0.07, "triangle", 0, 70);
         return burst("lowpass", 900, 0.7, 0.16 * hard, 0.07);
       }
       case "drop": {
@@ -362,7 +371,8 @@ export function createSound(level: Level["id"]): Sound {
       }
       case "sugar":
         for (let i = 0; i < 4; i++) tin(hertz(79 + [0, 4, 7, 12][i]!), 0.06, 0.4, i * 0.08);
-        return;
+        chirp(900, 1500, 0.045, 0.09, 0.34);
+        return chirp(1100, 1900, 0.05, 0.13, 0.46);
       case "candle":
         burst("highpass", 2600, 0.7, 0.14, 0.16, 0, 5200, 0.04);
         ring(hertz(76), 0.09, 1.4, "sine", 0.2);
@@ -381,7 +391,8 @@ export function createSound(level: Level["id"]): Sound {
         ring(700, 0.04, 0.5, "sine", 0, 320, 0.03);
         return burst("lowpass", 3000, 0.5, 0.08, 0.6, 0, 500, 0.05);
       case "hurt":
-        for (let i = 0; i < 4; i++) tin(between(300, 700), 0.09, 0.12, i * 0.055);
+        chirp(1500, 620, 0.1, 0.24);
+        for (let i = 0; i < 3; i++) tin(between(500, 900), 0.04, 0.12, 0.05 + i * 0.055);
         return burst("bandpass", 1100, 0.8, 0.24, 0.35, 0.08, 400, 0.02);
       case "gone":
         ring(880, 0.09, 0.9, "sine", 0.05, 220, 0.05);
@@ -442,6 +453,8 @@ export function createSound(level: Level["id"]): Sound {
           ring(hertz(midi), 0.11, long + 0.1, "sine", at, hertz(midi), 0.02);
           tin(hertz(midi - 12), 0.035, long, at);
         }
+        for (let i = 0; i < 3; i++)
+          chirp(900 + i * 120, 1650 + i * 160, 0.045, 0.12, 0.75 + i * 0.2);
         return burst("bandpass", 3000, 1, 0.07, 0.8, 1.4, 4500, 0.1);
       }
       case "button":
@@ -558,16 +571,16 @@ export function createSound(level: Level["id"]): Sound {
       }
       time += dt;
 
-      // Small feet of tin; a full kettle sounds duller.
+      // Rubber boots, and the lid on her back; a full kettle sounds duller.
       const speed = Math.abs(heard.speed);
       if (heard.grounded && !heard.sliding && speed > 0.6) {
         paces += dt * speed * 0.75;
         if (paces >= 1) {
           paces %= 1;
           foot ^= 1;
-          const f = 2100 - heard.water * 80 + foot * 260;
-          ring(f, 0.028, 0.035, "triangle");
-          burst("bandpass", f * 1.7, 5, 0.06, 0.02);
+          ring(150 + foot * 22, 0.045, 0.05, "triangle", 0, 85);
+          burst("lowpass", 1000 + foot * 180, 0.8, 0.075, 0.035);
+          if (foot) ring(2100 - heard.water * 80, 0.007, 0.04, "triangle", 0.03);
         }
       } else paces = 0.7;
 

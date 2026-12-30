@@ -1,4 +1,4 @@
-/** A palm house at noon: white iron, wet panes, leaves as big as boats, and a kettle that is on its way home. */
+/** A palm house at noon: white iron, wet panes, leaves as big as boats, and an otter on her way home. */
 import { breathe } from "@vektor/shell";
 import { buildBeds } from "./glass/beds";
 import { stove } from "./glass/goal";

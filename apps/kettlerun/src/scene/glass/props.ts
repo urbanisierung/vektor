@@ -104,7 +104,7 @@ export function tag(model: Model, s: Stock, at: V3, turn = 0): void {
   }
 }
 
-/** A basket for a kettle: slats on top, moss and flowers below, four chains to a hook. Its top is at height 0. */
+/** A basket to stand on: slats on top, moss and flowers below, four chains to a hook. Its top is at height 0. */
 export function basket(s: Stock, { w }: Mover): Grown {
   const model = new Grown();
   const luck = random(18);
@@ -223,7 +223,7 @@ export function basket(s: Stock, { w }: Mover): Grown {
         0.34,
       );
   }
-  // Chains come together at a hook high over the kettle.
+  // Chains come together at a hook high over Tilly.
   const hook: V3 = [half, 5.2, -0.5];
   const link = (from: V3, to: V3): void => {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);

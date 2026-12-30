@@ -10,7 +10,7 @@ export interface Hud {
   drops(taken: number): void;
   /** Null takes the words away. */
   hint(text: string | null): void;
-  /** Darkens the picture while the kettle is on its way back. */
+  /** Darkens the picture while Tilly is on her way back. */
   dark(on: boolean): void;
   /** The tank shakes: there was not enough for steam. */
   dry(): void;

@@ -156,7 +156,7 @@ export interface Level {
   ledges: Ledge[];
   ramps: Ramp[];
   movers: Mover[];
-  /** Pads that give way under the kettle and come back. */
+  /** Pads that give way under Tilly and come back. */
   pads: Ledge[];
   pots: Pot[];
   gates: Gate[];

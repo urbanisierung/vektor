@@ -22,7 +22,7 @@ export interface Act {
   low: number;
   /** `F.way` as it is: the angle of a pendulum, 0 hanging down. */
   turn: number;
-  /** Where the kettle is, seen from the animal. */
+  /** Where Tilly is, seen from the animal. */
   kx: number;
   ky: number;
   /** Another one for each. */

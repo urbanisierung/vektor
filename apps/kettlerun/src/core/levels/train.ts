@@ -121,7 +121,7 @@ export const train: Level = {
   hints: [
     { x: 22, w: 6, ...same("Valves blow off in turn. Wait for the pause.") },
     { x: 50, w: 6, ...same("When the bell rings, a signal comes past. Jump over it.") },
-    { x: 232, w: 6, ...same("That is the biggest kettle of all. Nearly home.") },
+    { x: 232, w: 6, ...same("The biggest kettle of all pulls this train. Nearly home.") },
   ],
   route: [
     [100.4, 7.4],

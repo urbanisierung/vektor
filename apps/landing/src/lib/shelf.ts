@@ -112,9 +112,9 @@ export const SHELF: readonly Card[] = [
   {
     game: "kettlerun",
     kind: "Jump and run",
-    text: "A small tin kettle was left out after a picnic. Puff steam, jump, and be home by tea time.",
+    text: "Tilly the otter carries the forgotten kettle home from a picnic. Puff steam, jump, be home by tea time.",
     still: kettlerun,
-    alt: "A small tin kettle with a blue lid in the grass, between poppies as tall as trees",
+    alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back",
     stripe: "#e8894a",
   },
   {

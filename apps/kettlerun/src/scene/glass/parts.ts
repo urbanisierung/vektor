@@ -20,7 +20,7 @@ export const pots: Make = (kit, world) =>
     Object.create(world, { level: { value: { ...world.level, id: "garden" } } }) as World,
   );
 
-/** Pale leaves with a green rim that sink under a kettle. */
+/** Pale leaves with a green rim that sink under a foot. */
 export const pads: Make = (kit, world) => {
   const { level, at } = world;
   const s = createStock(kit);

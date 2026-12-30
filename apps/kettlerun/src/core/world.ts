@@ -6,7 +6,7 @@ import type { Box, FoeKind, Level } from "./level";
 
 export const DT = 1 / 60;
 export const Button = { jump: 1, steam: 2 } as const;
-/** Half the kettle's width, and its height. */
+/** Half the hero's width, and her height. */
 export const HALF = 0.42;
 export const TALL = 1;
 
@@ -42,7 +42,7 @@ export const TANK = { most: 8, start: 3, dew: 2, perDrop: 0.25, hit: 2 } as cons
 /** Ticks of boiling, once the tank is full. */
 export const BOIL = 60 * 7;
 const DEW = 0.45 / 60;
-/** What the kettle steps over or slips up onto. */
+/** What Tilly steps over or slips up onto. */
 const STEP = 0.35;
 
 /** Places in `state`. */
@@ -225,7 +225,7 @@ export class World {
   sunk(i: number): number {
     return this.state[this.at.pads + i * PAD + 1]!;
   }
-  /** Where the kettle comes back. */
+  /** Where Tilly comes back. */
   get home(): readonly [number, number] {
     const c = this.state[S.candle]!;
     return c < 0 ? this.level.start : this.level.candles[c]!;
@@ -269,7 +269,7 @@ export class World {
     const pressed = buttons & ~s[S.held]!;
     const jumps = (buttons & Button.jump) !== 0;
     const down = !over && input.y < -0.6;
-    // The kettle has to let go of "down" in between: `held` keeps it as a bit of its own.
+    // Tilly has to let go of "down" in between: `held` keeps it as a bit of its own.
     const dives = down && !(s[S.held]! & 4);
     s[S.held] = buttons | (down ? 4 : 0);
 
@@ -741,7 +741,7 @@ export class World {
     s[o + F.time] = 70;
   }
 
-  /** Sits, sees the kettle, takes heart, swoops across in a bow, sits down on the other side. */
+  /** Sits, sees Tilly, takes heart, swoops across in a bow, sits down on the other side. */
   private jackdaw(o: number, perch: number, reach: number, i: number): void {
     const { state: s } = this;
     const mood = s[o + F.mood]!;

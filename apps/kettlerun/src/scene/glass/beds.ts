@@ -308,7 +308,7 @@ function slab4(model: Model, s: Stock, at: V3, turn: number, r: number): void {
   model.flat(s.white).box(at, [r, 0.03, 0.026], 0, turn);
 }
 
-/** A leaf that bears a kettle: cut into fingers, ribs like beams beneath, on a stalk from below. */
+/** A leaf that bears an otter: cut into fingers, ribs like beams beneath, on a stalk from below. */
 function frond(model: Grown, s: Stock, l: Ledge, level: Level, seed: number): void {
   const luck = random(seed);
   const way = seed % 2 ? 1 : -1;

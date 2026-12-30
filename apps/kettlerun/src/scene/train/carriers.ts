@@ -1,4 +1,4 @@
-/** What takes the kettle over the gaps: platforms on the hook of a small crane, luggage boards that hang from a rail. */
+/** What takes Tilly over the gaps: platforms on the hook of a small crane, luggage boards that hang from a rail. */
 import type { V3 } from "@vektor/shell";
 import type { Level, Mover } from "../../core/level";
 import { type Kit, Model } from "../../look/kit";

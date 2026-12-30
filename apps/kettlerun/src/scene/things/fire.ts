@@ -446,7 +446,7 @@ export const stove: Make = (kit, world) => {
         for (const slot of pieces) kit.hide(slot);
         return;
       }
-      // Turned up when the kettle stands on it.
+      // Turned up when Tilly stands on it.
       high += ((s[S.done]! > 0 ? 1.9 : 1) - high) * (1 - Math.exp(-4 * dt));
       halves.forEach((slot, i) => {
         const f = 1 + 0.13 * Math.sin(time * 17 + i * 2.6) + 0.08 * Math.sin(time * 41 + i);

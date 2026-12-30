@@ -1,4 +1,4 @@
-/** A herring gull that has never paid for a meal: fat, white and grey, one eye always on the kettle. Rules as the jackdaw. */
+/** A herring gull that has never paid for a meal: fat, white and grey, one eye always on Tilly. Rules as the jackdaw. */
 import { Mesher, type V3 } from "@vektor/shell";
 import { ball } from "../../look/forms";
 import { Model } from "../../look/kit";

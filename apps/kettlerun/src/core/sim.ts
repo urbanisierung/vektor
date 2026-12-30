@@ -5,7 +5,7 @@ import { S, World } from "./world";
 
 export interface KettleSim extends Sim {
   readonly world: World;
-  /** Where the kettle is in the picture, between two steps. */
+  /** Where Tilly is in the picture, between two steps. */
   readonly shown: { x: number; y: number };
   /** Before each step: for a player that is a program. */
   before: (() => void) | null;

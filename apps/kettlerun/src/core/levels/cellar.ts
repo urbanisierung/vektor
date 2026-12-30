@@ -123,9 +123,9 @@ export const cellar: Level = {
     {
       x: 46,
       w: 6,
-      keys: "Broken pipes blow hot air. It carries a kettle.",
-      pad: "Broken pipes blow hot air. It carries a kettle.",
-      touch: "Broken pipes blow hot air. It carries a kettle.",
+      keys: "Broken pipes blow hot air. It carries an otter.",
+      pad: "Broken pipes blow hot air. It carries an otter.",
+      touch: "Broken pipes blow hot air. It carries an otter.",
     },
     {
       x: 84,

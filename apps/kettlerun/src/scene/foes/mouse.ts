@@ -229,7 +229,7 @@ export const mouse: Breed = (kit, rig, count) => {
       if (apart) rig.at(a.x, a.y - 3 * t + 26 * t * t, a.z, a.yaw);
       else if (a.spin) rig.at(a.x, a.y + 0.3, a.z, a.yaw, a.spin);
       else {
-        // It rattles as it runs, nose up; close to the kettle it shivers more.
+        // It rattles as it runs, nose up; close to Tilly it shivers more.
         const near = Math.abs(a.kx) < 4 ? 1.6 : 1;
         const rattle = 0.012 * near * Math.sin(a.time * 43 + a.seed);
         const sway = 0.02 * near * Math.sin(a.time * 31 + a.seed);
