@@ -179,7 +179,7 @@ async function start(): Promise<void> {
       running.skill = skill;
       running.mode = ui.mode;
       sim.setMode(ui.mode);
-      sim.setOpponents(opponents, skill);
+      sim.setOpponents(opponents, skill, ui.solo.seed);
       ui.restarts++;
     }
     // Offline, a menu pauses the world.

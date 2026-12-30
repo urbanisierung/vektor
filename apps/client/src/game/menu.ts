@@ -3,10 +3,12 @@ import type { Tier } from "@vektor/engine";
 import {
   createPartyPanel,
   isPhone,
+  learned,
   type PartyPanel,
   type PadPrefs,
   padPrefs,
   setPadPrefs,
+  wantsLesson,
 } from "@vektor/shell";
 import { deadzone, Pad } from "./controls";
 import { MODES } from "./modes";
@@ -47,6 +49,7 @@ const TEMPLATE = `
     <p class="lead">Night shift. Level nine.</p>
     <p class="touch"></p>
     <button type="button" class="play">Play</button>
+    <button type="button" class="learn">Learn to play</button>
     <button type="button" class="friends" hidden>Play with friends</button>
     <button type="button" class="quit" hidden>Back to title</button>
     <div class="room" hidden></div>
@@ -77,6 +80,7 @@ const TEMPLATE = `
   <section>
     <h2>Controls</h2>
     <ul></ul>
+    <p class="hint">Press ? at any time for this list.</p>
     <button type="button" class="defaults">Restore default keys</button>
     <p class="hint">Gamepad: RT and LT drive, A handbrake, X boost, Y reset, L3 horn, R3 look back, Start pause.</p>
   </section>
@@ -87,6 +91,8 @@ export function createMenu(
   settings: Settings,
   onVolume: (volume: number) => void,
   solo: boolean,
+  /** The lesson begins, or it is over. */
+  onLesson: (on: boolean) => void,
 ) {
   const doc = root.ownerDocument;
   const el = doc.createElement("div");
@@ -97,6 +103,7 @@ export function createMenu(
   root.append(el);
   const q = <T extends HTMLElement = HTMLElement>(s: string): T => el.querySelector<T>(s)!;
   const play = q<HTMLButtonElement>(".play");
+  const learn = q<HTMLButtonElement>(".learn");
   const quit = q<HTMLButtonElement>(".quit");
   const name = q<HTMLInputElement>(".name");
   const volume = q<HTMLInputElement>(".volume");
@@ -143,12 +150,14 @@ export function createMenu(
     q(".friends").hidden = !party || paused || inside;
     q(".friends").textContent = friends ? "Back" : "Play with friends";
     q(".room").hidden = !friends || (paused && !inside);
+    learn.hidden = friends || (paused && ui.lesson);
     quit.hidden = !paused;
     quit.textContent = inside ? "Leave the room" : "Back to title";
     for (const row of el.querySelectorAll<HTMLElement>(".own")) row.hidden = friends;
     panel?.update();
   };
   const open = (pause: boolean): void => {
+    if (!pause && ui.lesson) onLesson((ui.lesson = false));
     paused = pause;
     ui.menuOpen = true;
     ui.playing = pause;
@@ -163,11 +172,15 @@ export function createMenu(
     capturing = null;
     showKeys();
     ui.name = settings.name;
-    // Closing the title screen is Play: a new match.
-    if (!paused) ui.solo.round++;
-    ui.mode = settings.mode;
-    ui.solo.opponents = settings.opponents;
-    ui.solo.skill = settings.skill;
+    // The lesson sets its own match.
+    if (!ui.lesson) {
+      // Closing the title screen is Play: a new match.
+      if (!paused) ui.solo.round++;
+      ui.mode = settings.mode;
+      ui.solo.opponents = settings.opponents;
+      ui.solo.skill = settings.skill;
+      delete ui.solo.seed;
+    }
     ui.menuOpen = false;
     ui.playing = true;
     el.hidden = true;
@@ -175,7 +188,24 @@ export function createMenu(
     (doc.activeElement as HTMLElement | null)?.blur();
   };
 
+  const lesson = (): void => {
+    if (!solo) {
+      // Learning is done alone.
+      const url = new URL(location.href);
+      url.searchParams.delete("room");
+      url.searchParams.set("offline", "");
+      url.searchParams.set("learn", "");
+      location.assign(url);
+      return;
+    }
+    ui.lesson = true;
+    onLesson(true);
+    close();
+  };
   play.addEventListener("click", close);
+  learn.addEventListener("click", lesson);
+  // Offered first until it was done once.
+  learn.classList.toggle("first", !learned("deck9"));
   quit.addEventListener("click", () => {
     // The panel then opens the title itself.
     if (party?.code) party.leave();
@@ -362,6 +392,7 @@ export function createMenu(
   open(false);
   // Loaded again after the GPU was lost: on with the match.
   if (takeMatch()) close();
+  else if (wantsLesson()) lesson();
 
   /** Gamepad buttons and stick directions that were down last frame. */
   let before = 0;
@@ -370,6 +401,14 @@ export function createMenu(
   return {
     /** For the on-screen pause button. */
     pause: (): void => open(true),
+    /** Back to the title, out of the lesson. */
+    title: (): void => open(false),
+    /** A new match with what is set on the title. */
+    play(): void {
+      open(false);
+      close();
+    },
+    learn: lesson,
     /** Polled once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
       if (ui.menuOpen && friends && (looked += dt) > 0.5) {
