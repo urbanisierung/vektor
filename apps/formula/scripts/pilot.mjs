@@ -25,9 +25,10 @@ export function undrawn() {
   GPUQueue.prototype.writeBuffer = GPUQueue.prototype.writeTexture = () => {};
   // Nor does the GPU's process hear of the passes: it would fall behind by minutes.
   const nothing = () => {};
-  const pass = new Proxy({}, { get: () => nothing });
+  // A new one each time: the engine puts a prototype on every pass, on the same one they would pile up.
+  const pass = () => new Proxy({}, { get: () => nothing });
   const encoder = GPUCommandEncoder.prototype;
-  encoder.beginRenderPass = encoder.beginComputePass = () => pass;
+  encoder.beginRenderPass = encoder.beginComputePass = pass;
   for (const name of Object.keys(encoder)) if (/^(copy|clear)/.test(name)) encoder[name] = nothing;
   const { submit } = GPUQueue.prototype;
   GPUQueue.prototype.submit = function () {
@@ -78,6 +79,11 @@ export function prepare(dry = false) {
   GPUQueue.prototype.submit = function (buffers) {
     // An empty one lets go of what `writeBuffer` holds.
     submit.call(this, window.drawing || loading ? buffers : []);
+  };
+  // The game leaves frames out while the GPU is busy. This clock would run ahead of it, and the race stand still.
+  const { onSubmittedWorkDone } = GPUQueue.prototype;
+  GPUQueue.prototype.onSubmittedWorkDone = function () {
+    return window.drawing || loading ? onSubmittedWorkDone.call(this) : Promise.resolve();
   };
   // Nor are pictures copied, or shown.
   const { copyExternalImageToTexture } = GPUQueue.prototype;
