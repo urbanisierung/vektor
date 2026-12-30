@@ -415,12 +415,13 @@ export function createKeysCard(
     if (on === !element.hidden) return;
     if (on) draw();
     element.hidden = !on;
+    // The game may give the focus to something of its own.
+    if (!on) (doc.activeElement as HTMLElement | null)?.blur();
     options.changed(on);
     if (on)
       element
         .querySelector<HTMLElement>("footer button:last-child")!
         .focus({ preventScroll: true });
-    else (doc.activeElement as HTMLElement | null)?.blur();
   };
   const key = (e: KeyboardEvent): void => {
     const hidden = element.hidden === true;
