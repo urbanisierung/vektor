@@ -5,8 +5,9 @@ import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import styles from "../styles/page.css?url";
 import { type Game, GAMES, pageUrl, root } from "../lib/game";
+import { SHELF } from "../lib/shelf";
 
-/** The shell of every page: head, the links between the games, and the footer slot. */
+/** The shell of every page: head, the bar with the list of all games and the engine, and the footer slot. */
 interface Props {
   title: string;
   description: string;
@@ -33,16 +34,24 @@ const base = import.meta.env.BASE_URL;
     <link rel="icon" href={`${root(base)}icon.svg`} type="image/svg+xml" />
   </head>
   <body>
-    <nav class="games" aria-label="Games">
+    <nav class="bar" aria-label="Site">
       <a class="site" href={root(base)} aria-current={mood === "vektor" ? "page" : undefined}>Vektor</a>
-      {
-        (Object.keys(GAMES) as Game[]).map((game) => (
-          <a href={pageUrl(base, game)} aria-current={mood === game ? "page" : undefined}>
-            {GAMES[game].name}
-          </a>
-        ))
-      }
+      <button type="button" popovertarget="all-games">All games</button>
       <a href={`${root(base)}engine/`}>The engine</a>
+      <div id="all-games" popover>
+        <ul>
+          {
+            SHELF.map(({ game, kind, stripe }) => (
+              <li style={`--stripe: ${stripe}`}>
+                <a href={pageUrl(base, game)} aria-current={mood === game ? "page" : undefined}>
+                  <b>{GAMES[game].name}</b>
+                  <span>{kind}</span>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </nav>
     <slot />
     <footer><slot name="footer" /></footer>

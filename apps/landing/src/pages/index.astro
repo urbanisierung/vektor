@@ -1,168 +1,76 @@
 ---
 import { Picture } from "astro:assets";
-import { Button } from "@cascivo/react";
 import { Play } from "../components/play";
 import { PlayLink } from "../components/play-link";
 import Page from "../layouts/Page.astro";
-import { type Game, GAMES, gameUrl, pageUrl } from "../lib/game";
-import { full } from "../lib/pictures";
-import crashloop from "../stills/crashloop-hero.webp";
-import football from "../stills/football-hero.webp";
-import deck9 from "../stills/hero.webp";
-import gallery from "../stills/gallery-hero.webp";
-import formula from "../stills/formula-hero.webp";
-import heist from "../stills/heist-hero.webp";
-import greenwave from "../stills/greenwave-hero.webp";
-import rugrailway from "../stills/rugrailway-hero.webp";
-import happypath from "../stills/happypath-hero.webp";
-import keeplight from "../stills/keeplight-hero.webp";
-import kettlerun from "../stills/kettlerun-hero.webp";
-import hudson from "../stills/hudson-hero.webp";
-import longshadow from "../stills/longshadow-haverley.webp";
-import tag from "../stills/tag-hero.webp";
-import wayleave from "../stills/wayleave-hero.webp";
+import { NAME } from "../lib/engine";
+import { GAMES, gameUrl, pageUrl, root } from "../lib/game";
+import { half, thumb } from "../lib/pictures";
+import { SHELF } from "../lib/shelf";
+import engine from "../stills/engine-evening.webp";
 
 const base = import.meta.env.BASE_URL;
 const server = import.meta.env.PUBLIC_GAME_SERVER ?? "";
-const games: { game: Game; still: ImageMetadata; alt: string; stripe: string; text: string }[] = [
-  {
-    game: "deck9",
-    still: deck9,
-    alt: "A red coupe parked under a fluorescent tube in a parking garage, headlights on",
-    stripe: "#f2b11c",
-    text: "Drive through a wet parking garage at 2 am. One car is infected, and a touch passes it on.",
-  },
-  {
-    game: "tag",
-    still: tag,
-    alt: "A concrete courtyard in low sun, with pillars, steel beams and the shadows they cast",
-    stripe: "#d4661c",
-    text: "Tag in first person in a sunlit concrete courtyard. Run along walls, slide and lunge.",
-  },
-  {
-    game: "heist",
-    still: heist,
-    alt: "A museum atrium at night, with a glass roof, a marble floor and exhibits in glass cases",
-    stripe: "#ff5c62",
-    text: "Fly a drone through a museum after midnight and steal its data, or guard it with turrets and rovers.",
-  },
-  {
-    game: "longshadow",
-    still: longshadow,
-    alt: "A green valley in low afternoon sun, with a tall standing stone in the middle",
-    stripe: "#7fa8d8",
-    text: "An open valley where the light has stood still for 23 years. Walk, climb, glide, swim and turn the sun. For one player.",
-  },
-  {
-    game: "crashloop",
-    still: crashloop,
-    alt: "A high lobby with globe lamps, a giant toaster hanging over the reception desk and a sign, Hyperloaf",
-    stripe: "#5ee08a",
-    text: "You are on call in a building that is a Kubernetes cluster. Something is broken. Walk there and fix it with the real kubectl.",
-  },
-  {
-    game: "formula",
-    still: formula,
-    alt: "A violet and orange single-seater next to a pink one at full speed, evening sun behind clouds over a wooded valley",
-    stripe: "#b44cff",
-    text: "Single-seaters on fifteen circuits with the true shapes of real ones, from Styria to Malaysia. Qualify, race nineteen others, stop for tyres before the rain does it for you.",
-  },
-  {
-    game: "hudson",
-    still: hudson,
-    alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds",
-    stripe: "#8fc7de",
-    text: "Fly a light aircraft, a seaplane or a small helicopter over New York. For one player.",
-  },
-  {
-    game: "football",
-    still: football,
-    alt: "Two teams walk out in evening rain, one in amber and black, one in dark green, before a full stand",
-    stripe: "#ffd35c",
-    text: "Eleven against eleven with invented clubs from European cities. On your own or two at one screen.",
-  },
-  {
-    game: "wayleave",
-    still: wayleave,
-    alt: "A small town with a wide crossing, a yellow tram, cars, shops and gardens in morning light",
-    stripe: "#7fc8a9",
-    text: "Draw roads, paint zones and watch a city grow. Ten scenarios with a story, or free play on fifteen lands.",
-  },
-  {
-    game: "greenwave",
-    still: greenwave,
-    alt: "A green coupe chases five rivals down an avenue in Manhattan at night, lit windows and shops on both sides",
-    stripe: "#3df08a",
-    text: "Race five rivals at night through ten real cities, from New York to Tokyo, Rome and Sydney. The traffic lights run in waves: ride the green and it carries you. Send your drive to a friend as a link.",
-  },
-  {
-    game: "rugrailway",
-    still: rugrailway,
-    alt: "A wooden toy train on a patterned rug in morning sun, with a knitted bear beside the track",
-    stripe: "#e9ae3a",
-    text: "For children from about four to seven. Draw a line on the rug, and it becomes wooden track. A small train drives over it, and one tap gets you in.",
-  },
-  {
-    game: "happypath",
-    still: happypath,
-    alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
-    stripe: "#ff6242",
-    text: "You are the token in a BPMN diagram. Carry stories to their end, and when the process is wrong, redraw it while you stand in it. Made for the phone.",
-  },
-  {
-    game: "keeplight",
-    still: keeplight,
-    alt: "A small island at night, full of lit lamps, with a striped lighthouse behind it",
-    stripe: "#ffc566",
-    text: "Learning cards as a night flight. Every card you add is a lamp on an island, and it burns as brightly as you know it. Paste your own words and sums, and send a set to a friend as a link.",
-  },
-  {
-    game: "kettlerun",
-    still: kettlerun,
-    alt: "A small tin kettle with a blue lid in the grass, between poppies as tall as trees",
-    stripe: "#e8894a",
-    text: "A jump-and-run with a small tin kettle that was left out after a picnic. Puff steam to jump again, blow enemies away and be back on the stove by tea time.",
-  },
-  {
-    game: "gallery",
-    still: gallery,
-    alt: "A long marble hall under a glass vault, stripes of sun on the floor and a seated marble figure at the end",
-    stripe: "#d9b36a",
-    text: "A museum after closing time, with real paintings and sculptures, and all of it to yourself. A lift goes to five stranger places: a reef, a station in orbit, a desk of giants.",
-  },
-];
+/** All but the museum. */
+const count = SHELF.length - 1;
+const names = SHELF.map(({ game }) => GAMES[game].name).join(", ");
 ---
 
 <Page
-  title="Vektor: fourteen games and a museum in your browser"
-  description="Vektor is a WebGPU engine with fourteen browser games and a museum: Deck 9, Parkour Tag, Drone Heist, Longshadow, CrashLoopBackOff, Purple Sector, Hudson, Floodlight, Wayleave, Green Wave, Rug Railway, Happy Path, Keeplight, Kettle Run and After Hours. Play each on your own, with nothing to install."
+  title={`Vektor: ${count} games and a museum in your browser`}
+  description={`${count} browser games, a museum and ${NAME}, the WebGPU engine made for them: ${names}. Play each on your own, with nothing to install.`}
   color="#0a0c10"
   mood="vektor"
 >
   <main>
     <header class="intro">
-      <h1>Vektor</h1>
-      <p class="lead">
-        A WebGPU engine with fourteen games and a museum made for it. They run in the browser with nothing to install,
-        and you can play each one alone: drift, race, climb, fly, play football, build a city, repair a cluster, walk through a diagram, lay a toy railway, learn for school, jump through a garden, or only look at the art.
-      </p>
-      <Play client:load base={base} server={server} hub />
+      <div class="intro-text">
+        <h1>Vektor</h1>
+        <p class="lead">
+          {count} games and a museum that run in your browser, with nothing to install. And the 3D engine that was made
+          for them.
+        </p>
+        <Play client:load base={base} server={server} hub />
+      </div>
+      <section class="engine" aria-labelledby="engine">
+        <Picture
+          src={engine}
+          alt="A gimbal of red, steel and white rings around a brass rotor, on a plinth between pillars in evening sun"
+          {...half}
+          loading="eager"
+          fetchpriority="high"
+        />
+        <div class="engine-text">
+          <h2 id="engine"><a href={`${root(base)}engine/`}>{NAME}, the engine</a></h2>
+          <p>Raw WebGPU and TypeScript. Move the sun over a live scene, or read the docs.</p>
+          <p class="engine-links">
+            <a href={`${root(base)}engine/`}>See it live</a>
+            <a href={`${root(base)}engine/docs/start/`}>Docs</a>
+          </p>
+        </div>
+      </section>
     </header>
-    {
-      games.map(({ game, still, alt, stripe, text }, i) => (
-        <section class="game" aria-labelledby={game} style={`--stripe: ${stripe}`}>
-          <Picture src={still} alt={alt} {...full} loading={i === 0 ? "eager" : "lazy"} />
-          <div class="game-text">
-            <h2 id={game}>{GAMES[game].name}</h2>
-            <p>{text}</p>
-            <div class="game-actions">
-              <PlayLink href={gameUrl(base, "solo", "", "", game)} game={game} />
-              <a href={pageUrl(base, game)}>Rules and controls of {GAMES[game].name}</a>
-            </div>
-          </div>
-        </section>
-      ))
-    }
+
+    <section class="shelf" aria-labelledby="games">
+      <h2 id="games">All games</h2>
+      <ul>
+        {
+          SHELF.map(({ game, kind, text, still, alt, stripe }, i) => (
+            <li class="card" style={`--stripe: ${stripe}`}>
+              <Picture src={still} alt={alt} {...thumb} loading={i < 5 ? "eager" : "lazy"} />
+              <div class="card-text">
+                <p class="kind">{kind}</p>
+                <h3>
+                  <a href={pageUrl(base, game)}>{GAMES[game].name}</a>
+                </h3>
+                <p class="about">{text}</p>
+              </div>
+              <PlayLink href={gameUrl(base, "solo", "", "", game)} game={game} name={GAMES[game].name} />
+            </li>
+          ))
+        }
+      </ul>
+    </section>
   </main>
   <Fragment slot="footer">
     Every surface, model and sound in the games is generated by code. The people of Floodlight are built on data of MakeHuman (CC0). The art in After Hours is from

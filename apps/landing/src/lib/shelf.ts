@@ -1,0 +1,152 @@
+import type { ImageMetadata } from "astro";
+import type { Game } from "./game";
+import crashloop from "../stills/crashloop-hero.webp";
+import deck9 from "../stills/hero.webp";
+import football from "../stills/football-hero.webp";
+import formula from "../stills/formula-hero.webp";
+import gallery from "../stills/gallery-hero.webp";
+import greenwave from "../stills/greenwave-hero.webp";
+import happypath from "../stills/happypath-hero.webp";
+import heist from "../stills/heist-drone.webp";
+import hudson from "../stills/hudson-hero.webp";
+import keeplight from "../stills/keeplight-hero.webp";
+import kettlerun from "../stills/kettlerun-hero.webp";
+import longshadow from "../stills/longshadow-haverley.webp";
+import rugrailway from "../stills/rugrailway-hero.webp";
+import tag from "../stills/tag-runner.webp";
+import wayleave from "../stills/wayleave-hero.webp";
+
+/** What the front page and the list of games show of a game. */
+export interface Card {
+  game: Game;
+  /** What sort of game it is, in words that somebody would search for. */
+  kind: string;
+  text: string;
+  still: ImageMetadata;
+  alt: string;
+  stripe: string;
+}
+
+/** All games, in the order in which they are shown. */
+export const SHELF: readonly Card[] = [
+  {
+    game: "deck9",
+    kind: "Car chase",
+    text: "Drift through a wet garage at 2 am. One car is infected, and a touch passes it on.",
+    still: deck9,
+    alt: "A red coupe parked under a fluorescent tube in a parking garage, headlights on",
+    stripe: "#f2b11c",
+  },
+  {
+    game: "football",
+    kind: "Football",
+    text: "Eleven against eleven with invented clubs from European cities. Alone, or two at one screen.",
+    still: football,
+    alt: "Two teams walk out in evening rain, one in amber and black, one in dark green, before a full stand",
+    stripe: "#ffd35c",
+  },
+  {
+    game: "formula",
+    kind: "Formula racing",
+    text: "Fifteen circuits with the shapes of real ones. Qualify, then race nineteen others.",
+    still: formula,
+    alt: "A violet and orange single-seater next to a pink one at full speed, evening sun behind clouds over a wooded valley",
+    stripe: "#b44cff",
+  },
+  {
+    game: "hudson",
+    kind: "Flight simulator",
+    text: "Fly a light aircraft, a seaplane or a helicopter over New York, and from Karlsruhe over the Alps.",
+    still: hudson,
+    alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds",
+    stripe: "#8fc7de",
+  },
+  {
+    game: "longshadow",
+    kind: "Open world",
+    text: "A valley where the light has stood still for 23 years. Walk, climb, glide, swim and turn the sun.",
+    still: longshadow,
+    alt: "Cottages with thatched and slate roofs on a green meadow, with mountains behind",
+    stripe: "#7fa8d8",
+  },
+  {
+    game: "greenwave",
+    kind: "Street racing",
+    text: "Night races through ten real cities. The traffic lights run in waves: ride the green.",
+    still: greenwave,
+    alt: "A green coupe chases five rivals down an avenue in Manhattan at night, lit windows and shops on both sides",
+    stripe: "#3df08a",
+  },
+  {
+    game: "crashloop",
+    kind: "Kubernetes rescue",
+    text: "You are on call in a building that is a cluster. Walk to what broke and fix it with the real kubectl.",
+    still: crashloop,
+    alt: "A high lobby with globe lamps, a giant toaster hanging over the reception desk and a sign, Hyperloaf",
+    stripe: "#5ee08a",
+  },
+  {
+    game: "wayleave",
+    kind: "City builder",
+    text: "Draw roads, paint zones and watch a city grow. Ten scenarios, or free play on fifteen lands.",
+    still: wayleave,
+    alt: "A small town with a wide crossing, a yellow tram, cars, shops and gardens in morning light",
+    stripe: "#7fc8a9",
+  },
+  {
+    game: "tag",
+    kind: "Parkour",
+    text: "Tag in first person in a sunlit concrete courtyard. Run along walls, slide and lunge.",
+    still: tag,
+    alt: "A robot runner on a concrete wall, mid stride, with blue sky behind",
+    stripe: "#d4661c",
+  },
+  {
+    game: "heist",
+    kind: "Stealth",
+    text: "Fly a drone through a museum after midnight and steal its data, or guard it with turrets.",
+    still: heist,
+    alt: "A drone with magenta lights hovering in front of a bronze ring sculpture",
+    stripe: "#ff5c62",
+  },
+  {
+    game: "kettlerun",
+    kind: "Jump and run",
+    text: "A small tin kettle was left out after a picnic. Puff steam, jump, and be home by tea time.",
+    still: kettlerun,
+    alt: "A small tin kettle with a blue lid in the grass, between poppies as tall as trees",
+    stripe: "#e8894a",
+  },
+  {
+    game: "happypath",
+    kind: "BPMN puzzle",
+    text: "You are the token in a BPMN diagram. When the process is wrong, redraw it.",
+    still: happypath,
+    alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right",
+    stripe: "#ff6242",
+  },
+  {
+    game: "rugrailway",
+    kind: "For ages 4 to 7",
+    text: "Draw a line on the rug and it becomes wooden track. One tap, and you ride the train.",
+    still: rugrailway,
+    alt: "A wooden toy train on a patterned rug in morning sun, with a knitted bear beside the track",
+    stripe: "#e9ae3a",
+  },
+  {
+    game: "keeplight",
+    kind: "Learning cards",
+    text: "Your own words and sums as lamps on an island. Each one burns as brightly as you know it.",
+    still: keeplight,
+    alt: "A small island at night, full of lit lamps, with a striped lighthouse behind it",
+    stripe: "#ffc566",
+  },
+  {
+    game: "gallery",
+    kind: "Museum",
+    text: "Real paintings and sculptures after closing time, and a lift to five stranger places.",
+    still: gallery,
+    alt: "A long marble hall under a glass vault, stripes of sun on the floor and a seated marble figure at the end",
+    stripe: "#d9b36a",
+  },
+];
