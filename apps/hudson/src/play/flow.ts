@@ -14,13 +14,14 @@ import {
   toControls,
   World,
 } from "@vektor/hudson-wasm";
-import type { Controls, Session, Sim } from "@vektor/shell";
+import { type Controls, createKeysCard, type Session, type Sim, wantsLesson } from "@vektor/shell";
 import { createSound } from "../sound/sound";
 import { heavens, settle, turnTo, type Weather } from "../weather";
 import type { Views } from "../aircraft/camera";
 import { type Craft, lampsLit } from "../aircraft/craft";
 import { type Coach, createCoach } from "../school/coach";
 import { fieldOf, placeOn, schoolOf } from "../school/fields";
+import { LESSONS } from "../school/lessons";
 import type { Hands } from "../school/seen";
 import { createAir } from "./air";
 import { createCockpit } from "./cockpit";
@@ -30,6 +31,7 @@ import { HERE } from "../places";
 import { clearOf, keepFlight, readFlight, turnedBack } from "./flight";
 import { createCrossing } from "./crossing";
 import { createHud } from "./hud";
+import { KEYS } from "./keys";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
 import { createProgress } from "./progress";
@@ -351,6 +353,25 @@ export function createPlay({
     onClose: () => (fromMenu ? openMenu() : resume()),
   });
 
+  let wasPaused = false;
+  /** The first lesson that is still to be done. */
+  const learn = (): void => {
+    coach.start((LESSONS.find((l) => !progress.learned(l.id)) ?? LESSONS[0]!).id);
+  };
+  // Before the flight's own keys: its Esc opens no menu.
+  createKeysCard(root, {
+    groups: () => KEYS,
+    changed(open) {
+      if (open) wasPaused = session.paused;
+      session.paused = open || wasPaused;
+    },
+    learn() {
+      if (map.isOpen) map.close();
+      resume();
+      learn();
+    },
+  });
+
   addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (crossing.isOpen) {
@@ -467,7 +488,8 @@ export function createPlay({
     board(begun.aircraft);
     startTask(stageTask(begun.way, begun.stage, begun.aircraft), false);
     hud.note(`Stage ${begun.stage + 1} of ${begun.way.stages.length}: ${HERE.name}`);
-  } else comeBack();
+  } else if (wantsLesson()) learn();
+  else comeBack();
 
   return {
     coach,

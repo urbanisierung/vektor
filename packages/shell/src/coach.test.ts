@@ -77,6 +77,9 @@ test("who is stuck gets a hint, can skip, go back and leave", () => {
   q(".coach-back").click();
   expect(coach.at).toBe(0);
   expect(q(".coach-back").hidden).toBe(true);
+  press("Enter");
+  press("Backspace");
+  expect(coach.at).toBe(0);
   q(".coach-leave").click();
   expect(world.leave).toHaveBeenCalledOnce();
   coach.destroy();

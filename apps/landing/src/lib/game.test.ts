@@ -16,6 +16,7 @@ test("names what is missing", async () => {
 
 test("solo never dials a server, online keeps the page's query", () => {
   expect(gameUrl("/", "solo")).toBe("/play/index.html?offline=");
+  expect(gameUrl("/", "learn", "", "", "tag")).toBe("/tag/play/index.html?learn=&offline=");
   expect(gameUrl("/", "online")).toBe("/play/index.html");
   expect(gameUrl("/deck9", "online", "?tier=low&offline")).toBe("/deck9/play/index.html?tier=low");
   expect(gameUrl("/", "online", "", "wss://a.test/ws")).toBe(
