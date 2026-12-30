@@ -87,4 +87,5 @@ crates.visible = true; // or false: hidden, and nothing is lost
 ## Characters
 
 A mesh that bends with bones: `addSkin` takes the mesh with four bones per vertex, `addCharacter` puts one into the scene. Write its
-`matrices` every frame, one per bone, from the rest pose to the world. Who animates the bones is up to you.
+`matrices` every frame, one per bone, from the rest pose to the world. Who animates the bones is up to you. A model from a glTF file brings its
+bones and clips along, and `play` moves them: [Models](models.md).

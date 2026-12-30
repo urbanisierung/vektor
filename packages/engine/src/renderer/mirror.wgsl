@@ -44,7 +44,12 @@ fn flat_texel(in: Varying) -> Texel {
 fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   material = materials[input.material & MATERIAL];
   let in = two_sided(input, front, material.translucency);
+  let uv_dx = dpdx(in.uv);
+  let uv_dy = dpdy(in.uv);
   let look = flat_texel(in);
+  if material.tiling < 0.0 {
+    material.emissive *= glow_at(in.uv, uv_dx, uv_dy);
+  }
   let n = normalize(in.normal);
   // g.camera is the camera's mirror image below the floor.
   let v = normalize(g.camera - in.world);
@@ -53,8 +58,9 @@ fn fs(input: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f 
   let base = material.base * look.albedo.rgb;
   // Small highlights alias at this resolution.
   let rough = max(material.roughness * look.data.b, 0.2);
-  let f0 = mix(vec3f(0.04), base, material.metallic);
-  let diffuse = base * (1.0 - material.metallic);
+  let metallic = metal_at(look.albedo.a);
+  let f0 = mix(vec3f(0.04), base, metallic);
+  let diffuse = base * (1.0 - metallic);
   let terms = env_terms(rough, nv);
   var color = material.emissive + look.data.a * (diffuse * environment_irradiance(in.world, n)
     + (f0 * terms.x + terms.y) * environment_radiance(in.world, r, rough));

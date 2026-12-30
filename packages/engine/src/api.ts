@@ -27,6 +27,8 @@ export interface Material {
   roughness?: number;
   /** Default 0. */
   metallic?: number;
+  /** The texture's `albedo.a` is no height but how metallic it is, times `metallic`. Not with `cutout` or `windows`. */
+  metalMap?: boolean;
   /** Clearcoat strength for car paint. Default 0. */
   clearcoat?: number;
   /** HDR, same unit as light colour. Default black. */
@@ -59,6 +61,8 @@ export interface Material {
    * neighbouring instances; written again, it sticks to the object.
    */
   tiling?: number;
+  /** Layer in `setMaterialTextures` whose colour `emissive` is multiplied by. At the mesh's UVs: not with `tiling`. Opaque materials only. */
+  glow?: number;
   /** How much rain changes it: 0 dry, 1 puddles. Scaled by `environment.wetness`. Default 0. */
   porosity?: number;
   /** Below 1 the batch draws in the transparent slot. Default 1. */

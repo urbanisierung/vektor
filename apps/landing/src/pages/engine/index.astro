@@ -235,7 +235,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
           <h3>Take {NAME} when</h3>
           <ul>
             <li>Light and weather should carry the picture, indoors or out.</li>
-            <li>You build shapes in code, or have an agent build them.</li>
+            <li>You build shapes in code, have an agent build them, or load glTF files.</li>
             <li>You want one small interface and no dependencies.</li>
             <li>Your players have a current browser with WebGPU.</li>
           </ul>
@@ -244,7 +244,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
           <h3>Take something else when</h3>
           <ul>
             <li>You need WebGL for older browsers. {NAME} has no fallback.</li>
-            <li>You start from glTF or other model files. There is no loader.</li>
+            <li>Your models have morph targets, such as speaking faces. The glTF loader leaves them out.</li>
             <li>You want physics, sound, an editor or a scene graph in the box.</li>
             <li>You need render passes of your own. They are not open to the outside.</li>
           </ul>

@@ -24,12 +24,13 @@ WebGPU is needed; there is no fallback to WebGL. `createEngine` throws `WebGpuUn
 | Beams, `MAX_BEAMS`                 | 256     |
 | Layers of a terrain                | 16      |
 | Triangles of a mesh with a picture | 4096    |
+| Bones of a skin                    | 256     |
 | Terrain, mirror, light volume, sun | 1 each  |
 
 ## Not in it
 
-- Loaders: no glTF, no images as material textures, no fonts. Turn your models into `{ vertices, indices }` and matrices yourself.
-- A scene graph, physics, sound, animation clips. The engine draws what your code says.
+- Loaders for other files than glTF, and for fonts. What of glTF is left out, morph targets above all: [Models](models.md).
+- A scene graph, physics, sound. The engine draws what your code says.
 - Passes and shaders of your own, except textures from `vektorama/surfaces`.
 - More than one engine per canvas.
 
