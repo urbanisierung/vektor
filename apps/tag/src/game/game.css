@@ -17,6 +17,10 @@
   --digits:
     "Roboto Condensed", "Archivo Narrow", "Arial Narrow", "Liberation Sans Narrow", system-ui,
     sans-serif;
+  --coach-ink: var(--ink);
+  --coach-dim: var(--dim);
+  --coach-plate: rgb(25 24 22 / 92%);
+  --coach-accent: var(--signal);
   color: var(--ink);
   font-family: system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -122,6 +126,7 @@
 }
 .menu .go {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .menu .play {
@@ -137,6 +142,12 @@
 .menu.steered .play:focus,
 .menu .play:focus-visible {
   outline-color: var(--ink);
+}
+.menu .learn {
+  min-height: 56px;
+}
+.menu .learn.first {
+  border-color: var(--signal);
 }
 .menu .tabs {
   display: flex;
@@ -235,6 +246,43 @@
   translate: -50%;
   padding: 6px 14px;
   white-space: nowrap;
+}
+
+/* The lesson, clear of the crosshair and of what lies ahead. */
+#hud .coach:not([data-device="touch"]) {
+  left: 18px;
+  width: min(440px, 46vw);
+  translate: none;
+}
+/* Nobody can click while the mouse turns the view: the pause menu ends the lesson. */
+.coach.locked .coach-leave {
+  display: none;
+}
+#hud:has(.coach) .lockhint {
+  left: auto;
+  right: 18px;
+  translate: none;
+}
+#hud:has(.coach) .notice {
+  left: auto;
+  right: var(--right);
+  translate: none;
+}
+/* By touch the card is where the own score is, and half over the countdown. */
+#hud:has(.coach[data-device="touch"]) .hud :is(.mine, .feed) {
+  display: none;
+}
+#hud:has(.coach[data-device="touch"]) .count {
+  left: 56%;
+}
+@media (orientation: portrait) {
+  #hud:has(.coach[data-device="touch"]) .count {
+    left: 0;
+    top: 42%;
+  }
+}
+.hud .mark.goal span {
+  border-color: var(--signal);
 }
 
 /* Play */

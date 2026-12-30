@@ -4,6 +4,8 @@ export const ui = {
   menuOpen: false,
   /** Past the title screen. */
   playing: false,
+  /** The courtyard belongs to the lesson. */
+  lesson: false,
 };
 
 /** One colour per seat, linear. The runners wear them, the display names them (`seatCss`). */
