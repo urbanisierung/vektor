@@ -193,8 +193,9 @@ const shelf: readonly [Game, ImageMetadata][] = [
           elsewhere, or the one you name.
         </p>
         <p>
-          The GPU itself sorts out what is hidden or outside the picture before it draws. The engine and all its shaders are
-          about 390 kB compressed, and it brings no other packages.
+          The GPU itself sorts out what is hidden or outside the picture before it draws. The scene above takes
+          about 180 kB compressed, engine and shaders included. Land, cities, crowds and stadiums add up to 180 kB more, and only
+          where a scene asks for them. There are no other packages.
         </p>
         <p>
           We print no frame rates here, because we have not measured enough graphics cards. <code>engine.stats</code>{" "}

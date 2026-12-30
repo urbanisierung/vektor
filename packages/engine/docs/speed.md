@@ -79,19 +79,19 @@ import { createEngine } from "vektorama";
 await createEngine({ canvas, parts: ["land", "clouds"] }); // [] for a scene with none of them
 ```
 
-| Part      | What needs it                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------- |
-| `land`    | `setTerrain`, `reshapeTerrain`, `setGrass`, `addWater`                                              |
+| Part      | What needs it                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `land`    | `setTerrain`, `reshapeTerrain`, `setGrass`, `addWater`                                               |
 | `town`    | `addCityBlock`, `setCityFronts`, `addStreetTile`, `raiseWater`, a terrain with `streets`; has `land` |
-| `crowd`   | `addCrowd`                                                                                          |
-| `fans`    | `addFans`                                                                                           |
-| `pitch`   | `setTurf`, `addNet`, `addFigures`                                                                   |
-| `track`   | `setTrack`                                                                                          |
-| `clouds`  | `environment.air`                                                                                   |
-| `panes`   | `addPane`                                                                                           |
-| `overlay` | `addOverlay`, `overlayField`                                                                        |
+| `crowd`   | `addCrowd`                                                                                           |
+| `fans`    | `addFans`                                                                                            |
+| `pitch`   | `setTurf`, `addNet`, `addFigures`                                                                    |
+| `track`   | `setTrack`                                                                                           |
+| `clouds`  | `environment.air`                                                                                    |
+| `panes`   | `addPane`                                                                                            |
+| `overlay` | `addOverlay`, `overlayField`                                                                         |
 
-A method whose part is missing throws an error that names it. Together the parts are about 165 kB, compressed.
+A method whose part is missing throws an error that names it. Together the parts are about 180 kB, compressed.
 
 ## Phones
 

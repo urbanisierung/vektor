@@ -24,4 +24,8 @@
 - "Graphics" in the menu of every game: whether the browser uses the graphics card, and which quality and resolution it draws.
 - Kettle Run, a jump-and-run with Tilly, an otter who carries a kettle on her back: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.
 - Plumb, a first test with five islands: a dormouse on a giant hanging mobile, where every step, pumpkin and sack of acorns tips the balance. The first game whose whole world is moved by the physics package.
+- Second Hand, a defence in a time loop: thirty seconds on a giant clock come again and again, and all your earlier selves fight beside you. Ten weapons, twenty-two gears, twelve hours of difficulty, the same night for everybody each day, and links that bring a friend's self along.
+- Smaller downloads: a game fetches only those parts of the engine that it uses, about 165 kB less (compressed) for the small games. Rust games are built with SIMD and are smaller, too.
+- Damaged or hostile glTF files are refused with a clear message instead of exhausting memory or hanging the page.
+- The site and the server send security headers, with a content policy that allows only the scripts of the page itself.
 - Floodlight teaches its controls: seventeen short lessons with the keys on the screen, and all of them on one page in the pause.

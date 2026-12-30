@@ -28,6 +28,7 @@ const GAMES = {
   keeplight: "/keeplight/play/",
   kettlerun: "/kettlerun/play/",
   plumb: "/plumb/play/",
+  secondhand: "/secondhand/play/",
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";

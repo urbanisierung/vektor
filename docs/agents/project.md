@@ -105,4 +105,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Kettle Run, the jump-and-run (`apps/kettlerun`, no wasm, no server): rules, folders, how to prove that a level can be finished and how to play it
   in a browser: `docs/plan/kettlerun.md`.
 - Plumb, the balance puzzle on a hanging mobile (`apps/plumb`, `packages/physics`, no server): rules, proof that it can be finished, stills and how to play it in a browser: `docs/plan/plumb.md`.
+- Second Hand, the time-loop defence (`apps/secondhand`, no wasm, no server): rules, folders, balance by a computer player, stills and how to play it in a browser: `docs/plan/secondhand.md`.
+- What a page may load: `packages/hosting/scripts/headers.mjs` writes the policy at the build. A game that needs another host, or a new part of the engine (`parts` in `main.ts`,
+  checked by `scripts/engine-parts.mjs`), says so there.
 - The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.

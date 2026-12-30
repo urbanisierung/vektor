@@ -104,6 +104,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  secondhand: {
+    name: "Second Hand",
+    dir: "secondhand",
+    path: "secondhand/",
+    page: "secondhand/",
+    socket: "",
+    soloOnly: true,
+  },
   gallery: {
     name: "After Hours",
     dir: "gallery",
