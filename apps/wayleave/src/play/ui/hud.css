@@ -785,3 +785,40 @@
   text-align: left;
   margin-bottom: 6px;
 }
+#hud .choices button.first {
+  border-color: #e8c05a;
+}
+
+/* The lesson stands where the story will: at the right, under the bar. */
+#lessons {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --coach-ink: #eef3ee;
+  --coach-dim: #b9c5bd;
+  --coach-plate: rgb(14 22 24 / 88%);
+  --coach-accent: #e8c05a;
+}
+#lessons .coach {
+  top: 90px;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  width: min(340px, 45vw);
+  translate: none;
+}
+@media (max-height: 500px) {
+  #lessons .coach {
+    top: 76px;
+    width: min(330px, 42vw);
+  }
+}
+@media (max-width: 500px) and (min-height: 501px) {
+  #lessons .coach {
+    top: auto;
+    right: 8px;
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    left: 8px;
+    width: auto;
+  }
+}

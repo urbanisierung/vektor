@@ -2,6 +2,7 @@
  * The display over the picture: reads the sim and the hands five times a second into signals. The components come with
  * the first picture already standing, in a chunk of their own.
  */
+import { type Coach, wantsLesson } from "@vektor/shell";
 import { type City, Stat, Tale } from "@vektor/wayleave-wasm";
 import type { Part, Setup } from "../game";
 import { createSound } from "../sound/sound";
@@ -12,6 +13,7 @@ import { council, pastSeries } from "./council";
 import { newsFrom, numbers, type Numbers, simNews } from "./data";
 import { escape } from "./escape";
 import { createGameState, type GameState } from "./game-state";
+import { createLesson, type Desk } from "./learn";
 import { afterRender, thumbnail } from "./picture";
 import type { Line, PanelHands } from "./ports";
 import { downloadPicture, downloadSave } from "./saves/file";
@@ -23,6 +25,7 @@ import { loadMedals, recordMedal } from "./scenario/medals";
 import { isLocked, LOCKED, readTale, sentenceOf } from "./scenario/read";
 import { heard, sceneOf } from "./scene";
 import * as show from "./ui/store";
+import { TALES } from "../story";
 import { createVoices } from "./voices";
 
 /** Lines on screen at once, and how long each stays. */
@@ -33,7 +36,18 @@ function goTo(camera: CityCamera, target: ArrayLike<number>, x: number, z: numbe
   camera.pan(x - target[0]!, z - target[2]!);
 }
 
-export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, photo: Photo): Part {
+/** The scenario that the lesson is played in. */
+const FIRST = { scenario: 1, name: TALES[1]!.title };
+/** Metres from which the end of the highway and a first road fit the picture. */
+const FROM = 500;
+
+export function createHud(
+  setup: Setup,
+  hands: PanelHands,
+  camera: CityCamera,
+  photo: Photo,
+  desk: Desk,
+): Part {
   const { city, engine } = setup;
   const facts = city.facts();
   const voices = createVoices();
@@ -81,7 +95,14 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, p
       then?.();
     });
   photo.save = () => shoot(() => void downloadPicture(canvas, game.name));
+  let coach: Coach | null = null;
+  const endLesson = (): void => {
+    coach?.destroy();
+    coach = null;
+    show.learning.value = hands.lesson = false;
+  };
   const fresh = (): void => {
+    endLesson();
     hands.tool = { do: "look" };
     hands.selection = null;
     before = numbers(city);
@@ -115,21 +136,23 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, p
   };
   show.medals.value = loadMedals();
   const carried = arrival();
-  if (carried) show.opening.value = carried.opening;
+  if (carried && !carried.learn) show.opening.value = carried.opening;
   const titled = !setup.params.has("play") && !carried;
   if (titled) show.screen.value = "title";
+  /** The page may reload for the lesson's land. */
+  let learns = false;
   const opening = openStore();
   const game: GameState = createGameState({
     city,
     session: setup.session,
     store: later(opening),
     fresh,
-    titled,
+    titled: titled || carried?.learn === true,
     ...(carried ? { name: carried.name } : {}),
     picture: () => picture,
     land: () => landKey(city),
     carry: (handoff) => {
-      if (!put(handoff)) return false;
+      if (!put(learns ? { ...handoff, learn: true } : handoff)) return false;
       location.reload();
       return true;
     },
@@ -173,7 +196,68 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, p
     // Shown at once, though the game may be paused.
     readCity();
   };
+  const toTitle = (): void => {
+    fresh();
+    game.hold();
+    show.page.value = "main";
+    show.screen.value = "title";
+    listSlots();
+  };
+  const lesson = (): void => {
+    game.hold();
+    toPlay();
+    show.learning.value = hands.lesson = true;
+    const eye = {
+      get target() {
+        return engine.camera.target;
+      },
+      get yaw() {
+        return camera.yaw;
+      },
+      get distance() {
+        return camera.distance;
+      },
+    };
+    const given = {
+      camera: eye,
+      hands,
+      get stats() {
+        return city.stats;
+      },
+      tale: () => show.tale.value,
+      go: (x: number, z: number) => camera.fly(x, z, FROM),
+    };
+    coach = createLesson(desk.root, given, {
+      // Now it is a city like any other, and its people say hello.
+      play() {
+        endLesson();
+        game.play();
+        show.opening.value = FIRST.scenario;
+      },
+      leave: toTitle,
+    });
+  };
+  const learn = (): void => {
+    const begin = (): void => {
+      learns = true;
+      const reloads = game.begin(FIRST);
+      learns = false;
+      if (!reloads) lesson();
+    };
+    // The city that was played stays as the autosave.
+    if (game.titled) begin();
+    else void game.save("auto", picture).then(begin, begin);
+  };
+  desk.learn = learn;
+  desk.changed = (open) => {
+    show.keys.value = open;
+    if (show.screen.value !== "play") return;
+    if (open) game.open();
+    else game.close();
+  };
   const act: show.Actions = {
+    learn,
+    keys: () => desk.card.show(true),
     panel(next) {
       if (next === "city") {
         readCity();
@@ -274,6 +358,8 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, p
     },
     go: (x, z) => goTo(camera, engine.camera.target, x, z),
   };
+  if (carried?.learn) lesson();
+  else if (titled && wantsLesson()) learn();
   void import("./ui/mount").then(({ mount }) => mount(root, act));
   const hear = (item: Parameters<typeof voices.say>[0]): void => {
     const line = voices.say(item, time);
@@ -317,6 +403,10 @@ export function createHud(setup: Setup, hands: PanelHands, camera: CityCamera, p
       }
       scene.height = camera.distance;
       sound.update(dt, scene);
+      if (coach) {
+        coach.element.hidden = show.screen.value !== "play" || show.keys.value;
+        if (!coach.element.hidden) coach.update(dt);
+      }
       if (shots.length > 0) {
         const due = shots;
         shots = [];

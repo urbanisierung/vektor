@@ -57,6 +57,23 @@ describe("the game's state", () => {
     expect((await store.get("auto"))?.day).toBe(31);
   });
 
+  it("saves nothing of a city that is only tried, until it is kept", async () => {
+    const { city, store, page, game } = setup();
+    game.begin({ scenario: 1, name: "First Street" });
+    game.hold();
+    expect(game.titled).toBe(true);
+    city.stats[Stat.day] = 45;
+    game.month();
+    page.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(await store.list()).toEqual([]);
+    game.play();
+    city.stats[Stat.day] = 75;
+    game.month();
+    await settle();
+    expect((await store.get("auto"))?.day).toBe(75);
+  });
+
   it("pauses for the menu and leaves the game as it was", () => {
     const { session, game } = setup({ titled: false });
     game.open();
