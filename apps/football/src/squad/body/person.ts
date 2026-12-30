@@ -266,15 +266,15 @@ export function personOf(
       : Math.min(HAIR.length - 1, Math.floor(r(6) ** (tone < 2 ? 0.8 : 1.5) * HAIR.length));
   const b = r(7);
   const beard: BeardStyle =
-    b < 0.3
+    b < 0.32
       ? "none"
-      : b < 0.58
+      : b < 0.68
         ? "stubble"
-        : b < 0.78
+        : b < 0.88
           ? "short"
-          : b < 0.88
+          : b < 0.95
             ? "full"
-            : b < 0.94
+            : b < 0.98
               ? "goatee"
               : "moustache";
   const boots = role === "official" ? BOOTS[0] : BOOTS[Math.floor(r(9) * BOOTS.length)]!;
@@ -293,7 +293,7 @@ export function personOf(
     age,
     brows: 0.4 + 0.6 * r(19),
     boots: [linear(boots[0]), linear(boots[1])],
-    gaze: [0.16 * swing(61), 0.06 * swing(62), 0.1 * r(63)],
+    gaze: [0.16 * swing(61), 0.06 * swing(62), 0.07 * r(63) - 0.05],
   };
 }
 

@@ -11,18 +11,18 @@ const CROWN = 0.35;
 const RADIUS = 0.092;
 /** Elevation of the lowest hair at angle |az| from the front. */
 const LINE: readonly (readonly [number, number])[] = [
-  [0, 0.8],
-  [0.35, 0.83],
-  [0.62, 0.9],
-  [0.85, 0.74],
-  [1.05, 0.34],
-  [1.27, -0.16],
-  [1.39, -0.14],
-  [1.5, 0.3],
-  [1.8, 0.34],
-  [2.03, 0.02],
-  [2.25, -0.36],
-  [Math.PI, -0.44],
+  [0, 0.57],
+  [0.35, 0.6],
+  [0.62, 0.68],
+  [0.85, 0.52],
+  [1.05, 0.2],
+  [1.27, -0.24],
+  [1.39, -0.22],
+  [1.5, 0.14],
+  [1.8, 0.16],
+  [2.03, -0.1],
+  [2.25, -0.42],
+  [Math.PI, -0.5],
 ];
 export function hairline(az: number): number {
   const a = Math.abs(az);
@@ -306,36 +306,31 @@ function mouldTied(m: Mould, p: Person, place: HeadPlace, surface: Reach, level:
   }
 }
 
-/** Metres the beard stands off, by BEARDS; 0: paint only. */
+/** Metres the beard stands off; those not here are paint only: as shells a moustache and a goatee look cut out. */
 const BEARD: Partial<Record<Person["beard"], number>> = {
   short: 0.0042,
   full: 0.01,
-  moustache: 0.0038,
-  goatee: 0.006,
 };
 
 function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Reach, level: Level): void {
   const long = BEARD[p.beard];
   if (!long || level === 0) return;
   const [head, jaw] = [bone("head"), bone("jaw")];
-  const narrow = p.beard === "moustache" || p.beard === "goatee";
-  const az = p.beard === "moustache" ? 0.42 : narrow ? 0.5 : 1.42;
+  const az = 1.42;
   m.shift = shiftOf(Region.hair);
   shells(m, place, surface, {
-    nu: level === 2 ? (narrow ? 14 : 24) : 10,
-    nv: level === 2 ? (narrow ? 8 : 9) : 3,
+    nu: level === 2 ? 24 : 10,
+    nv: level === 2 ? 9 : 3,
     ks: level === 1 ? [4] : p.beard === "full" ? [2, 4, 6, 8] : [2, 5, 8],
     code: 2,
     az,
     closed: false,
     // From under the chin to the line under the cheek and over the lip.
-    from: () => (p.beard === "moustache" ? -0.72 : -1.12),
+    from: () => -1.12,
     to: (a) =>
-      p.beard === "moustache"
-        ? -0.5
-        : -0.5 -
-          0.08 * Math.exp(-((Math.abs(a) - 0.55) ** 2) / 0.09) +
-          0.55 * ramp(0.75, 1.4, Math.abs(a)),
+      -0.5 -
+      0.08 * Math.exp(-((Math.abs(a) - 0.55) ** 2) / 0.09) +
+      0.55 * ramp(0.75, 1.4, Math.abs(a)),
     lift(h, a, el, v, d, out) {
       // The mouth stays free.
       const y = d[1] * 0.11;
@@ -343,8 +338,7 @@ function mouldBeard(m: Mould, p: Person, place: HeadPlace, surface: Reach, level
       const edge = ramp(0, 0.2, 1 - v) * ramp(1, 0.8, Math.abs(a) / az) * lip;
       const r = 0.0004 + h * long * edge;
       out[0] = d[0] * r;
-      out[1] =
-        d[1] * r - (p.beard === "moustache" ? 0.0025 * h : h * h * long * 0.5 * ramp(-0.8, -1, el));
+      out[1] = d[1] * r - h * h * long * 0.5 * ramp(-0.8, -1, el);
       out[2] = d[2] * r;
     },
     pull(_x, y, z) {

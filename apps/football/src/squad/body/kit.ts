@@ -38,10 +38,10 @@ const LOOSE = curve([
   [1.18, 0.164, 0.116, 0.11],
   [1.28, 0.176, 0.128, 0.124],
   [1.36, 0.186, 0.126, 0.13],
-  [1.42, 0.194, 0.112, 0.124],
-  [1.455, 0.203, 0.099, 0.113],
-  [1.485, 0.188, 0.086, 0.102],
-  [1.51, 0.14, 0.073, 0.088],
+  [1.42, 0.192, 0.112, 0.124],
+  [1.455, 0.194, 0.099, 0.113],
+  [1.485, 0.172, 0.086, 0.102],
+  [1.51, 0.128, 0.073, 0.088],
   [1.535, 0.069, 0.064, 0.069],
 ]);
 /** Tucked in: narrow at the waistband, bloused above it. */
@@ -254,9 +254,9 @@ function collar(c: Ctx): void {
       // On along the cloth, up to the neck.
       const t = [0, 1, 2].map((i) => top[i]! - under[i]!);
       const l = Math.hypot(...t) || 1;
-      const along = v === 1 ? 0.009 : mix(-0.01, 0.012, v);
+      const along = v === 1 ? 0.003 : mix(-0.012, 0.005, v);
       const n = Math.hypot(top[0], top[2] - 0.012) || 1;
-      const swell = v === 1 ? -0.007 : v === 0 ? 0.0012 : 0.0038;
+      const swell = v === 1 ? -0.006 : v === 0 ? 0.0008 : 0.0022;
       for (let i = 0; i < 3; i++) out[i] = top[i]! + (t[i]! / l) * along;
       out[0] += (top[0] / n) * swell;
       out[2] += ((top[2] - 0.012) / n) * swell;

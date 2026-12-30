@@ -16,7 +16,7 @@ import {
   PLAYER_WORDS,
   PLAYERS,
 } from "@vektor/football-wasm";
-import { bone, BONES, createRig, type Rig, toMatrices } from "@vektor/people";
+import { bone, BONES, createRig, P, type Rig, toMatrices } from "@vektor/people";
 import type { Part, Stage } from "../part";
 import { createBall } from "./ball";
 import { createCast } from "./cast";
@@ -109,13 +109,14 @@ export async function createSquad(stage: Stage): Promise<Part> {
         if (behind(engine.camera, floats, f) && mover.pause(seen, f)) continue;
         mover.update(seen, i, f, w);
         if (mover.carry[3]! > carry[3]!) carry.set(mover.carry);
+        cast.pull(i, mover.pose[P.spine + 1]!, mover.pose[P.spine + 2]!);
         cast.show(i, rig, mood);
         soles(engine.floods.feet, i, rig);
         if (!official) continue;
         if (mover.holds) toMatrices(rig, matrices);
         held[i - PLAYERS]!.update(mover.holds, matrices, HAND);
       }
-      if (state) cast.write();
+      if (dt > 0 || state) cast.write();
       ball.update(carry);
     },
   };

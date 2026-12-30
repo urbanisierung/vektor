@@ -108,7 +108,7 @@ export function createLive(): Live {
     else ease(soft, softSpeed, HELD, held, 2.5, dt);
 
     const z = view.zoom;
-    let want = z < 0.5 ? 34 - 20 * z : 24 - 16 * (z - 0.5);
+    let want = z < 0.5 ? 30 - 20 * z : 20 - 12 * (z - 0.5);
     if (wide) want *= 1.7;
     want *=
       1 +
@@ -124,7 +124,8 @@ export function createLive(): Live {
     const near = small ? 0.75 : 1;
     const lift = 1 + 0.7 * (view.height - 0.5);
     let ey = places.gantry[1] * near * lift * (wide ? 1.35 : 1);
-    const ez = places.gantry[2] * near;
+    // lower than the gantry are its floor and the heads of the stand: the camera comes down along the same line
+    const ez = places.gantry[2] * near * Math.min(1, lift);
     if (ez <= places.free.z) ey = clamp(ey, 0.6, places.free.roof - 0.1);
 
     const halfHigh = picture / 2;

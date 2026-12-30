@@ -1,6 +1,6 @@
 # motion: how they move
 
-`apps/football/src/squad/moves/`. No recordings exist: all movement comes from code, so it is the hardest part and the one people notice first. Today: a plain run. Learn from `apps/longshadow/src/people/{gait,moves,cloth}.ts`.
+`apps/football/src/squad/moves/`. At first all movement came from code; since the realism round walking, running and shots follow recordings of real people (end of this page). It is the hardest part and the one people notice first. Today: a plain run. Learn from `apps/longshadow/src/people/{gait,moves,cloth}.ts`.
 
 - **N1, running**: gait by speed from walking to sprint with real stride length and rate, flight phases, arm drive, trunk lean from `Body.push`, banking into curves, side steps, backwards, starts, stops with braking steps, turns planted on the outer foot. **Feet never slide**: planted feet stay where they are on the grass, legs by inverse kinematics. Head follows the ball, eyes too.
 - **N2, the ball**: `Meet` tells part, place and seconds until contact: the swing arrives there in exactly that moment, from any stride, with planted foot, hip turn, follow-through of the right length. Inside pass, laces, loft, chip, outside, volley, trap with sole, thigh, chest; header standing, jumping, diving; dribbling touches in the stride; tricks. Test: the foot is within 4 cm of the ball at contact over a whole match.
@@ -29,3 +29,11 @@ A `Mover` (`moves/mover.ts`) per person reads `seen` and writes the pose; the or
 | Per person and frame, cloud core, in the test runner    | 0.041 to 0.050 ms      | 0.05 ms |
 
 Open: throws of the keeper miss the hand by 4 to 8 cm; a touch announced 0.02 to 0.03 s ahead still makes a foot fly half a metre in two frames (about one first touch in four); after a shot the leg stays high a little long; tricks other than step-over, feint, drag-back and roulette look like plain touches; never judged on a real graphics card in motion.
+
+## Recorded movement
+
+- `bake/motion.py` turns recordings of people (source and licence: `apps/football/bake/README.md`) into `moves/recorded.ts`; `moves/record.ts` reads them. Nothing plays back as a clip: `gait.ts` still plants
+  the feet and `kick.ts` still meets the ball, the recordings say how hips, trunk, arms and the free foot go meanwhile.
+- `stride()` blends four speeds from a walk to a run of 4.2 m/s. Faster than that no usable recording was found: the arms stay as they are, the knees go up by code. `habit[]` mixes in how three recorded runners differ, so nobody runs like the next one.
+- `strike()` is the mean of six shots with the right foot, mirrored for the left. `LIKE` in `kick.ts` says how much of it a kind of kick takes: all for laces, 0.62 for a pass with the inside, 0 for flicks and heels.
+- Shirts: folds are painted by how the chest is turned and bent in this moment (`writePull` in `body/look.ts`, `folds_at` in `body/paint.wgsl`), not by a fixed picture.

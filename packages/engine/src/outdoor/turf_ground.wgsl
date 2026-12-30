@@ -83,7 +83,7 @@ fn surface(in: Varying) -> Surface {
   let bare = max(saturate(look.soil * 1.5 - 0.7 * grain * (1.0 - look.soil)), torn);
   let clods = 0.6 + 1.1 * coarse * grain;
   base = mix(base, SOIL * clods, bare);
-  base = mix(base, SAND * (0.8 + 0.4 * grain), saturate(look.sand * 1.6 - 0.6 * grain));
+  base = mix(base, SAND * (0.55 + 0.4 * grain), 0.5 * saturate(look.sand * 1.6 - 0.9 * grain));
   base *= 1.0 - 0.2 * look.pressed;
   let paint = look.paint * (1.0 - 0.75 * bare) * mix(1.0, 0.72 + 0.5 * grain, near_seen);
   base = mix(base, CHALK, saturate(paint));

@@ -471,7 +471,7 @@ export function walkOut(me: Mover): void {
   const { pose, k, gait } = me;
   const walk = ramp(0.15, 1, me.speed);
   for (let i = 0; i < 2; i++) {
-    const swing = gait.arm(i) * walk;
+    const swing = gait.swing(i) * walk;
     swingArm(
       pose,
       k,

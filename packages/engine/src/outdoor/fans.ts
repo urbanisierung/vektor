@@ -131,11 +131,12 @@ export function createFans(ctx: EngineContext, scene: Scene, camera: Camera, sta
     return buffer;
   };
 
-  function create({ seats, bodies, poses }: FansDesc) {
+  function create({ seats, bodies, poses, near = 1 }: FansDesc) {
     if (bodies.length !== FAN_TYPES * 2) throw new RangeError(`${FAN_TYPES * 2} bodies`);
     const { COMPUTE, VERTEX } = GPUShaderStage;
     const { STORAGE, UNIFORM, VERTEX: AS_VERTEX, INDEX, COPY_SRC } = GPUBufferUsage;
-    const detail = DETAIL[ctx.quality.tier];
+    const usual = DETAIL[ctx.quality.tier];
+    const detail = { ...usual, near: usual.near * near };
     const plan = planLists(seats, detail);
     const frame = upload("frame", UNIFORM, new Float32Array(FRAME_FLOATS));
     const places = upload("seats", STORAGE, seats);

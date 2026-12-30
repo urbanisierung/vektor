@@ -163,7 +163,11 @@ export class Mover {
       (_, i) => 0.5 + 0.5 * noise(seed * 7.31 + i * 3.7, i, 77),
     );
     const [a, b, c] = this.habit as unknown as [number, number, number];
-    this.gait = new Gait(this.k, 0.085 + 0.055 * a, 0.11 * (b - 0.5), 0.94 + 0.12 * c);
+    this.gait = new Gait(this.k, 0.085 + 0.055 * a, 0.11 * (b - 0.5), 0.94 + 0.12 * c, [
+      this.habit[6]!,
+      this.habit[3]!,
+      this.habit[5]!,
+    ]);
     this.kick = new Kick(this);
     this.cloth = new Cloth(rig, seed);
     this.mood = new Float32Array(4);
@@ -439,42 +443,32 @@ export class Mover {
 
   private arms(): void {
     const { pose, gait, k, time, habit } = this;
-    const { run, sprint, speed, guard } = gait;
-    const walk = ramp(0.2, 1.2, speed) * (1 - run);
+    const { run, speed, guard } = gait;
     const still = 1 - ramp(0.1, 0.8, speed);
     const side = ramp(0.4, 1.2, Math.abs(gait.aside) / (Math.abs(gait.ahead) + 0.5)) * run;
+    // Standing still they hang; from the first step on they swing as recorded.
+    const swings = ramp(0.15, 1.1, speed);
     for (let i = 0; i < 2; i++) {
-      const s = gait.arm(i) * clamp(gait.ahead / 2, -0.7, 1);
       const hang = 0.05 + 0.03 * noise(time * 0.23, 11 + i, 4) * still;
-      const reach = mix(0.62, 0.95, sprint);
-      const a = mix(
-        hang - 0.15 * walk + s * (0.42 + 0.16 * habit[6]!) * walk,
-        -0.3 + s * reach,
-        run,
-      );
-      const bend = mix(
-        0.22 + (0.16 * (1 + s) - 0.05) * walk,
-        1.5 + mix(0.22, 0.42, sprint) * s,
-        run,
-      );
-      const out =
-        0.12 -
-        0.07 * still +
-        0.06 * habit[3]! +
-        0.12 * run * (1 - sprint) +
-        0.35 * side +
-        0.5 * guard;
-      swingArm(
-        pose,
-        k,
-        i,
-        1,
-        a + 0.35 * guard,
-        bend + 0.7 * guard * (1 - run),
-        out,
-        mix(0.45, 0.95, run),
-      );
+      const out = 0.05 + 0.06 * habit[3]!;
+      swingArm(pose, k, i, 1, hang, 0.22, out, mix(0.45, 0.8, run));
       const o = P.hand + i * HAND;
+      if (swings > 0) {
+        const s = sideOf(i);
+        gait.arm(i, limb);
+        // Clear of the shirt; wider in curves, sideways and on guard, and each in their own way.
+        const wide = 0.03 + 0.03 * habit[3]! * run + 0.12 * side + 0.16 * guard;
+        const x = s * (0.162 + limb[0]! + wide);
+        const to = [
+          x * k,
+          (1.372 + limb[1]! + 0.1 * guard) * k,
+          (0.01 + limb[2]! - 0.1 * guard) * k,
+          s * (limb[3]! + 0.25 + 0.5 * guard),
+          limb[4]!,
+          limb[5]!,
+        ] as const;
+        for (let c = 0; c < 6; c++) pose[o + c] = mix(pose[o + c]!, to[c]!, swings);
+      }
       pose[o + Hand.twist] = mix(0.35, 0.15, run);
     }
     // Arms balance a body that leans.
@@ -766,6 +760,7 @@ const ELBOWS = [bone("foreL"), bone("foreR")];
 const WRISTS = [bone("handL"), bone("handR")];
 const ANGLES = [P.tilt, P.head, P.foot + 3, P.foot + FOOT + 3].flatMap((o) => [o, o + 1, o + 2]);
 const to = new Float32Array(3);
+const limb = new Float32Array(6);
 const q = new Float32Array(8);
 const v = new Float32Array(3);
 const u = new Float32Array(3);
