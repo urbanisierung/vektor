@@ -22,7 +22,7 @@ card works on one submit nothing else is drawn, no window and no pointer, and af
 | `packages/shell/src/comeback.ts`  | A page that lost its graphics, was closed while loading or was too heavy starts simpler the next time, and says so.                             |
 
 "Stop" leaves for `?stopped`, a page that loads nothing: scripts, workers and graphics memory all go with the old page. `?less` starts with simpler
-graphics, `?less=0` with the full ones. Happy Path uses no graphics card and has no strip. Scripted browsers get no question; `?guard` turns it on there.
+graphics, `?less=0` with the full ones. Scripted browsers get no question; `?guard` turns it on there.
 
 ## For a new game or a new part
 

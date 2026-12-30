@@ -12,7 +12,7 @@
     happy:par="9"
     happy:hint1="Read what the dog does with a whistle, and what with a sausage."
     happy:hint2="The dog wants both at once. Your diagram lets you pack only one."
-    happy:hint3="Redraw: pull the red end behind “Pack the whistle” to “Pack a sausage”. Then take the whistle first.">
+    happy:hint3="On the map: pull the red end behind “Pack the whistle” to “Pack a sausage”. Then take the whistle first.">
     <bpmn:documentation>Biscuit ran off during the fireworks of 1999. The night desk has called every evening since. The dog lives in another pool, and does what dogs do.</bpmn:documentation>
     <bpmn:startEvent id="missing" name="Dog missing">
       <bpmn:documentation>Biscuit, brown, answers to nothing. Missing since the fireworks of 1999.</bpmn:documentation>
@@ -58,7 +58,7 @@
       <bpmn:outgoing>f9</bpmn:outgoing>
       <bpmn:outgoing>f10</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:userTask id="form" name="Fill in form 7b">
+    <bpmn:userTask id="form" happy:scene="desk" name="Fill in form 7b">
       <bpmn:documentation>“Dog: still missing.” Two copies. Back to the shelf.</bpmn:documentation>
       <bpmn:incoming>f10</bpmn:incoming>
       <bpmn:outgoing>f11</bpmn:outgoing>
@@ -91,17 +91,17 @@
       <bpmn:outgoing>d3</bpmn:outgoing>
       <bpmn:outgoing>d4</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:manualTask id="comes" name="Comes running" happy:gives="dog">
+    <bpmn:manualTask id="comes" happy:scene="kennel" name="Comes running" happy:gives="dog">
       <bpmn:documentation>A whistle AND a sausage. Biscuit has waited since 1999 for somebody to understand this.</bpmn:documentation>
       <bpmn:incoming>d2</bpmn:incoming>
       <bpmn:outgoing>d5</bpmn:outgoing>
     </bpmn:manualTask>
-    <bpmn:manualTask id="listens" name="Lifts one ear">
+    <bpmn:manualTask id="listens" happy:scene="bench" name="Lifts one ear">
       <bpmn:documentation>A whistle and no sausage. Biscuit has been fooled that way before, and sleeps on.</bpmn:documentation>
       <bpmn:incoming>d3</bpmn:incoming>
       <bpmn:outgoing>d6</bpmn:outgoing>
     </bpmn:manualTask>
-    <bpmn:manualTask id="sniffs" name="Runs the wrong way">
+    <bpmn:manualTask id="sniffs" happy:scene="kennel" name="Runs the wrong way">
       <bpmn:documentation>A sausage! Somewhere! Without a sound to follow, Biscuit runs in a large circle.</bpmn:documentation>
       <bpmn:incoming>d4</bpmn:incoming>
       <bpmn:outgoing>d7</bpmn:outgoing>

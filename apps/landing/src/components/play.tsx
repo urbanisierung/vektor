@@ -15,7 +15,6 @@ import {
   GAMES,
   gameUrl,
   type Mode,
-  needsGpu,
   serverAnswers,
   soloOnly,
 } from "../lib/game";
@@ -67,7 +66,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   wayleave: { loading: "Surveying the land" },
   greenwave: { loading: "Waiting for green" },
   rugrailway: { loading: "Emptying the toy box" },
-  happypath: { loading: "Unrolling the diagram" },
+  happypath: { loading: "Raising the islands" },
   keeplight: { loading: "Winding the lamp" },
   kettlerun: { loading: "Filling the kettle" },
   gallery: { loading: "Unlocking the doors" },
@@ -110,7 +109,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
 
   // Runs once: it reads no signal.
   useSignalEffect(() => {
-    if (needsGpu(game)) void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
+    void findBlocker(navigator.gpu, isSecureContext).then(setBlocker);
     setHandheld(isHandheld(matchMedia));
     setHint(homeHint(navigator, matchMedia));
     if (soloOnly(game)) return;
@@ -128,7 +127,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
       event.preventDefault();
       const mode = link.dataset["play"] as Mode;
       const wanted = (link.dataset["game"] as Game | undefined) ?? game;
-      if (blocked && needsGpu(wanted)) {
+      if (blocked) {
         document.getElementById("play")?.focus();
         return;
       }
@@ -205,7 +204,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
             <div className="play-status">
               <Status status="neutral">
                 Single player.
-                {handheld.value || !needsGpu(game) ? "" : " Bring a keyboard."}
+                {handheld.value ? "" : " Bring a keyboard."}
               </Status>
             </div>
           ) : (

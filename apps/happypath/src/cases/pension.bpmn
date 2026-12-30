@@ -24,14 +24,14 @@
       <bpmn:incoming>f2</bpmn:incoming>
       <bpmn:outgoing>f4</bpmn:outgoing>
     </bpmn:userTask>
-    <bpmn:manualTask id="wait" name="Waiting room" happy:takes="proof">
+    <bpmn:manualTask id="wait" happy:scene="bench" name="Waiting room" happy:takes="proof">
       <bpmn:documentation>You sit down. The proof of life expires.</bpmn:documentation>
       <bpmn:incoming>f4</bpmn:incoming>
       <bpmn:incoming>f6</bpmn:incoming>
       <bpmn:incoming>f9</bpmn:incoming>
       <bpmn:outgoing>f5</bpmn:outgoing>
     </bpmn:manualTask>
-    <bpmn:userTask id="sign" name="Signature, room 214" happy:gives="signature" happy:needs="proof">
+    <bpmn:userTask id="sign" happy:scene="desk" name="Signature, room 214" happy:gives="signature" happy:needs="proof">
       <bpmn:documentation>Room 214 is on no plan. They sign for anybody who can prove to be alive.</bpmn:documentation>
       <bpmn:outgoing>f6</bpmn:outgoing>
     </bpmn:userTask>
@@ -46,7 +46,7 @@
       <bpmn:outgoing>f8</bpmn:outgoing>
       <bpmn:outgoing>f9</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <bpmn:manualTask id="kitchen" name="Grandma's kitchen">
+    <bpmn:manualTask id="kitchen" happy:scene="kitchen" name="Grandma's kitchen">
       <bpmn:documentation>Thirty-eight years in an envelope. She counts it twice, then puts the kettle on.</bpmn:documentation>
       <bpmn:incoming>f8</bpmn:incoming>
       <bpmn:outgoing>f10</bpmn:outgoing>

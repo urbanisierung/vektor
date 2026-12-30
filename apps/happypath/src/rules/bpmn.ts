@@ -51,6 +51,8 @@ export interface Node {
   good: string;
   bad: string;
   loose: boolean;
+  /** What stands there, if not what its type says: see world/props.ts. */
+  scene: string;
 }
 
 export interface Term {
@@ -210,6 +212,7 @@ export function readCase(xml: string): Case {
         good: attr(e, "happy:good"),
         bad: attr(e, "happy:bad"),
         loose: attr(e, "happy:loose") === "true",
+        scene: attr(e, "happy:scene"),
       });
       if (kind === "sub") readInside(e, pool, id);
     }
