@@ -753,6 +753,9 @@ importers:
       '@vektor/engine':
         specifier: workspace:vektorama@*
         version: link:../../packages/engine
+      '@vektor/physics':
+        specifier: workspace:*
+        version: link:../../packages/physics
       '@vektor/shell':
         specifier: workspace:*
         version: link:../../packages/shell

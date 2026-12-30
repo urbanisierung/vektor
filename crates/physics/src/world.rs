@@ -553,7 +553,7 @@ impl World {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner);
         let n = hits.len();
-        for (hit, out) in hits.drain(..).zip(out.chunks_exact_mut(HIT_FLOATS)) {
+        for (hit, out) in hits.drain(..).zip(out.as_chunks_mut::<HIT_FLOATS>().0) {
             out.copy_from_slice(&hit);
         }
         n

@@ -1,4 +1,5 @@
 /** The whole game without a picture: what fingers draw, trains, passengers. 60 steps a second. */
+import type { Blocks } from "./blocks";
 import type { Laid } from "./line";
 import { type Edge, Network, type Node, type Place, place, type Spot } from "./network";
 import {
@@ -23,7 +24,9 @@ export type Event =
   | { kind: "taken"; edges: readonly Edge[]; at: ArrayLike<number> }
   | { kind: "whistle" | "end" | "go" | "lift"; train: number; at: ArrayLike<number> }
   | { kind: "wish" | "hop" | "aboard" | "arrive" | "giggle"; who: Who; at: ArrayLike<number> }
-  | { kind: "switch"; at: ArrayLike<number> }
+  | { kind: "switch" | "pick"; at: ArrayLike<number> }
+  /** Wood has met something, `strength` units a second fast. */
+  | { kind: "knock"; strength: number; block: number; at: ArrayLike<number> }
   | { kind: "night"; on: boolean; at: ArrayLike<number> }
   | { kind: "tap" | "short"; at: ArrayLike<number> };
 
@@ -41,6 +44,8 @@ export interface Saved {
   trains: { edge: number; s: number; back: boolean }[];
   riders: { who: string; at: number[]; yaw: number; wish: string; trips: number }[];
   night: boolean;
+  /** Missing in saves from before there were any. */
+  blocks?: number[][];
 }
 
 /** Longest line of one finger, and all track there is: a box full. */
@@ -61,6 +66,8 @@ export class World {
   asleep = false;
   /** Tidying up: fingers take track away. */
   tidy = false;
+  /** Null: the physics could not be loaded, and the railway goes on without. */
+  blocks: Blocks | null = null;
   private readonly probe: Place = place();
 
   constructor() {
@@ -89,6 +96,7 @@ export class World {
     this.riders = passengers();
     this.strokes.clear();
     this.begin();
+    this.blocks?.home();
   }
 
   private empty(): void {
@@ -103,6 +111,13 @@ export class World {
 
   down(id: number, o: ArrayLike<number>, d: ArrayLike<number>): void {
     if (this.asleep) return;
+    const { blocks } = this;
+    // Beside a block it means the block, unless there is track to go on with.
+    if (blocks?.take(id, o, d, !this.net.nearRay(o, d, 1.3))) {
+      blocks.lead(id, o, d);
+      this.events.push({ kind: "pick", at: blocks.place(id)! });
+      return;
+    }
     if (this.tidy) {
       this.take(o, d);
       this.strokes.set(id, {
@@ -128,6 +143,7 @@ export class World {
   }
 
   move(id: number, o: ArrayLike<number>, d: ArrayLike<number>): void {
+    if (this.blocks?.holds(id)) return this.blocks.lead(id, o, d);
     const stroke = this.strokes.get(id);
     if (!stroke) return;
     if (this.tidy) return this.take(o, d);
@@ -173,6 +189,10 @@ export class World {
   }
 
   up(id: number, o: ArrayLike<number>, d: ArrayLike<number>): void {
+    if (this.blocks?.holds(id)) {
+      this.blocks.lead(id, o, d);
+      return this.blocks.leave(id);
+    }
     const stroke = this.strokes.get(id);
     this.strokes.delete(id);
     if (!stroke || this.tidy || this.asleep) return;
@@ -193,6 +213,7 @@ export class World {
       this.events.push({ kind: "short", at: stroke.raw.slice(-3) });
   }
   cancel(id: number): void {
+    this.blocks?.leave(id);
     this.strokes.delete(id);
   }
 
@@ -351,11 +372,22 @@ export class World {
 
   step(): void {
     for (const [i, train] of this.trains.entries()) this.drive(i, train);
+    this.blocks?.step(DT, this.trains, this.riders, this.knock);
     if (this.asleep) return;
     for (const p of this.riders) this.live(p);
     const next = wishes(this.riders, this.night);
     if (next) this.events.push({ kind: "wish", who: next.who, at: next.pos });
   }
+
+  private readonly knock = (
+    strength: number,
+    x: number,
+    y: number,
+    z: number,
+    block: number,
+  ): void => {
+    this.events.push({ kind: "knock", strength, block, at: [x, y, z] });
+  };
 
   private drive(i: number, train: Train): void {
     const nose = train.bodies[0]!;
@@ -539,6 +571,7 @@ export class World {
         trips: p.trips,
       })),
       night: this.night,
+      ...(this.blocks && { blocks: this.blocks.save() }),
     };
   }
   /** What does not make sense is left out: a railway from an older version must not stop the game. */
@@ -569,5 +602,6 @@ export class World {
       if (s.wish in PLACES || s.wish === "night" || s.wish === "ride") p.wish = s.wish as Wish;
     }
     this.night = saved.night;
+    this.blocks?.load(saved.blocks);
   }
 }

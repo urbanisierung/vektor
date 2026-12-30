@@ -41,6 +41,15 @@ const LINES: readonly (readonly P3[])[] = [
   ],
 ];
 
+/** Right through the gate of the castle. */
+const THROUGH: readonly P3[] = [
+  [2.1, 0.16, -0.2],
+  [7.6, 0.16, -2],
+  [9, 0.16, -6],
+  [7.6, 0, -9.8],
+  [-3, 0, -9.8],
+];
+
 export function build(world: World, params: URLSearchParams): void {
   const many = Number(params.get("lines") ?? LINES.length);
   for (const way of LINES.slice(0, many)) draw(world, way);
@@ -50,6 +59,9 @@ export function build(world: World, params: URLSearchParams): void {
     const spot = world.net.near(put[0]!, 0.2, put[1]!, 6, 3);
     if (spot) world.trains[0]!.put(spot.edge, spot.edge.along[spot.index]!, Boolean(put[2]));
   }
+  if (params.has("through")) draw(world, THROUGH);
+  // Seconds that pass before the picture: until the train is there, or a tower has fallen.
+  for (let i = Number(params.get("wait") ?? 0) * 60; i > 0; i--) world.step();
   if (params.has("second")) world.second();
   if (params.has("night")) world.setNight(true);
 }

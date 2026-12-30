@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@vektor/engine": "workspace:vektorama@*",
+    "@vektor/physics": "workspace:*",
     "@vektor/shell": "workspace:*"
   },
   "devDependencies": {

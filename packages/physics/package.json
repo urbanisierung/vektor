@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./physics.wasm": "./dist/physics.wasm"
+    "./physics.wasm": "./dist/physics.wasm",
+    "./LICENSES.txt": "./dist/LICENSES.txt"
   },
   "scripts": {
     "build": "node build.mjs",

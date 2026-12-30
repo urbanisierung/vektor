@@ -62,7 +62,12 @@ pub extern "C" fn shape(kind: u32, points: u32, corners: u32) -> u32 {
         let own = pose(n);
         let cloud = || -> Vec<Vector> {
             let end = 7 + points as usize * 3;
-            n[7..end].chunks_exact(3).map(|p| at(p, 0)).collect()
+            n[7..end]
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|p| at(p, 0))
+                .collect()
         };
         let made = match kind {
             0 if r > 0.0 => Some(SharedShape::round_cuboid(a - r, b - r, c - r, r)),
@@ -74,7 +79,9 @@ pub extern "C" fn shape(kind: u32, points: u32, corners: u32) -> u32 {
             5 => {
                 let from = 7 + points as usize * 3;
                 let faces = n[from..from + corners as usize]
-                    .chunks_exact(3)
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
                     .map(|f| [f[0] as u32, f[1] as u32, f[2] as u32])
                     .collect();
                 SharedShape::trimesh(cloud(), faces).ok()

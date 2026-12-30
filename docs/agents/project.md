@@ -22,6 +22,8 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   A game's `update` is called while that lasts, `dt` 0; a loading picture goes when `GameFrame.drawn` is true.
 - No game may block the computer, and all show progress and a stop from the first moment (Adam's rule): `docs/plan/starting.md`. While a game builds its scene, `await inTurn(() => createX())` or
   `await breathe()` (`@vektor/shell`) stands between any two parts that take over 50 ms; a canvas that becomes a picture while loading needs `willReadFrequently`.
+- Physics beside the engine, for things that fall, stack, hang and are pushed: `packages/physics` (Rapier, `crates/physics`), guide and limits in its `README.md`. The games' own
+  tuned movement stays as it is. In CI its tests run in `rules.yml`. The game that uses it ships `LICENSES.txt`.
 - The engine never imports the game or the sim. WGSL files are loaded with `?raw` and get
   `common.wgsl` prepended.
 - No allocation per frame in TypeScript; none per tick in Rust.
@@ -83,7 +85,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   (`City::plan`). In CI its tests run in `.github/workflows/wayleave.yml`, not in `ci.yml`: with `CI` set they are skipped unless `WAYLEAVE` is set, too.
 - After Hours, the museum (`apps/gallery`): how it is built and how to see it `docs/plan/gallery.md`. No wasm, no server. A new work: add it to
   `scripts/assets/works.txt`, only with a CC0 record. The five places that its lift goes to: `src/places/`, stills with `place=reef&shot=reef`.
-- Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No wasm, no server.
+- Rug Railway, the toy railway for young children (`apps/rugrailway`): rules, folders, stills and how to play it in a browser: `docs/plan/rugrailway.md`. No server; its blocks fall by `packages/physics`.
 - Happy Path, the BPMN puzzle game (`apps/happypath`): rules, file format, how to add a case and how to play it in a browser: `docs/plan/happypath.md`. Flat canvas, no engine, no wasm.
 - Private rooms by link in Deck 9, Parkour Tag and Drone Heist: `crates/server/src/party.rs`, `packages/shell/src/party.ts` and
   `party-panel.ts`. Played by two browsers, about 70 s a game: `node packages/shell/rooms.mjs out/ [deck9|tag|heist]` (its first lines say what
