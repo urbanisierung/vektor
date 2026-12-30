@@ -1,0 +1,17 @@
+[package]
+name = "physics"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+# No workspace lints: exporting symbols needs `#[unsafe(no_mangle)]`. There is no unsafe block here.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+# `enhanced-determinism`: browser, phone and server compute the same bits.
+rapier3d = { version = "=0.36.1", default-features = false, features = ["dim3", "f32", "std", "enhanced-determinism"] }

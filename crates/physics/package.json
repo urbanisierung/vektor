@@ -1,0 +1,11 @@
+{
+  "name": "@vektor/physics-crate",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "lint": "cargo clippy -p physics --all-targets -- -D warnings",
+    "format:check": "cargo fmt -p physics --check",
+    "typecheck": "cargo check -p physics --all-targets",
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else cargo nextest run -p physics; fi"
+  }
+}

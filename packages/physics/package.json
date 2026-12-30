@@ -1,0 +1,25 @@
+{
+  "name": "@vektor/physics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./physics.wasm": "./dist/physics.wasm"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "vp lint",
+    "format:check": "vp fmt --check",
+    "typecheck": "tsc --noEmit",
+    "test": "if [ -n \"$CI\" ] && [ -z \"$RULES\" ]; then echo in .github/workflows/rules.yml; else vp test run; fi"
+  },
+  "dependencies": {
+    "@vektor/physics-crate": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
