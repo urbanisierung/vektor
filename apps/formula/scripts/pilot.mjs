@@ -35,6 +35,8 @@ export function undrawn() {
     submit.call(this, []);
   };
   GPUQueue.prototype.copyExternalImageToTexture = () => {};
+  // Never busy: the game leaves frames out while the GPU is, and a fast clock would run ahead of it.
+  GPUQueue.prototype.onSubmittedWorkDone = async () => {};
   const { getCurrentTexture } = GPUCanvasContext.prototype;
   const kept = new WeakMap();
   GPUCanvasContext.prototype.getCurrentTexture = function () {
@@ -80,7 +82,7 @@ export function prepare(dry = false) {
     // An empty one lets go of what `writeBuffer` holds.
     submit.call(this, window.drawing || loading ? buffers : []);
   };
-  // The game leaves frames out while the GPU is busy. This clock would run ahead of it, and the race stand still.
+  // Nor is the GPU busy then, see `undrawn`.
   const { onSubmittedWorkDone } = GPUQueue.prototype;
   GPUQueue.prototype.onSubmittedWorkDone = function () {
     return window.drawing || loading ? onSubmittedWorkDone.call(this) : Promise.resolve();
