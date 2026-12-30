@@ -15,6 +15,7 @@ runGame({
   sim: async () => createWalk(museumSolids(), START),
   views: VIEWS,
   cost: 72,
+  parts: [],
   tier() {
     const { tier } = load();
     return tier === "auto" ? null : tier;

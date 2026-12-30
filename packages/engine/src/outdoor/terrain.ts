@@ -22,6 +22,7 @@ import { probeLookup } from "../renderer/probes";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
 import landShader from "./land.wgsl?raw";
+import { before, structOf } from "./cut";
 import { type Scene } from "./scene";
 import groundShader from "./terrain.wgsl?raw";
 import bakeShader from "./terrain_bake.wgsl?raw";
@@ -54,19 +55,6 @@ export const MAX_FIELDS = 240;
 const FIELD_FLOATS = 8;
 const ARGUMENT_WORDS = 5;
 const TIDE = 24;
-
-/** The part of a shader before one of its functions: helpers without what comes after. */
-export function before(code: string, name: string): string {
-  const at = code.indexOf(`\nfn ${name}(`);
-  if (at < 0) throw new Error(`no fn ${name} in the shader`);
-  return code.slice(0, at + 1);
-}
-/** `struct Name { ... }` out of a shader. */
-export function structOf(code: string, name: string): string {
-  const at = code.indexOf(`struct ${name} {`);
-  if (at < 0) throw new Error(`no struct ${name} in the shader`);
-  return `${code.slice(at, code.indexOf("\n}", at))}\n}\n`;
-}
 
 /** Of `Land.fields` in land.wgsl. */
 export function packFields(

@@ -23,6 +23,7 @@ runGame({
   socket: "",
   views: { ...VIEWS, ...landmarkViews(query, landmarksOf(HERE).models) },
   cost: 89,
+  parts: ["town", "crowd", "clouds", "panes"],
   tier: () => loadSettings().tier,
   // No lamp casts a shadow here; the sun has maps of its own.
   phone: { shadowSize: 512, lean: true },

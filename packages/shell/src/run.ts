@@ -4,6 +4,7 @@ import {
   createEngine,
   type Engine,
   type EngineOptions,
+  type Part,
   type Quality,
   type Tier,
 } from "@vektor/engine";
@@ -137,6 +138,11 @@ export interface GameOptions {
    * that takes more than 300 MB in Safari otherwise: `docs/plan/phones/engine.md`.
    */
   phone?: Partial<Quality>;
+  /**
+   * The large parts of the engine that the game uses; the others are not downloaded. `scripts/engine-parts.mjs` says which
+   * and checks it in CI.
+   */
+  parts: readonly Part[];
   picturePages?: EngineOptions["picturePages"];
   /** `still`: no menu, no sound. */
   create(engine: Engine, sim: Sim, session: Session, still: boolean): Promise<GameParts>;
@@ -326,6 +332,7 @@ async function start(setup: GameSetup): Promise<void> {
     const made = await createEngine({
       canvas,
       quality,
+      parts: setup.parts,
       onLost,
       onError: trouble.add,
       still,

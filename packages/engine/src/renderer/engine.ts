@@ -18,12 +18,9 @@ import { createSurface } from "../gpu/surface";
 import { createTimestamps } from "../gpu/timestamps";
 import { createLights } from "../lights";
 import { createOutdoor } from "../outdoor";
-import { createClouds } from "../outdoor/clouds";
 import { createBreath } from "../outdoor/breath";
 import { createFall } from "../outdoor/fall";
-import { createNets } from "../outdoor/nets";
-import { createOverlay } from "../outdoor/overlay";
-import { createPanes } from "../outdoor/panes";
+import { loadParts, need, type Part } from "../parts";
 import { createParticles } from "../particles";
 import { isPhone } from "../phone";
 import { createPost } from "../post";
@@ -49,6 +46,11 @@ import { createTargets, type OwnedTargets } from "./targets";
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   quality?: Partial<Quality>;
+  /**
+   * The large parts that the scene needs; the others are not even downloaded. Default: all of them. A small scene saves
+   * 120 kB (gzip) with `[]`. What belongs to a part that is missing throws and says which one it is.
+   */
+  parts?: readonly Part[];
   /** Room for `Picture`s, in pages of 2048 x 2048 texels (21 MiB each) by tier. Default 1 to 4. */
   picturePages?: Readonly<Record<Tier, number>>;
   /**
@@ -84,12 +86,16 @@ function showMessage(canvas: HTMLCanvasElement, message: string): void {
 export async function createEngine({
   canvas,
   quality: wanted,
+  parts: wantedParts,
   picturePages,
   still = false,
   onLost = (message) => showMessage(canvas, message),
   onError,
 }: EngineOptions): Promise<Engine> {
+  const loading = loadParts(wantedParts);
+  loading.catch(() => {}); // heard below, once the device is there
   const device = await requestDevice();
+  const parts = await loading;
   const webkit = isWebKit(navigator.userAgent);
   // Not in Safari: a module lives there until its pipeline is ready, and all at once are too much for a phone.
   const compiled = webkit ? null : compileAside(device);
@@ -221,36 +227,37 @@ export async function createEngine({
   const particles = createParticles(context, stadium, camera);
   const impostors = createImpostors(context, scene, stats);
   const bend = new Float32Array(4); // who walks through the grass
-  const panes = createPanes(context, stats);
-  const nets = createNets(context, stats);
-  const outdoor = createOutdoor(context, scene, camera, particles.effects, stats, bend);
-  const clouds = createClouds(context, daylight, sky, camera, () => sun.city);
+  const panes = parts.panes?.createPanes(context, stats);
+  const nets = parts.pitch?.createNets(context, stats);
+  const outdoor = createOutdoor(parts, context, scene, camera, particles.effects, stats, bend);
+  const clouds = parts.clouds?.createClouds(context, daylight, sky, camera, () => sun.city);
   const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
-  const overlay = createOverlay(context);
+  const overlay = parts.overlay?.createOverlay(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.
-  const features: Feature[] = [
+  const all: (Feature | undefined)[] = [
     outdoor.feature, // first: it moves what the scene uploads
-    clouds.feature, // over the water, under the glass
+    clouds?.feature, // over the water, under the glass
     scene.feature,
     sun.feature,
     floods.feature, // in the layers behind the sun's
-    clouds.shade,
+    clouds?.shade,
     sky.feature,
     volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
     ...createScreenSpace(context, stadium),
     stadiumAir,
-    nets.feature,
-    panes.feature, // over the scene's glass
+    nets?.feature,
+    panes?.feature, // over the scene's glass
     beams.feature, // over the glass, under the particles
     createBreath(context, floodLight),
     createFall(context, camera, floodLight),
     particles.feature,
     glare,
     ...createPost(context, lens, camera),
-    overlay.feature, // over the finished picture
+    overlay?.feature, // over the finished picture
   ];
+  const features = all.filter((feature) => feature !== undefined);
 
   let targets: OwnedTargets | undefined;
   let index = 0;
@@ -269,6 +276,7 @@ export async function createEngine({
   /** Asks for the pipelines that the next frame needs. */
   const warm = (): void => {
     if (!targets || lost) return;
+    if (environment.air) need(clouds, "clouds", "Environment.air");
     sun.prepare();
     sky.feature.warm!(); // clouds.ts wants its noise
     volume.prepare(sky.version, floods.version());
@@ -320,27 +328,14 @@ export async function createEngine({
     get floods() {
       return floodLight.floods;
     },
-    setTerrain: outdoor.setTerrain,
-    reshapeTerrain: outdoor.reshapeTerrain,
-    raiseWater: outdoor.raiseWater,
-    setGrass: outdoor.setGrass,
+    ...outdoor.calls,
     bend,
-    addWater: outdoor.addWater,
-    addCityBlock: outdoor.addCityBlock,
-    setCityFronts: outdoor.setCityFronts,
-    addStreetTile: outdoor.addStreetTile,
-    addPane: panes.add,
-    addNet: nets.add,
-    addCrowd: outdoor.addCrowd,
-    addFans: outdoor.addFans,
-    setTurf: outdoor.setTurf,
-    setTrack: outdoor.setTrack,
-    addFigures: outdoor.addFigures,
-    addOverlay: overlay.add,
-    overlayField: overlay.field,
-    addSkin: outdoor.addSkin,
-    addCharacter: outdoor.addCharacter,
-    removeSkin: outdoor.removeSkin,
+    addPane: (desc) => need(panes, "panes", "addPane").add(desc),
+    addNet: (desc) => need(nets, "pitch", "addNet").add(desc),
+    addOverlay: (capacity) => need(overlay, "overlay", "addOverlay").add(capacity),
+    get overlayField() {
+      return need(overlay, "overlay", "overlayField").field;
+    },
     resize(width, height) {
       const most = device.limits.maxTextureDimension2D;
       surface.resize(Math.max(1, Math.min(width, most)), Math.max(1, Math.min(height, most)));

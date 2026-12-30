@@ -12,6 +12,7 @@ runGame({
   socket: "",
   views: viewsAlong(new URLSearchParams(location.search), CITY.course),
   cost: 43,
+  parts: ["town", "crowd", "clouds", "panes"],
   tier: () => null,
   phone: { shadowSize: 512, lean: true },
   create,

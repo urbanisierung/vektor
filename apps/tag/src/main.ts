@@ -13,6 +13,7 @@ runGame({
   socket: "/ws/tag",
   views: VIEWS,
   cost: 50,
+  parts: [],
   tier: () => loadSettings().tier,
   create,
   stage: (sim, params) => {

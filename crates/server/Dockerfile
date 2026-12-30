@@ -29,6 +29,8 @@ ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN apk add --no-cache musl-dev && rustup target add wasm32-unknown-unknown
 WORKDIR /src
 COPY . .
+# As packages/shell/build-wasm.mjs.
+ENV RUSTFLAGS="-Ctarget-feature=+simd128" CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=true
 RUN cargo build --release --locked --target wasm32-unknown-unknown -p sim-wasm -p tag-wasm -p heist-wasm
 
 # The original kubectl for CrashLoopBackOff.

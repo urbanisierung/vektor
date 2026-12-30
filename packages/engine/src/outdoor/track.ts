@@ -17,7 +17,7 @@ import { type Drawer, type MainView } from "../renderer/drawer";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 import groundPasses from "./terrain_passes.wgsl?raw";
 import trackShader from "./track.wgsl?raw";
 import bladeShader from "./track_blades.wgsl?raw";
@@ -34,7 +34,7 @@ import {
   TRACK_BLADES,
   type TrackPlan,
 } from "./trackplan";
-import { litWithShine } from "./turf";
+import { litWithShine } from "./shine";
 import {
   bladeIndices,
   CORNERS,

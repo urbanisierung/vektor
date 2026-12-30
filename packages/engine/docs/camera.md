@@ -53,6 +53,9 @@ beams.data.set([0, 1, 0, 0.004, 5, 1, 0, 0, 12, 0.4, 0.2, 0]); // from, radius, 
 beams.count = 1;
 ```
 
+`veil` is how much of its light the beam gives to the air around it. With -1 it is a plain line without the dot of light where it ends: for rings and drawings made of
+short pieces.
+
 ## Input
 
 `createDevices()` has the keys that are down and the first gamepad, both to be asked every frame.

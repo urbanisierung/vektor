@@ -4,7 +4,7 @@ struct Beam {
   start: vec3f,
   radius: f32,
   end: vec3f,
-  veil: f32, // 1: a ray of an aurora, wide and soft, without dust or dot
+  veil: f32, // 1: a ray of an aurora, wide and soft, without dust or dot; below 0: a line without the dot
   color: vec3f,
 }
 @group(1) @binding(0) var<storage, read> beams: array<Beam>;
@@ -53,7 +53,7 @@ fn vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32
   out.beam = instance;
 
   if vertex >= 6u {
-    if beam.veil > 0.0 {
+    if beam.veil != 0.0 {
       return out;
     }
     let world = beam.end + normalize(g.camera - beam.end) * DOT_PULL;

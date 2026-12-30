@@ -25,6 +25,7 @@ runGame({
   socket: "",
   views: VIEWS,
   cost: 77,
+  parts: ["land"],
   tier: () => tierFrom(loadSettings().tier, isPhone()),
   // Only the lamp throws shadows.
   phone: { shadowSize: 512, lean: true },

@@ -68,6 +68,7 @@ async function start(): Promise<void> {
     createEngine({
       canvas,
       quality,
+      parts: [],
       onLost: onGpuLost(() => keepMatch(ui.playing)),
       still,
     }),

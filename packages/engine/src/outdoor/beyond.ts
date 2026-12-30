@@ -15,7 +15,8 @@ import wholeShader from "./beyond.wgsl?raw";
 import bakeShader from "./beyond_bake.wgsl?raw";
 import drawShader from "./beyond_draw.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, type Ground, structOf } from "./terrain";
+import { before, structOf } from "./cut";
+import { type Ground } from "./terrain";
 import passShader from "./terrain_passes.wgsl?raw";
 import shadeShader from "./terrain_shade.wgsl?raw";
 

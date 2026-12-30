@@ -29,6 +29,8 @@ How to use `vektorama` without guessing. The full reference with units and defau
   floats: thing `i` starts at `i * 16`.
 - `Transforms.write` replaces the whole array. Write once for things that stand still, every frame for those that move. A matrix of
   zeros draws nothing.
+- `createEngine({ canvas, parts: [] })` leaves out the shaders for land, cities, crowds, stadiums, clouds, panes and the overlay; name the parts
+  that the scene uses (`docs/speed.md`). An error "needs the part" names the missing one.
 - Many equal things are one batch with many `instances`, not many batches.
 - `addMesh` keeps your arrays: do not change them afterwards.
 - `opacity` below 1 makes a material transparent; it then tints sunlight instead of blocking it.

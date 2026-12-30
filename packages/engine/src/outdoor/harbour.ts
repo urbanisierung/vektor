@@ -22,7 +22,7 @@ import shadeShader from "./harbour_shade.wgsl?raw";
 import { type Scene } from "./scene";
 import { type createStreets } from "./streets";
 import pagesShader from "./streets_pages.wgsl?raw";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 import groundPasses from "./terrain_passes.wgsl?raw";
 import { paintWaves } from "./water";
 

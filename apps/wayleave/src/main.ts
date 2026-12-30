@@ -27,6 +27,7 @@ runGame({
   // The saved choice of picture quality; a still is what its address says.
   phone: { lean: true },
   cost: 77,
+  parts: ["town", "crowd", "clouds", "overlay"],
   tier: () => {
     const { quality } = loadSettings();
     return params.has("shot") || quality === "auto" ? null : quality;

@@ -59,7 +59,7 @@ const rise = (low: number, high: number, x: number): number => {
 };
 
 export async function createScene(canvas: HTMLCanvasElement, onLost?: () => void) {
-  const engine = await createEngine({ canvas, ...(onLost && { onLost }) });
+  const engine = await createEngine({ canvas, parts: [], ...(onLost && { onLost }) });
   const { camera, environment, lights } = engine;
 
   const paint = engine.addMaterial({
