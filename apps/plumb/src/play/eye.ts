@@ -57,10 +57,13 @@ export function createEye(
       // An upright phone sees less to the sides, so it goes further away.
       const wide = done > 3.2 ? 44 : done > 0 ? 7 : 11.5;
       high = Math.max(high, wide / aspect);
-      if (this.home)
-        [wx, wy, high] =
-          aspect > 1 ? [shown.x - 1.2, shown.y + 1.2, 6.4] : [shown.x, shown.y - 1.1, 9];
-      const rate = fresh ? 1e9 : done > 3.2 ? 0.7 : both ? 1.6 : 2.4;
+      // Beside the tag of the menu, on a screen held upright above it.
+      if (this.home) {
+        high = aspect > 1 ? 6.6 : 9;
+        wx = shown.x + 0.4 - (aspect > 1 ? 0.2 * high * aspect : 0);
+        wy = shown.y + (aspect > 1 ? 1.2 : -1.1);
+      }
+      const rate = fresh || this.home ? 1e9 : done > 3.2 ? 0.7 : both ? 1.6 : 2.4;
       cx += (wx - cx) * ease(rate, dt);
       cy += (wy - cy) * ease(rate * 1.15, dt);
       tall += (high - tall) * ease(rate * 0.75, dt);
