@@ -34,6 +34,9 @@ fn after_dark(s: ptr<function, Surface>, in: Varying, dx: vec2f, dy: vec2f) {
   if day.lying > 0.0 && material.porosity > 0.0 {
     snow_over(s, in);
   }
+  if material.tiling < 0.0 {
+    material.emissive *= glow_at(in.uv, dx, dy);
+  }
   if material.opacity <= 2.0 {
     return;
   }

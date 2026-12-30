@@ -35,6 +35,7 @@
     "./meshes": "./src/meshes.ts",
     "./surfaces": "./src/surfaces.ts",
     "./loop": "./src/loop.ts",
+    "./models": "./src/models.ts",
     "./wgsl": {
       "types": "./wgsl.d.mts",
       "default": "./wgsl.mjs"
@@ -58,6 +59,10 @@
       "./loop": {
         "types": "./dist/loop.d.ts",
         "default": "./dist/loop.js"
+      },
+      "./models": {
+        "types": "./dist/models.d.ts",
+        "default": "./dist/models.js"
       },
       "./package.json": "./package.json"
     }

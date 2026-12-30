@@ -15,7 +15,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   the script skips drawing except for its pictures.
 - Speed test: `apps/longshadow` with `?bench` (real GPU, 40 s, report to copy); `... bench out.png` checks headless that it runs, `src/bench.ts`.
 - The engine is the npm package `vektorama` (`packages/engine`, not published yet: `RELEASING.md` there), in here under the alias `@vektor/engine`: a new package
-  takes `"@vektor/engine": "workspace:vektorama@*"`. It has users outside: what `src/api.ts` and the four entry points export is a contract, its guides are
+  takes `"@vektor/engine": "workspace:vektorama@*"`. It has users outside: what `src/api.ts` and the five entry points export is a contract, its guides are
   `README.md`, `AGENTS.md` and `docs/`, also shown on the site. After a change there `pnpm --filter vektorama try` (`PICTURES=0`: 10 s; whole: some minutes) packs it and runs every example.
 - Pipelines: `gpu/pipelines.ts` has them all compiled side by side, `engine.ready()` waits for them before the first frame. One made with
   `layout: "auto"` halts the page instead (`gpu/steps.ts` for compute). What a feature makes only when it first draws goes into its `warm`, too.

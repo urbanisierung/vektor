@@ -3,13 +3,14 @@ import code from "./etc2.wgsl?raw";
 
 export const PACKED_FORMAT: GPUTextureFormat = "etc2-rgba8unorm-srgb";
 
-/** Copies all mips of `from`, an rgba8 array, into `to` of `PACKED_FORMAT`. The caller destroys what it returns after the submit. */
+/** Copies all mips of `from`, an rgba8 array, into `to` of `PACKED_FORMAT`, from its layer `first` on. The caller destroys what it returns after the submit. */
 export function packTexture(
   device: GPUDevice,
   encoder: GPUCommandEncoder,
   pipeline: GPUComputePipeline,
   from: GPUTexture,
   to: GPUTexture,
+  first = 0,
 ): GPUBuffer[] {
   const layers = from.depthOrArrayLayers;
   return Array.from({ length: from.mipLevelCount }, (_, level) => {
@@ -50,7 +51,7 @@ export function packTexture(
     pass.end();
     encoder.copyBufferToTexture(
       { buffer: blocks, bytesPerRow: row * 16, rowsPerImage: down },
-      { texture: to, mipLevel: level },
+      { texture: to, mipLevel: level, origin: [0, 0, first] },
       [across * 4, down * 4, layers],
     );
     return [blocks, uniform];

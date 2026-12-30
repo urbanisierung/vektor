@@ -79,7 +79,10 @@ Ready functions, all of them wrapping: `noise(uv, period, seed)`, `fbm(uv, perio
 ## Your own textures
 
 `setMaterialTextures` takes any two array textures: `albedo` in `rgba8unorm-srgb` with the height in alpha, and `surface` in `rgba8unorm` with
-the normal's x and y, roughness and occlusion. Both need all their mip levels. They stay yours, the engine never destroys them.
+the normal's x and y (green points along rising v), roughness and occlusion. Both need all their mip levels. They stay yours, the engine never destroys them.
+
+A material with `metalMap` reads that alpha as metal instead of height, and `glow` names a layer whose colour `emissive` is multiplied by. Images that
+come with a glTF model are put into such layers for you: [Models](models.md).
 
 ## Pictures and screens
 

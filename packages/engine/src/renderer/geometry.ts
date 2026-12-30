@@ -699,11 +699,13 @@ export function createGeometry(device: GPUDevice, packed = false) {
         ...m.baseColor,
         m.roughness ?? 0.8,
         ...(m.emissive ?? [0, 0, 0]),
-        m.metallic ?? 0,
+        // From 2 on: `metalMap`.
+        (m.metallic ?? 0) + (m.metalMap ? 2 : 0),
         m.clearcoat ?? 0,
         m.porosity ?? 0,
         // Figures have no texture: here it is who they are.
-        m.figure ?? m.tiling ?? 0,
+        // Below 0: `glow`, -1 for layer 0.
+        m.figure ?? (m.glow !== undefined && m.glow >= 0 ? -1 - m.glow : (m.tiling ?? 0)),
         // -2: `lines`.
         m.lines ? -2 : (m.layer ?? -1),
         // Above 1: 2 `lit`, 3 `atNight`, 3.5 both, from 4 on `windows`.
