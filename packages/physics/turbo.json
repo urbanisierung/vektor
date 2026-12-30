@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "@vektor/sim-wasm#target"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/physics/**"]
+    },
+    "test": {
+      "env": ["CI", "RULES"],
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/physics/**"]
+    }
+  }
+}

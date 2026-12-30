@@ -7,6 +7,7 @@ import { ROOM } from "../core/room";
 import type { Event, World } from "../core/world";
 import { Kit } from "../look/kit";
 import { SURFACES } from "../look/materials";
+import { createBlocks } from "./blocks";
 import { buildFurniture } from "./furniture";
 import { createLight, type Light } from "./light";
 import { buildRug } from "./rug";
@@ -44,6 +45,7 @@ export async function createBedroom(
   const track = await inTurn(() => createTrack(kit, world.net));
   const trains = await inTurn(() => createTrains(kit, world));
   const toys = await inTurn(() => createToys(kit, world));
+  const blocks = await inTurn(() => createBlocks(kit, world.blocks));
   const shed = await inTurn(() => createShed(kit, world));
   const light = await inTurn(() => createLight(kit));
   coarsen(false);
@@ -94,6 +96,7 @@ export async function createBedroom(
       track.update(dt, bedroom.onClick);
       trains.update(dt);
       toys.update(dt);
+      blocks();
       shed.update(dt);
       light.update(dt, trains.lamps, world.trains.length);
       if (rain.left > 0) {

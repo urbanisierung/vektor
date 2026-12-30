@@ -1,13 +1,17 @@
 /** The world in the shape in which the shell runs simulations. It has no controls of its own: fingers go to the world. */
 import type { Sim } from "@vektor/shell";
+import type { Physics } from "@vektor/physics";
+import { Blocks } from "./blocks";
 import { World } from "./world";
 
 export interface RailSim extends Sim {
   readonly world: World;
 }
 
-export function createSim(): RailSim {
+/** Without `physics` there are no blocks. */
+export async function createSim(physics: Physics | null = null): Promise<RailSim> {
   const world = new World();
+  if (physics) world.blocks = await Blocks.create(physics, world.net);
   return {
     world,
     exports: {},

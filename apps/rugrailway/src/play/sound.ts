@@ -10,6 +10,7 @@ export type Effect =
   | "tap"
   | "short"
   | "switch"
+  | "pick"
   | "lift"
   | "taken"
   | "whistle"
@@ -30,6 +31,8 @@ export interface Sound {
   play(what: Effect, at?: number): void;
   /** A piece comes to lie, the `i`th of its line. `far` in units from the ear. */
   click(i: number, far: number): void;
+  /** Block `i` has met something, `speed` units a second fast. */
+  knock(speed: number, i: number, far: number): void;
   /** Once per frame: how fast the first train is, how far away, and how far it has gone. */
   roll(speed: number, far: number, gone: number, heading: number, night: number): void;
 }
@@ -171,6 +174,8 @@ export function createSound(): Sound {
       case "switch":
         wood(760, 0.3);
         return wood(980, 0.26, 0.07);
+      case "pick":
+        return wood(840, 0.14);
       case "lift":
         ring(300, 0.1, 0.4, "sine", 0, 620);
         return wood(420, 0.4, 0.42);
@@ -216,6 +221,7 @@ export function createSound(): Sound {
           pluck(tone([7, 5, 4, 2, 4, 2, 1, 0][i]!, 262), 0.09 - i * 0.008, i * 0.62);
     }
   };
+  let quiet = 0;
   let joint = 0;
   let step = 0;
   return {
@@ -227,6 +233,14 @@ export function createSound(): Sound {
     click(i, far) {
       const g = 0.4 / (1 + far * 0.06);
       wood(430 + 34 * (i % 7), g);
+    },
+    knock(speed, i, far) {
+      if (!ctx) return;
+      // When a tower falls not every single one is heard.
+      if (ctx.currentTime < quiet) return;
+      quiet = ctx.currentTime + 0.022;
+      const g = Math.min(1, speed / 14) * (0.55 / (1 + far * 0.05));
+      wood(360 + 47 * ((i * 5) % 9), g);
     },
     roll(speed, far, gone, heading, night) {
       if (!ctx) return;

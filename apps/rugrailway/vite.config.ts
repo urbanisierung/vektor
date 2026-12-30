@@ -14,6 +14,16 @@ export default defineConfig({
   plugins: [
     startPage(),
     {
+      name: "licenses",
+      apply: "build",
+      async generateBundle() {
+        const source = await readFile(
+          new URL("../../packages/physics/dist/LICENSES.txt", import.meta.url),
+        );
+        this.emitFile({ type: "asset", fileName: "LICENSES.txt", source });
+      },
+    },
+    {
       // Shaders travel as text: leave out comments and indentation. The engine looks for one of the comments.
       name: "short-wgsl",
       enforce: "pre",
