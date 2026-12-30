@@ -143,28 +143,20 @@ test("the handbrake makes the slide that counts", async () => {
   ).toBeLessThan(20);
 });
 
-test("in every city a light is met on green, then three in a row, then somebody is passed", async () => {
-  for (const city of CITIES.keys()) {
+// One test a city: all ten together take longer than one test may on a busy computer.
+test.each(CITIES.map((name, city) => [name, city] as const))(
+  "in %s a light is met on green, then three in a row, then somebody is passed",
+  async (_, city) => {
     const { sim, play, rides, drives } = await street(city);
-    const name = CITIES[city];
-    expect(
-      play("Green", () => [], 8),
-      name,
-    ).toBe(8);
-    expect(play("Green", rides), name).toBeLessThan(60);
-    expect(play("The wave", rides, 200), name).toBeLessThan(200);
-    expect(sim.words[Word.chain], name).toBeGreaterThan(2);
-    expect(
-      play("Race", () => [], 8),
-      name,
-    ).toBe(8);
-    expect(sim.words[Word.count], name).toBe(6);
-    expect(
-      play("Race", () => [...drives(60), "boost"]),
-      name,
-    ).toBeLessThan(60);
-  }
-});
+    expect(play("Green", () => [], 8)).toBe(8);
+    expect(play("Green", rides)).toBeLessThan(60);
+    expect(play("The wave", rides, 200)).toBeLessThan(200);
+    expect(sim.words[Word.chain]).toBeGreaterThan(2);
+    expect(play("Race", () => [], 8)).toBe(8);
+    expect(sim.words[Word.count]).toBe(6);
+    expect(play("Race", () => [...drives(60), "boost"])).toBeLessThan(60);
+  },
+);
 
 test("the lesson never drives over the finish", async () => {
   const { sim, desk, course, play } = await street();
