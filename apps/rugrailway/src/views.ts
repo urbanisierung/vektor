@@ -14,6 +14,8 @@ export const VIEWS: Readonly<Record<string, Pose>> = {
   box: { eye: [9, 6, 17], at: [16.6, 2.6, 10] },
   back: { eye: [2, 9, -11], at: [-3, 5, 20] },
   above: { eye: [0, 24, 3], at: [0, 0, 0] },
+  castle: { eye: [6.6, 4, -1.4], at: [3.2, 1.2, -9.8] },
+  blocks: { eye: [-1, 4.4, -2.6], at: [-3.6, 0.3, -10] },
   bear: { eye: [-2.4, 1.3, 5], at: [-3.4, 0.7, 2.6] },
   frog: { eye: [5.8, 2, 5], at: [5.6, 1.4, 2.4] },
   bird: { eye: [2.6, 1.2, -3.4], at: [1.4, 0.6, -5.6] },

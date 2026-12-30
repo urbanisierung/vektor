@@ -9,6 +9,7 @@ on:
       - crates/**
       - "!crates/server/**"
       - packages/*-wasm/**
+      - packages/physics/**
       - packages/shell/**
       - Cargo.toml
       - Cargo.lock
@@ -20,6 +21,7 @@ on:
       - crates/**
       - "!crates/server/**"
       - packages/*-wasm/**
+      - packages/physics/**
       - packages/shell/**
       - Cargo.toml
       - Cargo.lock
@@ -46,6 +48,7 @@ jobs:
           - { game: deck9, packages: "--filter=@vektor/sim --filter=@vektor/sim-wasm" }
           - { game: tag, packages: "--filter=@vektor/tag-crate --filter=@vektor/tag-wasm" }
           - { game: heist, packages: "--filter=@vektor/heist-crate --filter=@vektor/heist-wasm" }
+          - { game: physics, packages: "--filter=@vektor/physics-crate --filter=@vektor/physics" }
           - { game: longshadow, packages: "--filter=@vektor/longshadow-wasm" }
     name: ${{ matrix.game }}
     steps:

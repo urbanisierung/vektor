@@ -6,6 +6,7 @@ A WebGPU engine for realistic 3D in the browser: a few hundred lines of your cod
   reflections, bounced light, fog that light shines through, rain, stars.
 - **Large worlds.** Terrain of kilometres, grass, water, forests as pictures from afar. The GPU decides what is drawn.
 - **Film look by itself.** Exposure like an eye, bloom, sharp edges without flicker, depth of field and motion blur when you want them.
+- **Models from glTF files,** with their images, bones and clips.
 - **Made for frames.** Nothing is allocated per frame, and the resolution follows the GPU.
 - **Phones too.** A tier of its own that saves memory first.
 - **Typed, with every unit written down**, so that people and coding agents need not guess.
@@ -90,6 +91,7 @@ startLoop(engine, canvas, (dt, time) => {
 | Guide                                | What is in it                                                 |
 | ------------------------------------ | ------------------------------------------------------------- |
 | [Things in a scene](docs/things.md)  | meshes, materials, transforms, batches, characters            |
+| [Models](docs/models.md)             | glTF files: loading, placing, clips, images                   |
 | [Light and air](docs/light.md)       | sun, sky, lamps, bounced light, reflections, fog, rain        |
 | [Surfaces](docs/surfaces.md)         | textures painted by code, pictures and screens                |
 | [Outdoors](docs/outdoors.md)         | terrain, grass, water, distant trees                          |

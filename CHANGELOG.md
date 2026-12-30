@@ -18,6 +18,7 @@
 - Voice in private rooms of Parkour Tag: talk, mute yourself or others, and see who is talking.
 - Keeplight, learning cards as a night flight: your own sets by pasting, rules that make sums, sets shared as links, no accounts and no server.
 - Games start faster on a first visit: all shaders are compiled side by side (not in Safari). No more pauses when people or places appear.
+- The engine loads glTF models with their images, bones and animation clips (`vektorama/models`).
 - The first game checks once, in a second or two, whether the browser uses the graphics card and how fast it is; all games pick their first settings from that. `?check` in the address checks again.
 - Sharper pictures: every computer gets the full resolution as soon as its graphics card has time for it, and a picture drawn smaller is enlarged without teeth on edges.
 - "Graphics" in the menu of every game: whether the browser uses the graphics card, and which quality and resolution it draws.

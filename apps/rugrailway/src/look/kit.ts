@@ -41,7 +41,7 @@ export class Model {
 }
 
 /** Most things with a matrix of their own. */
-const MOVING = 160;
+const MOVING = 190;
 
 export class Kit {
   readonly m: Materials;

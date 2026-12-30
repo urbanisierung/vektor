@@ -9,6 +9,7 @@ How to use `vektorama` without guessing. The full reference with units and defau
 | `vektorama`          | `createEngine`, all types, `addLight`, `setLight`, `LightKind`, matrices (`compose`, `mat4`), input |
 | `vektorama/loop`     | `startLoop`: size, frames, resolution that follows the GPU                                          |
 | `vektorama/meshes`   | `box`, `sphere`, `cylinder`, `plane`, `Mesher`, `meshProblem`                                       |
+| `vektorama/models`   | `loadModel`, `createModels`: glTF files with images, bones and clips                                |
 | `vektorama/surfaces` | `createSurfaceTextures`, `paintSurfaces`: material textures from WGSL                               |
 
 ## The order that works
@@ -36,7 +37,9 @@ How to use `vektorama` without guessing. The full reference with units and defau
   changes little.
 - Methods marked `@experimental` may change in any release. `Feature`, `Frame`, `Targets` and `EngineContext.common` serve the engine's own
   passes: there is no way to add a pass.
-- Do not look for loaders of glTF, images or fonts, for physics or for a scene graph: there are none. See `docs/limits.md`.
+- glTF files: `loadModel`, then all models of the scene in one `createModels` call, which sets the scene's material textures. `update(dt)` of
+  a placed model every frame while it moves or plays. Read `notes` of each new file: it says what was left out.
+- Do not look for loaders of other files or fonts, for physics or for a scene graph: there are none. See `docs/limits.md`.
 
 ## Check your work
 
@@ -58,5 +61,5 @@ How to use `vektorama` without guessing. The full reference with units and defau
 
 ## Guides
 
-`docs/things.md`, `docs/light.md`, `docs/surfaces.md`, `docs/outdoors.md`, `docs/camera.md`, `docs/speed.md`, `docs/testing.md`,
+`docs/things.md`, `docs/models.md`, `docs/light.md`, `docs/surfaces.md`, `docs/outdoors.md`, `docs/camera.md`, `docs/speed.md`, `docs/testing.md`,
 `docs/limits.md`. `README.md` has a complete first scene.
