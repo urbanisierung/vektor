@@ -140,7 +140,7 @@ export const galley: Make = (kit, world) => {
   );
   kit.place(still);
 
-  // Fire under the rings: seen through the gaps, livelier when the kettle has come.
+  // Fire under the rings: seen through the gaps, livelier when Tilly has come.
   const gleam = new Model();
   for (const r of [0.2, 0.5, 0.8, 1.06])
     gleam.round(stuff.glow(3.4, 0.95, 0.15)).lathe(

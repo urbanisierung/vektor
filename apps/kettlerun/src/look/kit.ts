@@ -117,11 +117,19 @@ export class Kit {
   }
   /** `count` copies that each move by themselves. Returns the first slot; the others follow. */
   mover(model: Model, count = 1, castsShadow = true, crease = 40): number {
+    return this.moverOf(model.each(crease), count, castsShadow);
+  }
+  /** The same for meshes that are made already. */
+  moverOf(
+    meshes: Iterable<readonly [MaterialId, MeshData]>,
+    count = 1,
+    castsShadow = true,
+  ): number {
     const first = this.slots;
     this.slots += count;
     if (this.slots > MOVING) throw new Error("too many moving things");
     const instances = Uint32Array.from({ length: count }, (_, i) => first + i);
-    for (const [material, data] of model.meshes(crease))
+    for (const [material, data] of meshes)
       this.engine.addBatch({
         mesh: this.engine.addMesh(data),
         material,

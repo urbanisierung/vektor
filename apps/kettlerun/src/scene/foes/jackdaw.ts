@@ -1,4 +1,4 @@
-/** A jackdaw: sits and squints at the kettle, bows with half open wings, glides across. */
+/** A jackdaw: sits and squints at Tilly, bows with half open wings, glides across. */
 import { Mesher, type V3 } from "@vektor/shell";
 import { ball } from "../../look/forms";
 import { Model, random } from "../../look/kit";
@@ -273,7 +273,7 @@ export const jackdaw: Breed = (kit, rig, count) => {
       rig.part(bodies + i, 0, mix(0.02, 0, o) + heave, mix(-0.02, 0, o), 0, pitch);
       const nx = mix(0.12, 0.42, Math.max(o, bow));
       const ny = mix(0.31, 0.1, Math.max(o, bow)) + heave;
-      // It looks at the kettle, first with one eye, then with the other.
+      // It looks at Tilly, first with one eye, then with the other.
       const down = a.gone ? 0 : Math.atan2(-a.ky, Math.max(1.2, Math.abs(a.kx)));
       const turn = Math.sin(a.time * 0.9 + a.seed) > 0 ? 1 : -1;
       const calm = 1 - Math.max(o, bow);

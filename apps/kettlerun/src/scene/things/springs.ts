@@ -1,4 +1,4 @@
-/** What throws the kettle up, if a level has nothing of its own: a stretched skin that gives way and springs back. */
+/** What throws Tilly up, if a level has nothing of its own: a stretched skin that gives way and springs back. */
 import { S } from "../../core/world";
 import { Model } from "../../look/kit";
 import type { Make } from "./types";

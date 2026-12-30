@@ -25,11 +25,11 @@ const running: [string, string[], string][] = [
 const questions: Question[] = [
   [
     "What is the water for?",
-    "It is the kettle's health and its steam at once. A puff and a burst both come out of the tank.",
+    "It is Tilly's health and the kettle's steam at once. A puff and a burst both come out of the tank.",
   ],
   [
     "What happens when it boils?",
-    "With eight portions in the tank it boils. It whistles, runs faster and nothing can hurt it, for seven seconds.",
+    "With eight portions in the kettle it boils. It whistles, Tilly runs faster and nothing can hurt her, for seven seconds.",
   ],
   [
     "Can I lose?",
@@ -48,12 +48,12 @@ const questions: Question[] = [
 
 <GamePage
   game="kettlerun"
-  title="Kettle Run: a jump-and-run with a tin kettle, in your browser"
-  description="A small tin kettle was left out in the garden after a picnic and wants to be back on the stove by tea time. Jump, puff steam and find the sugar cubes in eight levels."
+  title="Kettle Run: a jump-and-run with an otter and a kettle, in your browser"
+  description="Tilly the otter carries the kettle home that was forgotten at the picnic, and it has to be on the stove by tea time. Jump, puff steam and find the sugar cubes in eight levels."
   color="#120d0b"
-  hero={{ src: hero, alt: "A small tin kettle with a blue lid in the grass, between poppies as tall as trees" }}
+  hero={{ src: hero, alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back" }}
   name={["Kettle", "Run"]}
-  lead="A small tin kettle was left out in the garden after a picnic. It wants to be back on the stove by tea time. Run, jump and let off steam to get it home."
+  lead="The picnic is over and the kettle was forgotten. Tilly, a young otter in a yellow raincoat, takes it on her back. Run, jump and let off steam to have it on the stove by tea time."
   level={1}
   controls={[{ rows: running }]}
   controlsNote="On a phone, the left thumb moves the stick, and Jump and Steam are on the right. Pull the stick straight down in the air to slam."
@@ -62,17 +62,17 @@ const questions: Question[] = [
 >
   <Deck level={2} id="steam" title="Full of steam">
     <div class="modes">
-      <p><b>Water is everything.</b> It is the kettle's health and its steam. Mind how much is left in the tank.</p>
+      <p><b>Water is everything.</b> It is Tilly's health and the kettle's steam. Mind how much is left.</p>
       <p><b>Puff and burst.</b> A puff of steam is a second jump in the air. A burst blows enemies away, breaks jars and spins pinwheels that open gates.</p>
       <p><b>Land hard.</b> A slam from the air breaks pots.</p>
-      <p><b>On the boil.</b> With eight portions it whistles, runs faster and nothing can hurt it, for seven seconds.</p>
+      <p><b>On the boil.</b> With eight portions the kettle whistles, Tilly runs faster and nothing can hurt her, for seven seconds.</p>
     </div>
   </Deck>
 
   <Deck level={3} id="levels" title="The way home">
     <div class="views">
       <figure>
-        <Picture src={pond} alt="The kettle on lily pads over the garden pond, behind it a watering can among poppies and daisies" {...wide} />
+        <Picture src={pond} alt="Tilly on lily pads over the garden pond, behind her a watering can among poppies and daisies" {...wide} />
         <figcaption>The Pond: the garden in the morning.</figcaption>
       </figure>
       <figure>
@@ -80,33 +80,33 @@ const questions: Question[] = [
         <figcaption>The Cellar: candles, barrels and leaking pipes.</figcaption>
       </figure>
       <figure>
-        <Picture src={roofs} alt="The kettle on a washing line over the roofs of an old town in the evening" {...wide} />
+        <Picture src={roofs} alt="Tilly on a washing line over the roofs of an old town in the evening" {...wide} />
         <figcaption>The Roofs: evening, wind, washing lines and jackdaws.</figcaption>
       </figure>
     </div>
   </Deck>
 
   <Deck level={4} id="tea" title="The way to the tea">
-    <p>The water is hot, but the tea tin is empty. So the kettle goes out again.</p>
+    <p>The water is hot, but the tea tin is empty. So Tilly packs the kettle and goes out again.</p>
     <div class="views">
       <figure>
-        <Picture src={glass} alt="The kettle on giant leaves over a basin in a glasshouse full of palms" {...wide} />
+        <Picture src={glass} alt="Tilly jumps between giant leaves in a glasshouse full of palms and orchids" {...wide} />
         <figcaption>The Glasshouse: snapping plants, chameleons and buds that throw you up.</figcaption>
       </figure>
       <figure>
-        <Picture src={clock} alt="The kettle rides a cog wheel in front of a glowing clock dial" {...wide} />
+        <Picture src={clock} alt="Tilly rides a cog wheel in front of a glowing clock dial" {...wide} />
         <figcaption>The Clock Tower: ride the cogs, dodge the pendulums.</figcaption>
       </figure>
       <figure>
-        <Picture src={harbour} alt="The kettle on a jetty in the rain, behind it ships and lit houses" {...wide} />
+        <Picture src={harbour} alt="Tilly on a jetty in the rain, behind her ships and lit houses" {...wide} />
         <figcaption>The Harbour: a rainy night with rocking boats, crabs and gulls.</figcaption>
       </figure>
       <figure>
-        <Picture src={frost} alt="The kettle on a block of ice in a winter market at dusk" {...wide} />
+        <Picture src={frost} alt="Tilly on a block of ice in a winter market at dusk" {...wide} />
         <figcaption>The Frost: slippery ice, icicles and snowballs.</figcaption>
       </figure>
       <figure>
-        <Picture src={train} alt="The kettle on the roof of a steam train by moonlight, a red signal comes past" {...wide} />
+        <Picture src={train} alt="Tilly on the roof of a steam train by moonlight, a red signal comes past" {...wide} />
         <figcaption>The Night Train: over the roofs of the wagons, back home.</figcaption>
       </figure>
     </div>

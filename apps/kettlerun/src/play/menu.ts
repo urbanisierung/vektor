@@ -34,7 +34,7 @@ const SAYS: Readonly<Record<Level["id"], string>> = {
   train: "Home over the wagons",
 };
 
-/** What the kettle finds at the end of a level that ends a story. */
+/** What Tilly finds at the end of a level that ends a story. */
 const ENDS: Partial<Record<Level["id"], string>> = {
   roof: "Home! But the tea tin is empty.",
   train: "Home, with tea at last.",
@@ -175,8 +175,8 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
           "p",
           { cls: "lead" },
           LEVELS.indexOf(level) < 3
-            ? "Left behind after the picnic. Be on the stove by tea time."
-            : "The water is hot, but there is no tea in the house. Go and get some.",
+            ? "Tilly went back for the kettle that was left at the picnic. Now bring it home by tea time."
+            : "The water is hot, but there is no tea in the house. Tilly packs the kettle and goes to get some.",
         ),
         levels(),
         row(button(`Play ${level.name}`, acts.play, "play"), ...more()),

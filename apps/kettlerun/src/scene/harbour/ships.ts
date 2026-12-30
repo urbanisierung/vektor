@@ -455,7 +455,7 @@ export function vessel(kit: Kit, p: Palette, ship: Moored, seed: number): void {
   lines.place(kit);
 }
 
-/** What rises over the last deck, where the kettle comes home: a mast, its shrouds, sails tied up. */
+/** What rises over the last deck, where Tilly comes home: a mast, its shrouds, sails tied up. */
 export function rigging(m: Model, lines: Lines, p: Palette, x: number, y: number): void {
   const z = BACK + 1.35;
   mast(m, lines, p, [x, y, z], 46, 0.55, [0.3, 0.52], 11);

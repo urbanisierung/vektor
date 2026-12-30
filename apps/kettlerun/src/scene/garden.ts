@@ -91,7 +91,7 @@ function things(kit: Kit): void {
     0.24,
     10,
   );
-  // The fence, one board as wide as three kettles.
+  // The fence, one board as wide as three otters.
   for (let i = 0; i < 74; i++) {
     const x = -44 + i * 4.6;
     const z = -58 + 5 * hills(x * 0.02, 1, 21);

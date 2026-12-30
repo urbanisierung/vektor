@@ -44,7 +44,7 @@ const BREEDS: Readonly<Record<FoeKind, Breed>> = {
 };
 /** Turned this much to who looks on, out of the side view. */
 const TURN = Math.PI / 2 - 0.62;
-/** Whoever is further from the kettle than this is not in the picture. */
+/** Whoever is further from Tilly than this is not in the picture. */
 const SEEN = 22;
 /** Seconds that one tumbles. */
 const FALL = 1.15;

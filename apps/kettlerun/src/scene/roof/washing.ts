@@ -379,7 +379,7 @@ export function cradle(kit: Kit, s: Stock, { w }: Mover): Model {
       6,
     );
   }
-  // A pail on a hook behind, clear of the kettle, and what has dripped.
+  // A pail on a hook behind, clear of Tilly, and what has dripped.
   const paint = kit.stuff.of("enamel", 0xf1e4c4);
   const px = w - 0.75;
   turned(

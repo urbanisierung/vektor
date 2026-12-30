@@ -5,7 +5,7 @@ import { type Event, S, type World } from "../core/world";
 import { Kit } from "../look/kit";
 import { createFoes } from "./foes";
 import { garden } from "./garden";
-import { createKettle, type Kettle } from "./kettle";
+import { createHero, type Hero } from "./hero";
 import { cellar } from "./cellar";
 import { roof } from "./roof";
 import { glass } from "./glass";
@@ -28,9 +28,9 @@ const THEMES: Readonly<Record<World["level"]["id"], Theme>> = {
 };
 
 export interface Scene {
-  readonly kettle: Kettle;
+  readonly hero: Hero;
   show(event: Event): void;
-  /** `x`, `y`: the kettle in the picture; `cx`, `cy`: the middle of the picture. */
+  /** `x`, `y`: the hero in the picture; `cx`, `cy`: the middle of the picture. */
   update(dt: number, time: number, x: number, y: number, cx: number, cy: number): void;
 }
 
@@ -43,14 +43,14 @@ export async function createScene(engine: Engine, world: World, texels?: number)
   const carriers = level.movers.map((m) => kit.mover(theme.carrier(kit, m)));
   const things = await inTurn(() => createThings(kit, world, theme.parts));
   const foes = await inTurn(() => createFoes(kit, world));
-  const kettle = await inTurn(() => createKettle(kit, world));
+  const hero = await inTurn(() => createHero(kit, world));
   await kit.stuff.ready;
   return {
-    kettle,
+    hero,
     show(event) {
       things.show(event);
       foes.show(event);
-      kettle.show(event);
+      hero.show(event);
     },
     update(dt, time, x, y, cx, cy) {
       backdrop.update(dt, time, cx, cy);
@@ -60,7 +60,7 @@ export async function createScene(engine: Engine, world: World, texels?: number)
       });
       things.update(dt, time);
       foes.update(dt, time);
-      kettle.update(dt, time, x, y);
+      hero.update(dt, time, x, y);
       kit.flush();
     },
   };

@@ -8,5 +8,5 @@ export interface Part {
 }
 export type Make = (kit: Kit, world: World) => Part | Promise<Part>;
 
-/** Whatever is further from the kettle than this is not in the picture. */
+/** Whatever is further from Tilly than this is not in the picture. */
 export const SEEN = 22;

@@ -163,7 +163,7 @@ export const wasp: Breed = (kit, rig, count) => {
       const lean = a.spin ? a.spin : -0.22 + 0.06 * Math.sin(a.time * 2.7 + a.seed);
       rig.at(a.x, a.y + 0.42 + buzz, a.z, a.yaw, lean, 0.07 * Math.sin(a.time * 1.9 + a.seed));
       rig.part(bodies + i, 0, 0, 0.08);
-      // It keeps its eyes on the kettle, as far as its neck goes.
+      // It keeps its eyes on Tilly, as far as its neck goes.
       const nod = a.gone ? 0 : Math.max(-0.35, Math.min(0.5, -a.ky * 0.09));
       rig.part(heads + i, 0, 0.02, 0.33, 0.12 * Math.sin(a.time * 3.1 + a.seed), nod + 0.15);
       rig.part(tails + i, 0, -0.02, -0.13, 0, -0.42 + 0.1 * Math.sin(a.time * 5.3 + a.seed));

@@ -1,4 +1,4 @@
-/** What moves under the kettle: boats that rock, pallets on the hook of a crane, buoys. */
+/** What moves under Tilly: boats that rock, pallets on the hook of a crane, buoys. */
 import { addLight, LIGHT_FLOATS, LightKind } from "@vektor/engine";
 import type { V3 } from "@vektor/shell";
 import type { Mover } from "../../core/level";

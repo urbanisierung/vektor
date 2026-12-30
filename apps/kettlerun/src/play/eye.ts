@@ -1,4 +1,4 @@
-/** The camera: from the side, a little above, ahead of where the kettle runs. */
+/** The camera: from the side, a little above, ahead of where Tilly runs. */
 import type { Engine } from "@vektor/engine";
 import type { Level } from "../core/level";
 import { S, type World } from "../core/world";

@@ -21,8 +21,8 @@ A small WebGPU engine and fourteen games and a museum made for it:
 - **Happy Path**: a puzzle game made for the phone. You are the token in a BPMN diagram, and redraw the process while you stand in it. Every level is a BPMN file.
 - **Keeplight**: learning cards as a night flight. Every card is a lamp on an island and burns as brightly as you know it. Paste your own words, sums
   and dates, share a set as a link; no accounts, no server.
-- **Kettle Run**: a jump-and-run. A small tin kettle left out after a picnic wants to be back on the stove by tea time. Water is its health and its
-  steam; eight levels.
+- **Kettle Run**: a jump-and-run. Tilly, a young otter in a yellow raincoat, carries the forgotten kettle home from a picnic. Water is her health and
+  the kettle's steam; eight levels.
 - **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
   Open Access (CC0). Walk, look closely, step into one of the frames.
 

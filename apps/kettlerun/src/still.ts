@@ -1,4 +1,4 @@
-/** Pictures without a player. `at=x,y` puts the kettle there, `boil`, `run=9` (its speed), `texels=256`, `free=1` keeps a view's lens. */
+/** Pictures without a player. `put=x,y` puts the hero there, `boil`, `texels=256`, `free=1` keeps a view's lens. */
 import { type Engine, isLean } from "@vektor/engine";
 import type { GameParts } from "@vektor/shell";
 import type { KettleSim } from "./core/sim";
@@ -16,10 +16,16 @@ export async function createStill(engine: Engine, sim: KettleSim): Promise<GameP
   if (at) [state[S.x], state[S.y]] = [at[0]!, at[1]!];
   if (params.has("boil")) state[S.boil] = 400;
   if (params.has("water")) state[S.water] = Number(params.get("water"));
+  /** `with=vx:9,on:1` holds places of the state, for pictures of a pose. */
+  const held = (params.get("with") ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((p) => p.split(":") as [keyof typeof S, string]);
   let first = true;
   return {
     controls() {},
     update({ dt, time }) {
+      for (const [key, value] of held) state[S[key]] = Number(value);
       for (const event of world.events!) scene.show(event);
       world.events!.length = 0;
       const canvas = document.getElementById("view")!;

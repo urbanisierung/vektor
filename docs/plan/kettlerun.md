@@ -1,7 +1,7 @@
-# Kettle Run: a jump-and-run with a tin kettle
+# Kettle Run: a jump-and-run with an otter and a kettle
 
-`apps/kettlerun`: a small enamel kettle was left out after a picnic and goes home, through the garden, the cellar and
-over the roofs. Then the tea tin is empty, and it goes out to fetch tea: glasshouse, clock tower, harbour, winter market, night train.
+`apps/kettlerun`: Tilly, a young otter in a yellow raincoat, carries the forgotten kettle home from a picnic, through the garden, the cellar and
+over the roofs. Then the tea tin is empty, and she goes out to fetch tea: glasshouse, clock tower, harbour, winter market, night train.
 Played from the side, in a world built in full depth. No wasm, no server. Eight levels.
 
 ## Rules
@@ -24,7 +24,7 @@ nothing to pendulums and signals.
 | `src/core`        | rules, the simulation for the shell, `solve.ts` (a program that finds keys to the goal); all tested |
 | `src/core/levels` | the levels as data: solids, ledges, movers, foes, drops, and `route`, the way for `solve.ts`        |
 | `src/look`        | materials, painted surfaces (`paint.wgsl`), shapes                                                  |
-| `src/scene`       | what one sees: a backdrop per level, kettle, foes, things                                           |
+| `src/scene`       | what one sees: a backdrop per level, the hero, foes, things                                         |
 | `src/play`        | camera, hands (keys, gamepad, thumbs), display, menu, sound, music, saving                          |
 
 A new level: a file in `core/levels`, its name in `Level["id"]`, a theme in `scene/`, a line in `menu.ts`, in
@@ -35,11 +35,18 @@ A new level: a file in `core/levels`, its name in `Level["id"]`, a theme in `sce
 - Can it be finished? `node scripts/solve.mjs [<level>|all] [dry,slow,sugar] [trace]` in the app: with dew only, with five
   decisions a second, with all sugar. After a change to rules or levels run all three. The tests do a part of it.
 - Still: `pnpm --filter @vektor/kettlerun shot out.png "level=roof&shot=game&put=58,8&texels=256&ticks=10&settle=2"`.
-  `put` is the kettle's place, also `water=8`, `boil`. Free camera: `shot=x&eye=x,y,z&at=x,y,z&fov=0.5&aperture=0`.
+  `put` is the hero's place, also `water=8`, `boil`. Free camera: `shot=x&eye=x,y,z&at=x,y,z&fov=0.5&aperture=0`.
 - The whole game by keys, all sugar, about 40 s a level, nothing drawn: `[PART=4-6] pnpm --filter @vektor/kettlerun play [out/]`. By thumbs on the
   emulated phone, one level, with its graphics memory: `[LEVEL=roof] pnpm --filter @vektor/kettlerun touch [out/]`.
   Both press what `solve.ts` finds, and the world in the page must end as in the rules alone.
 - Graphics memory on the phone (2026-12-27, dry run): 76 to 95 MB a level.
+
+## The hero
+
+Until 2026-12-30 the kettle itself ran. Players see themselves in people and animals, so now an otter carries it. In `src/scene/hero`: `body.ts` her
+shapes, each about its own joint, `fur.ts` skin and hairs (single triangles, lit like the skin), `bones.ts` the joints, `index.ts` all her movements,
+by code. The rules know only a box (`HALF`, `TALL`), so levels stay as proven. She alone, many poses in one picture, about a minute:
+`node lab.mjs out.png "pose=stand,run@0.5,jump,dash,goal@1.2&gap=1.6" 1300x500` in the app (`lab.ts` lists them). Not more than two at a time.
 
 ## Traps
 
