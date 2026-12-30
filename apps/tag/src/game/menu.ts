@@ -3,6 +3,7 @@ import type { Tier } from "@vektor/engine";
 import {
   createPartyPanel,
   isPhone,
+  learned,
   type Look,
   type Pad as TouchPad,
   padPrefs,
@@ -59,6 +60,7 @@ const TEMPLATE = `
   </header>
   <div class="go">
     <button type="button" class="play">Play</button>
+    <button type="button" class="learn">Learn to play</button>
     <button type="button" class="quit" hidden>Back to title</button>
   </div>
   <div class="tabs" role="tablist">
@@ -111,7 +113,7 @@ const TEMPLATE = `
   <section role="tabpanel" data-panel="keys" hidden>
     <ul class="binds"></ul>
     <button type="button" class="defaults">Restore default keys</button>
-    <p class="fine">Esc always pauses. Gamepad: sticks move and look, A jump, B or L3 crouch, X or RT lunge, Start pause.</p>
+    <p class="fine">Press ? at any time for all keys. Esc always pauses. Gamepad: sticks move and look, A jump, B or L3 crouch, X or RT lunge, Start pause.</p>
   </section>
   <section role="tabpanel" data-panel="help" hidden>
     <dl>
@@ -123,6 +125,7 @@ const TEMPLATE = `
       <dt class="by-key">Talk</dt><dd class="by-key">In a private room, M mutes your microphone.</dd>
       <dt>Tag</dt><dd>Lunge at a runner. The lunge needs a moment to recharge.</dd>
     </dl>
+    <button type="button" class="keys">All controls</button>
   </section>
 </div>
 <p class="lockhint plate" hidden>Click to look around</p>`;
@@ -133,7 +136,14 @@ export function createMenu(
   session: Session,
   look: Look,
   touch: TouchPad,
-  on: { volume(v: number): void; solo(): void },
+  on: {
+    volume(v: number): void;
+    solo(): void;
+    /** The lesson begins, or it is over. */
+    lesson(on: boolean): void;
+    /** Shows the page of keys. */
+    keys(): void;
+  },
   offline: boolean,
 ) {
   const doc = root.ownerDocument;
@@ -156,12 +166,15 @@ export function createMenu(
   const sheet = q(".sheet");
   const play = q<HTMLButtonElement>(".play");
   const quit = q(".quit");
+  const learn = q(".learn");
   const name = q<HTMLInputElement>(".name");
   const fine = matchMedia("(pointer: fine)").matches;
   const save = (): void => saveSettings(settings);
 
   let open = false;
   let paused = false;
+  /** The page of keys lies over everything. */
+  let held = false;
   /** What the title offers: solo, online or a private room. */
   let where = 0;
   const { party } = session;
@@ -211,6 +224,9 @@ export function createMenu(
     q(".friends").hidden = !room;
     q(".own").hidden = room;
     play.hidden = room && !paused;
+    learn.hidden = room || (paused && ui.lesson);
+    // Offered first until it was done once.
+    learn.classList.toggle("first", !learned("tag"));
     quit.hidden = !paused;
     quit.textContent = party?.code ? "Leave the room" : "Back to title";
     q('[data-tab="match"]').textContent = room ? "Room" : "Match";
@@ -342,6 +358,10 @@ export function createMenu(
   });
 
   const openMenu = (pause: boolean): void => {
+    if (!pause && ui.lesson) {
+      on.lesson((ui.lesson = false));
+      on.solo();
+    }
     open = true;
     paused = pause;
     ui.menuOpen = true;
@@ -363,7 +383,8 @@ export function createMenu(
     capturing = null;
     showKeys();
     session.name = settings.name.trim();
-    if (!paused) {
+    if (ui.lesson) session.online = false;
+    else if (!paused) {
       session.online = where !== 0 && !offline;
       if (!session.online) on.solo();
     }
@@ -412,7 +433,24 @@ export function createMenu(
     q(".friends").append(panel.element);
     if (party.code) showWhere(where);
   }
+  const lesson = (): void => {
+    if (party?.code || session.online) {
+      // Learning is done alone.
+      ui.playing = false;
+      const url = new URL(location.href);
+      url.searchParams.delete("room");
+      url.searchParams.set("offline", "");
+      url.searchParams.set("learn", "");
+      location.assign(url);
+      return;
+    }
+    ui.lesson = true;
+    on.lesson(true);
+    close();
+  };
   play.addEventListener("click", close);
+  learn.addEventListener("click", lesson);
+  q(".keys").addEventListener("click", on.keys);
   quit.addEventListener("click", toTitle);
   const pause = (): void => {
     if (!open) openMenu(true);
@@ -425,14 +463,15 @@ export function createMenu(
   doc.addEventListener("pointerlockchange", () => {
     if (look.locked) {
       session.paused = open;
-    } else if (ui.playing && !open) {
+    } else if (ui.playing && !open && !held) {
       lostAt = performance.now();
       openMenu(true);
     }
   });
   // The lock was refused or a gamepad resumed: a click on the scene takes it.
   addEventListener("pointerdown", (e) => {
-    if (!open && fine && e.pointerType === "mouse" && !look.locked) look.lock();
+    const card = e.target instanceof Element && e.target.closest(".coach") !== null;
+    if (!open && !held && !card && fine && e.pointerType === "mouse" && !look.locked) look.lock();
   });
   // Ctrl is crouch and W forward: ask before the browser closes the tab under a running player.
   addEventListener("beforeunload", (e) => {
@@ -541,22 +580,40 @@ export function createMenu(
   let looked = 0;
   return {
     pause,
+    learn: lesson,
+    /** Back to the title, out of the lesson. */
+    title: toTitle,
+    /** A new match with what is set on the title. */
+    play(): void {
+      toTitle();
+      close();
+    },
+    /** The page of keys opens or closes over the game or over this menu. */
+    hold(shown: boolean): void {
+      held = shown;
+      if (!open) {
+        ui.menuOpen = session.paused = shown;
+        if (!shown && fine) look.lock();
+      }
+      if (shown && look.locked) look.unlock();
+    },
     get open(): boolean {
       return open;
     },
     /** Once per frame. */
     poll(pad: Gamepad | null, dt: number): void {
-      touch.sync(open, pad);
+      touch.sync(open || held, pad);
       if (open && where === 2 && (looked += dt) > 0.5) {
         looked = 0;
         panel?.update();
       }
-      const hint = !open && fine && !look.locked && !touch.shown && !steered;
+      const hint = !open && !held && fine && !look.locked && !touch.shown && !steered;
       if (lockhint.hidden === hint) lockhint.hidden = !hint;
       if (!pad) {
         before = 0;
         return;
       }
+      if (held) return;
       let now = 0;
       for (let i = 0; i < pad.buttons.length && i < 16; i++) {
         if (pad.buttons[i]!.pressed) now |= 1 << i;
