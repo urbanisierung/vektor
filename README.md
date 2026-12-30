@@ -1,6 +1,6 @@
 # Vektor
 
-A small WebGPU engine and fourteen games and a museum made for it:
+A small WebGPU engine and fifteen games and a museum made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
@@ -24,6 +24,7 @@ A small WebGPU engine and fourteen games and a museum made for it:
   and dates, share a set as a link; no accounts, no server.
 - **Kettle Run**: a jump-and-run. Tilly, a young otter in a yellow raincoat, carries the forgotten kettle home from a picnic. Water is her health and
   the kettle's steam; eight levels.
+- **Plumb**: a puzzle on a hanging mobile, a first test with five islands. Pim the dormouse walks, lifts and throws, and every weight tips the world.
 - **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
   Open Access (CC0). Walk, look closely, step into one of the frames.
 
@@ -44,13 +45,14 @@ A small WebGPU engine and fourteen games and a museum made for it:
 - `apps/happypath`: Happy Path; `src/rules` and `src/cases` are a playable BPMN of their own, `src/world` builds a world from any such file
 - `apps/keeplight`: Keeplight; `packages/plants` has the trees, grass and ground that it shares with Longshadow
 - `apps/kettlerun`: Kettle Run; levels and rules in TypeScript, no server
+- `apps/plumb`: Plumb; the mobile hangs in `packages/physics`, no server
 - `apps/gallery`: After Hours; `scripts/assets` there prepares the works
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
   kubectl as WebAssembly (the build needs Go), `packages/incidents` has its ten incidents with all texts
 - `packages/arena`: the same incidents as a benchmark for AI agents, over MCP; [how to play](packages/arena/README.md)
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
-  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/rugrailway/play/`, `/happypath/play/`, `/keeplight/play/`, `/kettlerun/play/`
+  `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/rugrailway/play/`, `/happypath/play/`, `/keeplight/play/`, `/kettlerun/play/`, `/plumb/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -58,7 +60,7 @@ A small WebGPU engine and fourteen games and a museum made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath, @vektor/keeplight, @vektor/kettlerun
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath, @vektor/keeplight, @vektor/kettlerun, @vektor/plumb
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests

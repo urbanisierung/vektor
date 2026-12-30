@@ -12,6 +12,7 @@ import hudson from "../stills/hudson-hero.webp";
 import keeplight from "../stills/keeplight-hero.webp";
 import kettlerun from "../stills/kettlerun-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
+import plumb from "../stills/plumb-hero.webp";
 import rugrailway from "../stills/rugrailway-hero.webp";
 import tag from "../stills/tag-runner.webp";
 import wayleave from "../stills/wayleave-hero.webp";
@@ -116,6 +117,14 @@ export const SHELF: readonly Card[] = [
     still: kettlerun,
     alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back",
     stripe: "#e8894a",
+  },
+  {
+    game: "plumb",
+    kind: "Balance puzzle",
+    text: "Pim the dormouse crosses a world that hangs on one giant mobile. Every step tips the balance. A first test.",
+    still: plumb,
+    alt: "Pim, a dormouse in blue dungarees with goggles, on a round garden island that hangs on threads over a sea of clouds",
+    stripe: "#f3b06a",
   },
   {
     game: "happypath",

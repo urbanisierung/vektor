@@ -141,6 +141,11 @@ test("Keeplight is played alone, from its own folder", () => {
   expect(soloOnly("keeplight")).toBe(true);
 });
 
+test("Plumb is played alone, from its own folder", () => {
+  expect(pageUrl("/", "plumb")).toBe("/plumb/");
+  expect(gameUrl("/", "solo", "", "", "plumb")).toBe("/plumb/play/index.html?offline=");
+  expect(soloOnly("plumb")).toBe(true);
+});
 test("Kettle Run is played alone, from its own folder", () => {
   expect(pageUrl("/", "kettlerun")).toBe("/kettlerun/");
   expect(gameUrl("/", "solo", "", "", "kettlerun")).toBe("/kettlerun/play/index.html?offline=");

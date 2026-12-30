@@ -97,6 +97,14 @@ export const GAMES = {
     socket: "",
     soloOnly: true,
   },
+  plumb: {
+    name: "Plumb",
+    dir: "plumb",
+    path: "plumb/",
+    page: "plumb/",
+    socket: "",
+    soloOnly: true,
+  },
   gallery: {
     name: "After Hours",
     dir: "gallery",
