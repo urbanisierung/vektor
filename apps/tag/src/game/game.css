@@ -259,8 +259,27 @@
   display: none;
 }
 #hud:has(.coach) .lockhint {
-  top: 30%;
-  bottom: auto;
+  left: auto;
+  right: 18px;
+  translate: none;
+}
+#hud:has(.coach) .notice {
+  left: auto;
+  right: var(--right);
+  translate: none;
+}
+/* By touch the card is where the own score is, and half over the countdown. */
+#hud:has(.coach[data-device="touch"]) .hud :is(.mine, .feed) {
+  display: none;
+}
+#hud:has(.coach[data-device="touch"]) .count {
+  left: 56%;
+}
+@media (orientation: portrait) {
+  #hud:has(.coach[data-device="touch"]) .count {
+    left: 0;
+    top: 42%;
+  }
 }
 .hud .mark.goal span {
   border-color: var(--signal);

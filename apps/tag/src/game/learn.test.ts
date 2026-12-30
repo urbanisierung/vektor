@@ -180,3 +180,11 @@ test("every key that can be set is on the page of keys", () => {
   }
   expect(rows.length).toBeGreaterThan(ACTIONS.length);
 });
+
+test("the first step sends the others away, and going back from the last one does, too", async () => {
+  const { sim } = await courtyard();
+  const played: number[] = [];
+  const steps = lessonSteps(sim, { yaw: 0 }, (bots) => played.push(bots));
+  for (const i of [0, 1, 8, 7, 6]) steps[i]!.begin?.();
+  expect(played).toEqual([0, 3, 0]);
+});

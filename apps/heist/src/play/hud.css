@@ -1202,3 +1202,50 @@
     #11151c;
   opacity: 0.85;
 }
+
+/* The lesson */
+#hud {
+  --coach-ink: #eef3f8;
+  --coach-dim: #a7b4c4;
+  --coach-plate: rgb(7 10 15 / 90%);
+  --coach-accent: #6fd3ff;
+}
+#hud:has(.hud[data-role="security"]) .coach {
+  --coach-accent: #ffb547;
+}
+/* On the left, between the terminals and the own state: below are the plan and the cameras. */
+#hud .coach:not([data-device="touch"]) {
+  top: 150px;
+  bottom: auto;
+  left: var(--coach-edge, 20px);
+  width: min(360px, 38vw);
+  translate: none;
+}
+#hud:has(.hud[data-role="security"]) .coach {
+  --coach-edge: 36px;
+}
+#hud:has(.coach:not([data-device="touch"])) .feed {
+  left: 50%;
+  translate: -50% 0;
+}
+/* By touch the card is where these are. */
+#hud:has(.coach[data-device="touch"]) .hud :is(.terminals, .clock) {
+  visibility: hidden;
+}
+@media (orientation: landscape) {
+  #hud:has(.coach[data-device="touch"]) .banner {
+    left: 74%;
+  }
+}
+@media (orientation: portrait) {
+  #hud:has(.coach[data-device="touch"]) .banner {
+    top: 50%;
+  }
+  #hud:has(.coach[data-device="touch"]) .team {
+    visibility: hidden;
+  }
+}
+/* Nobody can click while the mouse turns the view: the pause menu ends the lesson. */
+.coach.locked .coach-leave {
+  display: none;
+}

@@ -419,6 +419,9 @@ pub const TURRETS: [Mount; crate::TURRETS] = [
 pub const ROVERS: [Mount; crate::ROVERS] =
     [mount(-18.0, 0.45, -13.3, 270), mount(18.0, 0.45, -13.3, 90)];
 
+/// Where the lesson starts: in the atrium, with nothing in the way for 24 m.
+pub const LESSON: Mount = mount(1.5, 2.5, 13.0, 0);
+
 /// Drones start in the dead ends of the vents, where nobody sees them.
 pub fn spawn(seat: usize) -> Mount {
     match seat % 4 {

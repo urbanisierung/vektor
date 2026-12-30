@@ -88,8 +88,11 @@ export function lessonSteps(
   const speed = (): number => Math.hypot(own(Runner.vel), own(Runner.vel + 2));
   const onWall = (): boolean =>
     own(Runner.move) === Move.wallLeft || own(Runner.move) === Move.wallRight;
+  /** Others are about. The sim does not say it before the next frame. */
+  let crowd = true;
   const alone = (): void => {
-    if (sim.words[Match.phase] !== Phase.lobby) match(0, 1);
+    if (crowd) match(0, 1);
+    crowd = false;
   };
   const running = during(0.8);
   const sliding = during(0.35);
@@ -98,7 +101,10 @@ export function lessonSteps(
   let turned = 0;
   let walled = false;
   let charged = false;
-  const hunt = (): void => match(TAG_BOTS, TAG_SEED);
+  const hunt = (): void => {
+    crowd = true;
+    match(TAG_BOTS, TAG_SEED);
+  };
 
   return [
     {
@@ -142,7 +148,7 @@ export function lessonSteps(
     },
     {
       title: "Wall-run",
-      say: "Run along the marked wall, close beside it. {jump}, and hold {forward}: you run on the wall.",
+      say: "Run along the marked wall, close beside it, and press {jump}. Keep holding {forward}: you run on the wall.",
       hint: "Not straight at the wall: along it, with full speed.",
       goal: { name: "Wall", at: [24, 4.6, -1] },
       begin: alone,
