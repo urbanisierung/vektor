@@ -15,6 +15,39 @@
   color: var(--mist);
   /* What the keyboard of a phone hides, set by the script. */
   --keys: 0px;
+  --coach-plate: rgb(8 16 32 / 0.86);
+  --coach-accent: var(--lamp);
+  --coach-dim: #a9b8d0;
+}
+/* At the top left: the cards of the game open at the bottom. */
+#hud .coach {
+  top: var(--top);
+  bottom: auto;
+  left: var(--left);
+  translate: none;
+  width: min(380px, 40vw);
+}
+#hud .coach[data-device="touch"] {
+  width: min(330px, 42vw);
+}
+/* While a card is open, Enter belongs to the card. */
+#hud:has(.card:not([hidden])) .coach-skip kbd,
+.learning .tonight,
+.learning .home {
+  display: none;
+}
+.learning .corner {
+  margin-left: auto;
+}
+.btn.first {
+  border-color: var(--lamp);
+}
+@media (max-aspect-ratio: 1) {
+  #hud .coach[data-device] {
+    top: calc(var(--top) + 52px);
+    width: auto;
+    right: var(--right);
+  }
 }
 :where(#hud) :where(h1, h2, h3, p, ul, ol) {
   margin: 0;

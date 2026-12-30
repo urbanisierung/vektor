@@ -64,9 +64,9 @@ try {
   );
   await ready();
   await picture("menu");
-  await page.getByRole("button", { name: "How to play" }).click();
-  await picture("how-to-play");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Keys" }).click();
+  await picture("keys");
+  await page.getByRole("button", { name: "Close" }).click();
   for (const [i, way] of ways.entries()) {
     // The later levels begin by themselves, so they are held and set back to their start.
     await holdWorld(page);

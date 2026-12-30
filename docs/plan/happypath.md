@@ -55,6 +55,12 @@ overlap, and whether every way can be walked.
   on its next way, `draw=f4:counter` redraws, `map` looks from above, `x`, `y` hold the stick, `turn`, `far`, `tilt` move the camera. Without `case` the Ministry, `at=tape` at a place of it.
 - One place or somebody alone: `case=letter&shot=game&node=stamped&far=3.6&up=1.6&who=hare,fox&run=6`, all of its words in `src/still.ts`.
 
+## The lesson
+
+`src/play/learn.ts`: nine steps in the first case itself, the love letter, to its happy end. Each step says at which moment of the case it begins; after a skip or a
+step back `Game.set` jumps there, otherwise the player goes on from where they are. The map stands further right meanwhile, clear of the card. Enter skips the step
+then, so the hare does not run on by Enter. In the page: `FIRST=KeyW node ../../packages/shell/learn.mjs`, then with `phone`.
+
 ## Not in it yet
 
 Compensation, collapsed subprocesses inside a case, loading one's own BPMN file, an end for the Ministry itself.

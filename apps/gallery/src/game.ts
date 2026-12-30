@@ -1,6 +1,15 @@
 /** Joins the house, the visitor and the screens. */
 import { createDevices, type Engine, LIGHT_FLOATS, LightKind } from "@vektor/engine";
-import { createLook, isPhone, type GameParts, type Session, type Sim } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  createLook,
+  isPhone,
+  type GameParts,
+  type Session,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import type { Stop } from "./art/hang";
 import type { Hour } from "./build/hours";
 import { roomIndex, START } from "./plan";
@@ -15,6 +24,7 @@ import { createCloser, flat } from "./play/closer";
 import { createPlate } from "./play/plate";
 import { createGuide } from "./play/guide";
 import { createHunt, DETAILS } from "./play/hunt";
+import { createLesson, FACES, keyGroups, type Visit } from "./play/learn";
 import { load, save } from "./play/settings";
 import { createSound, type Heard } from "./play/sound";
 import { createTouch } from "./play/touch";
@@ -96,6 +106,24 @@ export async function create(
   const canvas = document.getElementById("view") as HTMLCanvasElement;
   const root = document.getElementById("hud")!;
   const settings = load();
+  let coach: Coach | null = null;
+  // Before the visitor's own keys are listened for: an Esc for this page is not one for the museum.
+  let before = true;
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    changed(open) {
+      if (open) {
+        before = paused;
+        paused = session.paused = true;
+        guide.stop();
+        look.unlock();
+      } else if (!before) {
+        paused = session.paused = false;
+        grab();
+      }
+    },
+    learn: () => loaded && learn(),
+  });
   const devices = createDevices();
   const sound = createSound();
   const touch = createTouch(root, canvas);
@@ -145,22 +173,23 @@ export async function create(
     ui.label(null);
     guide.stop();
   };
+  const zoomTo = (to: Stop): void => {
+    closer.to(
+      to,
+      world.kit.engine.camera.fov,
+      canvas.clientWidth / canvas.clientHeight,
+      plate ? canvas.clientHeight * Math.min(3, devicePixelRatio) : canvas.height,
+    );
+    ui.label(to.work, !flat(to));
+    sound.play("closer");
+  };
   const act = (what: Act): void => {
     if (paused) return;
     if (ui.huntOpen && what !== "hunt" && what !== "back") return;
     switch (what) {
       case "closer":
         if (closer.stop) leave();
-        else if (stop && !closer.busy) {
-          closer.to(
-            stop,
-            world.kit.engine.camera.fov,
-            canvas.clientWidth / canvas.clientHeight,
-            plate ? canvas.clientHeight * Math.min(3, devicePixelRatio) : canvas.height,
-          );
-          ui.label(stop.work, !flat(stop));
-          sound.play("closer");
-        }
+        else if (stop && !closer.busy) zoomTo(stop);
         return;
       case "guide": {
         const work = closer.stop?.work ?? stop?.work;
@@ -186,7 +215,43 @@ export async function create(
         pause(true);
     }
   };
+  /** The tour begins at the entrance, whatever one did before. Its other worlds are left by a new page. */
+  const learn = (): void => {
+    if (travel.busy) return;
+    if (world.id !== "museum") {
+      const next = new URLSearchParams(location.search);
+      next.delete("place");
+      next.set("learn", "1");
+      location.search = next.toString();
+      return;
+    }
+    endTour();
+    closer.leave();
+    ui.label(null);
+    ui.hunt(false);
+    sim.place(START);
+    look.yaw = START.yaw;
+    look.pitch = 0;
+    frozen = { yaw: look.yaw, pitch: 0 };
+    setHour("day");
+    coach = createLesson(root, visit, devices.keys, { play: endTour, leave: endTour });
+    root.classList.add("learning");
+    ui.teaching(true);
+    before = true;
+    pause(false);
+  };
+  const endTour = (): void => {
+    coach?.destroy();
+    coach = null;
+    root.classList.remove("learning");
+    ui.teaching(false);
+  };
   const ui = createUi(root, settings, {
+    learn() {
+      if (coach) endTour();
+      else learn();
+    },
+    keys: () => card.show(true),
     enter: () => pause(false),
     hour(to) {
       if (loaded) setHour(to);
@@ -284,6 +349,62 @@ export async function create(
     travel.to(floor.id, world);
   };
 
+  const stand = (): Stop => {
+    const picture = shown.find((s) => s.work.id === FACES)!;
+    const [x, , z] = local([picture.at[0], 0, picture.at[2]], picture.yaw, 0, 0, 2);
+    sim.place({ at: [x, 0, z], yaw: picture.yaw });
+    look.yaw = picture.yaw;
+    look.pitch = 0;
+    frozen = { yaw: picture.yaw, pitch: 0 };
+    stop = picture;
+    return picture;
+  };
+  const visit: Visit = {
+    get x() {
+      return sim.floats[Walk.pos]!;
+    },
+    get z() {
+      return sim.floats[Walk.pos + 2]!;
+    },
+    get metres() {
+      return sim.floats[Walk.bob]!;
+    },
+    get aim() {
+      return stop?.work.id ?? null;
+    },
+    get close() {
+      return closer.stop?.work.id ?? null;
+    },
+    get distance() {
+      return closer.distance;
+    },
+    get speaking() {
+      return guide.speaking !== null;
+    },
+    get huntOpen() {
+      return ui.huntOpen;
+    },
+    found: hunt.found,
+    get hour() {
+      return hour;
+    },
+    get torch() {
+      return torch.on;
+    },
+    get inLift() {
+      return ui.liftOpen;
+    },
+    stand,
+    open() {
+      if (ui.huntOpen) showHunt(false);
+      zoomTo(stand());
+    },
+    away() {
+      if (ui.huntOpen) showHunt(false);
+      if (closer.stop) leave();
+    },
+  };
+
   canvas.addEventListener("click", () => {
     if (ui.huntOpen) return;
     if (look.locked && !closer.busy) act("closer");
@@ -367,6 +488,7 @@ export async function create(
   loaded = true;
   setHour(hour);
   ui.ready();
+  if (wantsLesson()) learn();
 
   return {
     controls(out) {
@@ -389,6 +511,10 @@ export async function create(
       const { floats } = sim;
       const { camera } = engine;
       const { gallery } = world;
+      if (coach) {
+        coach.element.hidden = paused;
+        if (!paused && !travel.busy) coach.update(dt);
+      }
       const pad = navigator.getGamepads?.().find((p) => p) ?? null;
       const [tx, ty, pinch] = touch.take();
       const h = canvas.clientHeight;
