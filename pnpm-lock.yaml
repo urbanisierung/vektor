@@ -485,10 +485,22 @@ importers:
       '@fontsource/courier-prime':
         specifier: 'catalog:'
         version: 5.3.0
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
       bpmn-moddle:
         specifier: 'catalog:'
         version: 10.4.0

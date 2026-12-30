@@ -27,22 +27,22 @@
         <bpmn:outgoing>i3</bpmn:outgoing>
         <bpmn:outgoing>i4</bpmn:outgoing>
       </bpmn:exclusiveGateway>
-      <bpmn:manualTask id="door" name="Red door">
+      <bpmn:manualTask id="door" happy:scene="door" name="Red door">
         <bpmn:documentation>A shortcut. It opens with the caretaker's key.</bpmn:documentation>
         <bpmn:incoming>i2</bpmn:incoming>
         <bpmn:outgoing>i5</bpmn:outgoing>
       </bpmn:manualTask>
-      <bpmn:manualTask id="shelves" name="Shelves A to M">
+      <bpmn:manualTask id="shelves" happy:scene="shelves" name="Shelves A to M">
         <bpmn:documentation>Aaron. Abel. Ada. This will take a while.</bpmn:documentation>
         <bpmn:incoming>i3</bpmn:incoming>
         <bpmn:outgoing>i6</bpmn:outgoing>
       </bpmn:manualTask>
-      <bpmn:manualTask id="more" name="Shelves N to Z">
+      <bpmn:manualTask id="more" happy:scene="shelves" name="Shelves N to Z">
         <bpmn:documentation>Nobody. Norma. Not now.</bpmn:documentation>
         <bpmn:incoming>i6</bpmn:incoming>
         <bpmn:outgoing>i7</bpmn:outgoing>
       </bpmn:manualTask>
-      <bpmn:userTask id="box" name="Box 1994" happy:gives="tape">
+      <bpmn:userTask id="box" happy:scene="desk" name="Box 1994" happy:gives="tape">
         <bpmn:documentation>A small tape, labelled in pencil: do not erase.</bpmn:documentation>
         <bpmn:incoming>i5</bpmn:incoming>
         <bpmn:incoming>i7</bpmn:incoming>
@@ -52,7 +52,7 @@
         <bpmn:documentation>Out, with the clock still ticking.</bpmn:documentation>
         <bpmn:incoming>i8</bpmn:incoming>
       </bpmn:endEvent>
-      <bpmn:userTask id="button" name="Red button">
+      <bpmn:userTask id="button" happy:scene="machine" name="Red button">
         <bpmn:documentation>“Do not press.” You press.</bpmn:documentation>
         <bpmn:incoming>i4</bpmn:incoming>
         <bpmn:outgoing>i9</bpmn:outgoing>
@@ -82,7 +82,7 @@
       <bpmn:outgoing>f6</bpmn:outgoing>
       <bpmn:errorEventDefinition id="caught_e"/>
     </bpmn:boundaryEvent>
-    <bpmn:manualTask id="guard" name="Night guard" happy:takes="tape">
+    <bpmn:manualTask id="guard" happy:scene="bench" name="Night guard" happy:takes="tape">
       <bpmn:documentation>“We are closed. And that stays here.”</bpmn:documentation>
       <bpmn:incoming>f4</bpmn:incoming>
       <bpmn:outgoing>f5</bpmn:outgoing>
@@ -95,7 +95,7 @@
     <bpmn:endEvent id="street" name="The street" happy:needs="nothing" happy:good="" happy:bad="They walk you out to the street. Behind you the lights go off, row by row.">
       <bpmn:incoming>f7</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:userTask id="play" name="Press play">
+    <bpmn:userTask id="play" happy:scene="desk" name="Press play">
       <bpmn:documentation>A click. Hiss. A breath.</bpmn:documentation>
       <bpmn:incoming>f2</bpmn:incoming>
       <bpmn:outgoing>f3</bpmn:outgoing>

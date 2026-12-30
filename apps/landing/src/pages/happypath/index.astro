@@ -11,16 +11,17 @@ import pen from "../../stills/happypath-pen.webp";
 import tape from "../../stills/happypath-tape.webp";
 
 const walking: [string, string[], string][] = [
-  ["Walk on", ["Click", "Space"], "Tap"],
-  ["Pick a way", ["Arrows"], "Tap the shape"],
-  ["Undo", ["U"], "Undo"],
-  ["Hint", ["H"], "Hint"],
+  ["Run", ["W", "A", "S", "D", "Arrows"], "Left thumb"],
+  ["Hop", ["Space"], "Hop"],
+  ["Run to the next place by itself", ["Enter", "Click its sign"], "Tap its sign"],
+  ["Look around", ["Drag"], "Right thumb"],
+  ["Undo, hint", ["U", "H"], "Buttons"],
 ];
 const drawing: [string, string[], string][] = [
-  ["Turn to the drawing and back", ["R"], "Redraw"],
-  ["Redraw a loose line", ["Drag"], "Drag its red end"],
+  ["Up to the map and back", ["M"], "Map"],
+  ["Lead a red bridge elsewhere", ["Drag its end"], "Drag its end"],
+  ["Turn a red gateway", ["Click"], "Tap"],
   ["Change over to your twin", ["C"], "Change over"],
-  ["Wait a beat, as twins", ["W"], "Wait"],
 ];
 const questions: Question[] = [
   [
@@ -28,65 +29,65 @@ const questions: Question[] = [
     "No. You learn what a symbol means by standing in it. If you do know BPMN, the rules are the ones you know: only the default flow opens when no condition holds, sequence flows stay in their pool, and a parallel join waits for everybody.",
   ],
   [
-    "Are the levels real BPMN?",
-    "Yes. Every case is a BPMN 2.0 file with its diagram, and opens in a BPMN modeller. What the game adds, such as what a task hands you, stands in extra attributes.",
+    "Is the world really the diagram?",
+    "Yes. Every case is a BPMN 2.0 file that opens in a BPMN modeller, and the world is built from it when you step in. Each shape becomes an island where it stands in the diagram, each sequence flow a bridge, each message flow a glass tube.",
   ],
   [
     "What is the happy path?",
-    "The way through a case with the fewest beats. Any way that ends well closes the case; the happy path is there for those who want to come back.",
+    "The way through a case with the fewest beats. Any way that ends well closes the case. The happy path is there for those who want to come back.",
   ],
   [
     "What does it need?",
-    "Any current browser, on a phone, a tablet or a computer. It is the one game here that needs no WebGPU. Closed cases stay in this browser.",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too, upright or on their side. Closed cases stay in this browser.",
   ],
 ];
 ---
 
 <GamePage
   game="happypath"
-  title="Happy Path: be the token in a BPMN diagram, in your browser"
-  description="A puzzle game in living process diagrams. You are the token: carry a love letter, a lost dog and Grandma's pension to their end, and redraw the process while you stand in it. Made for the phone."
+  title="Happy Path: run through a BPMN diagram as a 3D world, in your browser"
+  description="A 3D puzzle game in which every BPMN diagram becomes a world of islands and bridges. You are a hare courier: carry a love letter, a lost dog and Grandma's pension to their end, and redraw the process while you stand in it."
   color="#06100f"
-  hero={{ src: hero, alt: "A glowing process diagram on dark marble: a warm light on the left path, a second, teal one on the right" }}
+  hero={{ src: hero, alt: "A hare in a teal courier's coat and a red scarf runs through an open gate and over a stone bridge" }}
   name={["Happy", "Path"]}
-  lead="In the Ministry of Loose Ends every human story is a running process, and many have been stuck for decades. You are the token. Go in and bring them to their end."
+  lead="In the Ministry of Loose Ends every human story is a process, and every process is a world of islands and bridges. Many stories have been stuck there for decades. You are the courier: a hare with a satchel. Run in and bring them to their end."
   level={1}
   controls={[
-    { title: "In the building", rows: walking },
-    { title: "On the drawing", rows: drawing },
+    { title: "In the world", rows: walking },
+    { title: "On the map", rows: drawing },
   ]}
   other="Touch"
-  controlsNote="One thumb is enough. Two fingers go nearer, one finger moves the picture."
+  controlsNote="A phone can be held upright or on its side. There is no clock to beat: the world moves when you do."
   questionsTitle="Before the night shift"
   questions={questions}
 >
   <Deck level={2} id="rules" title="The symbols are the rules">
     <div class="modes">
-      <p><b>Exclusive gateway.</b> A door that asks what you carry. It does not ask why.</p>
-      <p><b>Loose ends.</b> The red lines can be redrawn, but there is only ink for one at a time.</p>
-      <p><b>Message.</b> No arrow crosses into another pool. What you throw does, and somebody there makes up their own mind.</p>
-      <p><b>Boundary event.</b> A clock burns round the frame, and an error is only an exit that somebody has planned for.</p>
-      <p><b>Parallel gateway.</b> You become two. Play one, then the other beside your own recording.</p>
+      <p><b>Exclusive gateway.</b> A gate that asks what you carry. It does not ask why.</p>
+      <p><b>Loose ends.</b> The red rope bridges can be led elsewhere, but there is only ink for one at a time.</p>
+      <p><b>Message.</b> No arrow crosses into another pool. What you throw flies through a glass tube, and somebody over there makes up their own mind.</p>
+      <p><b>Boundary event.</b> A clock ticks at the edge of a task, and an error is only an exit that somebody has planned for.</p>
+      <p><b>Parallel gateway.</b> You become two. Run as one, then as the other beside your own recording.</p>
     </div>
   </Deck>
 
   <Deck level={3} id="views" title="Five cases, open since 1962">
     <div class="views">
       <figure>
-        <Picture src={pen} alt="The same diagram as ink on drafting paper, one red line bent to the stamp counter" {...wide} />
-        <figcaption>Every place has two sides: the building at night, and the drawing of it.</figcaption>
+        <Picture src={pen} alt="The whole case from above: islands in a lagoon joined by stone bridges as in a BPMN diagram, one of them red" {...wide} />
+        <figcaption>The map is the diagram, and the diagram is the world. The red bridge can be led elsewhere.</figcaption>
       </figure>
       <figure>
-        <Picture src={dog} alt="Two pools: a whistle and a sausage fly from the night desk over to the dog" {...wide} />
-        <figcaption>Biscuit, missing since 1999, wants both at once.</figcaption>
+        <Picture src={dog} alt="The hare runs over a red rope bridge towards a stall with a striped roof" {...wide} />
+        <figcaption>Biscuit, missing since 1999, comes for a whistle and a sausage at once.</figcaption>
       </figure>
       <figure>
-        <Picture src={tape} alt="Inside a frame with a burning red border and a large red number one" {...wide} />
-        <figcaption>One beat left in the archive.</figcaption>
+        <Picture src={tape} alt="The hare in front of three closed gates in the last light, lanterns burning" {...wide} />
+        <figcaption>The archive closes, and the clock on its wall is burning.</figcaption>
       </figure>
     </div>
   </Deck>
   <Fragment slot="footer">
-    Happy Path is the flat first step: the Ministry itself is to be built in Vektor, from the same BPMN files.
+    The worlds of Happy Path are built from BPMN 2.0 files while the page loads.
   </Fragment>
 </GamePage>

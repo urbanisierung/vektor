@@ -1,110 +1,206 @@
-// Plays the built game in a browser as a player does: by taps and drags on the emulated phone, or with
-// COMPUTER=1 by mouse in a large window. Every case to its happy end, some wrong ways too, all five at once.
-//   pnpm build && pnpm play [out/]      pictures go to out/ if it is given; ONLY=dog plays one case
+// Plays the built game in a browser as a player does: runs along the ways by the keys W, A, S, D or by its signs, draws
+// lines with the mouse. FINGERS=1: by thumbs on the emulated phone. Every case to its happy end, some wrong ways, too.
+//   pnpm build && pnpm play [out/]      pictures go to out/ if it is given; ONLY=dog plays one case; PAR=2 two at once
+// Drawn are only the pictures: software rendering is slow.
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { preview } from "vite-plus";
+import { fingers, phonePage } from "../../../packages/shell/phone.mjs";
+import { launch, mute } from "./browser.mjs";
 
-const out = process.argv[2];
+const out = process.argv[2] && resolve(process.env.INIT_CWD ?? ".", process.argv[2]);
 if (out) mkdirSync(out, { recursive: true });
-const computer = !!process.env.COMPUTER;
-const { chromium } = createRequire(import.meta.url)("playwright");
-const server = await preview({ preview: { port: 4179 } });
-const browser = await chromium.launch();
+const thumbs = !!process.env.FINGERS;
+const [width, height] = (process.env.SIZE ?? "1120x630").split("x").map(Number);
+const server = await preview({
+  root: process.cwd(),
+  build: { outDir: process.env.OUT ?? "dist" },
+  preview: { port: 0 },
+});
 const faults = [];
 
+const now = () => `${globalThis.happypath.turn} ${globalThis.happypath.mapped}`;
+
 async function play(name, run) {
-  const context = await browser.newContext(
-    computer
-      ? { viewport: { width: 1280, height: 800 }, deviceScaleFactor: out ? 2 : 1 }
-      : {
-          viewport: { width: 402, height: 730 },
-          deviceScaleFactor: out ? 3 : 1,
-          hasTouch: true,
-          isMobile: true,
-        },
-  );
-  const page = await context.newPage();
+  const began = Date.now();
+  const browser = await launch();
+  const page = thumbs
+    ? await phonePage(browser, { dry: !out, dpr: 1, landscape: !process.env.PORTRAIT })
+    : await browser.newPage({ viewport: { width, height } });
+  page.setDefaultTimeout(90_000);
   page.on("pageerror", (e) => faults.push(`${name}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && faults.push(`${name}: ${m.text()}`));
+  if (!thumbs) await page.addInitScript(mute);
 
   let pictures = 0;
   const picture = async (what) => {
     if (!out) return;
-    const blind = (yes) =>
-      page.evaluate((value) => void (globalThis.happypath.stage.blind = value), yes);
-    await blind(false);
-    await page.waitForTimeout(500);
+    await page.evaluate(async () => {
+      window.drawing = true;
+      for (let k = 0; k < 4; k++) await new Promise(requestAnimationFrame);
+    });
     await page.screenshot({ path: join(out, `${name}-${++pictures}-${what}.png`) });
-    await blind(true);
+    await page.evaluate(() => (window.drawing = false));
   };
   const state = () =>
     page.evaluate(() => {
       const g = globalThis.happypath;
       return {
         screen: g.screen,
-        busy: g.busy,
         at: g.session?.state.tokens.map((t) => t.at),
         beat: g.session?.state.beat,
         bag: g.session?.state.bag[g.c.pool],
       };
     });
-  const quiet = () => page.waitForFunction(() => !globalThis.happypath.busy);
-  /** Where a shape or the end of a line is on the screen once the camera rests. */
-  const spot = async (what, id) => {
-    let last = "";
-    for (let i = 0; i < 60; i++) {
-      const at = await page.evaluate(
-        ([kind, wanted]) => {
-          const { stage, c } = globalThis.happypath;
-          if (kind === "end") {
-            const { points } = stage.view.tracks.get(wanted);
-            return stage.toScreen(points[points.length - 1]);
-          }
-          const b = c.nodes.get(wanted).box;
-          return stage.toScreen({ x: b.x + b.w / 2, y: b.y + (b.h > 200 ? 14 : b.h / 2) });
-        },
-        [what, id],
+  /** Nothing is being shown and nobody only waits. */
+  const quiet = () =>
+    page.waitForFunction(
+      () => {
+        const g = globalThis.happypath;
+        return !g.shell.move && !g.troupe.busy && !(g.wait > 0 && g.screen === "case" && !g.mapped);
+      },
+      null,
+      { polling: 30 },
+    );
+  const hand = thumbs ? await fingers(page) : null;
+  const press = (what) => (thumbs ? what.tap() : what.click());
+
+  /** Which way to push now to get along a way of the world, seen from the camera; null when it is done. */
+  const aim = (to, beat) =>
+    page.evaluate(
+      ([id, was]) => {
+        const g = globalThis.happypath;
+        if (g.session.state.beat !== was || g.screen !== "case") return null;
+        const lane = g.walk.lanes.find((l) => l.door.to === id);
+        if (!lane) throw new Error(`No way to ${id}`);
+        const { xs, zs } = lane.way;
+        const { x, z } = g.walk;
+        // The nearest point of the way, and from there a little on.
+        let [best, at] = [Infinity, 0];
+        const line = [];
+        for (let i = 1; i < xs.length; i++) {
+          const n = Math.max(1, Math.round(Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]) / 0.3));
+          for (let k = 0; k < n; k++)
+            line.push([
+              xs[i - 1] + ((xs[i] - xs[i - 1]) * k) / n,
+              zs[i - 1] + ((zs[i] - zs[i - 1]) * k) / n,
+            ]);
+        }
+        line.push([xs.at(-1), zs.at(-1)]);
+        line.forEach(([a, b], i) => {
+          const gap = Math.hypot(a - x, b - z);
+          if (gap < best) [best, at] = [gap, i];
+        });
+        const [a, b] = line[Math.min(line.length - 1, at + (best > 1 ? 2 : 5))];
+        const [dx, dz] = [a - x, b - z];
+        const l = Math.hypot(dx, dz) || 1;
+        const { yaw } = g.eye.now;
+        const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+        return { x: (-dx * c + dz * s) / l, y: (dx * s + dz * c) / l };
+      },
+      [to, beat],
+    );
+  let held = new Set();
+  const hold = async (wanted) => {
+    for (const k of held) if (!wanted.includes(k)) await page.keyboard.up(k);
+    for (const k of wanted) if (!held.has(k)) await page.keyboard.down(k);
+    held = new Set(wanted);
+  };
+  let steps = 0;
+  /** To the next place: by hand, or every third time by its sign. */
+  const go = async (to) => {
+    await quiet();
+    const { beat } = await state();
+    if (steps++ % 3 === 2) {
+      const n = await page.evaluate(
+        (id) => globalThis.happypath.walk.lanes.findIndex((l) => l.door.to === id),
+        to,
       );
-      const now = `${at.x.toFixed(0)},${at.y.toFixed(0)}`;
-      if (now === last) return at;
-      last = now;
-      await page.waitForTimeout(80);
+      // The signs move with the camera, so it is a tap at a point and not one that waits for them to rest.
+      const box = await page.locator(".chip").nth(n).boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await (thumbs ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    } else {
+      const rest = thumbs && { x: 130, y: page.viewportSize().height - 110 };
+      if (thumbs) await hand.down(1, rest.x, rest.y);
+      for (let i = 0; i < 600; i++) {
+        const push = await aim(to, beat);
+        if (!push) break;
+        if (thumbs) await hand.move(1, rest.x + push.x * 60, rest.y - push.y * 60);
+        else
+          await hold([
+            ...(push.y > 0.38 ? ["KeyW"] : push.y < -0.38 ? ["KeyS"] : []),
+            ...(push.x > 0.38 ? ["KeyD"] : push.x < -0.38 ? ["KeyA"] : []),
+          ]);
+        await page.waitForTimeout(16);
+      }
+      if (thumbs) await hand.up(1);
+      else await hold([]);
     }
-    throw new Error(`The camera does not rest at ${id}`);
-  };
-  const tap = async (id) => {
-    await quiet();
-    const { x, y } = await spot("shape", id);
-    await (computer ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
-    await page.waitForTimeout(60);
+    await page.waitForFunction((was) => globalThis.happypath.session.state.beat !== was, beat, {
+      polling: 30,
+    });
     await quiet();
   };
-  const press = async (button) => {
+  const step = async (...ids) => {
+    for (const id of ids) await go(id);
+  };
+  /** Waits until the game has taken it in. */
+  const changing = async (act) => {
+    const was = await page.evaluate(now);
+    await act();
+    await page.waitForFunction(
+      (w) => `${globalThis.happypath.turn} ${globalThis.happypath.mapped}` !== w,
+      was,
+    );
+  };
+  const tool = async (what) => {
     await quiet();
-    await page.locator(`[data-do=${button}]`).click();
-    await page.waitForTimeout(60);
+    await changing(() => press(page.locator(`[data-do=${what}]`)));
     await quiet();
   };
-  const pen = async (on = true) => {
-    await press("pen");
-    if ((await page.evaluate(() => globalThis.happypath.pen)) !== on)
-      throw new Error("The pen does not obey");
-    await page.waitForTimeout(500);
+  const map = async (on = true) => {
+    await tool("map");
+    if ((await page.evaluate(() => globalThis.happypath.mapped)) !== on)
+      throw new Error("The map does not obey");
+    await page.waitForFunction(() => globalThis.happypath.eye.glide === 1);
+    await page.waitForTimeout(100);
   };
+  /** Pulls the end of a line to a shape, and says where the line leads then. */
   const drag = async (flow, to, still) => {
-    await pen();
-    const [a, b] = [await spot("end", flow), await spot("shape", to)];
-    // A finger is a pointer to the page, and so is this mouse.
-    await page.mouse.move(a.x, a.y);
-    await page.mouse.down();
-    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 6 });
-    await page.mouse.move(b.x, b.y, { steps: 6 });
-    if (still) await picture(still);
-    await page.mouse.up();
+    await map();
+    const box = await page.evaluate(
+      ([line, id]) => {
+        const g = globalThis.happypath;
+        const ends = [...g.c.flows.values()].filter((f) => f.loose).map((f) => f.id);
+        const b = document.querySelectorAll(".end")[ends.indexOf(line)].getBoundingClientRect();
+        return {
+          x: b.x + b.width / 2,
+          y: b.y + b.height / 2,
+          to: g.spotOf(id),
+        };
+      },
+      [flow, to],
+    );
+    const { x, y } = box.to;
+    if (thumbs) {
+      await hand.down(1, box.x, box.y);
+      for (let i = 1; i <= 6; i++)
+        await hand.move(1, box.x + ((x - box.x) * i) / 6, box.y + ((y - box.y) * i) / 6);
+      if (still) await picture(still);
+      await hand.up(1);
+      // Chrome swallows a tap that comes right after a drag.
+      await page.waitForTimeout(600);
+    } else {
+      await page.mouse.move(box.x, box.y);
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 8 });
+      if (still) await picture(still);
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(60);
     const leads = await page.evaluate((id) => globalThis.happypath.session.state.targets[id], flow);
-    await pen(false);
+    await map(false);
     return leads;
   };
   const expect = async (what, wanted) => {
@@ -112,91 +208,110 @@ async function play(name, run) {
     if (JSON.stringify(is) !== JSON.stringify(wanted))
       throw new Error(`${what} is ${JSON.stringify(is)}, not ${JSON.stringify(wanted)}`);
   };
-  const step = async (...ids) => {
-    for (const id of ids) await tap(id);
+  /** A closed gate stays closed. */
+  const bump = async (to) => {
+    await quiet();
+    const { beat } = await state();
+    for (let i = 0; i < 60; i++) {
+      const push = await aim(to, beat);
+      await hold([
+        ...(push.y > 0.38 ? ["KeyW"] : push.y < -0.38 ? ["KeyS"] : []),
+        ...(push.x > 0.38 ? ["KeyD"] : push.x < -0.38 ? ["KeyA"] : []),
+      ]);
+      await page.waitForTimeout(16);
+    }
+    await hold([]);
+    await expect("beat", beat);
   };
-  const closed = async () => {
-    await page.locator(".sheet .seal").waitFor({ timeout: 9000 });
-    await expect("screen", "end");
-    await picture("closed");
-    console.log(`${name}: closed in ${(await state()).beat} beats`);
-  };
-  const main = () => page.locator(".sheet .main").click();
-  const file = async () => {
-    await page.locator(".sheet h2").waitFor();
-    await picture("file");
-    await main();
-    await picture("start");
-  };
+  const main = () => press(page.locator(".sheet .main"));
 
   try {
-    await page.goto(server.resolvedUrls.local[0]);
-    await page.locator(".menu .play").waitFor();
-    await page.evaluate(() => void (globalThis.happypath.stage.blind = true));
+    const at = `${server.resolvedUrls.local[0]}?texels=${out ? 256 : 64}${out || thumbs ? "" : "&tier=low"}`;
+    await page.goto(name === "letter" ? at : `${at}&case=${name}`);
+    await page.waitForFunction(() => globalThis.happypath?.world, null, { polling: 100 });
+    await page.waitForFunction(
+      () => !globalThis.happypath.waiting && !globalThis.happypath.shell.move,
+    );
+    await page.evaluate(() => (globalThis.happypath.rush = 3));
     if (name === "letter") {
       await picture("ministry");
-      await page.locator(".menu .play").click();
-    } else await page.evaluate((id) => document.querySelector(`[data-case=${id}]`).click(), name);
-    await file();
-    await run({ page, step, press, pen, drag, tap, expect, state, quiet, picture, main });
-    await closed();
-    // On to the next file, and from the last one back to the Ministry.
-    await main();
-    await page.locator(name === "house" ? ".menu .play" : ".sheet h2").waitFor();
+      await press(page.locator(".stop .main"));
+    }
+    await page.waitForFunction(
+      () => globalThis.happypath.screen === "case" && !globalThis.happypath.shell.move,
+    );
+    await page.waitForFunction(
+      () => !globalThis.happypath.waiting && !globalThis.happypath.shell.move,
+    );
+    await page.waitForFunction(() => globalThis.happypath.eye.glide === 1);
+    await picture("start");
+    await run({
+      page,
+      step,
+      tool,
+      map,
+      drag,
+      bump,
+      expect,
+      state,
+      quiet,
+      picture,
+      main,
+      press,
+      changing,
+    });
+    await page.locator(".sheet .seal").waitFor({ timeout: 20_000 });
+    await expect("screen", "end");
+    await picture("closed");
+    const { beat } = await state();
+    const memory = thumbs
+      ? `, ${Math.round((await page.evaluate(() => window["__phone"].peak)) / 1e6)} MB at the peak`
+      : "";
+    console.log(
+      `${name}: closed in ${beat} beats, ${Math.round((Date.now() - began) / 1000)} s${memory}`,
+    );
   } catch (error) {
     const said = await page
       .locator(".voice")
       .textContent({ timeout: 500 })
       .catch(() => "");
-    if (out) await picture("fault");
-    faults.push(`${name}: ${error.message} ${JSON.stringify(await state())} ${said}`);
+    if (out) await picture("fault").catch(() => {});
+    faults.push(
+      `${name}: ${error.message.split("\n")[0]} ${JSON.stringify(await state().catch(() => 0))} ${said}`,
+    );
   }
-  await context.close();
+  await browser.close();
 }
 
 const WAYS = {
-  letter: async ({ page, step, press, drag, expect, picture, main }) => {
-    // Undo in the middle of a step: the token has to be back, not to arrive later.
-    const [there, back] = await page.evaluate(async () => {
-      const g = globalThis.happypath;
-      const at = () => g.stage.toScreen(g.stage.view.lamps[0]).x.toFixed();
-      const before = at();
-      g.go("f1");
-      await new Promise((done) => setTimeout(done, 120));
-      g.undo();
-      await new Promise((done) => setTimeout(done, 2500));
-      return [before, at()];
-    });
-    if (there !== back) throw new Error(`After undo the token is at ${back}, not at ${there}`);
+  letter: async ({ step, tool, drag, bump, expect, picture, main }) => {
     await step("read", "stamped");
     await picture("gate");
-    await step("carry"); // Closed: nothing may happen.
-    await expect("at", ["stamped"]);
+    if (!thumbs) await bump("carry");
     await step("back", "read");
     await expect("beat", 4);
     await step("stamped", "back");
-    if ((await drag("f4", "counter", "pen")) !== "counter")
+    if ((await drag("f4", "counter", "map")) !== "counter")
       throw new Error("The line was not redrawn");
+    await picture("bridge");
     await step("counter");
     await expect("bag", ["letter", "stamp"]);
     await step("read", "stamped", "carry", "which", "file", "shelf");
-    await page.locator(".sheet .wrong").waitFor();
     await picture("wrong-end");
     await main();
-    await press("undo");
+    await expect("at", ["file"]);
+    await tool("undo");
     await expect("at", ["which"]);
     await step("knock", "ida");
   },
-  dog: async ({ page, step, drag, picture }) => {
+  dog: async ({ step, drag, picture }) => {
     await step("pack", "whistle", "one", "call");
     await picture("call");
-    await step("answer");
-    await page.waitForFunction(() => globalThis.happypath.stage.view.doors.some((d) => d.open));
-    await step("there", "form", "pack");
-    if (await drag("f4", "comes")) throw new Error("A line crossed into the dog's pool");
+    await step("answer", "there", "form", "pack");
+    if ((await drag("f4", "comes")) === "comes")
+      throw new Error("A line crossed into the dog's pool");
     await drag("f4", "sausage");
     await step("whistle", "sausage", "one", "call", "answer");
-    await page.waitForFunction(() => globalThis.happypath.stage.view.doors.some((d) => d.open));
     await picture("comes");
     await step("there", "home");
   },
@@ -222,30 +337,27 @@ const WAYS = {
     await drag("f7", "vault");
     await step("vault", "where", "door", "box", "leave", "play", "voice");
   },
-  house: async ({ page, step, press, pen, tap, expect, state, quiet, picture }) => {
-    await pen();
-    await tap("who");
-    await picture("pen");
-    await pen(false);
+  house: async ({ page, step, tool, map, expect, state, quiet, picture, press, changing }) => {
+    await map();
+    await changing(() => press(page.locator(".flip")));
+    await picture("map");
+    await map(false);
     await step("who");
     await picture("split");
     await step("photo", "bell", "locked");
-    await press("swap");
+    await tool("swap");
     await step("car", "path", "hall");
     await picture("too-early");
     // Anna rang too early: from her first beat on, she waits before she rings.
-    await page.locator(".twin0 button").nth(1).click();
-    await expect("at", ["photo", "car"]);
-    await press("wait");
-    await step("bell", "locked");
-    await press("swap");
-    await step("opens", "bensigns", "both");
-    await page.waitForTimeout(700);
+    await changing(() => press(page.locator(".twin0 button").nth(1)));
     await quiet();
+    await expect("at", ["photo", "car"]);
+    await tool("wait");
+    await step("bell", "locked");
+    await tool("swap");
+    await step("opens", "bensigns", "both");
     if ((await state()).at.length > 1) {
-      await press("swap");
-      await page.waitForTimeout(700);
-      await quiet();
+      await tool("swap");
       await picture("together");
       await step("annasigns", "both");
     }
@@ -255,12 +367,10 @@ const WAYS = {
 };
 
 const chosen = Object.entries(WAYS).filter(([id]) => !process.env.ONLY || process.env.ONLY === id);
-await Promise.all(chosen.map(([id, run]) => play(id, run)));
-await browser.close();
+const work = async () => {
+  for (let next; (next = chosen.shift());) await play(...next);
+};
+await Promise.all(Array.from({ length: Number(process.env.PAR ?? 2) }, work));
 await server.close();
-if (faults.length) {
-  console.error(faults.join("\n"));
-  process.exit(1);
-}
-console.log(`Closed ${computer ? "on a computer" : "on the emulated phone"}: ${chosen.length}.`);
-process.exit(0);
+for (const fault of faults) console.log(`FAIL ${fault}`);
+process.exit(faults.length ? 1 : 0);

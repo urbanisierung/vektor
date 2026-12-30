@@ -18,7 +18,8 @@ A small WebGPU engine and fourteen games and a museum made for it:
 - **Green Wave**: a street race through New York at night against five rivals. Traffic lights run in waves: green charges the boost, at red the cross traffic comes.
   A finished drive goes to a friend as a link, no server needed.
 - **Rug Railway**: a toy railway for children from about four to seven. Draw a line on the rug and it becomes wooden track; one tap gets in. Nothing to read, nothing to lose.
-- **Happy Path**: a puzzle game made for the phone. You are the token in a BPMN diagram, and redraw the process while you stand in it. Every level is a BPMN file.
+- **Happy Path**: a puzzle game in worlds made of BPMN files. Every shape is an island, every flow a bridge; you are the token, a hare, and redraw the process
+  while you stand in it.
 - **Keeplight**: learning cards as a night flight. Every card is a lamp on an island and burns as brightly as you know it. Paste your own words, sums
   and dates, share a set as a link; no accounts, no server.
 - **Kettle Run**: a jump-and-run. A small tin kettle left out after a picnic wants to be back on the stove by tea time. Water is its health and its
@@ -40,7 +41,7 @@ A small WebGPU engine and fourteen games and a museum made for it:
 - `crates/{greenwave,greenwave-wasm}`, `packages/greenwave-wasm`, `apps/greenwave`: rules and screen of Green Wave, no server; car, road and
   drivers come from `crates/racing` and `packages/racing`, the city from `packages/newyork` and `apps/hudson`
 - `apps/rugrailway`: Rug Railway, rules and picture in TypeScript, no server
-- `apps/happypath`: Happy Path; rules, solver and cases need no engine, the picture is drawn on a flat canvas
+- `apps/happypath`: Happy Path; `src/rules` and `src/cases` are a playable BPMN of their own, `src/world` builds a world from any such file
 - `apps/keeplight`: Keeplight; `packages/plants` has the trees, grass and ground that it shares with Longshadow
 - `apps/kettlerun`: Kettle Run; levels and rules in TypeScript, no server
 - `apps/gallery`: After Hours; `scripts/assets` there prepares the works

@@ -5,6 +5,7 @@ export class Sound {
   private ctx: AudioContext | null = null;
   private out!: GainNode;
   private hall!: ConvolverNode;
+  private dust?: AudioBuffer;
   muted: boolean;
 
   constructor(muted: boolean) {
@@ -41,12 +42,12 @@ export class Sound {
     if (this.ctx) this.out.gain.setTargetAtTime(on ? 0 : 0.5, this.ctx.currentTime, 0.05);
   }
 
-  /** The building at night: two low notes that drift against each other. */
+  /** Water and wind far away: low notes that drift against each other. */
   private hum(): void {
     const ctx = this.ctx!;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.linearRampToValueAtTime(0.055, ctx.currentTime + 6);
+    gain.gain.linearRampToValueAtTime(0.03, ctx.currentTime + 6);
     const filter = ctx.createBiquadFilter();
     filter.frequency.value = 320;
     filter.connect(gain).connect(this.out);
@@ -99,6 +100,27 @@ export class Sound {
     o.stop(t + length);
   }
 
+  /** Something soft on stone. */
+  private thud(volume: number, tone: number): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    this.dust ??= (() => {
+      const b = ctx.createBuffer(1, ctx.sampleRate * 0.09, ctx.sampleRate);
+      const data = b.getChannelData(0);
+      for (let i = 0; i < data.length; i++)
+        data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+      return b;
+    })();
+    const s = ctx.createBufferSource();
+    const f = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    s.buffer = this.dust;
+    f.frequency.value = tone * (0.8 + Math.random() * 0.4);
+    g.gain.setValueAtTime(volume, t);
+    s.connect(f).connect(g).connect(this.out);
+    s.start(t);
+  }
+
   /** `height`: 0 at the top of the picture, 1 at its foot. Lower places sound lower. */
   play(name: string, height = 0.5): void {
     if (!this.ctx || this.muted) return;
@@ -136,6 +158,10 @@ export class Sound {
       case "tie":
         this.strike(0, 0.12, 0.3, 0, 3);
         return this.strike(12, 0.1, 0.9, 0.07);
+      case "step":
+        return this.thud(0.035, 900);
+      case "hop":
+        return this.slide(260, 520, 0.16, 0.05);
       case "no":
         return this.strike(-12, 0.16, 0.25, 0, 0.2);
     }
