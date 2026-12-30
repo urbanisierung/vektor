@@ -5,6 +5,7 @@ use crate::body::{Act, Make, Want};
 use crate::maths::yaw_of;
 use crate::pitch::{GOAL_HALF, GOAL_HEIGHT, HALF_LENGTH, HALF_WIDTH, SPOT, in_box};
 use crate::rules::Phase;
+use crate::school::{self, SCHOOL};
 use crate::setpiece::{self, Set};
 use crate::team::Setup;
 use crate::{PLAYERS, World, count, referee};
@@ -24,6 +25,9 @@ const OVER: u8 = 1;
 
 /// Puts the scene up for the next try.
 pub fn begin(world: &mut World, setup: &Setup) {
+    if world.drill == SCHOOL {
+        return school::begin(world, setup);
+    }
     let (a, b) = (world.dice.roll(), world.dice.roll());
     let side = if a < 0.0 { -1.0 } else { 1.0 };
     referee::dead_ball(world);
@@ -129,6 +133,9 @@ fn outcome(world: &World) -> Option<bool> {
 }
 
 pub fn run(world: &mut World, setup: &Setup) {
+    if world.drill == SCHOOL {
+        return school::run(world, setup);
+    }
     world.go_on = false;
     if world.set.stage == OVER {
         world.set.waited += 1;
@@ -156,6 +163,9 @@ pub fn run(world: &mut World, setup: &Setup) {
 
 /// What the computer does in a scene, while the ball is in play.
 pub fn want(world: &World, me: usize) -> Want {
+    if world.drill == SCHOOL {
+        return school::want(world, me);
+    }
     let p = &world.players[me];
     let ball = world.ball.pos.with_y(0.0);
     let team = me / 11;

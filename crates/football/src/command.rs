@@ -52,6 +52,8 @@ impl World {
                     _ => Grass::Dry,
                 };
             }
+            // The school goes to a lesson: `Lesson`.
+            18 => self.learn(a as usize),
             _ => {}
         }
     }

@@ -17,6 +17,8 @@ pub mod at {
     pub const POWER: usize = 17;
     pub const AIM: usize = 20;
     pub const CURL: usize = 26;
+    pub const RING: usize = 28;
+    pub const SHARE: usize = 31;
     pub const PLAYERS: usize = 32;
 }
 /// Offsets into one player's floats.
@@ -51,6 +53,9 @@ pub mod word {
     pub const CHARGE: usize = 40;
     pub const TARGET: usize = 42;
     pub const GRASS: usize = 44;
+    pub const LESSON: usize = 45;
+    pub const NEED: usize = 46;
+    pub const VERDICT: usize = 47;
     pub const PLAYERS: usize = 48;
 }
 /// Offsets into one player's words.
@@ -116,6 +121,9 @@ impl Host for World {
             put(at::AIM + i * 3, &pad.aim.to_array());
             put(at::CURL + i, &[pad.curl]);
         }
+        let school = &b.school;
+        put(at::RING, &[school.ring.x, school.ring.z, school.radius]);
+        put(at::SHARE, &[school.share]);
         let both = a.players.iter().chain(&a.officials);
         let both = both.zip(b.players.iter().chain(&b.officials));
         for (i, (p, q)) in both.enumerate() {
@@ -169,6 +177,9 @@ impl Host for World {
             words[word::KICKS + i] = u32::from(taken) | u32::from(scored) << 8;
         }
         words[word::GRASS] = b.grass as u32;
+        words[word::LESSON] = school.lesson as u32;
+        words[word::NEED] = u32::from(school.lesson.need());
+        words[word::VERDICT] = school.verdict as u32;
         for (i, pad) in b.pads.iter().enumerate() {
             words[word::LEADS + i] = if pad.on { u32::from(pad.leads) } else { NONE };
             words[word::CHARGE + i] = u32::from(pad.charge);

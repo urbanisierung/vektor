@@ -56,7 +56,7 @@ export function fixtureOf(params: URLSearchParams): Fixture {
     skill: Math.max(0, Math.min(2, Number(params.get("skill") ?? 1))),
     pads: [pads[0] ?? "home", pads[1] ?? "none"],
     ends: n("ends", 0, 0, 3),
-    drill: n("drill", 0, 0, 6),
+    drill: n("drill", 0, 0, 7),
     help: n("help", 0, 0, 2),
   };
 }

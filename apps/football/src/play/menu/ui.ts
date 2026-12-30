@@ -5,6 +5,7 @@ import { toSvg } from "../../clubs/drawing";
 import type { Club } from "../../clubs/list";
 import type { Stage } from "../../part";
 import type { Input } from "../api";
+import type { School } from "../school";
 import type { Settings } from "../settings";
 import { type Choice, type Eleven, nearest } from "./logic";
 
@@ -29,6 +30,8 @@ export interface Menu {
   readonly stage: Stage;
   readonly settings: Settings;
   readonly input: Input;
+  /** Set while the page is the school. */
+  readonly school: School | null;
   draft: Draft;
   /** The manager's side of the running match. */
   team: 0 | 1;

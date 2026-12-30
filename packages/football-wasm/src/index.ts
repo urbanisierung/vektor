@@ -31,6 +31,9 @@ export const Match = {
   aim: 20,
   /** Per pad: bend of a kick being aimed, -1..1, positive to the left. */
   curl: 26,
+  /** The school: x, z and radius of the ring on the grass, radius 0: none; and how much is done of what takes a while, 0..1. */
+  ring: 28,
+  share: 31,
   /** `PEOPLE` of `PLAYER_FLOATS`, see `Body`. */
   players: 32,
 } as const;
@@ -86,6 +89,10 @@ export const Now = {
   target: 42,
   /** See `Grass`. */
   grass: 44,
+  /** The school: see `Lesson`; how often it has to go well (so far: `score`, the tries: `Count.shots`); how the last try went, see `Verdict`. */
+  lesson: 45,
+  need: 46,
+  verdict: 47,
   /** `PEOPLE` of `PLAYER_WORDS`, see `About`. */
   players: 48,
 } as const;
@@ -354,6 +361,43 @@ export const Drill = {
   defending: 4,
   freeKicks: 5,
   penalties: 6,
+  /** All that the buttons do, one lesson each: `Board.learn`. */
+  school: 7,
+} as const;
+/** What each one asks for: crates/football/src/school.rs. */
+export const Lesson = {
+  run: 0,
+  sprint: 1,
+  pass: 2,
+  longPass: 3,
+  through: 4,
+  lob: 5,
+  shoot: 6,
+  placed: 7,
+  tricks: 8,
+  sendAhead: 9,
+  switch: 10,
+  jockey: 11,
+  tackle: 12,
+  slide: 13,
+  help: 14,
+  freeKick: 15,
+  penalty: 16,
+} as const;
+/** How a try went. */
+export const Verdict = {
+  none: 0,
+  right: 1,
+  otherButton: 2,
+  missed: 3,
+  away: 4,
+  short: 5,
+  noSprint: 6,
+  noFinesse: 7,
+  late: 8,
+  noCall: 9,
+  noBend: 10,
+  otherTrick: 11,
 } as const;
 
 interface Exports {
@@ -377,6 +421,8 @@ export interface Board {
   goOn(): void;
   /** How much a pad helps, see `Help`. */
   help(pad: number, help: number): void;
+  /** In `Drill.school`: another `Lesson` from its beginning. */
+  learn(lesson: number): void;
 }
 const PLAN: readonly (keyof TeamPlan)[] = ["formation", "pressing", "width", "direct", "line"];
 export function openBoard(sim: Sim): Board {
@@ -407,5 +453,6 @@ export function openBoard(sim: Sim): Board {
       x.command(3, team | (PLAN.indexOf(what) << 8), Math.round(value * 1000)),
     goOn: () => x.command(4, 0, 0),
     help: (pad, help) => x.command(16, pad, help),
+    learn: (lesson) => x.command(18, lesson, 0),
   };
 }

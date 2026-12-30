@@ -14,6 +14,7 @@ pub mod pad;
 pub mod pitch;
 pub mod referee;
 pub mod rules;
+pub mod school;
 pub mod setpiece;
 pub mod shootout;
 pub mod subs;
@@ -93,6 +94,8 @@ pub struct World {
     /// What happens when the scores are level at the end.
     pub ends: Ends,
     pub drill: u8,
+    /// Where the lessons are, in drill `SCHOOL`.
+    pub school: school::School,
     /// How well the computer plays, per team: 0 easy, 1 normal, 2 hard. See `wits`.
     pub levels: [u8; 2],
     pub minds: brain::Minds,
@@ -189,6 +192,9 @@ impl World {
         self.clash = None;
         self.ball.grass = self.grass;
         self.flight.look(&self.ball);
+        if self.drill == school::SCHOOL {
+            school::listen(self);
+        }
         pad::choose(self);
         if self.phase == Phase::Play && self.drill == 0 {
             brain::think(self, setup);
@@ -216,7 +222,9 @@ impl World {
             }
             pad::others(self, &mut wants);
             for team in 0..2 {
-                keeper::save(self, setup, self.keeper(team));
+                if !school::keeper_rests(self, team) {
+                    keeper::save(self, setup, self.keeper(team));
+                }
             }
         }
         self.play_wants(setup, &wants);
@@ -520,6 +528,7 @@ impl Game for World {
             scorer: 0,
             ends: Ends::of(options >> 12 & 3),
             drill: (options >> 14 & 7) as u8,
+            school: school::School::default(),
             levels: [(options >> 6 & 3) as u8; 2],
             minds: brain::Minds::default(),
             flight: flight::Flight::default(),

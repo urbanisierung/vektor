@@ -13,6 +13,7 @@ import {
 import { clubOf } from "../../clubs/list";
 import { squadOf } from "../../clubs/squads";
 import { createRecord, type Scored } from "../record";
+import { controls, learn, lessons } from "../school/screens";
 import { scoredOf } from "../hud/logic";
 import { settingsScreen } from "./front";
 import { order, see } from "./logic";
@@ -22,17 +23,27 @@ export const pause: Screen = (m) => ({
   name: "pause",
   title: "Paused",
   body: [
-    scoreLine(m),
+    m.school ? "" : scoreLine(m),
     h(
       "nav",
       "list",
       button("resume", () => m.resume(), "primary", "Resume"),
+      m.school ? button("lessons", () => m.open(lessons), "tile", "All lessons") : "",
+      // On a screen the buttons carry their names.
+      m.input.device === "touch"
+        ? ""
+        : button("controls", () => m.open(controls), "tile", "Controls"),
       m.stage.fixture.drill
         ? ""
         : button("lineup", () => m.open(lineup), "tile", "Line-up and tactics"),
       button("settings", () => m.open(settingsScreen), "tile", "Settings"),
       button("photo", () => m.photo(), "tile", "Photo mode"),
-      button("restart", () => m.restart(), "tile", "Restart"),
+      button(
+        "restart",
+        () => (m.school ? learn(m, m.school.lesson) : m.restart()),
+        "tile",
+        m.school ? "Lesson again" : "Restart",
+      ),
       button("quit", () => m.quit(), "tile", "Quit to menu"),
     ),
   ],

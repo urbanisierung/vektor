@@ -1,6 +1,7 @@
 /** The front menu, the match setup, training and settings. */
 import { kitsFor } from "../../clubs/kits";
 import { CLUBS, clubOf, type Kit } from "../../clubs/list";
+import { lessons, progress } from "../school/screens";
 import { ACTIONS, type Action, DEFAULTS } from "../settings";
 import { cupScreen, leagueScreen } from "./contest";
 import { type Choice, drills } from "./logic";
@@ -39,6 +40,7 @@ export const main: Screen = (m) => {
           `${a.name} v ${b.name}`,
           "hero",
         ),
+        tile("lessons", () => m.open(lessons), "Learn to play", progress(m)),
         tile("setup", () => m.open(setup(0)), "Quick match", "Clubs, sky, players"),
         tile("cup", () => m.open(cupScreen), "Floodlight Cup", "Sixteen clubs, knockout"),
         tile("league", () => m.open(leagueScreen), "League", "Fifteen match days"),
