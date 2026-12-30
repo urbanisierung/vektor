@@ -197,6 +197,10 @@ export async function create(
             dirty = true;
             if (event.kind === "taken" && world.tidy) sound.play("taken");
             break;
+          case "knock":
+            sound.knock(event.strength, event.block, ear(event.at[0]!, event.at[1]!, event.at[2]!));
+            dirty = true;
+            break;
           case "whistle":
           case "go":
           case "end":

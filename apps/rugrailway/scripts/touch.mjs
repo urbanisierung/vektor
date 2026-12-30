@@ -64,6 +64,28 @@ try {
     "two fingers lay two tracks at once",
   );
 
+  const cube = () =>
+    page.evaluate(() => {
+      const { blocks } = window.tour.world;
+      const i = blocks.all.findLastIndex((b, k) => b.form === "cube" && k < 12);
+      return blocks.save()[i].slice(0, 3);
+    });
+  // Off the top of the castle comes its roof, by a thumb that is not quite on it.
+  const roof = await page.evaluate(() => {
+    const { blocks } = window.tour.world;
+    return blocks.save().reduce((a, b) => (b[1] > a[1] ? b : a));
+  });
+  await hand.down(1, ...(await spot([roof[0] + 0.1, roof[1] - 0.05, roof[2]])));
+  for (let k = 1; k <= 10; k++)
+    await hand.move(1, ...(await spot([roof[0] + (4 * k) / 10, roof[1] * (1 - k / 10), -8.6])));
+  await hand.up(1);
+  await page.waitForTimeout(2500);
+  const [top, still] = [
+    await page.evaluate(() => Math.max(...window.tour.world.blocks.save().map((p) => p[1]))),
+    await cube(),
+  ];
+  check(top < roof[1] - 0.3 && still[1] > 2.2, "a finger takes the roof off, the tower stands");
+
   const side = page.locator(".side > button");
   const sizes = await side.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().height));
   check(Math.min(...sizes) >= 72, `buttons are ${Math.round(Math.min(...sizes))} px high`);

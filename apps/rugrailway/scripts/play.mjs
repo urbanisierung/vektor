@@ -120,6 +120,28 @@ try {
   await picture("first");
   check((await railway()).edges === 1, "a short track lies there, and a train on it");
 
+  // A block from behind the rug: the finger lifts it, and it comes to stand where one lets go.
+  await rest();
+  const cube = await page.evaluate(() => {
+    const { blocks } = window.tour.world;
+    return blocks.save()[blocks.all.findLastIndex((b) => b.form === "cube")];
+  });
+  // Two seconds of the room's time, however slow the pictures are.
+  const settle = () =>
+    page.evaluate(() => {
+      for (let i = 0; i < 120; i++) window.tour.world.step();
+    });
+  await draw([cube.slice(0, 3), [8, 0.2, -1.5]]);
+  await settle();
+  const stands = await page.evaluate(() =>
+    window.tour.world.blocks.save().some((p) => Math.hypot(p[0] - 8, p[2] + 1.5) < 0.3),
+  );
+  check(stands, "a block is carried to another place");
+  check((await railway()).edges === 1, "and no track comes of it");
+  await picture("block");
+  await draw([[8, 0.6, -1.5], cube.slice(0, 3)]);
+  await settle();
+
   await draw(
     [
       [2.05, 0.2, -0.3],

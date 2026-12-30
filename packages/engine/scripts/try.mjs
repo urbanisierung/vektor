@@ -28,6 +28,78 @@ for (const [tool, ...args] of [
   run("pnpm", ["exec", tool, ...args], root);
 step("publint and attw have no complaint");
 
+const head = (...words) => Buffer.from(new Uint32Array(words).buffer);
+/** The model that the guides load: a body of one box with a painted image, whose clip "Walk" lifts it. */
+function robot() {
+  const corners = [];
+  const uvs = [];
+  for (const side of [0, 1, 2])
+    for (const end of [-1, 1])
+      for (const [u, v] of [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+        [1, 1],
+        [0, 1],
+      ]) {
+        const corner = [0, 0, 0];
+        corner[side] = end * 0.4;
+        corner[(side + 1) % 3] = end * (u * 2 - 1) * 0.4;
+        corner[(side + 2) % 3] = (v * 2 - 1) * 0.4;
+        corners.push(corner[0], corner[1] + 0.4, corner[2]);
+        uvs.push(u, v);
+      }
+  // One orange pixel.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4UKAAAAOkAXEqDKY5AAAAAElFTkSuQmCC",
+    "base64",
+  );
+  const parts = [corners, uvs, [0, 0.5, 1], [0, 0, 0, 0, 0.3, 0, 0, 0, 0]].map((a) =>
+    Buffer.from(new Float32Array(a).buffer),
+  );
+  parts.push(Buffer.concat([png, Buffer.alloc((4 - (png.length % 4)) % 4)]));
+  let at = 0;
+  const bufferViews = parts.map((part) => {
+    const view = { buffer: 0, byteOffset: at, byteLength: part.length };
+    at += part.length;
+    return view;
+  });
+  const json = Buffer.from(
+    JSON.stringify({
+      asset: { version: "2.0" },
+      buffers: [{ byteLength: at }],
+      bufferViews,
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 36, type: "VEC3" },
+        { bufferView: 1, componentType: 5126, count: 36, type: "VEC2" },
+        { bufferView: 2, componentType: 5126, count: 3, type: "SCALAR" },
+        { bufferView: 3, componentType: 5126, count: 3, type: "VEC3" },
+      ],
+      images: [{ bufferView: 4, mimeType: "image/png" }],
+      textures: [{ source: 0 }],
+      materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, material: 0 }] }],
+      nodes: [{ name: "Body", mesh: 0 }],
+      scenes: [{ nodes: [0] }],
+      animations: [
+        {
+          name: "Walk",
+          samplers: [{ input: 2, output: 3 }],
+          channels: [{ sampler: 0, target: { node: 0, path: "translation" } }],
+        },
+      ],
+    }),
+  );
+  const text = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, " ")]);
+  return Buffer.concat([
+    head(0x46546c67, 2, 28 + text.length + at, text.length, 0x4e4f534a),
+    text,
+    head(at, 0x004e4942),
+    ...parts,
+  ]);
+}
+
 /** The fenced blocks of a file in one language. */
 const blocks = (file, language) =>
   [...readFileSync(join(root, file), "utf8").matchAll(/^```(\w+)\n([\s\S]*?)^```$/gm)]
@@ -39,6 +111,8 @@ const write = (name, text) => {
   writeFileSync(join(project, name), text);
 };
 write("package.json", JSON.stringify({ name: "stranger", private: true, type: "module" }));
+mkdirSync(join(project, "public"));
+writeFileSync(join(project, "public/robot.glb"), robot());
 write(
   "tsconfig.json",
   JSON.stringify({

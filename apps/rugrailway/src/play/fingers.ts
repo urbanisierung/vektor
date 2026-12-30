@@ -101,6 +101,14 @@ export function createFingers(
       for (const [id, f] of all) {
         if (f.looks) continue;
         const out = f.u < EDGE || f.u > 1 - EDGE || f.v < EDGE || f.v > 1 - EDGE;
+        const held = world.blocks?.holds(id) ? world.blocks.place(id) : null;
+        if (held && out && all.size === 1) {
+          drags = true;
+          eye.watch(held[0]!, held[1]!, held[2]!);
+          eye.ray(f.u, f.v, o, d);
+          world.move(id, o, d);
+          continue;
+        }
         const raw = world.strokes.get(id)?.raw;
         // With two at work the room holds still.
         if (!out || !raw || raw.length < 12 || all.size > 1) continue;

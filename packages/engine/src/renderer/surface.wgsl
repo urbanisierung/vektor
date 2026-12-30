@@ -69,6 +69,16 @@ fn texel_varied(uv: vec2f, dx: vec2f, dy: vec2f) -> Texel {
   return Texel(mix(a.albedo, b.albedo, t), mix(a.data, b.data, t));
 }
 
+// `Material.glow`: `tiling` is -1 for layer 0 and so on.
+fn glow_at(uv: vec2f, dx: vec2f, dy: vec2f) -> vec3f {
+  return textureSampleGrad(albedo_map, material_sampler, uv, i32(-1.0 - material.tiling), dx, dy).rgb;
+}
+
+// `Material.metalMap`: the texture's alpha is metal, no height.
+fn metal_at(alpha: f32) -> f32 {
+  return select(material.metallic, (material.metallic - 2.0) * alpha, material.metallic >= 2.0);
+}
+
 // Slope of a sampled tangent normal along the texture's u and v.
 fn slope(data: vec4f) -> vec2f {
   let t = data.xy * 2.0 - 1.0;
@@ -195,7 +205,7 @@ fn surface(in: Varying) -> Surface {
 
   rough = widen(rough, dpdx(n), dpdy(n));
   let coat_roughness = widen(0.05, dpdx(geo), dpdy(geo));
-  var metallic = material.metallic;
+  var metallic = metal_at(height);
   var f0 = mix(vec3f(0.04), base, metallic);
   var puddle = 0.0;
 
