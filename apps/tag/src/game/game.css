@@ -263,7 +263,7 @@
   right: 18px;
   translate: none;
 }
-#hud:has(.coach) .notice {
+#hud:has(.coach:not([data-device="touch"])) .notice {
   left: auto;
   right: var(--right);
   translate: none;

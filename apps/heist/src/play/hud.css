@@ -1218,7 +1218,7 @@
   top: 150px;
   bottom: auto;
   left: var(--coach-edge, 20px);
-  width: min(360px, 38vw);
+  width: min(360px, 34vw);
   translate: none;
 }
 #hud:has(.hud[data-role="security"]) .coach {
@@ -1235,6 +1235,7 @@
 @media (orientation: landscape) {
   #hud:has(.coach[data-device="touch"]) .banner {
     left: 74%;
+    top: 46%;
   }
 }
 @media (orientation: portrait) {
