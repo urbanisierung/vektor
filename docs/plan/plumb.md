@@ -28,7 +28,7 @@ garden, an orchard, a windmill, a washhouse with a village below it, and the lam
 pnpm --filter @vektor/plumb test
 pnpm --filter @vektor/plumb build
 pnpm --filter @vektor/plumb play            # whole by keys, 45 s; with a folder it takes pictures, about ten minutes
-pnpm --filter @vektor/plumb touch           # by thumbs on the emulated phone, with the graphics memory; PORTRAIT=1 upright
+pnpm --filter @vektor/plumb touch           # by thumbs on the emulated phone, with the graphics memory
 cd apps/plumb && node ../../packages/shell/shot.mjs out.png "shot=game&texels=64&hud=0&after=9&settle=4" 960x540
 cd apps/plumb && node lab.mjs out.png "pose=stand,walk,carry,cheer&texels=64" 1200x500      # Pim alone, half a minute
 ```

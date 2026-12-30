@@ -1,6 +1,6 @@
 // The whole test by thumbs only on the emulated phone, nothing drawn; and the graphics memory it takes.
 //   pnpm --filter @vektor/plumb build && pnpm --filter @vektor/plumb touch [out/]
-// With a folder it takes pictures of the buttons over a black world. PORTRAIT=1 holds the phone upright.
+// With a folder it takes pictures of the buttons over a black world.
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { preview } from "vite-plus";
@@ -22,7 +22,6 @@ try {
     dry: true,
     dpr: 2,
     phone: process.env.PHONE,
-    landscape: !process.env.PORTRAIT,
   });
   page.setDefaultTimeout(60_000);
   page.on("pageerror", (e) => failures.push(String(e)));
