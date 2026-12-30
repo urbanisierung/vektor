@@ -41,6 +41,12 @@ A new level: a file in `core/levels`, its name in `Level["id"]`, a theme in `sce
   Both press what `solve.ts` finds, and the world in the page must end as in the rules alone.
 - Graphics memory on the phone (2026-12-27, dry run): 76 to 95 MB a level.
 
+## The lesson
+
+`src/play/learn.ts`: ten steps in the practice garden (`core/levels/lesson.ts`, not in `LEVELS`); the tea light `n - 1` is where step `n` begins,
+also after a skip or a step back. `learn.test.ts` plays every step through the rules, with the keys it names and without them.
+One wall alone gains no height, so kicking off needs two. In the page: `FIRST=KeyD node ../../packages/shell/learn.mjs`, then with `phone`.
+
 ## The hero
 
 Until 2026-12-30 the kettle itself ran. Players see themselves in people and animals, so now an otter carries it. In `src/scene/hero`: `body.ts` her
