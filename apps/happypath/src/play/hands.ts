@@ -19,6 +19,8 @@ export interface Wishes {
 }
 
 export interface Hands {
+  /** The keys that are down, by their code. */
+  readonly keys: ReadonlySet<string>;
   read(out: Controls): void;
   /** Once per frame. `playing`: the thumbs' controls are shown. */
   sync(playing: boolean, dt: number): void;
@@ -102,6 +104,7 @@ export function createHands(root: HTMLElement, canvas: HTMLCanvasElement, wishes
 
   let held = 0;
   return {
+    keys,
     read(out) {
       let x = has(RIGHT) - has(LEFT);
       let y = has(UP) - has(DOWN);
