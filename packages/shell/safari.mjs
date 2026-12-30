@@ -26,6 +26,7 @@ const GAMES = {
   rugrailway: "/rugrailway/play/",
   keeplight: "/keeplight/play/",
   kettlerun: "/kettlerun/play/",
+  plumb: "/plumb/play/",
 };
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";

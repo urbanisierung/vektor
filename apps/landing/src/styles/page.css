@@ -317,6 +317,28 @@
     --cascivo-color-accent-active: #ffe6ba;
   }
 
+  /* Evening light over clouds, brass and rust. */
+  [data-mood="plumb"] {
+    --deck-blue: #24697f;
+    --deck-yellow: #f3b06a;
+    --deck-dark: #1a100f;
+    --deck-pillar: linear-gradient(90deg, #231715, #42291f 35%, #1a100f);
+    --deck-pillar-edge: #8a6238;
+    --deck-number: #fff;
+    --deck-scrim: rgb(26 14 14 / 78%);
+    --cascivo-color-background: #160e0e;
+    --cascivo-color-surface: #221614;
+    --cascivo-color-surface-2: #32211c;
+    --cascivo-color-foreground: #fbf1dd;
+    --cascivo-color-foreground-muted: #cdb8a4;
+    --cascivo-color-border: #553a2e;
+    --cascivo-color-accent: #f3b06a;
+    --cascivo-color-accent-foreground: #1d0f04;
+    --cascivo-color-text-on-accent: #1d0f04;
+    --cascivo-color-accent-hover: #f6ba80;
+    --cascivo-color-accent-active: #fbd2a8;
+  }
+
   /* Evening indoors, warm tin and copper. */
   [data-mood="kettlerun"] {
     --deck-blue: #2f5a54;

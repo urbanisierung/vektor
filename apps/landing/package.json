@@ -43,6 +43,7 @@
     "@vektor/keeplight": "workspace:*",
     "@vektor/kettlerun": "workspace:*",
     "@vektor/longshadow": "workspace:*",
+    "@vektor/plumb": "workspace:*",
     "@vektor/rugrailway": "workspace:*",
     "@vektor/tag": "workspace:*",
     "@vektor/wayleave": "workspace:*",

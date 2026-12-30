@@ -22,4 +22,5 @@
 - Sharper pictures: every computer gets the full resolution as soon as its graphics card has time for it, and a picture drawn smaller is enlarged without teeth on edges.
 - "Graphics" in the menu of every game: whether the browser uses the graphics card, and which quality and resolution it draws.
 - Kettle Run, a jump-and-run with Tilly, an otter who carries a kettle on her back: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.
+- Plumb, a first test with five islands: a dormouse on a giant hanging mobile, where every step, pumpkin and sack of acorns tips the balance. The first game whose whole world is moved by the physics package.
 - Floodlight teaches its controls: seventeen short lessons with the keys on the screen, and all of them on one page in the pause.
