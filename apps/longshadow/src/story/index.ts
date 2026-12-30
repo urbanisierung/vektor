@@ -27,6 +27,8 @@ export type Texts = Pick<typeof TEXTS, "TALKS" | "VOICES" | "NOTES" | "PAGES">;
 export interface Story extends Part {
   /** A talk or note is open, or the ending plays. */
   readonly busy: boolean;
+  /** The journal lies open. */
+  readonly writing: boolean;
   /** What `use` would do, or "". */
   readonly near: string;
   /** Of the ending, while it plays. */
@@ -414,6 +416,9 @@ export function createStory(
     },
     get busy() {
       return busy();
+    },
+    get writing() {
+      return writing;
     },
     get near() {
       return near;
