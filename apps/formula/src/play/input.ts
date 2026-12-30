@@ -1,5 +1,6 @@
 /** The presses that move through menus, and pause and recover. The car is driven by feel/. */
 import { createDevices } from "@vektor/engine";
+import { KEYS } from "../feel/controls";
 import type { Nav } from "./types";
 
 export function navOfKey(code: string): Nav | null {
@@ -71,6 +72,8 @@ export interface InputOptions {
   /** The one press for a stop. */
   onBox(): void;
   menuOpen(): boolean;
+  /** The page of keys lies over everything and takes the presses. */
+  covered(): boolean;
 }
 
 const on = (gamepad: Gamepad | null | undefined, i: number): boolean =>
@@ -100,6 +103,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
     "keydown",
     (e) => {
       if ((e.target as Element | null)?.closest?.("input, textarea, select")) return;
+      if (opts.covered()) return;
       if (opts.menuOpen()) {
         const nav = navOfKey(e.code);
         if (!nav) return;
@@ -108,11 +112,9 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
         return;
       }
       if (e.repeat) return;
-      // How to drive goes on; elsewhere nobody listens.
-      if (e.code === "Enter") opts.onNav("ok");
-      if (e.code === "KeyR") opts.onRecover();
-      if (e.code === "KeyF") opts.onBox();
-      if (e.code === "KeyP" || e.code === "Escape") opts.onPause();
+      if (KEYS.recover.some((code) => code === e.code)) opts.onRecover();
+      if (KEYS.box.some((code) => code === e.code)) opts.onBox();
+      if (KEYS.pause.some((code) => code === e.code)) opts.onPause();
       // Space and arrows would otherwise press a focused button or scroll.
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
     },
@@ -138,7 +140,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
 
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
-  /** Start, X and d-pad down of the gamepad at the last poll, so that a press counts once. */
+  /** Start and X of the gamepad at the last poll, so that a press counts once. */
   let had = 0;
   let open = false;
 
@@ -152,15 +154,13 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       }
       const held = gamepad ? padNav(gamepad.buttons, gamepad.axes) : 0;
       // Followed also while driving: what is held when a menu opens is no press in it.
-      repeat(held, performance.now() / 1000, menu ? emit : ignore);
-      const now = (on(gamepad, 9) ? 1 : 0) | (on(gamepad, 2) ? 2 : 0) | (on(gamepad, 13) ? 4 : 0);
+      repeat(held, performance.now() / 1000, menu && !opts.covered() ? emit : ignore);
+      const now = (on(gamepad, 9) ? 1 : 0) | (on(gamepad, 2) ? 2 : 0);
       const fresh = now & ~had;
       had = now;
-      if (menu) return;
+      if (menu || opts.covered()) return;
       if (fresh & 1) opts.onPause();
       if (fresh & 2) opts.onRecover();
-      // How to drive goes on; elsewhere nobody listens.
-      if (fresh & 4) opts.onNav("ok");
     },
     destroy() {
       abort.abort();

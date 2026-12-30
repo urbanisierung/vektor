@@ -1,6 +1,6 @@
 import type { Engine } from "@vektor/engine";
 import type { Desk, Road } from "@vektor/formula-wasm";
-import type { Session, Sim } from "@vektor/shell";
+import type { Controls, Session, Sim } from "@vektor/shell";
 import type { Circuit } from "./circuits";
 
 /** Every part of the picture: `update` runs once per frame after `sim.view`, in the order of game.ts, and must not allocate. */
@@ -23,6 +23,8 @@ export interface Stage {
   /** One per page: another one is another address, `?track=n`. */
   readonly circuit: Circuit;
   readonly view: View;
+  /** What the player asks for, before the car helps. Written by feel/. */
+  readonly hands: Controls;
   readonly mood: Mood;
   /** The land as it is drawn. Written by land/ after `prepare` of venue/ground.ts, before the parts behind it are made. */
   ground: Ground | null;
@@ -103,6 +105,8 @@ export interface View {
   air: OnAir;
   /** Less movement of the picture. */
   calm: boolean;
+  /** The lesson is on. Written by play/. */
+  learning: boolean;
   /** The ideal line as arrows on the road. Written by play/. */
   line: boolean;
 }

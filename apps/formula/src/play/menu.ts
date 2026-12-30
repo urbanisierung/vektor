@@ -1,5 +1,4 @@
 /** The menu as plain DOM. What is on it and what a press does comes from `flow.ts`. */
-import type { Step } from "./learn";
 import type { Nav } from "./types";
 import "./menu.css";
 
@@ -33,18 +32,10 @@ export interface Screen {
   back?(): void;
 }
 
-export interface Card extends Step {
-  at: number;
-  of: number;
-  next(): void;
-}
-
 export interface MenuView {
   show(screen: Screen, focus: number, press: (index: number, nav: Nav) => void): void;
   hide(): void;
   scroll(by: number): void;
-  /** A step of the lesson over the road, or none. */
-  lesson(card: Card | null): void;
   toast(text: string | null): void;
 }
 
@@ -69,21 +60,14 @@ const swatch = (colour: string): HTMLElement => {
   return dot;
 };
 
-const device = (): "keys" | "pad" | "touch" => {
-  if (navigator.getGamepads?.().some(Boolean)) return "pad";
-  return matchMedia("(pointer: coarse)").matches ? "touch" : "keys";
-};
-
 export function createMenu(root: HTMLElement, textSize: () => number): MenuView {
   const menu = el("div", "ps-menu");
   menu.setAttribute("role", "dialog");
   menu.hidden = true;
-  const card = el("div", "ps-lesson");
-  card.hidden = true;
   const note = el("div", "ps-toast");
   note.setAttribute("role", "status");
   note.hidden = true;
-  root.append(menu, card, note);
+  root.append(menu, note);
   let shown = "";
   let body: HTMLElement | null = null;
   const row = (item: Item, index: number, press: (index: number, nav: Nav) => void) => {
@@ -133,7 +117,7 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
         }
         body!.append(node);
       });
-      for (const node of [menu, card, note]) node.style.setProperty("--text", String(textSize()));
+      for (const node of [menu, note]) node.style.setProperty("--text", String(textSize()));
       menu.dataset.screen = screen.id;
       menu.setAttribute("aria-label", screen.title);
       menu.replaceChildren(el("section", "ps-panel", header, body));
@@ -150,17 +134,6 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
     },
     scroll(by) {
       body?.scrollBy({ top: by * 120 });
-    },
-    lesson(step) {
-      card.style.setProperty("--text", String(textSize()));
-      card.hidden = !step;
-      if (!step) return;
-      card.replaceChildren(
-        el("p", "ps-kicker", `How to drive ${step.at + 1} / ${step.of}`),
-        el("h2", "", step.title),
-        el("p", "", step[device()]),
-        button("ps-row ps-primary", step.next, step.at + 1 < step.of ? "Next" : "Done"),
-      );
     },
     toast(text) {
       note.hidden = text === null;

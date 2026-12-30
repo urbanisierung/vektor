@@ -1,4 +1,5 @@
 /** The menu, the pause and the result: one box over the picture. */
+import { learned } from "@vektor/shell";
 import { PAINT } from "../cars";
 import { CITIES } from "../cities";
 import { clock } from "./clock";
@@ -29,6 +30,12 @@ export interface PanelActions {
   start(): void;
   resume(): void;
   menu(): void;
+  /** "Learn to play". */
+  learn(): void;
+  /** The lesson is on. */
+  learning(): boolean;
+  /** The page of keys. */
+  keys(): void;
   /** Link to the last drive. */
   link(): string;
   /** From the link one came by. */
@@ -52,11 +59,11 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
   const { saved } = act;
   const box = el("section", { className: "gw-panel", hidden: true });
   root.append(box);
-  const button = (text: string, run: () => void, main = false): HTMLButtonElement =>
+  const button = (text: string, run: () => void, main = false, more = ""): HTMLButtonElement =>
     el("button", {
       type: "button",
       textContent: text,
-      className: main ? "main" : "",
+      className: main ? "main" : more,
       onclick: run,
     });
 
@@ -118,21 +125,6 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
       el("label", {}, "Your name", name),
     ];
   };
-  const keys = (): HTMLElement =>
-    el(
-      "p",
-      { className: "gw-keys" },
-      ...(
-        [
-          ["W A S D", "drive"],
-          ["Shift", "boost"],
-          ["Space", "handbrake"],
-          ["C", "camera"],
-          ["R", "back on the road"],
-          ["P", "pause"],
-        ] as const
-      ).flatMap(([key, what]) => [el("kbd", { textContent: key }), `${what} `]),
-    );
   const credit = (): HTMLElement =>
     el("a", {
       className: "gw-credit",
@@ -185,15 +177,22 @@ export function createPanel(root: HTMLElement, act: PanelActions): Panel {
             ]
           : []),
       button("Race", act.start, true),
+      button("Learn to play", act.learn, false, learned("greenwave") ? "" : "first"),
       ...options(),
-      keys(),
+      button("All keys", act.keys),
       credit(),
     ],
     pause: (): Node[] => [
       el("h2", { textContent: "Paused" }),
       button("Go on", act.resume, true),
-      button("Start again", act.start),
-      button("Menu", act.menu),
+      ...(act.learning()
+        ? [button("All keys", act.keys), button("End lesson", act.menu)]
+        : [
+            button("Start again", act.start),
+            button("Learn to play", act.learn),
+            button("All keys", act.keys),
+            button("Menu", act.menu),
+          ]),
       ...options(),
       credit(),
     ],

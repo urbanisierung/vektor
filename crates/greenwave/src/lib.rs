@@ -145,7 +145,7 @@ pub struct World {
     pub race: u32,
     pub since: u32,
     pub count: u8,
-    /// How good the others are, 0..1.
+    /// How good the others are, 0..1; down to -1 for a lesson.
     pub level: f32,
     /// The computer drives the player's car, too.
     pub autopilot: bool,
@@ -268,7 +268,8 @@ impl World {
         let limit = match i {
             _ if me.done => 18.0,
             0 => f32::MAX,
-            _ => dare.max(38.0),
+            // Below 0, for a lesson, somebody who has never driven keeps up, too.
+            _ => dare.max(38.0 + 14.0 * self.level.min(0.0)),
         };
         let mut mind = me.mind;
         let mut c = drive(

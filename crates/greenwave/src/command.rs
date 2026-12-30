@@ -2,7 +2,7 @@
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Command {
-    /// A new race against so many others of a level 0..1.
+    /// A new race against so many others of a level 0..1; down to -1 they crawl, for a lesson.
     Race { rivals: u8, level: f32 },
     /// The computer drives the player's car: for the menu, tests and pictures.
     Autopilot(bool),
@@ -19,7 +19,7 @@ impl Command {
         Some(match kind {
             0 => Self::Race {
                 rivals: v[0] as u8,
-                level: v[1].clamp(0.0, 1.0),
+                level: v[1].clamp(-1.0, 1.0),
             },
             1 => Self::Autopilot(v[0] > 0.5),
             2 => Self::Put {

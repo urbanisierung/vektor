@@ -612,3 +612,28 @@
     top: 35%;
   }
 }
+
+/* The lesson's card, bottom left beside the car, and the page of keys. */
+#hud {
+  --coach-plate: rgb(16 13 26 / 90%);
+  --coach-accent: #b44cff;
+}
+.coach:not([data-device="touch"]) {
+  left: 18px;
+  width: min(430px, 44vw);
+  translate: none;
+}
+.coach.over .coach-skip {
+  color: #fff;
+}
+/* By touch the card is at the top left, where tower and clock stand. */
+#hud.learning.touching :is(.tower, .timing) {
+  display: none;
+}
+@media (orientation: landscape) {
+  #hud.learning.touching .lights {
+    top: 64px;
+    left: calc(min(460px, 54vw) + 16px + env(safe-area-inset-left));
+    translate: none;
+  }
+}

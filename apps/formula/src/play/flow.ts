@@ -1,12 +1,11 @@
 /** Which screen is on and what every press does. Draws nothing itself: see `menu.ts`. */
 import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/formula-wasm";
-import type { Session } from "@vektor/shell";
+import { learned, type Session } from "@vektor/shell";
 import { CIRCUITS, type Circuit } from "../circuits";
 import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
 import type { Theme } from "../sound";
 import type { Show } from "../part";
 import { clock } from "./clock";
-import { LESSON } from "./learn";
 import { prefs, savePrefs } from "../feel/prefs";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
@@ -33,6 +32,10 @@ export interface FlowDeps {
   pit?(): number;
   /** Television: a race behind the main menu, the flight along the grid, replays. */
   show?: Pick<Show, "watch" | "flight" | "replay" | "taped"> | null;
+  /** The lesson begins, or it is over. */
+  lesson?(on: boolean): void;
+  /** The page of keys. */
+  keys?(): void;
   /** What plays under the screen that is on, "off" on the road. */
   music?(theme: Theme): void;
 }
@@ -50,6 +53,18 @@ export interface Flow {
   lap(time: number): void;
   /** The one press on the road: box this lap for the tyre last chosen, or cancel the stop. */
   box(): void;
+  /** "Learn to play": from the road, or from a menu. */
+  learn(): void;
+  /** Out of the lesson into a quick race. */
+  play(): void;
+  /** What the steps of the lesson are driven in. */
+  readonly drill: {
+    alone(): void;
+    among(): void;
+    without(bits: number): void;
+  };
+  /** A line over the road for a few seconds. */
+  say(text: string): void;
   /** Whether that press does something now. */
   readonly canBox: boolean;
   update(dt: number): void;
@@ -148,8 +163,7 @@ export function createFlow(deps: FlowDeps): Flow {
     place: GRID,
   };
   let flagged = false;
-  /** Step of the lesson, or -1. */
-  let lesson = -1;
+  let lesson = false;
   let toast = 0;
   const quick = { laps: 0, level: 1 };
   /** What the next session is run in; `tyre` null: as the weather asks. */
@@ -180,24 +194,23 @@ export function createFlow(deps: FlowDeps): Flow {
   const open = (next: () => Screen): void => {
     screen = next;
     focus = 0;
-    view.lesson(null);
-    if (next === main) show?.watch(true);
+    if (next === main) {
+      endLesson();
+      show?.watch(true);
+    }
     draw();
   };
-  const step = (): void => {
-    const at = LESSON[lesson];
-    view.lesson(at ? { ...at, at: lesson, of: LESSON.length, next: advance } : null);
-  };
-  const advance = (): void => {
-    lesson = lesson + 1 < LESSON.length ? lesson + 1 : -1;
-    step();
+  const endLesson = (): void => {
+    if (!lesson) return;
+    lesson = false;
+    desk.help(settings.help);
+    deps.lesson?.(false);
   };
   const drive = (): void => {
     screen = null;
     view.hide();
     deps.music?.("off");
     session.paused = false;
-    step();
   };
   const start = (next: Run): void => {
     if (next.track !== here && deps.travel) return deps.travel(next);
@@ -216,7 +229,7 @@ export function createFlow(deps: FlowDeps): Flow {
     chosen.tyre ?? (chosen.weather === Plan.rain || chosen.weather === Plan.drying ? 3 : 1);
   /** A session as chosen on the screens. */
   const enter = (mode: Mode, laps: number, level: number, qualify = false, where = track): void => {
-    lesson = -1;
+    endLesson();
     start({
       track: where,
       mode,
@@ -240,6 +253,15 @@ export function createFlow(deps: FlowDeps): Flow {
       tyre: 1,
       wing: 0,
     });
+
+  /** The first step puts the car on the road. */
+  const learn = (): void => {
+    endLesson();
+    lesson = true;
+    deps.lesson?.(true);
+  };
+  const teach = (): Item => button("Learn to play", learn, !learned("formula"));
+  const keys = (): Item[] => (deps.keys ? [button("All keys", deps.keys)] : []);
 
   const back = (to: () => Screen): Item => button("Back", () => open(to));
   const pick = (
@@ -268,14 +290,12 @@ export function createFlow(deps: FlowDeps): Flow {
     kicker: `${circuit().name} circuit`,
     items: [
       button("Quick race", () => open(quickRace), true),
+      teach(),
       button("Race weekend", () => open(weekend)),
       button("Championship", () => open(championship)),
       button("Time trial", () => open(trial)),
       button("Garage", () => open(garage)),
-      button("How to drive", () => {
-        lesson = 0;
-        alone(here);
-      }),
+      ...keys(),
       ...(show
         ? [
             button("Watch a race", () => {
@@ -473,7 +493,6 @@ export function createFlow(deps: FlowDeps): Flow {
         button(
           "Start",
           () => {
-            lesson = -1;
             alone();
           },
           true,
@@ -622,21 +641,28 @@ export function createFlow(deps: FlowDeps): Flow {
     title: "Paused",
     kicker:
       run.mode === "trial"
-        ? "Time trial"
+        ? lesson
+          ? "Learn to play"
+          : "Time trial"
         : `${CIRCUITS[run.track]!.name}, ${run.qualify ? "qualifying" : `${run.laps} laps`}`,
     back: drive,
     items: [
       button("Resume", drive, true),
-      ...stops(),
-      ...again("Replay", "replay"),
-      ...again("Photo mode", "photo"),
-      button(run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place", () =>
-        start(run),
-      ),
-      button("Quit", () => {
-        lesson = -1;
-        open(main);
-      }),
+      // The lesson has its own way back and on.
+      ...(lesson
+        ? stops()
+        : [
+            ...stops(),
+            ...again("Replay", "replay"),
+            ...again("Photo mode", "photo"),
+            button(
+              run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place",
+              () => start(run),
+            ),
+            ...(learned("formula") ? [] : [teach()]),
+          ]),
+      ...keys(),
+      button(lesson ? "End lesson" : "Quit", toMain),
     ],
   });
 
@@ -731,6 +757,9 @@ export function createFlow(deps: FlowDeps): Flow {
   apply();
   if (deps.arrive) start(deps.arrive);
 
+  const race = (): void =>
+    enter("race", LAPS[quick.laps]!, quick.level / (SKILLS.length - 1), false, here);
+
   return {
     get open() {
       return screen !== null;
@@ -741,11 +770,28 @@ export function createFlow(deps: FlowDeps): Flow {
     settings,
     nav(n) {
       if (screen) act(n);
-      else if (lesson >= 0 && n === "ok") advance();
-      else if (lesson >= 0 && n === "back") {
-        lesson = -1;
-        step();
-      }
+    },
+    learn,
+    say,
+    play() {
+      chosen.tyre = null;
+      race();
+    },
+    drill: {
+      alone: () => alone(here),
+      among: () =>
+        start({
+          track: here,
+          mode: "race",
+          laps: 5,
+          level: 0,
+          weather: Plan.dry,
+          tyre: Compound.medium,
+          wing: 0,
+          qualify: false,
+          place: RIVALS,
+        }),
+      without: (bits) => desk.help(settings.help & ~bits),
     },
     pause() {
       if (screen) return;
@@ -756,7 +802,7 @@ export function createFlow(deps: FlowDeps): Flow {
     finished(order, own, lapBest) {
       if (flagged || run.mode === "trial") return;
       flagged = true;
-      lesson = -1;
+      endLesson();
       // After a race the cars roll on behind the result; after qualifying waiting must not improve the lap.
       session.paused = run.qualify;
       if (run.qualify) {

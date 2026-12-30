@@ -12,12 +12,21 @@ import {
   Word,
 } from "@vektor/formula-wasm";
 import { createTape } from "@vektor/formula-wasm/tape";
+import {
+  type Coach,
+  createKeysCard,
+  deviceNow,
+  type KeysCard,
+  learned,
+  wantsLesson,
+} from "@vektor/shell";
 import { CIRCUITS } from "../circuits";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
 import { createHud } from "./hud";
 import { createInput, createStuck } from "./input";
+import { createLesson, keyGroups } from "./learn";
 import { createGhost, createStore } from "./store";
 import { arrival, travel } from "./travel";
 import type { Finisher, Settings } from "./types";
@@ -35,6 +44,9 @@ export function createPlay(stage: Stage): Part {
   let input: ReturnType<typeof createInput> | null = null;
   let ghost: ReturnType<typeof createGhost> | null = null;
   let devices: ReturnType<typeof createDevices> | null = null;
+  let coach: Coach | null = null;
+  let card: KeysCard | null = null;
+  let greeted = learned("formula");
   let boxHeld = false;
   /** No menu was open in the last frame. */
   let bare = false;
@@ -44,6 +56,19 @@ export function createPlay(stage: Stage): Part {
 
   // A still has no menu, and takes what its address says.
   if (!still) {
+    devices = createDevices();
+    const { keys } = devices;
+    /** When the page of keys was opened. */
+    let before = { open: false, paused: false };
+    card = createKeysCard(root, {
+      groups: keyGroups,
+      changed(open) {
+        if (open) before = { open: menus.open, paused: session.paused };
+        // Hidden meanwhile, the page has opened the pause menu under it.
+        if (open || before.open === menus.open) session.paused = open || before.paused;
+      },
+      learn: () => menus.learn(),
+    });
     flow = createFlow({
       desk,
       track: CIRCUITS.indexOf(stage.circuit),
@@ -55,6 +80,21 @@ export function createPlay(stage: Stage): Part {
       music,
       pit: () => pitOf(sim.words[Word.status + sim.words[Word.own]!]!),
       show,
+      keys: () => card!.show(true),
+      lesson(on) {
+        coach?.destroy();
+        coach = null;
+        view.learning = on;
+        view.line = on || stage.params.has("line");
+        root.classList.toggle("learning", on);
+        if (!on) return;
+        const { drill } = menus;
+        coach = createLesson(
+          root,
+          { sim, road: stage.road, desk, hands: stage.hands, session: drill, keys },
+          { play: menus.play, leave: menus.home },
+        );
+      },
       changed(next) {
         setVolumes({ master: next.volume });
         settings = next;
@@ -74,14 +114,15 @@ export function createPlay(stage: Stage): Part {
       onRecover: () => show!.busy || desk.recover(),
       onBox: () => show!.busy || home() || menus.box(),
       menuOpen: () => menus.open && !show!.busy,
+      covered: () => card!.open,
     });
     // Not the click that has just closed the menu.
     addEventListener("click", () => bare && home());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && !show!.watching && !show!.busy) menus.pause();
     });
-    devices = createDevices();
     ghost = createGhost(createTape(sim, stage.road.length), store, stage.circuit.folder);
+    if (wantsLesson()) menus.learn();
   }
 
   let best = 0;
@@ -119,6 +160,11 @@ export function createPlay(stage: Stage): Part {
       if (flow) {
         flow.update(dt);
         const driven = !show!.busy && !show!.watching;
+        if (driven && !greeted && !flow.open) {
+          greeted = true;
+          const press = { keys: "P", pad: "Start", touch: "II" }[deviceNow()];
+          if (!coach) flow.say(`New here? ${press}, then Learn to play`);
+        }
         // Only a clean lap moves the best one.
         const lap = floats[OWN_AT + Own.best]!;
         if (driven && lap !== best) {
@@ -146,6 +192,11 @@ export function createPlay(stage: Stage): Part {
         if (flow.canBox !== canBox) root.classList.toggle("boxes", (canBox = flow.canBox));
       }
       hud.update(dt, settings);
+      if (coach) {
+        const covered = flow!.open || show!.busy;
+        coach.element.hidden = covered;
+        if (!covered && !session.paused) coach.update(dt);
+      }
     },
   };
 }

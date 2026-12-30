@@ -3,7 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { CIRCUITS } from "../circuits";
 import { createFinish, createFlow, type FlowDeps, type Run } from "./flow";
 import type { Theme } from "../sound";
-import type { Card, MenuView, Screen } from "./menu";
+import type { MenuView, Screen } from "./menu";
 import { ROUNDS } from "./season";
 import { createStore } from "./store";
 
@@ -13,7 +13,7 @@ function set(more: Partial<FlowDeps> = {}) {
   const helps: string[] = [];
   let screen: Screen | null = null;
   let focus = 0;
-  let card: Card | null = null;
+  const lessons: boolean[] = [];
   const toasts: (string | null)[] = [];
   const themes: Theme[] = [];
   const car = { pit: Pit.none as number };
@@ -21,7 +21,6 @@ function set(more: Partial<FlowDeps> = {}) {
     show: (s, f) => ((screen = s), (focus = f)),
     hide: () => (screen = null),
     scroll: () => {},
-    lesson: (c) => (card = c),
     toast: (t) => void toasts.push(t),
   };
   const desk: Desk = {
@@ -50,6 +49,7 @@ function set(more: Partial<FlowDeps> = {}) {
     changed: () => {},
     pit: () => car.pit,
     music: (t) => void themes.push(t),
+    lesson: (on) => void lessons.push(on),
     ...more,
   });
   const labels = (): string[] => screen?.items.map((i) => i.label) ?? [];
@@ -78,7 +78,7 @@ function set(more: Partial<FlowDeps> = {}) {
     flag,
     labels,
     screen: () => screen,
-    card: () => card,
+    lessons,
     toasts,
     themes,
     car,
@@ -96,11 +96,11 @@ test("the first visit is on the grid; after the flag the result, then the menu",
   t.flow.nav("ok");
   expect(t.labels()).toEqual([
     "Quick race",
+    "Learn to play",
     "Race weekend",
     "Championship",
     "Time trial",
     "Garage",
-    "How to drive",
     "Credits",
   ]);
 });
@@ -169,15 +169,30 @@ test("time trial laps make best times and medals; race laps do not", () => {
   expect(t.store.best("spielberg")).toBe(70);
 });
 
-test("the lesson runs on the road and ok steps through it", () => {
+test("the lesson drives alone and in a race, without some help, and ends with a race or the menu", () => {
   const t = set();
-  t.flag();
-  t.flow.nav("ok");
-  t.choose("How to drive");
+  t.flow.pause();
+  t.choose("Learn to play");
+  expect(t.lessons).toEqual([true]);
+  t.flow.drill.alone();
+  t.flow.drill.without(16);
   expect([t.flow.open, t.session.paused, t.calls.at(-1)]).toEqual([false, false, "trial"]);
-  expect(t.card()!.at).toBe(0);
-  for (let i = 0; i < 5; i++) t.flow.nav("ok");
-  expect(t.card()).toBeNull();
+  expect(t.helps.at(-1)).toBe(`help ${t.store.settings.help - 16}`);
+  t.flow.pause();
+  expect(t.labels()).toEqual(["Resume", "End lesson"]);
+  t.choose("Resume");
+  t.flow.drill.among();
+  expect(t.calls.at(-1)).toBe("race 5 19 19 0");
+  expect(t.flow.canBox).toBe(true);
+  t.flow.play();
+  expect(t.lessons).toEqual([true, false]);
+  expect(t.calls.at(-1)).toBe("race 3 9 19 0.25");
+  t.flow.learn();
+  t.flow.pause();
+  t.choose("End lesson");
+  expect(t.lessons).toEqual([true, false, true, false]);
+  expect(t.helps.at(-1)).toBe(`help ${t.store.settings.help}`);
+  expect(t.labels()).toContain("Quick race");
 });
 
 test("the garage changes help bit by bit and tells the car", () => {
