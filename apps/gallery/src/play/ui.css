@@ -550,3 +550,76 @@ kbd:first-child {
   color: var(--gold);
   letter-spacing: 0.04em;
 }
+
+/* The tour, and the page with all keys. */
+#hud {
+  --coach-ink: var(--ink);
+  --coach-dim: var(--soft);
+  --coach-plate: #100e0ceb;
+  --coach-accent: var(--gold);
+  --coach-font: var(--sans);
+}
+#hud .coach {
+  top: 74px;
+  bottom: auto;
+  left: 32px;
+  translate: none;
+  width: min(370px, 36vw);
+}
+#hud :is(.coach, .coach-keys) kbd {
+  display: inline-block;
+  margin: 1px 2px;
+  background: none;
+}
+#hud .coach kbd[hidden] {
+  display: none;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.plain {
+  padding: 11px 22px;
+  border: 1px solid #fff5;
+  border-radius: 3px;
+  background: none;
+  cursor: pointer;
+}
+.plain.first {
+  border-color: var(--gold);
+  color: var(--gold) !important;
+}
+.plain:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+@media (orientation: portrait) {
+  #hud .coach {
+    top: 64px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+/* On a phone held sideways the card stands where the text about the work would be. */
+@media (max-height: 500px) {
+  #hud .coach {
+    top: calc(env(safe-area-inset-top, 0px) + 46px);
+    left: calc(env(safe-area-inset-left, 0px) + 8px);
+    width: 36vw;
+  }
+  .by-touch.learning .label {
+    display: none;
+  }
+  .learning .hunt {
+    padding-left: 38vw;
+  }
+  .learning .hunt ol {
+    grid-template-columns: repeat(4, min(10vw, 74px));
+  }
+}
+#hud .coach footer button {
+  padding: 0 11px;
+  white-space: nowrap;
+}

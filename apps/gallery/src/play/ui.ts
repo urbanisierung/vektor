@@ -1,10 +1,12 @@
 /** The screens: menu, captions, the card of a work, the detail hunt. */
 import "./ui.css";
 import { isPhone, type Tier } from "@vektor/engine";
+import { learned } from "@vektor/shell";
 import type { Work } from "../art/catalogue";
 import type { Hour } from "../build/hours";
 import { type Floor, type FloorId, FLOORS } from "../places/floors";
 import { DETAILS } from "./hunt";
+import { GAME } from "./learn";
 import type { Settings } from "./settings";
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -24,6 +26,10 @@ export type Act = "closer" | "guide" | "hunt" | "torch" | "menu" | "hour" | "bac
 
 export interface UiEvents {
   enter(): void;
+  /** Begins the tour, or ends it. */
+  learn(): void;
+  /** The page with all keys. */
+  keys(): void;
   hour(hour: Hour): void;
   changed(): void;
   act(what: Act): void;
@@ -79,6 +85,15 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
   enter.type = "button";
   enter.disabled = true;
   enter.addEventListener("click", () => on.enter());
+  const plain = (text: string, run: () => void): HTMLButtonElement => {
+    const b = el("button", "plain", text);
+    b.type = "button";
+    b.addEventListener("click", run);
+    return b;
+  };
+  const teach = plain("Learn to play", () => on.learn());
+  teach.disabled = true;
+  teach.classList.toggle("first", !learned(GAME));
   const pick = <T extends string>(
     names: Readonly<Record<T, string>>,
     start: T,
@@ -136,7 +151,13 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
         "lead",
         "The museum has closed, the guards have gone home, and somebody forgot you. Go where you like. Stand as close as you want.",
       ),
-      enter,
+      el(
+        "div",
+        "ways",
+        enter,
+        teach,
+        plain(isPhone() ? "Controls" : "Keys", () => on.keys()),
+      ),
       el(
         "div",
         "options",
@@ -186,32 +207,6 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
             },
           ).element,
         ),
-      ),
-      el(
-        "p",
-        "help by-finger",
-        "Left thumb: walk. Right thumb: look around. In front of a work, look closer: drag to move over it, pinch to go nearer.",
-      ),
-      el(
-        "p",
-        "help by-key",
-        key("W"),
-        key("A"),
-        key("S"),
-        key("D"),
-        " walk",
-        key("Shift"),
-        " faster",
-        key("E"),
-        " look closely",
-        key("G"),
-        " audio guide",
-        key("H"),
-        " detail hunt",
-        key("N"),
-        " time of day",
-        key("F"),
-        " torch",
       ),
       el("p", "help", "The lift in the foyer goes to five places that no museum has."),
       el(
@@ -277,7 +272,7 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
       return huntOpen;
     },
     ready(): void {
-      enter.disabled = false;
+      enter.disabled = teach.disabled = false;
       enter.textContent = "Walk in";
       enter.focus();
     },
@@ -286,6 +281,10 @@ export function createUi(root: HTMLElement, settings: Settings, on: UiEvents) {
       menu.inert = !open;
       hide(touch, open);
       if (open) enter.textContent = "Back to the rooms";
+    },
+    teaching(yes: boolean): void {
+      teach.textContent = yes ? "End the tour" : "Learn to play";
+      teach.classList.toggle("first", !yes && !learned(GAME));
     },
     hour: (h: Hour) => hours.set(h),
     /** What one could look at closely now. Cheap when nothing changed. */
