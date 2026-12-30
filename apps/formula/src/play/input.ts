@@ -112,6 +112,8 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
         return;
       }
       if (e.repeat) return;
+      // Out of a race that is only watched; elsewhere nobody listens.
+      if (e.code === "Enter") opts.onNav("ok");
       if (KEYS.recover.some((code) => code === e.code)) opts.onRecover();
       if (KEYS.box.some((code) => code === e.code)) opts.onBox();
       if (KEYS.pause.some((code) => code === e.code)) opts.onPause();
@@ -140,7 +142,7 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
 
   const repeat = createRepeat();
   const emit = (nav: Nav): void => opts.onNav(nav);
-  /** Start and X of the gamepad at the last poll, so that a press counts once. */
+  /** Start, X and d-pad down of the gamepad at the last poll, so that a press counts once. */
   let had = 0;
   let open = false;
 
@@ -155,12 +157,13 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       const held = gamepad ? padNav(gamepad.buttons, gamepad.axes) : 0;
       // Followed also while driving: what is held when a menu opens is no press in it.
       repeat(held, performance.now() / 1000, menu && !opts.covered() ? emit : ignore);
-      const now = (on(gamepad, 9) ? 1 : 0) | (on(gamepad, 2) ? 2 : 0);
+      const now = (on(gamepad, 9) ? 1 : 0) | (on(gamepad, 2) ? 2 : 0) | (on(gamepad, 13) ? 4 : 0);
       const fresh = now & ~had;
       had = now;
       if (menu || opts.covered()) return;
       if (fresh & 1) opts.onPause();
       if (fresh & 2) opts.onRecover();
+      if (fresh & 4) opts.onNav("ok");
     },
     destroy() {
       abort.abort();

@@ -293,6 +293,8 @@ const PARTS = {
     await g.on("pause", "pause in a quick race");
     await g.picture("pause");
     await g.ok("Restart from your grid place");
+    // The display is written once in a few frames.
+    await g.frames(5);
     check((await g.text("[data-place]")) === "P10", "restart: tenth on the grid again");
     const wet = await g.drive("beginner");
     check(
