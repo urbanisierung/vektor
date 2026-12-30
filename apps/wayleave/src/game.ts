@@ -8,6 +8,7 @@ import { createTown } from "./city/town";
 import { createLife } from "./life";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
+import { createDesk } from "./play/learn";
 import { stage } from "./play/stage";
 import { createCamera } from "./view/camera";
 import { loadSurfaces } from "./surfaces";
@@ -30,6 +31,8 @@ export interface Part {
 
 export async function create(setup: Setup): Promise<GameParts> {
   const { engine, city, session, still, params } = setup;
+  // Before anything else listens for keys: while the page of keys is open they are all its own.
+  const desk = still ? null : createDesk();
   await loadSurfaces(engine);
   const camera = createCamera(setup);
   const sky = createSky(setup);
@@ -48,12 +51,12 @@ export async function create(setup: Setup): Promise<GameParts> {
     staged.model = civic.ghost;
     parts.push(staged);
   }
-  if (!still) {
+  if (desk) {
     const hands = createHands(setup, camera);
     hands.model = civic.ghost;
     hands.cars = traffic.cars;
     const photo = createPhoto(setup, camera, sky);
-    parts.push(hands, photo, createHud(setup, hands, camera, photo));
+    parts.push(hands, photo, createHud(setup, hands, camera, photo, desk));
     // For scripts/play.mjs, which has to find places of the world on the screen.
     if (params.has("probe")) Object.assign(globalThis, { probe: { city, camera, hands, engine } });
     session.paused = false;

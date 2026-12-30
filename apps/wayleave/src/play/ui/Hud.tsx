@@ -9,7 +9,19 @@ import { Options } from "./Options";
 import { Panels } from "./Panels";
 import { Ending, Opening, Story } from "./Tale";
 import { isLocked, LOCKED } from "../scenario/read";
-import { type Actions, lines, numbers, panel, says, screen, tale, tool, view, why } from "./store";
+import {
+  type Actions,
+  keys,
+  lines,
+  numbers,
+  panel,
+  says,
+  screen,
+  tale,
+  tool,
+  view,
+  why,
+} from "./store";
 
 const WISHES = ["Houses", "Flats", "Shops", "Offices", "Industry"];
 const SPEEDS = ["Pause", "1×", "3×", "8×"];
@@ -191,8 +203,8 @@ export function Hud({ act }: { act: Actions }) {
           </div>
         </>
       )}
-      <Menu act={act} />
-      {screen.value === "play" && (
+      {!keys.value && <Menu act={act} />}
+      {screen.value === "play" && !keys.value && (
         <>
           <Opening act={act} />
           <Ending act={act} />

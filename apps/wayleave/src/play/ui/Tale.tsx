@@ -9,7 +9,7 @@ import { MEDALS, medalOf } from "../scenario/medals";
 import { count, goalText, type GoalState } from "../scenario/read";
 import { Dialog } from "./Dialog";
 import { Head } from "./Panels";
-import { type Actions, ending, events, help, opening, panel, tale, why } from "./store";
+import { type Actions, ending, events, help, learning, opening, panel, tale, why } from "./store";
 
 function Said({ of, line }: { of: Tale; line: Line }) {
   const [who, text] = line;
@@ -121,7 +121,7 @@ function Lesson({ act }: { act: Actions }) {
 
 export function Story({ act }: { act: Actions }) {
   useSignals();
-  if (!tale.value || panel.value !== "none") return null;
+  if (!tale.value || learning.value || panel.value !== "none") return null;
   return (
     <div className="story">
       <Events act={act} />

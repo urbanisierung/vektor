@@ -84,6 +84,12 @@ export function createGameState(deps: Deps) {
     },
     /** Leaves the title with the city as it stands. */
     play,
+    /** Behind the title again, or trying: nothing is saved until the player has chosen. */
+    hold(): void {
+      titled = true;
+      autosave?.dispose();
+      autosave = undefined;
+    },
     month(): void {
       autosave?.update();
     },

@@ -1,6 +1,6 @@
 /** Title, saves, pause, settings and journal: plain DOM, driven by mouse, touch, keys or a gamepad. */
 import type { Tier } from "@vektor/engine";
-import { isPhone } from "@vektor/shell";
+import { isPhone, learned } from "@vektor/shell";
 import type { Page } from "../story/types";
 import { ACTIONS, type Action, type SaveMeta, type Settings, type Volumes } from "./api";
 import { HOUR_NAMES } from "./hud-state";
@@ -24,6 +24,10 @@ export interface MenuHost {
   resume(): void;
   openMap(): void;
   quit(): void;
+  /** Starts the lesson. */
+  learn(): void;
+  /** Shows the page of keys. */
+  keys(): void;
   pages: readonly Page[];
   flags(i: number): boolean;
   hour(): number;
@@ -141,11 +145,14 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   const title = (): void => {
     from = "title";
     const latest = host.latest();
+    const learn = button("Learn to play", host.learn);
+    learn.classList.toggle("first", !learned("longshadow"));
     show(
       "title",
       "Longshadow",
       ...(latest < 0 ? [] : [button("Continue", () => load(latest))]),
       button("New game", newGame),
+      learn,
       button("Load", loadScreen, latest < 0),
       button("Settings", settings),
     );
@@ -191,6 +198,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       button("Map", host.openMap),
       button("Journal", () => journal()),
       button("Settings", settings),
+      button(isPhone() ? "Controls" : "Keys", host.keys),
       button("Quit to title", host.quit),
     );
   };
@@ -420,6 +428,11 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
 
   return {
     title,
+    newGame,
+    /** The journal is what it shows. */
+    get reads(): boolean {
+      return !box.hidden && screen === "journal";
+    },
     pause,
     journal,
     back,
