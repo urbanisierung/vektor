@@ -1,5 +1,6 @@
 /** What the school says: one lesson for each thing that the buttons do, free of the DOM. The scenes and the judge are crates/football/src/school.rs. */
-import { Lesson, Verdict } from "@vektor/football-wasm";
+import { Drill, Lesson, Verdict } from "@vektor/football-wasm";
+import type { KeyGroup, KeyRow } from "@vektor/shell";
 import type { Device } from "../api";
 import { keyName } from "../hud/logic";
 import { type Action, read, type Settings, write } from "../settings";
@@ -395,3 +396,62 @@ export const COMBOS: readonly (readonly [readonly Action[], string])[] = [
   [["shoot", "pass"], "Feint: start a shot, then press the second key"],
   [["sprint", "trick"], "Knock it past him, forwards at full speed"],
 ];
+
+/** The page's query for the next lesson that was not passed, instead of `?learn`. */
+export function lessonAddress(search: string): string {
+  const q = new URLSearchParams(search);
+  q.delete("learn");
+  const touching = matchMedia("(pointer: coarse)").matches;
+  const { lesson } = nextOf(coursesFor(touching ? "touch" : "keys"), loadPassed());
+  const school = {
+    drill: Drill.school,
+    lesson,
+    pads: "home,none",
+    hour: 16,
+    sky: "clear",
+    skill: 0,
+  };
+  for (const [key, value] of Object.entries(school)) q.set(key, String(value));
+  q.set("intro", "0");
+  q.set("go", "1");
+  return `?${q}`;
+}
+
+/** The same sheet for the page that `?` opens. */
+export function keyGroups(settings: Pick<Settings, "keys" | "pad">): KeyGroup[] {
+  const row = (actions: readonly Action[], what: string): KeyRow => ({
+    what,
+    keys: actions.map((a) => capName(a, "keys", settings)),
+    pad: actions.map((a) => capName(a, "pad", settings)),
+    touch: actions.map((a) => capName(a, "touch", settings)).filter((name) => name !== "?"),
+  });
+  const run = row(["left", "up", "down", "right"], "Run, and point where a kick goes");
+  return [
+    {
+      title: "With the ball",
+      rows: [
+        { ...run, pad: "Left stick", touch: "Left thumb" },
+        ...SHEET.filter(([, own]) => own).map(([action, own]) => row([action], own)),
+      ],
+    },
+    {
+      title: "Without it",
+      rows: SHEET.filter(([, , other]) => other).map(([action, , other]) => row([action], other)),
+    },
+    {
+      title: "Keys together",
+      rows: COMBOS.map(([actions, what]) => {
+        const all = row(actions, what);
+        // Only where both buttons are there.
+        return { ...all, touch: all.touch!.length === actions.length ? all.touch : [] };
+      }) as KeyRow[],
+    },
+    {
+      title: "Always",
+      rows: [
+        { what: "Pause", keys: ["Esc", "P"], pad: "Start", touch: "Pause" },
+        { what: "These keys", keys: ["?", "F1"] },
+      ],
+    },
+  ];
+}

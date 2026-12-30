@@ -177,7 +177,7 @@ export function createCoach(root: HTMLElement, options: CoachOptions): Coach {
 <p class="coach-hint" hidden></p>
 <div class="coach-bar"><i></i></div>
 <footer>
-  <button type="button" class="coach-back">Back</button>
+  <button type="button" class="coach-back">Back <kbd>⌫</kbd></button>
   <button type="button" class="coach-skip">Skip <kbd></kbd></button>
   <button type="button" class="coach-leave">End lesson</button>
 </footer>`;
@@ -222,6 +222,7 @@ export function createCoach(root: HTMLElement, options: CoachOptions): Coach {
     lit.push(...write(hint, help, caps, device));
     hint.hidden = !help || idle < PATIENCE;
     back.hidden = over || place <= 1;
+    back.querySelector("kbd")!.hidden = device !== "keys";
     leave.hidden = over;
     bar.hidden = over;
     skip.firstChild!.textContent = over ? `${options.play.text} ` : "Skip ";
@@ -236,10 +237,7 @@ export function createCoach(root: HTMLElement, options: CoachOptions): Coach {
   };
 
   const go = (by: 1 | -1): void => {
-    if (at >= steps.length) {
-      if (by === 1) options.play.run();
-      return;
-    }
+    if (at >= steps.length && by === 1) return options.play.run();
     let next = at + by;
     while (next >= 0 && next < steps.length && !can(next)) next += by;
     if (next < 0) return;
@@ -253,12 +251,12 @@ export function createCoach(root: HTMLElement, options: CoachOptions): Coach {
   };
 
   const key = (e: KeyboardEvent): void => {
-    if (e.code !== "Enter" || e.repeat || !element.isConnected || element.closest("[hidden]"))
-      return;
+    const by = e.code === "Enter" ? 1 : e.code === "Backspace" ? -1 : 0;
+    if (!by || e.repeat || !element.isConnected || element.closest("[hidden]")) return;
     // On a focused button, Enter already means that button.
     if (doc.activeElement && doc.activeElement !== doc.body) return;
     e.preventDefault();
-    go(1);
+    go(by);
   };
   addEventListener("keydown", key);
   press(back, () => go(-1));
@@ -418,7 +416,10 @@ export function createKeysCard(
     if (on) draw();
     element.hidden = !on;
     options.changed(on);
-    if (on) element.querySelector<HTMLElement>("footer button:last-child")!.focus();
+    if (on)
+      element
+        .querySelector<HTMLElement>("footer button:last-child")!
+        .focus({ preventScroll: true });
     else (doc.activeElement as HTMLElement | null)?.blur();
   };
   const key = (e: KeyboardEvent): void => {

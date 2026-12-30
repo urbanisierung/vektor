@@ -7,6 +7,7 @@ import {
   COMBOS,
   COURSES,
   coursesFor,
+  keyGroups,
   nextOf,
   phrase,
   SHEET,
@@ -77,4 +78,11 @@ test("every way to fail has words", () => {
   for (const course of COURSES)
     for (const verdict of Object.values(Verdict))
       if (verdict !== Verdict.none) expect(verdictText(course, verdict, 1)).not.toBe("");
+});
+
+test("the page of keys has every action, and by touch only what has a button", () => {
+  const rows = keyGroups(DEFAULTS).flatMap((g) => g.rows);
+  for (const [action] of SHEET)
+    expect(rows.some((r) => r.keys?.includes(capName(action, "keys", DEFAULTS)))).toBe(true);
+  expect(rows.flatMap((r) => r.touch ?? [])).not.toContain("?");
 });
