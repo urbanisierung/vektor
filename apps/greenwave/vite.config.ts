@@ -1,9 +1,14 @@
+import { readdirSync } from "node:fs";
 import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startPage } from "@vektor/shell/start";
 import { defineConfig, type Plugin } from "vite-plus";
 
+/** Those raced through, a folder each. `packages/cities/data` has more: whole landscapes that only Hudson flies over. */
+const RACED = readdirSync(new URL("src/cities", import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name !== "new-york")
+  .map(({ name }) => name);
 /** The other cities' files beside New York's, as `cities/<id>/`. */
 const cities = (): Plugin => {
   const from = fileURLToPath(new URL("../../packages/cities/data", import.meta.url));
@@ -19,7 +24,10 @@ const cities = (): Plugin => {
         readFile(join(from, path)).then((bytes) => response.end(bytes), next);
       });
     },
-    closeBundle: () => cp(from, to, { recursive: true }),
+    async closeBundle() {
+      await cp(join(from, "LICENSE.txt"), join(to, "LICENSE.txt"));
+      for (const id of RACED) await cp(join(from, id), join(to, id), { recursive: true });
+    },
   };
 };
 
