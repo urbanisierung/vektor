@@ -1685,6 +1685,10 @@ export class World {
         return;
       }
       case "rest":
+        // Who skates is not there any more when one strikes back; only a ward stops him.
+        if (f.kind === "skater" && sees && far < 4.6) go((f.x < hero.x ? -1 : 1) * (row.speed * 0.8) / pace / HZ); // prettier-ignore
+        if (f.t >= f.long) set("ready", 8 + this.chance.below(26));
+        return;
       case "open":
       case "reel":
       case "ward":

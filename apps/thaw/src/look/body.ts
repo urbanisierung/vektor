@@ -8,7 +8,7 @@ import { lathe, ribbon, TAU } from "./shapes";
 import type { Stuff } from "./stuff";
 
 const { sin, max, min, hypot, atan2 } = Math;
-export type Who = "sunniva" | "eskil" | "pike" | "page" | "porter" | "master" | "host" | "lady" | "man" | "cook"; // prettier-ignore
+export type Who = "sunniva" | "eskil" | "pike" | "page" | "porter" | "master" | "skater" | "host" | "lady" | "man" | "cook"; // prettier-ignore
 export interface Plan {
   rig: Rig;
   size: number;
@@ -57,6 +57,8 @@ function lookOf(who: Who, s: Stuff): Look {
       return { ...ice, size: 1.12, stout: 1.35, sleeve: 0.09, hem: 0.5, flare: 0.33 };
     case "master":
       return { ...ice, coat: s.masterCoat, size: 1.04, stout: 0.9, sleeve: 0.052, hem: 0.36, flare: 0.33, folds: 0.016 }; // prettier-ignore
+    case "skater":
+      return { ...ice, coat: s.skater, frame: SLIM, size: 1.05, stout: 0.86, sleeve: 0.047, hem: 0.74, flare: 0.34, folds: 0.02, slit: false }; // prettier-ignore
     case "host":
       return { ...ice, coat: s.hostCoat, under: s.guardDark, skin: s.hostSkin, hair: s.hairWhite, trim: s.fur, size: 1.12, hem: 0.1, flare: 0.44, folds: 0.024, slit: true, face: true, cell: 0.025 }; // prettier-ignore
     default:
@@ -73,7 +75,7 @@ export function createBody(engine: Engine, kit: Kit, s: Stuff, who: Who): Plan {
   const w = look.stout;
   const { hem, flare, folds, sleeve, cell } = look;
   const [shoulder, elbow, hand] = [at("armL"), at("foreL"), at("handL")];
-  const woman = who === "sunniva" || who === "lady" || who === "page";
+  const woman = who === "sunniva" || who === "lady" || who === "page" || who === "skater";
   const n = f.neck;
 
   // The upper part, with its sleeves.
@@ -323,7 +325,7 @@ function dress(
     head.flat(s.guardDark).box([0, n + 0.07 * helm, 0.104 * helm], [0.006, 0.06, 0.014], 0.003);
   }
   const chest = on("chest");
-  if (who !== "host" && who !== "page") {
+  if (who !== "host" && who !== "page" && who !== "skater") {
     for (const k of [-1, 1]) lathe(chest.round(s.guard), [[-0.05, 0.1], [0, 0.115], [0.05, 0.095], [0.09, 0.05], [0.1, 0]], 12, ([a, b, c]) => [k * (f.shoulder + 0.01) + a * 0.95, f.shoulderY + b * 0.9, c]); // prettier-ignore
     // Icicles hang from the shoulders like fringe.
     for (const k of [-1, 1])
@@ -367,6 +369,24 @@ function dress(
       8,
     );
     lathe(tool.round(s.bladeCold), [[0.55, 0.03], [0.58, 0.075], [0.7, 0.095], [0.82, 0.075], [0.86, 0.02], [0.96, 0]], 7, (p) => p); // prettier-ignore
+  } else if (who === "skater") {
+    tool.round(s.gold).pipe(
+      [
+        [0, -0.09, 0],
+        [0, 0.06, 0],
+      ],
+      0.013,
+      8,
+    );
+    // A sabre, bent like the runners below, and a long scarf that flies behind.
+    blade(tool, s.bladeCold, 0.07, 1.16, 0.018, 0.009, 0.16);
+    chest.round(s.velvet).pipe(ring(n - 0.03, 0.09, 0.085, 0.01), 0.026, 7);
+    ribbon(chest.round(s.velvet), [[0.04, n - 0.03, -0.08], [0.06, n - 0.06, -0.3], [0.02, n - 0.02, -0.55], [0.06, n - 0.09, -0.82], [0.03, n - 0.05, -1.05]], (i) => [0.02, 0.05 + 0.012 * (i % 2), 0.02]); // prettier-ignore
+    ribbon(head.round(s.lampGreen), [[0, n + 0.29, 0.02], [0, n + 0.36, -0.05], [0, n + 0.33, -0.16]], (i) => [0.004, 0.022 - i * 0.005, 0.01]); // prettier-ignore
+    for (const side of ["footL", "footR"] as const) {
+      const fx = side === "footL" ? 0.086 : -0.086;
+      on(side).round(s.steel).pipe([[fx, 0.012, -0.13], [fx, 0.004, 0], [fx, 0.006, 0.16], [fx, 0.035, 0.25], [fx, 0.09, 0.26]], 0.011, 6); // prettier-ignore
+    }
   } else if (who === "master") {
     tool.round(s.gold).pipe(
       [

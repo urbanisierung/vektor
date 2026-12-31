@@ -30,6 +30,9 @@ export class Bot {
   private since = 0;
   private stroll = 0;
   private shunned = -1;
+  /** A street it could not get into, and until when it goes another way. */
+  private barred = -1;
+  private barredTill = 0;
   /** What it is doing, for whoever watches. */
   doing = "";
 
@@ -199,7 +202,7 @@ export class Bot {
       w.tick - this.wayAt > 9 * HZ
     ) {
       // prettier-ignore
-      this.way = findWay(w.city, v.x, v.z, v.yaw, x, z, w.closed);
+      this.way = findWay(w.city, v.x, v.z, v.yaw, x, z, (e) => w.closed(e) || (e.id === this.barred && w.tick < this.barredTill)); // prettier-ignore
       this.wayAt = w.tick;
       this.wayFoot = false;
     }
@@ -249,6 +252,13 @@ export class Bot {
     this.back = Math.round(this.chance.between(60, 130));
     this.side = this.chance.next() < 0.5 ? -1 : 1;
     this.reverse = this.tries++ % 3 === 2 ? 1 : -1;
+    if (this.tries >= 3 && this.way) {
+      // The corner is too tight for this car, or something stands in it.
+      const { points, i } = this.way;
+      const j = Math.min(i + 3, points.length - 3);
+      this.barred = w.city.streetAt(points[j]!, points[j + 1]!).edge;
+      this.barredTill = w.tick + 70 * HZ;
+    }
     this.stuck = 0;
   }
   private walkTo(w: World, x: number, z: number): void {
@@ -340,6 +350,8 @@ export class Bot {
     }
     return false;
   }
+  /** How long it has turned around something that stands still without getting its nose on it. */
+  private round = 0;
   private spray(w: World, g: Goal, fast: number): void {
     const { me, input } = this.at(w);
     const v = g.car!;
@@ -362,6 +374,14 @@ export class Bot {
       if (me.car) [input.gas, input.turn] = [0, 0];
       return;
     }
+    if (d < 30 && speed(v) < 1) {
+      // On foot one points at it at once.
+      if (me.car && ++this.round > 8 * HZ) {
+        input.hand = true;
+        if (speed(me.car) < 2) this.press(w, "use");
+        return;
+      }
+    } else this.round = 0;
     if (!me.car && d > 40) return this.anyCar(w, v.x, v.z);
     if (!me.car) return this.walkTo(w, v.x, v.z);
     if (d < 24 && w.city.clear(me.x, me.z, v.x, v.z)) {

@@ -2,19 +2,39 @@
 import type { MaterialId } from "@vektor/engine";
 import { type Kit, rgb } from "./kit";
 
+/** Light that is in the ice itself, as bright as its picture: seams and edges more than its middle. */
+const within = (colour: number, times: number) => ({ emissive: rgb(colour, times), lit: true, atNight: true }); // prettier-ignore
+
 export function createStuff(kit: Kit) {
   const { of } = { of: kit.of.bind(kit) };
   const ice = (colour: number, more = {}): MaterialId =>
-    of("clear", colour, { clearcoat: 1, ...more });
+    of("clear", colour, { clearcoat: 1, translucency: 0.85, ...more });
   return {
     // The palace.
-    block: of("block", 0xb4d3ea, { clearcoat: 0.6, emissive: rgb(0x3a7cc8, 0.13), lit: true, atNight: true }), // prettier-ignore
-    blockDeep: of("block", 0x6f9cc6, { clearcoat: 0.6, emissive: rgb(0x2560b0, 0.11), lit: true, atNight: true }), // prettier-ignore
-    floor: of("slab", 0xa9cde6, { clearcoat: 1, porosity: 0.4 }),
-    ice: ice(0x9fd2f0, { emissive: rgb(0x3b8edc, 0.1), lit: true, atNight: true }),
-    iceBright: ice(0xd4efff, { emissive: rgb(0x68b4f0, 0.16), lit: true, atNight: true }),
-    iceDark: ice(0x4e86b8, { emissive: rgb(0x1c5cae, 0.1), lit: true, atNight: true }),
-    through: kit.material({ baseColor: rgb(0xa8dcf4), roughness: 0.06, opacity: 0.3 }),
+    block: of("block", 0xeaf6ff, { clearcoat: 1, ...within(0x74b8ec, 0.24) }), // prettier-ignore
+    blockDeep: of("block", 0xbcc0f2, { clearcoat: 1, ...within(0x7a86e0, 0.26) }), // prettier-ignore
+    floor: of("slab", 0xe6f4ff, { clearcoat: 1, porosity: 0.7, ...within(0x5ea8dc, 0.12) }),
+    ice: ice(0xe2f6ff, within(0x6cc0e8, 0.24)),
+    iceBright: ice(0xffffff, { ...within(0xb4e6ff, 0.42), roughness: 0.8 }),
+    iceDark: ice(0xa9b2ea, within(0x5a6cd8, 0.2)),
+    // What one sees behind the clear front of a block: blue, violet, green.
+    deep: kit.of("deep", 0xf4fbff, { tiling: 0, ...within(0x86cdf4, 0.46) }),
+    deepViolet: kit.of("deep", 0xcfc3f6, { tiling: 0, ...within(0x9c92ee, 0.42) }),
+    deepGreen: kit.of("deep", 0xc6f6de, { tiling: 0, ...within(0x74e0c0, 0.4) }),
+    /** The front of a block, and the planes on which it has split. */
+    front: kit.material({ baseColor: rgb(0xd8f2ff), roughness: 0.18, opacity: 0.1 }),
+    split: kit.material({ baseColor: rgb(0xeafaff), roughness: 0.25, opacity: 0.3 }),
+    through: kit.material({ baseColor: rgb(0x8fe0ee), roughness: 0.05, opacity: 0.24 }),
+    // Coloured glass, thin and with the light behind it.
+    glassRose: kit.material({ baseColor: rgb(0xff7a9c), roughness: 0.08, opacity: 0.36 }),
+    glassGold: kit.material({ baseColor: rgb(0xffc05a), roughness: 0.08, opacity: 0.36 }),
+    glassGreen: kit.material({ baseColor: rgb(0x5fe0a4), roughness: 0.08, opacity: 0.34 }),
+    glassViolet: kit.material({ baseColor: rgb(0xa88cff), roughness: 0.08, opacity: 0.38 }),
+    glassGreenDeep: ice(0x7fd8c4, within(0x2fa08c, 0.34)),
+    lampRose: kit.glow(0xff6f86, 4),
+    glowRose: kit.glow(0xe88a96, 1.2),
+    glowWarm: kit.glow(0xd9782e, 1.6),
+    lampGreen: kit.glow(0x6fe8a4, 3),
     pane: kit.material({ baseColor: rgb(0x9fd0ea), roughness: 0.12, opacity: 0.12 }),
     snow: of("snow", 0xeaf4ff, {
       roughness: 1,
@@ -24,9 +44,19 @@ export function createStuff(kit: Kit) {
     }),
     rim: of("snow", 0xeaf4ff, { roughness: 1, emissive: rgb(0x7fc0f8, 0.34), lit: true, atNight: true }), // prettier-ignore
     frost: of("frost", 0xdcefff),
-    stone: of("stone", 0x6c7a8e, { emissive: rgb(0x34507c, 0.09), lit: true, atNight: true }),
-    stoneDark: of("stone", 0x4a5564, { emissive: rgb(0x2a4066, 0.07), lit: true, atNight: true }),
-    roof: of("stone", 0x34465e, { clearcoat: 0.3 }),
+    stone: of("stone", 0x74798e, {
+      porosity: 0.6,
+      emissive: rgb(0x34507c, 0.09),
+      lit: true,
+      atNight: true,
+    }),
+    stoneDark: of("stone", 0x4d4f66, {
+      porosity: 0.6,
+      emissive: rgb(0x2a4066, 0.07),
+      lit: true,
+      atNight: true,
+    }),
+    roof: of("roof", 0x4a4668, { clearcoat: 0.4 }),
     wood: of("wood", 0x6e4327),
     woodDark: of("wood", 0x3c2416),
     gold: of("metal", 0xd9a441, { metallic: 1 }),
@@ -38,6 +68,7 @@ export function createStuff(kit: Kit) {
     linen: of("cloth", 0xe6e2d6),
     needles: of("snow", 0x1f3a34, { roughness: 1 }),
     leaf: kit.material({ baseColor: rgb(0x9fe6d4), roughness: 0.2, clearcoat: 1, emissive: rgb(0x2fa88c, 0.12), lit: true, atNight: true }), // prettier-ignore
+    leafGold: of("leather", 0xd98a2e),
     bookGreen: of("leather", 0x1f4a3c),
     bookBlue: of("leather", 0x24406b),
     bookBrown: of("leather", 0x6a4326),
@@ -76,11 +107,12 @@ export function createStuff(kit: Kit) {
     bladeHot: kit.material({ baseColor: rgb(0xffc98a), roughness: 0.08, clearcoat: 1, emissive: rgb(0xff8a3a, 0.75) }), // prettier-ignore
     bladeCold: kit.material({ baseColor: rgb(0xc9ecff), roughness: 0.08, clearcoat: 1, emissive: rgb(0x7cc4ff, 0.4) }), // prettier-ignore
     // The guards.
-    guard: of("clear", 0x9cc9e8, { tiling: 0, clearcoat: 1, emissive: rgb(0x2f7ccc, 0.1), lit: true, atNight: true }), // prettier-ignore
-    guardDark: of("clear", 0x3f6f9e, { tiling: 0, clearcoat: 1 }),
+    guard: of("clear", 0xe6f6ff, { tiling: 0, clearcoat: 1, translucency: 0.5, ...within(0x66b4ec, 0.3) }), // prettier-ignore
+    skater: of("clear", 0xb8ffe0, { tiling: 0, clearcoat: 1, translucency: 0.5, ...within(0x3fd0a0, 0.34) }), // prettier-ignore
+    guardDark: of("clear", 0x9cb4e6, { tiling: 0, clearcoat: 1 }),
     bearFur: of("fur", 0xe9eef2, { clearcoat: 0.2 }),
     guardGlow: kit.glow(0xa8e2ff, 6),
-    masterCoat: of("clear", 0x7d9ade, { tiling: 0, clearcoat: 1, emissive: rgb(0x4a58cc, 0.12), lit: true, atNight: true }), // prettier-ignore
+    masterCoat: of("clear", 0xc6b6ff, { tiling: 0, clearcoat: 1, translucency: 0.5, ...within(0x8a78f0, 0.34) }), // prettier-ignore
     hostCoat: of("cloth", 0x1e2f55, { tiling: 0 }),
     hostSkin: kit.material({ baseColor: rgb(0xb9cfe0), roughness: 0.4, clearcoat: 0.6 }),
   } as const;

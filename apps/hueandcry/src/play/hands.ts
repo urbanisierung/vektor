@@ -167,6 +167,7 @@ export function createHands(
     },
     sync(playing) {
       sticks.hidden = !playing;
+      sticks.classList.toggle("suitcase", sim.world.owned.suitcase);
       const j = joy();
       pad?.sync(!playing, j);
       if (j && !playing) browse(j);

@@ -498,6 +498,20 @@ export class Motion {
       to[P.footLY] = 0.05 * max(0, sin(k));
       to[P.hipY] = to[P.hipY]! + 0.012 * cos(2 * k);
     };
+    /** On skates: one leg pushes, long and slow, the body lies over it. */
+    const glide = (): void => {
+      const k = (f.way / 2.6) * 2 * PI;
+      const l = sin(k);
+      to[P.footRZ] = to[P.footRZ]! - 0.3 * max(0, l);
+      to[P.footLZ] = to[P.footLZ]! - 0.34 * max(0, -l);
+      to[P.footRY] = 0.16 * max(0, l);
+      to[P.footLY] = 0.16 * max(0, -l);
+      to[P.hipY] = to[P.hipY]! - 0.07;
+      to[P.pitch] = to[P.pitch]! + 0.22;
+      to[P.roll] = 0.1 * l;
+      to[P.handLX] = 0.42;
+      to[P.handLZ] = -0.3;
+    };
     switch (f.doing) {
       case "asleep":
         to.set(AT_REST[kind] ?? AT_REST["page"]!);
@@ -508,7 +522,8 @@ export class Motion {
       case "come":
       case "back":
         to.set(kind === "pike" ? LEVEL : GUARD);
-        walk();
+        if (kind === "skater") glide();
+        else walk();
         break;
       case "wind": {
         to.set(chop ? RAISED : DRAWN_BACK);
@@ -529,6 +544,7 @@ export class Motion {
         to[P.pitch] = to[P.pitch]! + 0.16;
         to[P.handRY] = to[P.handRY]! - 0.14;
         rate = 8;
+        if (kind === "skater" && f.t >= 12) glide();
         break;
       case "open":
         to.set(STAGGER);

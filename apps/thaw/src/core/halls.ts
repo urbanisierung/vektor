@@ -1,7 +1,8 @@
 /** The twelve halls. Drawn with rectangles: letter, left, bottom, width, height in metres; what is drawn later covers what was there. */
 import { build, type Hall, type HallId, type HallPlan, type Pool, type Thing } from "./hall";
+import { type Draw, type Wing, WINGS } from "./wings";
 
-export type Draw = (letter: string, x: number, y: number, w?: number, h?: number) => void;
+export type { Draw };
 export function draw(
   id: HallId,
   name: string,
@@ -17,6 +18,34 @@ export function draw(
       for (let i = x; i < x + wide; i++) if (rows[h - 1 - j]?.[i] !== undefined) rows[h - 1 - j]![i] = letter; // prettier-ignore
   });
   return { id, name, map: rows.map((r) => r.join("")).join("\n"), legend: { ...EVERY, ...legend }, pools }; // prettier-ignore
+}
+const moved = (pools: readonly Pool[] | undefined, dx: number): Pool[] => (pools ?? []).map((p) => ({ ...p, x: p.x + dx })); // prettier-ignore
+/** A hall and its second half, side by side. Letters of the second get signs of their own, so that both may use the same. */
+function beside(plan: HallPlan, wing: Wing): HallPlan {
+  const cells = plan.map.split("\n").map((r) => [...r]);
+  wing.over?.((letter, x, y, w = 1, h = 1) => {
+    for (let j = y; j < y + h; j++)
+      for (let i = x; i < x + w; i++) cells[cells.length - 1 - j]![i] = letter;
+  });
+  const rows = cells.map((r) => r.join(""));
+  const more = draw(plan.id, plan.name, wing.w, rows.length, wing.by, wing.legend, wing.pools);
+  const own = new Map(Object.keys(more.legend).map((letter, i) => [letter, letter === "S" ? "S" : String.fromCharCode(0x3b1 + i)])); // prettier-ignore
+  const legend: Record<string, Thing> = { ...plan.legend };
+  for (const [letter, thing] of Object.entries(more.legend)) legend[own.get(letter)!] = thing.kind === "plate" ? { ...thing, opens: own.get(thing.opens)! } : thing; // prettier-ignore
+  const first = rows.map((r) => r.replace(new RegExp(`[${wing.drop}]`, "g"), " "));
+  const second = more.map.split("\n").map((r) => [...r].map((c) => own.get(c) ?? c).join(""));
+  const wide = rows[0]!.length;
+  return {
+    ...plan,
+    legend,
+    map: first.map((r, i) => (wing.left ? second[i]! + r : r + second[i]!)).join("\n"),
+    pools: [
+      ...moved(plan.pools, wing.left ? wing.w : 0),
+      ...moved(more.pools, wing.left ? 0 : wide),
+    ],
+    shift: wing.left ? wing.w : 0,
+    seam: wing.left ? wing.w : wide,
+  };
 }
 /** Letters that mean the same everywhere. */
 const EVERY: Record<string, Thing> = { S: { kind: "start" }, B: { kind: "brazier" } };
@@ -756,6 +785,6 @@ export const ORDER: readonly PlanId[] = ["gate", "gallery", "ball", "kitchen", "
 const built = new Map<PlanId, Hall>();
 export function hallOf(id: PlanId): Hall {
   let hall = built.get(id);
-  if (!hall) built.set(id, (hall = build(PLANS[id])));
+  if (!hall) built.set(id, (hall = build(WINGS[id] ? beside(PLANS[id], WINGS[id]) : PLANS[id])));
   return hall;
 }

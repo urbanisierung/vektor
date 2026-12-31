@@ -21,7 +21,9 @@ export const GUEST_LOOKS: readonly Who[] = ["cook", "lady", "man", "cook", "man"
 /** Places in the ballroom, and which way he looks. */
 const PAIRS = [[8, -5.4, 1.3], [16.5, -6.4, 0.4], [30, -5.2, 2.2], [44, -6, 1], [54, -5.2, -0.9]] as const; // prettier-ignore
 /** Pieces of light that a hall may have at once. */
-const LAMPS = 56;
+const LAMPS = 124;
+/** Before them those that go with her: the ember, the sky on her, the ember in the ice below, a wash on what is behind her. */
+const OWN = 4;
 interface Guest {
   who: number;
   at: number;
@@ -47,7 +49,7 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
   const stuff = createStuff(kit);
   const day = createDay(engine);
   const shapes = new Map<Who, Shape>();
-  const plans: [Who, number][] = [["sunniva", 1], ["eskil", 1], ["pike", 2], ["page", 2], ["porter", 2], ["master", 1], ["host", 1], ["lady", 6], ["man", 6], ["cook", 2]]; // prettier-ignore
+  const plans: [Who, number][] = [["sunniva", 1], ["eskil", 1], ["pike", 2], ["page", 2], ["porter", 2], ["master", 1], ["skater", 1], ["host", 1], ["lady", 6], ["man", 6], ["cook", 2]]; // prettier-ignore
   for (const [who, count] of plans) {
     const plan = await inTurn(() => createBody(engine, kit, stuff, who));
     shapes.set(who, await inTurn(() => shapeOf(kit, plan, count)));
@@ -76,6 +78,7 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
   let guests: Guest[] = [];
   let actors: { foe: Foe; person: Person | null; gone: number }[] = [];
   let breathing = 0;
+  let [dripping, dropped] = [0, 0];
   const brother = { free: 0 };
   let zat = -1;
   let glow = 1;
@@ -103,10 +106,11 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
     things = new Things(engine, kit, stuff, world);
     kit.close();
     await breathe();
-    lamps = [...built.lamps, ...things.lamps].slice(0, LAMPS);
-    for (const [i, l] of lamps.entries()) setLight(lights, i + 2, { kind: lampModel[0], position: [l.x, l.y, l.z], direction: [0, -1, 0], color: [...l.colour], range: l.range }); // prettier-ignore
+    lamps = [...things.lamps, ...built.lamps].slice(0, LAMPS);
+    for (const [i, l] of lamps.entries()) setLight(lights, i + OWN, { kind: lampModel[0], position: [l.x, l.y, l.z], direction: [0, -1, 0], color: [...l.colour], range: l.range }); // prettier-ignore
     setLight(lights, 0, { kind: LightKind.point, position: [0, 0, 0], direction: [0, -1, 0], color: [0, 0, 0], range: 8, castsShadow: true }); // prettier-ignore
     setLight(lights, 1, { kind: LightKind.point, position: [0, 0, 0], direction: [0, -1, 0], color: [0, 0, 0], range: 5 }); // prettier-ignore
+    for (const [slot, range] of [[2, 4.6], [3, 8.5]] as const) setLight(lights, slot, { kind: LightKind.point, position: [0, 0, 0], direction: [0, -1, 0], color: [0, 0, 0], range }); // prettier-ignore
     const n = min(6, Math.ceil(hall.w / 18));
     const open = built.air.open === true;
     engine.setReflectionProbes(Array.from({ length: n }, (_, i) => {
@@ -114,10 +118,7 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
       return { position: [(a + b) / 2, min(hall.h - 3, 7), 0.4] as [number, number, number], min: [a - 1, -2, -11] as [number, number, number], max: [b + 1, hall.h + 4, 4] as [number, number, number] };
     })); // prettier-ignore
     engine.setLightVolume(
-      // Under the sky it is a small box out of sight: without any, the engine goes on using the one it has just destroyed.
-      open
-        ? { min: [-60, -60, -60], max: [-56, -56, -56] }
-        : { min: [-3, 0, -10], max: [hall.w + 3, hall.h + 2, 2], smallest: 0.03 },
+      open ? null : { min: [-3, 0, -10], max: [hall.w + 3, hall.h + 2, 2], smallest: 0.03 },
     );
     engine.setMirror(built.mirror === null || kit.lean ? null : { height: built.mirror, min: [-9, -10], max: [hall.w + 9, 1.3] }); // prettier-ignore
     day.update(world.minute, built.air, true);
@@ -244,11 +245,14 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
       day.update(world.minute, built.air);
       things.update(dt, time);
       for (const w of built.wheels) {
-        const a = w.hour
-          ? (-world.minute / 60) * TAU * w.hour
-          : w.swing
-            ? sin(time * w.speed * TAU) * w.swing
-            : time * w.speed * TAU;
+        const a =
+          w.after !== undefined
+            ? max(0, world.minute - w.after) * 60 * w.speed * TAU
+            : w.hour
+              ? (-world.minute / 60) * TAU * w.hour
+              : w.swing
+                ? sin(time * w.speed * TAU) * w.swing
+                : time * w.speed * TAU;
         kit.put(w.slot, w.x, w.y, w.z, 0, 0, a);
       }
       // The heroine.
@@ -295,6 +299,11 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
       // A little of the sky on her, so that she stands out from everything behind.
       const rim = 0.7 + 0.5 * day.night;
       light(1, at.x - hero.dir * 1.6, at.y + 2.5, 2.2, rim * 0.6, rim * 0.95, rim * 1.5);
+      // Ice carries light: the ember shines in the blocks below her, and what is behind her is a little brighter than she is dark.
+      const deep = 0.42 * strong;
+      light(2, l[12]!, at.y - 0.75, 2.15, deep * scene.tint[0], deep * scene.tint[1], deep * scene.tint[2]); // prettier-ignore
+      const { wash } = day;
+      light(3, at.x + hero.dir * 0.8, at.y + 2.2, -5.4, wash[0], wash[1], wash[2]);
       if (melting && hero.aim !== -1) {
         effects.emit(0, l[12]! + hero.dir * 0.4, l[13]!, l[14]! + 0.1, 0, 0.8, 0.2, dt * 9);
         effects.emit(2, l[12]! + hero.dir * 0.5, l[13]!, l[14]!, 0, -0.6, 0.2, dt * 26);
@@ -307,11 +316,19 @@ export async function createScene(engine: Engine, sim: ThawSim, texels?: number)
         const y = at.y + (hero.state === "crouch" || hero.state === "crawl" ? 0.8 : 1.5);
         effects.emit(0, at.x + hero.dir * 0.22, y, 0.1, hero.dir * 0.5, 0.12, 0.1, 0.7 + day.night);
       }
+      // It drips, more by the minute: a drop here, a drop there, and its splash.
+      dripping += dt * day.melt * 0.35 * built.drips.length;
+      while (dripping > 1) {
+        dripping--;
+        const d = built.drips[(dropped += 7919) % built.drips.length]!;
+        if (abs(d[0] - at.x) > 11) continue;
+        effects.emit(2, d[0], d[1], d[2], 0, -0.4, 0, 2);
+      }
       // Lamps burn low by day.
       for (let i = 0; i < lamps.length; i++) {
         const p = lamps[i]!;
         const k = (p.always ? 0.55 + 0.45 * day.lamps : day.lamps) * (1 + (p.flicker ?? 0) * (sin(time * 9 + i * 2.1) + sin(time * 14.7 + i))); // prettier-ignore
-        light(i + 2, p.x, p.y, p.z, p.colour[0] * k, p.colour[1] * k, p.colour[2] * k);
+        light(i + OWN, p.x, p.y, p.z, p.colour[0] * k, p.colour[1] * k, p.colour[2] * k);
       }
       // Guards.
       for (let i = 0; i < actors.length; i++) {

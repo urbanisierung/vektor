@@ -4,18 +4,18 @@ import { setOut, World } from "./world";
 
 /** Minute at which it is run, and steps in which the computer's way did it, found by `PARS=1` in `trial.test.ts`. */
 export const TRIALS: Readonly<Record<Exclude<PlanId, "lesson">, readonly [minute: number, computer: number]>> = {
-  gate: [3, 1966],
-  gallery: [8, 2329],
-  ball: [13, 1349],
-  kitchen: [18, 2278],
-  organ: [22, 2140],
-  library: [27, 1406],
-  bears: [32, 1655],
-  aqueduct: [32, 2090],
-  garden: [37, 1877],
-  clock: [44, 2968],
-  roofs: [44, 1822],
-  heart: [50, 1938],
+  gate: [3, 3145],
+  gallery: [8, 3726],
+  ball: [13, 2444],
+  kitchen: [18, 4059],
+  organ: [22, 3536],
+  library: [27, 2167],
+  bears: [32, 2779],
+  aqueduct: [32, 2731],
+  garden: [37, 3012],
+  clock: [44, 4166],
+  roofs: [44, 3116],
+  heart: [50, 3226],
 }; // prettier-ignore
 /** Steps for gold, silver, bronze. */
 export const medals = (id: PlanId): readonly [number, number, number] => {

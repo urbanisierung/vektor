@@ -49,7 +49,7 @@ pnpm --filter @vektor/hueandcry touch out/            # by thumbs on the emulate
 cd apps/hueandcry && node ../../packages/shell/shot.mjs out.png "shot=play&at=30,-46&car=sports&paint=yellow&hour=21&rain=1&texels=128&hud=0" 960x540
 ```
 
-The lesson in the page: `FIRST=KeyW node ../../packages/shell/learn.mjs [out/] [phone]`. It has a town of its own; `learn.test.ts` does what it says by the real rules.
+The lesson in the page: `FIRST=KeyS+KeyD node ../../packages/shell/learn.mjs [out/] [phone]`. It has a town of its own; `learn.test.ts` does what it says by the real rules.
 
 Stills: `at=x,z`, `yaw`, `hour`, `rain`, `car`, `paint`, `coat`, `heat=60` for police, `ticks` of the town by itself, `job=piano&play=900` played by the computer, `high`, `lean`,
 `from=x,y,z&to=x,y,z` beside the player; other cameras by name in `views.ts` (`shot=square`).

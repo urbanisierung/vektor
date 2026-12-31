@@ -6,10 +6,10 @@ import wgsl from "./paint.wgsl?raw";
 
 /** Metres that one repeat covers. */
 const SET: SurfaceSet = {
-  layers: { block: 2, clear: 1.7, slab: 3, snow: 1.6, frost: 1.2, stone: 2, wood: 1.6, metal: 0.8, cloth: 0.6, leather: 0.5, hair: 0.4, fur: 0.4 },
+  layers: { block: 3.4, deep: 1, clear: 1.7, slab: 3, snow: 1.6, frost: 1.2, stone: 2, roof: 1.6, wood: 1.6, metal: 0.8, cloth: 0.6, leather: 0.5, hair: 0.4, fur: 0.4 },
   wgsl,
 }; // prettier-ignore
-type Texture = "block" | "clear" | "slab" | "snow" | "frost" | "stone" | "wood" | "metal" | "cloth" | "leather" | "hair" | "fur"; // prettier-ignore
+type Texture = "block" | "deep" | "clear" | "slab" | "snow" | "frost" | "stone" | "roof" | "wood" | "metal" | "cloth" | "leather" | "hair" | "fur"; // prettier-ignore
 const INDEX = indexLayers([SET]);
 
 const toLinear = (v: number): number => {
@@ -24,6 +24,8 @@ export const rgb = (hex: number, times = 1): [number, number, number] => [
 
 /** The shape of a thing, one mesher per material. */
 export class Model {
+  /** For textures that lie on the mesh by itself: how far one repeat goes, and where it begins. */
+  uv: readonly [number, number, number, number] | null = null;
   private readonly parts = new Map<MaterialId, { flat: Flat; round: Mesher }>();
   private part(material: MaterialId): { flat: Flat; round: Mesher } {
     let part = this.parts.get(material);
@@ -37,12 +39,29 @@ export class Model {
   round(material: MaterialId): Mesher {
     return this.part(material).round;
   }
+  private lay(data: MeshData): MeshData {
+    if (!this.uv) return data;
+    const [u, v, du, dv] = this.uv;
+    const { vertices } = data;
+    for (let i = 6; i < vertices.length; i += 8) {
+      vertices[i] = vertices[i]! * u + du;
+      vertices[i + 1] = vertices[i + 1]! * v + dv;
+    }
+    return data;
+  }
   *each(crease = 40): Generator<[MaterialId, MeshData]> {
     for (const [material, { flat, round }] of this.parts) {
-      if (flat.triangles > 0) yield [material, flat.build()];
+      if (flat.triangles > 0) yield [material, this.lay(flat.build())];
       if (round.triangles > 0) yield [material, round.build(crease)];
     }
   }
+}
+
+/** Leaves of the engine read a shade from whole units of u; ice has none. */
+function shadeless(data: MeshData): MeshData {
+  const { vertices } = data;
+  for (let i = 6; i < vertices.length; i += 8) vertices[i] = 0;
+  return data;
 }
 
 /** Most things with a matrix of their own: those of the whole game first, then those of the hall. */
@@ -63,6 +82,8 @@ export class Kit {
   private base = -1;
   private readonly batches: { batch: Batch; mesh: MeshId | null }[] = [];
   private readonly known = new Map<string, MaterialId>();
+  /** Light goes through these: they throw no shadow. */
+  private readonly thin = new Set<MaterialId>();
   /** Paints the textures; the first picture has to wait for it. */
   readonly ready: Promise<unknown>;
   readonly lean: boolean;
@@ -82,6 +103,7 @@ export class Kit {
     const key = JSON.stringify(material);
     let id = this.known.get(key);
     if (id === undefined) this.known.set(key, (id = this.engine.addMaterial(material)));
+    if (material.translucency) this.thin.add(id);
     return id;
   }
   of(texture: Texture, colour: number, more: Partial<Material> = {}): MaterialId {
@@ -107,6 +129,9 @@ export class Kit {
   close(): void {
     this.standing.write(this.stands);
   }
+  private mesh(material: MaterialId, data: MeshData): MeshId {
+    return this.engine.addMesh(this.thin.has(material) ? shadeless(data) : data);
+  }
   private add(
     mesh: MeshId,
     own: boolean,
@@ -116,12 +141,12 @@ export class Kit {
     castsShadow: boolean,
   ): void {
     // prettier-ignore
-    const batch = this.engine.addBatch({ mesh, material, transforms, instances, castsShadow });
+    const batch = this.engine.addBatch({ mesh, material, transforms, instances, castsShadow: castsShadow && !this.thin.has(material) });
     if (this.base >= 0) this.batches.push({ batch, mesh: own ? mesh : null });
   }
   place(model: Model, castsShadow = true, crease = 40): void {
     for (const [material, data] of model.each(crease))
-      this.add(this.engine.addMesh(data), true, material, this.still, new Uint32Array([0]), castsShadow); // prettier-ignore
+      this.add(this.mesh(material, data), true, material, this.still, new Uint32Array([0]), castsShadow); // prettier-ignore
   }
   /** Copies of a shape that stand still: 16 numbers a copy, at most as many as fit. */
   copies(model: Model, spots: readonly Spot[], castsShadow = true, crease = 40): void {
@@ -132,7 +157,7 @@ export class Kit {
     for (const [i, s] of spots.entries()) matrix(this.stands, first + i, s.x, s.y, s.z, s.yaw ?? 0, s.pitch ?? 0, s.roll ?? 0, s.sx ?? s.s ?? 1, s.sy ?? s.s ?? 1, s.sz ?? s.s ?? 1); // prettier-ignore
     const instances = Uint32Array.from(spots, (_, i) => first + i);
     for (const [material, data] of model.each(crease))
-      this.add(this.engine.addMesh(data), true, material, this.standing, instances, castsShadow);
+      this.add(this.mesh(material, data), true, material, this.standing, instances, castsShadow);
   }
   /** `count` copies that each move by themselves. Returns the first slot; the others follow. */
   mover(model: Model, count = 1, castsShadow = true): number {
@@ -141,7 +166,7 @@ export class Kit {
     if (this.slots > MOVING) throw new Error("too many moving things");
     const instances = Uint32Array.from({ length: count }, (_, i) => first + i);
     for (const [material, data] of model.each())
-      this.add(this.engine.addMesh(data), true, material, this.moving, instances, castsShadow);
+      this.add(this.mesh(material, data), true, material, this.moving, instances, castsShadow);
     return first;
   }
   /** Its place, turned by `yaw` about the upright, tipped by `pitch` and `roll`, and its size. z is ahead. */

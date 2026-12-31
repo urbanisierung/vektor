@@ -148,6 +148,12 @@ export class Things {
           const l = spec.long;
           part.a = kit.mover(model((m) => {
             m.round(s.iron).pipe([[0, 0, 0], [0, -l + 0.55, 0]], 0.045, 7);
+            if (spec.bell) {
+              lathe(m.round(s.gold), [[0, 0.6], [0.05, 0.64], [0.12, 0.56], [0.4, 0.42], [0.85, 0.34], [1.05, 0.2], [1.1, 0]], 22, lift(0, -l, 0));
+              for (const q of [0.2, 0.74]) lathe(m.round(s.copper), [[q, 0.3], [q, 0.55 - q * 0.22], [q + 0.05, 0.3]], 22, lift(0, -l, 0));
+              lathe(m.round(s.iron), [[-0.12, 0], [-0.05, 0.12], [0.06, 0.1], [0.3, 0.03]], 10, lift(0, -l, 0));
+              return;
+            }
             m.flat(s.iron).box([0, -l + 0.5, 0], [0.42, 0.05, 0.05], 0.02);
             for (const k of [-1, 1]) m.round(s.iron).pipe([[k * 0.34, -l + 0.5, 0], [k * 0.3, -l + 0.22, 0]], 0.035, 6);
             // The blade of a skate, bent up in front, as long as a man's arm.
@@ -241,7 +247,14 @@ export class Things {
     const half = (FRONT - DEPTH) / 2;
     if (look === "snow") {
       drift(m, s.snow, c, -0.3, w + 0.3, 0, DEPTH, FRONT + 0.15, h * 1.03);
-      m.flat(s.snow).box([w / 2, h / 2 - 0.03, mid], [w / 2 - 0.03, h / 2 - 0.02, half - 0.1], 0.2);
+      // A heap: steep at its foot, round on top, and nowhere quite even.
+      const up = (a: number, d: number): number => h * (1 - a ** 6) ** 0.5 * (1 - d ** 6) ** 0.5;
+      const rows = Array.from({ length: 13 }, (_, j) => Array.from({ length: 19 }, (__, k): V3 => {
+        const [d, a] = [(j / 12) * 2 - 1, (k / 18) * 2 - 1];
+        const y = up(a, d);
+        return [w / 2 + a * (w / 2 + 0.1 * (1 - y / h)), y + 0.05 * sin(k * 1.3 + j) * (y / h), mid + d * (half + 0.12)];
+      })); // prettier-ignore
+      m.round(s.snow).grid(rows.toReversed());
       return;
     }
     if (look === "wreck") {

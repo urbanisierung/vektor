@@ -5,6 +5,7 @@ import { GOODS } from "../core/shop";
 import { JOBS } from "../core/story";
 import { noInput, World } from "../core/world";
 import { entries } from "./entries";
+import { apart } from "./map";
 import { knows, write } from "./pen";
 import { offer, shelter } from "./words";
 
@@ -47,3 +48,14 @@ test("nothing the game says has a hole in it", () => {
   for (const g of GOODS) texts.push(g.name, g.says);
   for (const t of texts) expect(t).not.toMatch(/undefined|NaN|\[object|\{|\}|--|—/);
 }, 60_000);
+test("no pin of the map hides another one", () => {
+  const { city } = new World(1);
+  const pins = [...city.places.values(), ...city.ramps].map((p) => ({ x: p.x, z: p.z }));
+  const was = pins.map((p) => ({ ...p }));
+  apart(pins, 38);
+  for (const [i, p] of pins.entries()) {
+    for (const q of pins.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(30);
+    // Still where the place is, more or less.
+    expect(Math.hypot(p.x - was[i]!.x, p.z - was[i]!.z)).toBeLessThan(60);
+  }
+});

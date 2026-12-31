@@ -409,19 +409,35 @@ export function fir(
   h: number,
 ): void {
   // prettier-ignore
-  const layers = 6;
+  const layers = 8;
   for (let i = 0; i < layers; i++) {
     const t = i / layers;
-    const r = h * 0.21 * (1 - t * 0.86);
-    const y0 = y + h * (0.1 + t * 0.78);
+    const r = h * 0.22 * (1 - t * 0.88) * (0.9 + 0.2 * chance.next());
+    const y0 = y + h * (0.1 + t * 0.8);
     const turn = chance.next() * 6;
-    const rows = [0, 1, 2].map((j) => Array.from({ length: 18 }, (_, k): V3 => {
-      const a = (k / 18) * TAU + turn;
-      const q = r * (1 - j * 0.48) * (j === 0 ? 0.82 + 0.26 * (k % 2) : 1);
-      return [x + sin(a) * q, y0 + h * 0.1 * j - (j === 0 && k % 2 ? 0.06 * h * 0.3 : 0), z + cos(a) * q];
-    })); // prettier-ignore
-    m.round(i % 2 ? s.snow : s.needles).grid(rows, true);
-    if (i % 2 === 0) m.round(s.snow).grid(rows.map((row, j) => row.map(([a, b, c]): V3 => [x + (a - x) * 0.86, b + 0.03 * h * 0.4 + j * 0.01, z + (c - z) * 0.86])), true); // prettier-ignore
+    const lean = (chance.next() - 0.5) * 0.02 * h;
+    // Boughs of uneven length, their ends pulled down by what lies on them.
+    const bough = Array.from({ length: 22 }, (_, k): number =>
+      k % 2 ? 0.66 : 0.86 + 0.34 * chance.next(),
+    );
+    const ring = (q: number, up: number, droop: number): V3[] =>
+      bough.map((e, k): V3 => {
+        const a = (k / 22) * TAU + turn;
+        const w = r * (q < 0.5 ? q : q * e);
+        return [
+          x + lean + sin(a) * w,
+          y0 + up - droop * (k % 2 ? 0 : e) * h * 0.022,
+          z + cos(a) * w,
+        ];
+      });
+    m.round(s.needles).grid(
+      [ring(1, 0, 1), ring(0.6, h * 0.055, 0.3), ring(0.1, h * 0.17, 0)],
+      true,
+    );
+    m.round(s.snow).grid(
+      [ring(0.93, h * 0.012, 0.9), ring(0.7, h * 0.055, 0.3), ring(0.08, h * 0.176, 0)],
+      true,
+    );
   }
   lathe(
     m.round(s.woodDark),
@@ -433,12 +449,11 @@ export function fir(
     lift(x, y, z),
   );
 }
-/** A tower with a pointed roof, seen from afar or near. */
+/** A tower with a pointed roof: ribs, courses, windows with arches, a gallery on corbels, snow and icicles. */
 export function tower(
   m: Model,
+  s: Stuff,
   body: MaterialId,
-  roof: MaterialId,
-  lit: MaterialId,
   x: number,
   y: number,
   z: number,
@@ -447,13 +462,157 @@ export function tower(
   peak: number,
 ): void {
   // prettier-ignore
-  lathe(m.round(body), [[0, r * 1.08], [h * 0.9, r], [h * 0.92, r * 1.16], [h, r * 1.18]], 16, lift(x, y, z));
-  lathe(m.round(roof), [[h, r * 1.32], [h + peak * 0.12, r * 1.02], [h + peak * 0.6, r * 0.36], [h + peak, 0.02], [h + peak * 1.18, 0]], 16, lift(x, y, z)); // prettier-ignore
+  const put = lift(x, y, z);
+  const sides = 24;
+  lathe(
+    m.round(body),
+    [
+      [0, r * 1.2],
+      [h * 0.08, r * 1.04],
+      [h * 0.86, r],
+    ],
+    sides,
+    put,
+  );
+  // Eight ribs of clear ice, from the foot to the gallery, and courses between them.
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TAU + 0.39;
+    const [q, w] = [r * 1.03, r * 0.075];
+    m.round(s.iceBright).pipe([[x + sin(a) * r * 1.2, y, z + cos(a) * r * 1.2], [x + sin(a) * q * 1.03, y + h * 0.1, z + cos(a) * q * 1.03], [x + sin(a) * q, y + h * 0.86, z + cos(a) * q]], w, 5); // prettier-ignore
+  }
+  for (const t of [0.24, 0.48, 0.72]) lathe(m.round(s.iceBright), [[h * t - 0.05 * r, r], [h * t, r * 1.07], [h * t + 0.06 * r, r * 1.05], [h * t + 0.08 * r, r]], sides, put); // prettier-ignore
+  lathe(m.round(body), [[h * 0.84, r], [h * 0.87, r * 1.04], [h * 0.92, r * 1.26], [h * 0.98, r * 1.28], [h * 0.98, r * 1.1]], sides, put); // prettier-ignore
+  for (let k = 0; k < 16; k++) {
+    // Corbels below the gallery, battlements on it.
+    const a = (k / 16) * TAU;
+    m.flat(body).box([x + sin(a) * r * 1.12, y + h * 0.885, z + cos(a) * r * 1.12], [r * 0.05, h * 0.03, r * 0.13], 0, a); // prettier-ignore
+    m.flat(body).box([x + sin(a) * r * 1.22, y + h * 1.0, z + cos(a) * r * 1.22], [r * 0.12, h * 0.025, r * 0.06], 0, a); // prettier-ignore
+    if (k % 2) lathe(m.round(s.iceBright), [[-h * 0.05, 0], [-h * 0.02, r * 0.02], [0, r * 0.045]], 5, lift(x + sin(a) * r * 1.27, y + h * 0.92, z + cos(a) * r * 1.27)); // prettier-ignore
+  }
+  lathe(
+    m.round(body),
+    [
+      [h * 0.96, r * 0.92],
+      [h * 1.05, r * 0.92],
+    ],
+    sides,
+    put,
+  );
+  // The roof, bent like a bell, with snow that has slid from half of it.
+  const bell: P2[] = [[h * 1.04, r * 1.16], [h * 1.04 + peak * 0.1, r * 0.92], [h * 1.04 + peak * 0.35, r * 0.55], [h * 1.04 + peak * 0.7, r * 0.2], [h * 1.04 + peak, 0.02]]; // prettier-ignore
+  lathe(m.round(s.roof), bell, sides, put);
+  lathe(m.round(s.snow), bell.slice(1).map(([a, q], i): P2 => [a + (i ? 0.02 : 0.05) * peak, q * (i ? 1.03 : 0.98)]), sides, put); // prettier-ignore
+  lathe(m.round(s.gold), [[h * 1.04 + peak * 0.97, r * 0.05], [h * 1.04 + peak * 1.02, r * 0.09], [h * 1.04 + peak * 1.06, r * 0.03], [h * 1.04 + peak * 1.2, 0]], 8, put); // prettier-ignore
   for (let i = 0; i < 3; i++)
-    for (const a of [-0.5, 0.35]) {
-      const q = r * 1.02;
-      m.flat(lit).box([x + sin(a) * q, y + h * (0.3 + i * 0.22), z + cos(a) * q], [r * 0.07, r * 0.2, r * 0.05], 0, a); // prettier-ignore
+    for (const a of [-0.78 + (i % 2) * 0.39, 0.0 + (i % 2) * 0.39, 0.78 + (i % 2) * 0.1]) {
+      // A window: light behind, a frame with a point, a sill with snow.
+      const q = r * 1.005;
+      const at = (dx: number, dy: number, out: number): V3 => [x + sin(a) * (q + out) + cos(a) * dx, y + h * (0.3 + i * 0.24) + dy, z + cos(a) * (q + out) - sin(a) * dx]; // prettier-ignore
+      const [w, up] = [r * 0.11, r * 0.24];
+      const arch: V3[] = [[-w, -up], [w, -up], [w, up * 0.5], [w * 0.55, up * 0.95], [0, up * 1.3], [-w * 0.55, up * 0.95], [-w, up * 0.5]].map(([dx, dy]) => at(dx!, dy!, 0.03 * r)); // prettier-ignore
+      m.flat(s.emberSoft).face(arch, [sin(a), 0, cos(a)]);
+      m.round(s.iceBright).pipe([...arch, arch[0]!], r * 0.028, 5);
+      m.round(s.iron).pipe([at(0, -up, 0.05 * r), at(0, up * 1.2, 0.05 * r)], r * 0.01, 4);
+      m.flat(s.snow).box(at(0, -up * 1.15, 0.05 * r), [w * 1.5, r * 0.03, r * 0.07], 0, a);
     }
+}
+/** A low wall of pointed arches with snow on it and a finial on every post: the edge of a roof or a bridge. */
+export function parapet(
+  m: Model,
+  s: Stuff,
+  mat: MaterialId,
+  chance: Chance,
+  x0: number,
+  x1: number,
+  y: number,
+  z: number,
+  high = 0.95,
+): void {
+  // prettier-ignore
+  const n = max(1, Math.round((x1 - x0) / 1.05));
+  const step = (x1 - x0) / n;
+  const bays = Array.from({ length: n }, (_, i): Bay => ({ x: x0 + (i + 0.5) * step, y: y + 0.14, w: step * 0.62, h: high * 0.3, top: high * 0.34 })); // prettier-ignore
+  wall(m, mat, x0, x1, y, y + high, z, 0.2, bays);
+  m.flat(s.snow).box(
+    [(x0 + x1) / 2, y + high + 0.05, z - 0.1],
+    [(x1 - x0) / 2 + 0.04, 0.06, 0.17],
+    0.05,
+  );
+  for (let i = 0; i <= n; i += 3) {
+    const x = min(x1 - 0.12, max(x0 + 0.12, x0 + i * step));
+    m.flat(mat).box([x, y + high * 0.6, z - 0.1], [0.13, high * 0.6, 0.16], 0.03);
+    lathe(m.flat(s.iceBright), [[0, 0.14], [0.07, 0.17], [0.16, 0.08], [0.46 + 0.2 * chance.next(), 0]], 6, lift(x, y + high * 1.2, z - 0.1)); // prettier-ignore
+  }
+}
+/** What the lake kept: it lies in the blocks of ice between their front and their depth. */
+export const KEPT = ["fish", "leaf", "rose", "feather", "star", "key"] as const;
+export function kept(m: Model, s: Stuff, what: (typeof KEPT)[number]): void {
+  switch (what) {
+    case "fish":
+      lathe(m.round(s.copper), [[-0.3, 0.012], [-0.2, 0.05], [0, 0.1], [0.17, 0.075], [0.26, 0]], 12, ([a, b, c]) => [b, a * 1.05, c * 0.5]); // prettier-ignore
+      m.flat(s.copper).face([[-0.29, 0, 0], [-0.44, 0.12, 0.01], [-0.39, 0, 0.01], [-0.44, -0.12, 0.01]], [0, 0, 1]); // prettier-ignore
+      m.flat(s.copper).face(
+        [
+          [-0.06, 0.09, 0],
+          [0.05, 0.1, 0],
+          [-0.06, 0.17, 0],
+        ],
+        [0, 0, 1],
+      );
+      lathe(
+        m.round(s.eyeDark),
+        [
+          [0.03, 0.014],
+          [0.05, 0],
+        ],
+        6,
+        ([a, b, c]) => [0.18 + a, 0.02 + c, b],
+      );
+      break;
+    case "leaf": {
+      const half = [0, 0.09, 0.12, 0.1, 0.05, 0];
+      const edge = [...half.map((w, i): V3 => [i * 0.08 - 0.2, w, 0]), ...half.map((w, i): V3 => [i * 0.08 - 0.2, -w, 0.02]).toReversed()]; // prettier-ignore
+      m.flat(s.leafGold).face(edge, [0, 0, 1]);
+      m.round(s.woodDark).pipe([[-0.32, -0.03, 0.02], [-0.2, 0, 0.025], [0.2, 0, 0.025]], 0.007, 4); // prettier-ignore
+      break;
+    }
+    case "rose":
+      for (let k = 0; k < 9; k++) {
+        const [a, r] = [k * 2.4, 0.025 + k * 0.011];
+        lathe(m.round(s.velvet), [[0, 0.02], [0.05, 0.05], [0.1, 0.045]], 7, ([p, q, u]) => [sin(a) * r + p, cos(a) * r + u, q]); // prettier-ignore
+      }
+      m.round(s.needles).pipe(
+        [
+          [0.02, -0.08, 0],
+          [0.06, -0.25, 0],
+          [0.03, -0.4, 0.01],
+        ],
+        0.011,
+        5,
+      );
+      break;
+    case "feather":
+      ribbon(m.flat(s.linen), [[-0.3, -0.14, 0], [-0.1, -0.03, 0.01], [0.12, 0.05, 0.01], [0.32, 0.18, 0]], (i) => [-0.02 - 0.015 * (i % 3), 0.03 + 0.03 * (i % 3), 0]); // prettier-ignore
+      break;
+    case "star":
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU;
+        m.flat(s.gold).face([[0, 0, 0.03], [sin(a - 0.6) * 0.07, cos(a - 0.6) * 0.07, 0], [sin(a) * 0.19, cos(a) * 0.19, 0], [sin(a + 0.6) * 0.07, cos(a + 0.6) * 0.07, 0]], [0, 0, 1]); // prettier-ignore
+      }
+      break;
+    case "key":
+      m.round(s.gold).pipe(Array.from({ length: 11 }, (_, i): V3 => [-0.2 + sin((i / 10) * TAU) * 0.08, cos((i / 10) * TAU) * 0.08, 0]), 0.016, 6); // prettier-ignore
+      m.round(s.gold).pipe(
+        [
+          [-0.12, 0, 0],
+          [0.24, 0, 0],
+        ],
+        0.016,
+        6,
+      );
+      for (const q of [0.15, 0.22]) m.flat(s.gold).box([q, -0.05, 0], [0.018, 0.05, 0.014]);
+      break;
+  }
 }
 /** Mountains as one strip far behind. */
 export function ridge(

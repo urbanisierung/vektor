@@ -17,16 +17,22 @@ export interface Day {
   /** 1 while lamps count, less by day. */
   lamps: number;
   night: number;
+  /** 0 all is frozen, 1 all is wet. */
+  melt: number;
+  /** Light on what is behind her, so that she stands out: cold by night, rose, then gold. */
+  wash: [number, number, number];
   update(minute: number, air: Air, now?: boolean): void;
 }
 export function createDay(engine: Engine): Day {
   const { environment } = engine;
-  environment.rain = environment.wetness = 0;
+  environment.rain = 0;
   environment.clouds = 0.22;
   let was = -1;
   const day: Day = {
     lamps: 1,
     night: 1,
+    melt: 0,
+    wash: [0, 0, 0],
     update(minute, air, now = false) {
       const m = round(minute * STEPS) / STEPS;
       if (m === was && !now) return;
@@ -63,6 +69,11 @@ export function createDay(engine: Engine): Day {
       const ambient = air.ambient * (1 + 1.5 * between);
       const rose = smooth(12, 22, m) * (1 - smooth(28, 44, m));
       const gold = smooth(28, 48, m);
+      const wash = 2.6 * night + 3 * rose + 1.4 * gold + 2.2 * between;
+      day.wash[0] = wash * (0.42 + 0.9 * rose + 0.6 * gold);
+      day.wash[1] = wash * (0.85 - 0.3 * rose - 0.05 * gold);
+      day.wash[2] = wash * (1.35 - 0.6 * rose - 0.85 * gold);
+      day.melt = environment.wetness = smooth(16, 46, m);
       environment.ambient = [
         ambient * (1.0 + 0.55 * rose + 0.5 * gold),
         ambient * (1.7 - 0.35 * rose - 0.1 * gold),
@@ -74,7 +85,7 @@ export function createDay(engine: Engine): Day {
         haze[2] * (1 + 0.1 * rose + 0.1 * gold),
       ];
       environment.fogDensity = air.fog * (1 + 0.2 * rose - 0.3 * gold);
-      environment.exposure = 0.95 + 0.5 * night + 0.35 * between * (1 - night);
+      environment.exposure = 0.95 + 0.5 * night + 0.8 * between * (1 - 0.5 * night);
       engine.lens.shade = [-0.012 * night + 0.012 * rose, -0.002, 0.03 * night];
       engine.lens.lit = [0.03 * rose + 0.025 * gold, 0.008 * gold, -0.012 * gold];
       engine.lens.contrast = 0.05 + 0.17 * (1 - night);

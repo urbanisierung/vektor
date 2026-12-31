@@ -27,6 +27,10 @@
   translate: none;
   width: min(360px, 38vw);
 }
+#hud .coach footer {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
 /* Between the bars and the button for a break, clear of both thumbs. */
 #hud .coach[data-device="touch"] {
   top: 8px;

@@ -87,7 +87,7 @@ export const DUEL = {
   hurt: 24,
 } as const;
 
-export type FoeKind = "pike" | "page" | "porter" | "master" | "host" | "bear";
+export type FoeKind = "pike" | "page" | "porter" | "master" | "host" | "bear" | "skater";
 export interface FoeRow {
   hp: number;
   reach: number;
@@ -111,6 +111,8 @@ export const FOES: Readonly<Record<FoeKind, FoeRow>> = {
   porter: { hp: 3, reach: 1.7, wind: 40, rest: 60, speed: 0.9, ward: 1, hurts: 0.34, row: 1, half: 0.42 },
   /** Three blows, one two three. */
   master: { hp: 5, reach: 1.75, wind: 30, rest: 50, speed: 1.9, ward: 0.72, hurts: 0.24, row: 3, half: 0.28 },
+  /** On the rink: far away and at once before one, a single long blow, and away again. */
+  skater: { hp: 4, reach: 1.9, wind: 25, rest: 74, speed: 4, ward: 0.45, hurts: 0.24, row: 1, half: 0.28 },
   host: { hp: 7, reach: 1.95, wind: 28, rest: 42, speed: 1.7, ward: 0.7, hurts: 0.28, row: 2, half: 0.32 },
   bear: { hp: 99, reach: 1.9, wind: 38, rest: 60, speed: 2.1, ward: 1, hurts: 0.5, row: 1, half: 0.8 },
 }; // prettier-ignore

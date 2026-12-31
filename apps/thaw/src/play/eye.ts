@@ -16,8 +16,9 @@ export interface Eye {
 export function createEye(engine: Engine, sim: ThawSim): Eye {
   const { camera, lens } = engine;
   const lean = isLean(engine.context.quality.tier);
-  let [x, y, far, ahead, shaking] = [0, 0, 14, 0, 0];
+  let [x, y, far, ahead, shaking, quick] = [0, 0, 14, 0, 0, 0];
   let fresh = true;
+  let [wasX, wasY] = [0, 0];
   camera.near = 0.4;
   const eye: Eye = {
     home: false,
@@ -31,19 +32,29 @@ export function createEye(engine: Engine, sim: ThawSim): Eye {
     update(dt, time, aspect) {
       const { world, at } = sim;
       const { hero, hall } = world;
+      // Set back to a fire, or to where a step of the lesson begins: the picture is there at once.
+      if (abs(at.x - wasX) > 3 || abs(at.y - wasY) > 5) fresh = true;
+      wasX = at.x;
+      wasY = at.y;
+      if (fresh) lens.cut = true;
       const foe = world.against >= 0 ? world.foes[world.against] : undefined;
       const duel = foe !== undefined && hero.state !== "lost";
       const want = duel ? (foe.x - at.x) * 0.5 : hero.dir * (abs(hero.vx) > 2 ? 2.1 : 1.1);
       const ease = (rate: number): number => (fresh ? 1 : 1 - exp(-rate * dt));
       ahead += (want - ahead) * ease(1.6);
       const half = tan(FOV / 2);
-      // As high as five of her, and at least nine metres wide.
+      // As high as four of her, a little more in a run, and at least so wide that a leap ends in the picture.
+      quick += ((abs(hero.vx) > 2 || hero.vy < -3 ? 1 : 0) - quick) * ease(1.1);
       const base =
-        max(8.6 / 2 / half, 9.4 / 2 / (half * aspect)) * (duel ? 0.8 : 1) * (1 - 0.34 * eye.close);
-      far += ((eye.home ? base * 0.86 : base) - far) * ease(2);
+        max((6.7 + 0.8 * quick) / 2 / half, (8.4 + quick) / 2 / (half * aspect)) *
+        (duel ? 0.86 : 1) *
+        (1 - 0.3 * eye.close);
+      far += ((eye.home ? base * 0.95 : base) - far) * ease(2);
       const [hx, hy] = [far * half * aspect, far * half];
       let tx = at.x + ahead;
-      let ty = at.y + 2.1 + (hero.state === "hang" || hero.state === "climb" ? 0.8 : 0);
+      // Whoever crouches or hangs looks down, whoever climbs looks up.
+      const look = hero.state === "climb" ? 0.8 : hero.state === "crouch" ? -1.2 : 0; // prettier-ignore
+      let ty = at.y + 1.95 + look;
       if (eye.home) tx += sin(time * 0.05) * 1.5 + (aspect > 1 ? -hx * 0.42 : 0);
       // Nobody sees past the ends of a hall, nor far below it.
       const wide = min(hx - 2.4, hall.w / 2 - 0.1);

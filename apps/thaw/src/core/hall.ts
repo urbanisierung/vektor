@@ -30,7 +30,7 @@ export type Thing =
   | { kind: "plate"; opens: string; frozen?: number }
   | { kind: "cascade"; to: number }
   | { kind: "icicle"; from: number; to: number }
-  | { kind: "skate"; long: number; beat: number; at?: number; swing?: number; from?: number; to?: number } // prettier-ignore
+  | { kind: "skate"; long: number; beat: number; at?: number; swing?: number; from?: number; to?: number; bell?: boolean } // prettier-ignore
   | { kind: "piston"; beat: number; down: number; at?: number; from?: number; to?: number }
   | { kind: "breath"; beat: number; on: number; at?: number; push?: number; to?: number }
   | { kind: "brazier" }
@@ -57,6 +57,9 @@ export interface HallPlan {
   map: string;
   legend: Readonly<Record<string, Thing>>;
   pools?: readonly Pool[];
+  /** Metres that lie before the hall as it was drawn, and where its two halves meet. */
+  shift?: number;
+  seam?: number;
 }
 export interface Placed {
   spec: Thing;
@@ -78,6 +81,8 @@ export interface Hall {
   things: Placed[];
   pools: readonly Pool[];
   start: { x: number; y: number };
+  shift: number;
+  seam: number;
   /** Index of the thing that fills a cell, -1 for none; only of those that can be solid. */
   owner: Int16Array;
 }
@@ -126,7 +131,7 @@ export function build(plan: HallPlan): Hall {
       else things.push({ spec, kind: spec.kind, letter: c, x, y, w: wide, h: high });
     }
   if (!start) throw new Error(`${plan.id}: no start`);
-  return { id: plan.id, name: plan.name, w, h, stone, things, pools: plan.pools ?? [], start, owner }; // prettier-ignore
+  return { id: plan.id, name: plan.name, w, h, stone, things, pools: plan.pools ?? [], start, shift: plan.shift ?? 0, seam: plan.seam ?? w, owner }; // prettier-ignore
 }
 export function levelOf(pool: Pool, minute: number): number {
   const { level } = pool;
