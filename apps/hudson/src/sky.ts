@@ -7,6 +7,24 @@ const smooth = (low: number, high: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+const out = { haze: 1, fog: 0 };
+/**
+ * While the sun is low one looks through more air, and after a calm night a thin mist lies on the water until the sun has
+ * warmed it: how many times the haze there is, and the fog. `height`: of the sun, as `sun[1]`. Reused.
+ */
+export function lowSun(height: number, morning: boolean, falling: number, cover: number) {
+  const low = smooth(-0.14, 0.02, height) * (1 - smooth(0.14, 0.5, height));
+  out.haze = 1 + 1.5 * low * (1 - Math.min(1, falling * 1.5));
+  out.fog = morning
+    ? 0.16 *
+      smooth(-0.2, 0, height) *
+      (1 - smooth(0.12, 0.34, height)) *
+      (1 - smooth(0.5, 0.85, cover)) *
+      (1 - Math.min(1, falling * 4))
+    : 0;
+  return out;
+}
+
 /** Light and air follow the hour and the weather. `?sun=30&from=230` puts the sun by hand: degrees up, and its bearing. */
 export function createSky(engine: Engine, weather: Weather, params: URLSearchParams): Part {
   const { environment } = engine;
@@ -24,6 +42,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     snow: 0,
     lying: 0,
     glow: 0,
+    dome: 1,
   };
   environment.air = air;
   environment.fogColor.fill(0);
@@ -72,11 +91,12 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       environment.lamps = weather.lamps;
       environment.wetness = weather.wetness;
       environment.rain = weather.rain;
-      environment.fogDensity = weather.haze;
+      const mist = lowSun(height, weather.hour < 12, weather.rain + weather.snow, weather.cover);
+      environment.fogDensity = weather.haze * mist.haze;
       air.cover = weather.cover;
       air.base = weather.base;
       air.top = weather.top;
-      air.fog = weather.fog;
+      air.fog = Math.max(weather.fog, mist.fog);
       air.fogTop = weather.fogTop;
       air.snow = weather.snow;
       air.lying = weather.lying;

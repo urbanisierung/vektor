@@ -39,4 +39,4 @@ Triangles. How the folder works: `apps/hudson/src/aircraft/README.md`.
 - No map for wakes: `effects/` lays foam strips on the water, throws spray, mist, dust, leaves and tyre smoke.
 - V changes the view, X is the photo mode. In stills `view=cockpit|wing|flyby|tower`, `aircraft=0..2`, `put=x,y,z,heading`.
 - More draws than the 6 wanted: one batch per joint and material. The engine culls and draws them in one indirect list; never timed on a real card.
-- Open: under-wing reflections are blotchy, tachometer of the Wasp has one needle, mist cannot be tinted (engine), photo mode does not call `pilot.picture()`.
+- Open: under-wing reflections are blotchy, tachometer of the Wasp has one needle, mist cannot be tinted (engine). The photo mode's row for hour, sky, zoom and tilt: `apps/hudson/src/play/photo-panel.ts`.
