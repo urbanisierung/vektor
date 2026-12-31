@@ -1148,6 +1148,11 @@ export interface Air {
   lying: number;
   /** 0..1: light of the city on the haze, the clouds and the night sky. */
   glow: number;
+  /**
+   * 0..1: how much of that light gathers in a dome over the horizon and under the clouds of the city itself, instead of on all
+   * the sky alike. Default 0.
+   */
+  dome?: number;
 }
 
 /** One of the lights of a stadium: a mast full of lamps, or a line of them under the edge of a roof. */

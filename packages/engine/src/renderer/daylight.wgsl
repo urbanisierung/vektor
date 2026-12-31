@@ -42,6 +42,7 @@ struct Daylight {
   lying: f32, // `Air.lying`, `Air.glow`
   glow: f32,
   hills: f32, // 1: natural land, drawn from afar with triangles that lie well below or above it
+  dome: f32, // `Air.dome`
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
