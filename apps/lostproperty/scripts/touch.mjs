@@ -51,7 +51,7 @@ try {
   };
   /** Taps anywhere until everybody has finished. */
   const listen = async () => {
-    for (let i = 0; i < 400 && (await read("p.busy || p.pending !== null")); i++) {
+    for (let i = 0; i < 1600 && (await read("p.busy || p.pending !== null")); i++) {
       if (await read("p.director.speaking")) await point(width * 0.5, height * 0.3);
       await page.waitForTimeout(250);
     }

@@ -1,5 +1,6 @@
 /** The story: three voices on the telephone, eight jobs each, and one for everybody. */
 import { colour, Driver } from "./car";
+import { DOG } from "./folk";
 import { bring, brisk, course, dress, fetch, foot, type Giver, goal, intact, type Job, lead, lose, near, pass, pause, ride, rounds, slow, spotless, tail, tint, unseen, where } from "./job"; // prettier-ignore
 import { ME } from "./police";
 import { DT, HZ, paint } from "./tuning";
@@ -518,7 +519,7 @@ const QUILL: readonly Job[] = [
     ],
     set: (r, w) => {
       r.car(w, "ices", "ices", "pink", "school", 0);
-      r.person(w, "dog", "Biscuit", "brown", "pondside", 9, 3);
+      r.person(w, "dog", "Biscuit", "brown", "pondside", DOG, 3);
     },
     steps: [
       ride("ices", "An ice-cream van stands at the School of Drawing"),

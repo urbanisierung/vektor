@@ -121,6 +121,8 @@ export class Beast extends Walker {
   close = 9;
   honked = 0;
   hurry = false;
+  /** Fox that a player leads: steps left of its sprint. */
+  sprint = 0;
   /** Of `goal`, the ways to it. */
   readonly way: Int16Array;
   wayTo = -1;

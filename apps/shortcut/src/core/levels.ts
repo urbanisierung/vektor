@@ -76,8 +76,9 @@ const parterre: Draft[] = [
   {
     name: "Something Rustles",
     goal: MOW,
+    pace: 0.9,
     says: "Mow every path. The fox follows your track.",
-    tip: "The fox has a nose, no eyes to speak of. Your track smells for nine seconds: don't mow yourself into a corner.",
+    tip: "The fox has a nose, no eyes to speak of. Your track smells for nine seconds: get ahead of it, hold the blades up in long grass, and it has lost you.",
     maze: mirrored(`
 ##########
 #. . .|. f
@@ -94,6 +95,7 @@ const parterre: Draft[] = [
   {
     name: "The Whetstone",
     goal: MOW,
+    pace: 0.94,
     says: "Mow every path. The shed sharpens your blades.",
     tip: "Over the whetstone, and for nine seconds you clip whoever comes too near. Every clip makes the blades blunter.",
     maze: mirrored(`
@@ -113,7 +115,7 @@ const parterre: Draft[] = [
     name: "Lost Balls",
     goal: { kind: "balls" },
     says: "Find the six croquet balls in the long grass.",
-    tip: "They only want the balls. What you leave standing keeps hiding you.",
+    tip: "You only want the balls. Every patch that you leave standing is a place to vanish in.",
     maze: `
 #######################
 #. . . . .|. . . .|. .#
@@ -159,7 +161,7 @@ const parterre: Draft[] = [
     name: "Daisies",
     goal: { kind: "picture", spare: 2 },
     says: "Mow around the daisies. Two may go, no more.",
-    tip: "Hold the blades up and you ride over grass and flowers without cutting them. Slower, and very quiet.",
+    tip: "Hold the blades up and you ride over grass and flowers without cutting them. And whoever does that has vanished.",
     maze: mirrored(`
 ##############
 #. . .|. . . .
@@ -234,7 +236,7 @@ const kitchen: Draft[] = [
     name: "Beans",
     goal: MOW,
     says: "Mow between the rows. The goose has good ears.",
-    tip: "The ring around the goose is how far she hears you. Mowing is loud. Blades up is a whisper.",
+    tip: "The ring around the goose is how far she hears you. Mowing is loud. Blades up in long grass, and she hears nothing.",
     maze: mirrored(`
 ##############
 #. . . . . . .

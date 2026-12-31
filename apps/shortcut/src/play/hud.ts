@@ -18,7 +18,7 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
   const fill = el("i");
   const task = el("span");
   const hats = el("div", { cls: "hats" });
-  const hidden = el("div", { cls: "pill", hidden: true }, "Hidden");
+  const hidden = el("div", { cls: "pill", hidden: true });
   const time = el("div", { cls: "time", hidden: true });
   const score = el("b");
   const chain = el("span", { cls: "chain" });
@@ -40,7 +40,7 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
   const floats = el("div", { cls: "risers", hidden: true, aria: { hidden: "true" } }, ...risers.map((r) => r.node)); // prettier-ignore
   const red = el("div", { cls: "red", hidden: true });
   root.append(red, floats, all);
-  const was = { task: "", fill: -1, hats: "", time: "", score: -1, chain: -1, hidden: false, red: false }; // prettier-ignore
+  const was = { task: "", fill: -1, hats: "", time: "", score: -1, chain: -1, hidden: "", red: false }; // prettier-ignore
   let [shown, saying, next] = [0, 0, 0];
   /** Where a point of the garden is on the screen. */
   const spot = (x: number, y: number, z: number): [number, number] | null => {
@@ -108,8 +108,14 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
         void chain.offsetWidth;
         if (world.chain > 1) chain.classList.add("jump");
       }
-      const away = world.phase === "ride" && world.beasts.length > 0 && world.mowers[0]!.hidden;
-      if (away !== was.hidden) hidden.hidden = !(was.hidden = away);
+      const m = world.mowers[0]!;
+      const cover = world.phase !== "ride" || world.beasts.length === 0 || world.beasts[0]!.led ? "" : m.deep ? "Hidden" : m.watched ? (m.exposed > 0 ? "It coughed" : "Too close, it sees you") : m.hidden ? "Out of sight" : ""; // prettier-ignore
+      if (cover !== was.hidden) {
+        was.hidden = cover;
+        hidden.hidden = !cover;
+        hidden.textContent = cover;
+        hidden.className = `pill ${m.deep ? "deep" : m.watched ? "seen" : ""}`;
+      }
       const hurt = world.phase === "caught";
       if (hurt !== was.red) red.hidden = !(was.red = hurt);
       if (saying > 0 && (saying -= dt) <= 0) line.hidden = true;

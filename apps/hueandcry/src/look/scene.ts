@@ -4,7 +4,7 @@ import { breathe, inTurn } from "@vektor/shell";
 import { ahead, colour, Driver, spec, type Vehicle } from "../core/car";
 import { clamp } from "../core/chance";
 import { palmouth } from "../core/city";
-import { Mood, type Walker } from "../core/folk";
+import { DOG, Mood, type Walker } from "../core/folk";
 import type { Goal } from "../core/job";
 import { ME } from "../core/police";
 import type { CitySim } from "../core/sim";
@@ -15,7 +15,7 @@ import { car, load, paints } from "./cars";
 import { ground } from "./ground";
 import { houses, palette } from "./houses";
 import { Colours, Kit, Model, Pool, rgb } from "./kit";
-import { body, cloth } from "./people";
+import { body, cloth, hound } from "./people";
 import { places } from "./places";
 import { bits, props } from "./props";
 import { createSky } from "./sky";
@@ -94,6 +94,8 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
   const legs = new Pool(kit, parts.leg, 180);
   const heads = parts.heads.map((h, i) => new Pool(kit, h, i === 5 ? 1 : 30));
   await breathe();
+  const basset = hound(kit);
+  const [dogs, tails] = [new Pool(kit, basset.trunk, 1), new Pool(kit, basset.tail, 1)];
   // In the rain: a hat of oilcloth and a cape, yellow as a buoy.
   const oilskin = new Model();
   const oil = kit.plain(0xf0b41e, 0.25);
@@ -510,6 +512,16 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
         if (Math.hypot(x - cx, z - cz) > 80) return;
         const hop = w.hop > 0 ? Math.sin((1 - w.hop / 0.42) * Math.PI) * 0.85 : 0;
         const moving = Math.min(1, Math.hypot(w.x - w.px, w.z - w.pz) * 34);
+        if (w.hat === DOG) {
+          const slot = dogs.take();
+          if (slot < 0) return;
+          const y = w.y + hop + Math.abs(Math.sin(w.step * 1.6)) * 0.07 * moving;
+          const [c, s] = [Math.cos(w.yaw), Math.sin(w.yaw)];
+          kit.stand(slot, x, y, z, w.yaw, 1.5);
+          const wag = w.yaw + Math.sin(time * 13) * 0.55;
+          kit.stand(tails.take(), x - c * 0.7, y + 0.62, z - s * 0.7, wag, 1.5);
+          return;
+        }
         person(
           x,
           w.y + hop,
@@ -546,6 +558,8 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
       arms.rest();
       legs.rest();
       oilskins.rest();
+      dogs.rest();
+      tails.rest();
       brakes.rest();
       beacons.rest();
       calm.rest();

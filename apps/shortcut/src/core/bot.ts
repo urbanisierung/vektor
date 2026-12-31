@@ -4,7 +4,7 @@
  */
 import { Mode, type Mower } from "./beast";
 import { back, beside, Edge } from "./maze";
-import { DEEP, HUNTERS, MOWER, sec } from "./tuning";
+import { HUNTERS, MOWER, sec } from "./tuning";
 import type { World } from "./world";
 
 export interface Habit {
@@ -14,8 +14,12 @@ export interface Habit {
 }
 /** Seconds that are kept between the mower and whoever is after it. */
 const MARGIN = 0.55;
-/** An animal nearer than this, in cells of way, is a reason to vanish. */
-const FEAR = 5;
+/** It vanishes when somebody could be with it in so many seconds. */
+const PRESSED = 1.3;
+/** By so much it has to be there first. */
+const LEAD = 0.8;
+/** Hidden it stays while anybody is nearer than this, in cells. */
+const STAY = 2.7;
 
 export class Bot {
   private readonly mine: Float32Array;
@@ -26,6 +30,8 @@ export class Bot {
   private cell = -1;
   private dir = -1;
   private plan = -1;
+  /** Where it is about to vanish. */
+  private dive = -1;
   private lift = false;
   private age = 0;
   constructor(
@@ -82,11 +88,8 @@ export class Bot {
     const { world } = this;
     const b = world.beasts[i]!;
     if (b.ball > 60 || b.kind === "mole") return -1;
-    const far = world.from[this.habit.who ?? 0]![b.cell]!;
     const after = b.mode === Mode.hunt || b.hurry || b.alarm > 0 || b.mode === Mode.ready && b.kind === "boar"; // prettier-ignore
     if (m.deep && !after) return 3;
-    // Whoever hides knows that the others don't know.
-    if (this.habit.hides !== false && !after && m.hidden && far > 3) return 1.4;
     return after ? 0 : 0.5;
   }
   private choose(m: Mower): void {
@@ -124,7 +127,6 @@ export class Bot {
       this.flood(mine, [[at, rest]], MOWER.short * 0.97, MOWER.long, (c, d) => world.free(c, d), (c, t) => t + margin < theirs[c]! && !blocked(c), from); // prettier-ignore
     };
     flows(MARGIN);
-    if (hides && !sharp && this.vanish(m, at)) return;
     const { goal } = world.night;
     let [best, worth] = [-1, -1e9];
     const near = (c: number): number => (!Number.isFinite(theirs[c]) ? 6 : Math.min(6, theirs[c]! - mine[c]!)); // prettier-ignore
@@ -134,6 +136,7 @@ export class Bot {
       const o = d < 0 ? at : world.free(at, d) ? beside(maze, at, d) : -1;
       if (o >= 0) pressed = Math.min(pressed, theirs[o]!);
     }
+    if (hides && !sharp && goal.kind !== "dragon" && this.vanish(m, at, pressed)) return;
     for (let c = 0; c < n; c++) {
       if (!Number.isFinite(mine[c]!) || c === at) continue;
       let v = -mine[c]! * 1.4 + near(c) * 0.5;
@@ -188,8 +191,6 @@ export class Bot {
           if (o >= 0 && long[o] && !maze.flowers[o]) lone++;
         }
         v += lone <= 1 ? 0.9 : 0;
-        // Into the grass, as long as somebody looks.
-        if (hides && pressed < 4) v += lone * 0.5;
       }
       // Two that are equally near must not pull it to and fro.
       if (c === this.plan) v += 1.3;
@@ -228,60 +229,73 @@ export class Bot {
     const next = m.next;
     const guard = (c: number): boolean => maze.flowers[c] === 1 && long[c] === 1 && (goal.kind === "picture"); // prettier-ignore
     if (guard(next) || (guard(to) && m.t > 0.7)) this.lift = true;
-    else if (hides && long[next] && pressed < 2.2 && !sharp) {
-      // Uncut it holds up whoever is behind, and there is no track to smell.
-      const hunted = world.beasts.some((b) => b.ball === 0 && (b.mode === Mode.hunt || b.hurry || b.alarm > 0)); // prettier-ignore
-      this.lift = hunted || world.beasts.some((b) => b.kind === "goose" && b.ball === 0 && b.honked < 40); // prettier-ignore
-    }
   }
-  /** Blades up in grass that stands, until whoever hunts has lost it. True: that is what it does now. */
-  private vanish(m: Mower, at: number): boolean {
+  /**
+   * Blades up in grass that stands, before whoever hunts is near enough to see it. Hidden it waits, or creeps on through the grass, and comes
+   * out when nobody is about. True: that is what it does now.
+   */
+  private vanish(m: Mower, at: number, pressed: number): boolean {
     const { world, mine, theirs, from } = this;
     const { maze, long } = world;
-    const away = world.from[this.habit.who ?? 0]!;
-    let [hunted, near, moles] = [false, 99, false];
+    let [hunted, near] = [false, 99];
     for (const b of world.beasts) {
       if (b.ball > 0) continue;
+      const far = Math.abs(b.x - m.x) + Math.abs(b.y - m.y);
       if (b.kind === "mole") {
-        moles ||= b.mode === Mode.ready && Math.abs(b.x - m.x) + Math.abs(b.y - m.y) < 1.5;
+        // It feels where one is.
+        if (b.mode === Mode.ready && far < 1.5) return false;
         continue;
       }
-      const far = away[b.cell]!;
-      if (far < 0) continue;
-      const after = b.mode === Mode.hunt || b.hurry || b.alarm > 0 || (b.kind === "boar" && b.mode === Mode.ready); // prettier-ignore
-      if (after && far < FEAR + 2) hunted = true;
+      if (b.mode === Mode.hunt || b.hurry || b.alarm > 0) hunted ||= far < 7;
       near = Math.min(near, far);
     }
-    if (moles) return false;
-    const stay = (): boolean => {
-      this.plan = at;
-      this.dir = -1;
-      this.lift = true;
-      return true;
-    };
-    // Not so long that the engine coughs.
-    if (m.deep && m.still < sec(5) && (near < 3 || (hunted && near < FEAR))) return stay();
-    if (m.exposed > 0 || !hunted || near > FEAR || world.night.goal.kind === "dragon") return false; // prettier-ignore
-    if (m.deep) return false;
+    this.lift = true;
+    if (m.deep && near < (hunted ? STAY + 1.5 : STAY)) {
+      if (m.still < sec(near < 2.4 ? 8.5 : 4)) {
+        this.plan = at;
+        this.dir = -1;
+        return true;
+      }
+      // Before the engine coughs: on to the next patch, away from whoever stands there.
+      let [way, most] = [-1, -1];
+      for (let d = 0; d < 4; d++) {
+        const o = world.free(at, d) ? beside(maze, at, d) : -1;
+        if (o < 0 || !long[o]) continue;
+        const [ox, oy] = [o % maze.w, Math.floor(o / maze.w)];
+        let v = 9;
+        for (const b of world.beasts) if (b.ball === 0) v = Math.min(v, Math.abs(b.x - ox) + Math.abs(b.y - oy)); // prettier-ignore
+        if (v > most) [way, most] = [d, v];
+      }
+      if (way >= 0) {
+        this.plan = at;
+        this.dir = way;
+        return true;
+      }
+    }
+    this.lift = false;
+    const { dive } = this;
+    this.dive = -1;
+    if (m.deep || m.exposed > 0 || !hunted || (pressed > PRESSED && dive < 0)) return false;
     let [best, worth] = [-1, -1e9];
     for (let c = 0; c < world.cells; c++) {
-      if (!long[c] || !Number.isFinite(mine[c]!) || mine[c]! > 2.2) continue;
+      if (!long[c] || !Number.isFinite(mine[c]!) || mine[c]! > 2) continue;
       if (world.beasts.some((b) => b.kind === "mole" && b.goal === c)) continue;
-      const lead = Math.min(3, theirs[c]! - mine[c]!);
-      if (lead < DEEP.near / 2.6) continue;
-      const v = lead - mine[c]! * 1.5 + (c === this.plan ? 0.6 : 0);
+      const lead = Math.min(2.5, theirs[c]! - mine[c]!);
+      if (lead < (c === dive ? 0.3 : LEAD)) continue;
+      // A patch with more beside it: from there it can creep on.
+      let more = 0;
+      for (let d = 0; d < 4; d++) if (world.free(c, d) && long[beside(maze, c, d)]) more++;
+      const v = lead - mine[c]! + more * 0.35 + (c === dive ? 3 : 0);
       if (v > worth) [best, worth] = [c, v];
     }
     if (best < 0) return false;
-    if (best === at) return stay();
-    let way = -1;
+    this.plan = this.dive = best;
+    this.lift = m.next === best || best === at;
+    this.dir = -1;
     for (let c = best, i = 0; c !== at && i < world.cells; i++) {
-      way = from[c]!;
-      c = beside(maze, c, back(way));
+      this.dir = from[c]!;
+      c = beside(maze, c, back(this.dir));
     }
-    this.plan = best;
-    this.dir = way;
-    this.lift = long[m.next] === 1 && m.next === best;
     return true;
   }
   private escape(
@@ -302,7 +316,6 @@ export class Bot {
       let ways = 0;
       for (let d = 0; d < 4; d++) if (world.free(c, d)) ways++;
       let v = slack + ways * 0.25 - mine[c]! * 0.12 - (c === at ? 1.5 : 0);
-      if (hides && long[c]) v += 2;
       if (world.stones.some((s) => s.cell === c && s.wait === 0)) v += 5;
       if (maze.flowers[c] && long[c]) v -= 1;
       if (c === this.plan) v += 0.6;

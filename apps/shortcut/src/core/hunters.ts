@@ -53,6 +53,8 @@ function roam(world: World, b: Beast): number {
     }
     b.goal = chance.below(world.cells);
     if (!isLawn(maze, b.goal) || maze.starts.includes(b.goal)) b.goal = -1;
+    // Where it has just lost somebody it does not look again: on to another corner.
+    else if (b.blank > 0 && world.tick - b.blank < sec(4) && i < 5 && Math.abs((b.goal % maze.w) - b.x) + Math.abs(Math.floor(b.goal / maze.w) - b.y) < 6) b.goal = -1; // prettier-ignore
   }
   return -1;
 }
@@ -80,7 +82,7 @@ function called(world: World, b: Beast): number {
 }
 
 /** It knows no more where they are, stops and looks around. */
-function lose(world: World, b: Beast, steps: number = LOST): void {
+export function lose(world: World, b: Beast, steps: number = LOST): void {
   b.mode = Mode.look;
   b.wait = steps;
   b.goal = b.target = -1;
@@ -327,7 +329,13 @@ function hear(world: World, b: Beast): void {
     b.t = 1 - b.t;
     b.dir = b.face = b.want;
   }
+  if (b.sprint > 0) b.sprint--;
   if (!input.button || b.honked > 0) return;
+  if (b.kind === "fox") {
+    b.honked = FOX.rests;
+    b.sprint = FOX.sprint;
+    world.say("smell", b.x, b.y, 0, world.beasts.indexOf(b));
+  }
   if (b.kind === "boar" && !b.hurry && b.dir < 0 === false) {
     b.honked = sec(4);
     b.hurry = true;
@@ -412,6 +420,7 @@ export function think(world: World, b: Beast): void {
   if (world.wet[next]) speed *= MOWER.wet;
   if (world.maze.edge[b.cell * 4 + b.dir] === Edge.stairs) speed *= MOWER.stairs;
   if (b.great) speed *= 1.08;
+  if (b.sprint > 0) speed *= FOX.dash;
   b.t += (speed * world.pace) / 60;
   if (b.t >= 1) {
     b.cell = next;

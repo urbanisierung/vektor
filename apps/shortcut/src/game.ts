@@ -324,6 +324,10 @@ export async function create(
         if (!lie) continue;
         const rise = (text: string, kind = ""): void => hud.rise(text, lie.x(e.x), lie.y(e.x, e.y), lie.z(e.y), kind); // prettier-ignore
         if (e.what === "near") rise(`narrow +${e.n}`, "near");
+        else if (e.what === "pass") rise(`it walks past +${e.n}`, "near");
+        else if (e.what === "lose") rise("?", "lost");
+        else if (e.what === "smell" || e.what === "see" || e.what === "honk" || e.what === "paw")
+          rise("!", "found"); // prettier-ignore
         else if (e.what === "dodge") rise(`dodged +${e.n}`, "near");
         else if (e.what === "clip") rise(`clipped +${e.n}`, "clip");
         else if (e.what === "ball") rise("found", "clip");

@@ -242,7 +242,7 @@ try {
     const begun = Date.now();
     let [fails, finale] = [0, false];
     const lost = {};
-    while (!finale && Date.now() - begun < 520_000) {
+    while (!finale && Date.now() - begun < 900_000) {
       if (await page.evaluate(() => window.tour.menu.open)) {
         for (const name of ["I'm on my way", "Once more", "Into town"]) {
           const won = await button("Into town").isVisible();

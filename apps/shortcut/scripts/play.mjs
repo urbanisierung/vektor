@@ -1,5 +1,5 @@
 // Plays in a headless browser by real keys: the title, a whole first night to its rosettes, a break, the shed, the book, the garden of
-// the day, the endless night, two at one screen, and what is kept after a reload.
+// the day, the endless night, two at one screen (together and against each other), and what is kept after a reload.
 //   pnpm --filter @vektor/shortcut build && pnpm --filter @vektor/shortcut play [out/]
 // The computer player says which way it would go, the keys are pressed for it. Drawn are only its pictures, and those only with a folder.
 import { mkdirSync } from "node:fs";
@@ -173,6 +173,54 @@ try {
   await picture("together");
   await page.keyboard.press("Escape");
   await button("Leave").click();
+
+  // One of them is the fox: led by the arrows it goes to the mower until somebody has won.
+  await button("Two players").click();
+  await button("Against each other").click();
+  await page.locator(".packet:not(:disabled)").first().click();
+  await start();
+  check(await world("w.beasts[0].led && w.mowers.length === 1"), "against each other the first animal is led"); // prettier-ignore
+  await page.keyboard.press("KeyD");
+  const met = await page.evaluate(() => window.tour.sim.world.beasts[0].cell);
+  let last = "";
+  for (let i = 0; i < 4000 && (await world("w.catches")) === 0; i++) {
+    // The computer looks for the way, the keys are real.
+    const key = await page.evaluate(() => {
+      const { world: w } = window.tour.sim;
+      const [b, m] = [w.beasts[0], w.mowers[0]];
+      const at = b.dir < 0 ? b.cell : b.next;
+      const ways = [1, w.maze.w, -1, -w.maze.w];
+      let [best, least] = [0, 1e9];
+      for (let d = 0; d < 4; d++) {
+        const far = w.opens(b, at, d) ? w.from[0][at + ways[d]] : -1;
+        if (far >= 0 && far < least) [best, least] = [d, far];
+      }
+      return m.at === at ? "" : ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"][best];
+    });
+    if (key !== last) {
+      if (last) await page.keyboard.up(last);
+      if (key) await page.keyboard.down(key);
+      last = key;
+    }
+    await page.waitForTimeout(16);
+  }
+  if (last) await page.keyboard.up(last);
+  check((await world("w.catches")) === 1 && (await world("w.beasts[0].cell !== undefined")) && met >= 0, "the arrows lead the fox, and it catches the mower"); // prettier-ignore
+  await picture("against");
+  await page.evaluate(() => (window.tour.sim.world.catches = 2));
+  await page.waitForFunction(() => window.tour.sim.world.phase === "ready", null, { polling: 50 });
+  await page.keyboard.press("KeyD");
+  await page.evaluate(() => {
+    const { world: w } = window.tour.sim;
+    w.mowers[0].spared = 0;
+    w.beasts[0].mode = 0;
+    w.beasts[0].stand(w.mowers[0].at);
+  });
+  await button("Once more").waitFor({ timeout: 60_000 });
+  check((await page.locator(".plate h2").innerText()).length > 0, "after the third catch the results say who has won"); // prettier-ignore
+  await picture("versus-results");
+  await button("Gardens").click();
+  await button("Back").click();
   await page.close();
 
   page = await load();

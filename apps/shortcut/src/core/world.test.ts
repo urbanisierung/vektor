@@ -60,6 +60,57 @@ test("hidden in long grass, seen on short", () => {
   hold(w, -1, 0, 90);
   expect(w.mowers[0]!.hidden).toBe(false);
 });
+const HIDEOUT = `
+#############
+#@ . . . . f#
+# - - - - - #
+#. . . . . .#
+#############`;
+/** Blades up in the second patch, and the fox stands so far away, hunting. */
+function hide(far: number): [World, string[]] {
+  const w = make(HIDEOUT);
+  w.calm = true;
+  hold(w, 1, 0, 30, true);
+  const b = w.beasts[0]!;
+  b.stand(w.mowers[0]!.next + far);
+  b.mode = Mode.hunt;
+  b.wait = sec(1);
+  return [w, hold(w, 1, 0, 1, true)];
+}
+test("one vanishes in long grass, unless somebody is right behind", () => {
+  const [near] = hide(3);
+  near.mowers[0]!.deep = false;
+  near.beasts[0]!.x = near.mowers[0]!.x + 1;
+  near.beasts[0]!.y = near.mowers[0]!.y;
+  near.step();
+  expect([near.mowers[0]!.deep, near.mowers[0]!.watched]).toEqual([false, true]);
+  const [w] = hide(3);
+  expect([w.mowers[0]!.deep, w.mowers[0]!.noise]).toEqual([true, 0]);
+  hold(w, 0, 0, 1);
+  expect(w.mowers[0]!.deep).toBe(false);
+});
+test("whoever has vanished is walked past, and the hunt is lost", () => {
+  const [w] = hide(3);
+  const b = w.beasts[0]!;
+  b.stand(w.mowers[0]!.at);
+  const said = hold(w, 0, 0, 1, true);
+  expect(said).toContain("lose");
+  expect(said).toContain("pass");
+  expect([w.catches, b.mode]).toEqual([0, Mode.look]);
+  // The mole feels where one is.
+  const m = make(HIDEOUT.replace("f#", "m#"));
+  m.calm = true;
+  hold(m, 1, 0, 30, true);
+  m.beasts[0]!.stand(m.mowers[0]!.at);
+  m.beasts[0]!.mode = Mode.look;
+  expect(hold(m, 0, 0, 1, true)).toContain("caught");
+});
+test("the engine coughs after a while, and that gives it away", () => {
+  const [w] = hide(3);
+  const said = hold(w, 0, 0, sec(12), true);
+  expect(said).toContain("cough");
+  expect(w.mowers[0]!.watched || w.mowers[0]!.deep).toBe(true);
+});
 test("blades up cut nothing, leave no track and are quiet", () => {
   const w = make(ROOM);
   hold(w, 1, 0, 100, true);
@@ -160,3 +211,32 @@ test("all 40 nights are finished by the computer, without any part, the same eac
     expect(won, l.id).toBe(true);
   }
 }, 60_000);
+test("whoever hides is caught less", () => {
+  let [hides, shows] = [0, 0];
+  for (const id of ["parterre-5", "kitchen-5", "kitchen-7", "terraces-6", "glasshouse-5", "lawn-7"])
+    for (let s = 0; s < 5; s++)
+      for (const vanishes of [true, false]) {
+        const w = new World(
+          nightOf(
+            LEVELS.find((l) => l.id === id)!,
+            { seed: s * 131 + 7 },
+          ),
+        );
+        playOut(w, { hides: vanishes });
+        if (vanishes) hides += w.catches;
+        else shows += w.catches;
+      }
+  expect(hides).toBeLessThan(shows * 0.75);
+}, 60_000);
+/** How far a led fox comes in 50 steps. */
+function dash(button: boolean): number {
+  const w = make(HIDEOUT, { led: true });
+  const b = w.beasts[0]!;
+  hold(w, 0, 1, 1);
+  Object.assign(b.input, { x: -1, y: 0, button });
+  hold(w, 0, 0, 50);
+  return 5 - b.x;
+}
+test("a fox that a player leads sprints at its button", () => {
+  expect(dash(true)).toBeGreaterThan(dash(false) * 1.2);
+});

@@ -384,7 +384,7 @@ export class Bot {
       if (me.car) [input.gas, input.turn] = [0, 0];
       return;
     }
-    if (d < 30 && speed(v) < 1) {
+    if (d < 30 && v.driver === Driver.none) {
       // On foot one points at it at once.
       if (me.car && ++this.round > 8 * HZ) {
         input.hand = true;

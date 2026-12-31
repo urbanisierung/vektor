@@ -11,6 +11,50 @@ export interface Body {
   leg: Model;
   heads: Model[];
 }
+/** A basset: long, low, with ears that nearly sweep the street. +x is ahead. */
+export function hound(kit: Kit): { trunk: Model; tail: Model } {
+  const [brown, white, dark] = [kit.of("cloth", 0xa8672f), kit.of("cloth", 0xf1e6d2), kit.of("cloth", 0x5a3418)]; // prettier-ignore
+  const trunk = new Model();
+  trunk.round(brown).lathe([[-0.5, 0], [-0.44, 0.13], [-0.1, 0.17], [0.28, 0.16], [0.4, 0.08], [0.44, 0]], 12, [0, 0.36, 0], "x"); // prettier-ignore
+  trunk.round(white).lathe(
+    [
+      [-0.12, 0.176],
+      [0.02, 0.18],
+      [0.12, 0.176],
+    ],
+    12,
+    [0, 0.36, 0],
+    "x",
+  );
+  trunk.round(brown).lathe([[-0.1, 0], [-0.04, 0.12], [0.1, 0.12], [0.18, 0.07], [0.32, 0.06], [0.35, 0]], 10, [0.48, 0.56, 0], "x"); // prettier-ignore
+  trunk.round(dark).lathe(
+    [
+      [-0.02, 0],
+      [0.01, 0.035],
+      [0.04, 0],
+    ],
+    7,
+    [0.83, 0.58, 0],
+    "x",
+  );
+  for (const s of [-1, 1]) {
+    trunk.flat(dark).box([0.5, 0.48, s * 0.14], [0.07, 0.15, 0.025], 0.02);
+    for (const x of [-0.32, 0.26]) trunk.round(white).pipe([[x, 0.3, s * 0.1], [x + 0.02, 0.03, s * 0.11]], 0.045, 6); // prettier-ignore
+  }
+  // What tells one at once that it is not just any dog.
+  trunk.round(kit.of("cloth", 0xc62a1e)).lathe([[-0.03, 0.125], [0.03, 0.125]], 10, [0.4, 0.5, 0], "x"); // prettier-ignore
+  const tail = new Model();
+  tail.round(brown).pipe(
+    [
+      [0, 0, 0],
+      [-0.14, 0.16, 0],
+      [-0.2, 0.34, 0],
+    ],
+    0.028,
+    6,
+  );
+  return { trunk, tail };
+}
 export const cloth = (kit: Kit, colour: number): MaterialId => kit.of("cloth", colour);
 /** +x is ahead. The coat reaches from the knee to the shoulders. */
 export function body(kit: Kit): Body {

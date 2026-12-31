@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { Bot } from "./bot";
 import { colour, Driver, type Vehicle } from "./car";
 import { errandOf, scoreOf, seedOf, shareText, today } from "./day";
+import { DOG, HATS } from "./folk";
 import { Run, where } from "./job";
 import { fresh, note, parse, settle, strokesOf } from "./keep";
 import { newCop } from "./police";
@@ -248,4 +249,22 @@ test("the computer player can do the errand of the day", () => {
 }, 120_000);
 test("every job of the story has two marks that can be told apart", () => {
   for (const j of JOBS) expect(j.strokes[0].text).not.toBe(j.strokes[1].text);
+});
+
+test("everybody in a job wears a head that can be drawn, or goes on four legs", () => {
+  let dogs = 0;
+  for (const job of JOBS) {
+    const w = new World(3);
+    const run = new Run(job, w);
+    run.begin(w);
+    // Some steps speak of the car that one sits in by then.
+    const car = [...run.cars.values()][0];
+    if (car) w.sit(car);
+    for (const s of job.steps) s.on?.(run, w);
+    for (const f of w.folk) {
+      if (f.hat === DOG) dogs++;
+      else expect(f.hat, `${job.id}: ${f.name}`).toBeLessThan(HATS);
+    }
+  }
+  expect(dogs).toBe(1);
 });

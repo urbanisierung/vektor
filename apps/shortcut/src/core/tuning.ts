@@ -29,7 +29,9 @@ export const MOWER = {
 /** Vanishing: blades up in grass that still stands. */
 export const DEEP = {
   /** Whoever hunts and is nearer than this sees where one dives in, in cells. */
-  near: 2.1,
+  near: 1.25,
+  /** Standing still so long, the engine coughs. */
+  coughs: sec(9),
   /** After a cough everybody knows. */
   exposed: sec(2.5),
 } as const;
@@ -114,12 +116,16 @@ export const HUNTERS: Readonly<Record<HunterKind, HunterStats>> = {
     long: 2.35,
     haste: 2.35,
     says: "Digs under hedges and comes up where the grass is long, a little ahead of you.",
-    helps: "The ground trembles for a second first. It finds you in long grass, too, and can't come up where it is short.",
+    helps:
+      "The ground trembles for a second first. It finds you in long grass, too, and can't come up where it is short.",
   },
 };
+/** On top of each night's own pace: as quick as it has to be, so that whoever never hides is caught clearly more often. */
+export const PACE = 1.08;
 export const KINDS = Object.keys(HUNTERS) as HunterKind[];
 
-export const FOX = { giveUp: sec(1.4) } as const;
+/** `sprint`, its factor and `rests`: for a fox that a player leads. */
+export const FOX = { giveUp: sec(1.4), sprint: sec(1.1), dash: 1.4, rests: sec(5) } as const;
 export const HERON = { stands: sec(7), gaze: sec(1.5), sees: 14, looks: sec(1.6) } as const;
 export const BOAR = { sees: 7, paws: sec(0.75), dazed: sec(1.7), rests: sec(1.2) } as const;
 export const GOOSE = { honks: sec(3.2), calls: 9, hunts: sec(3) } as const;

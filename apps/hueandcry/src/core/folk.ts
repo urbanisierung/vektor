@@ -86,6 +86,10 @@ function line(city: City, w: Walker, out: { x: number; z: number }): void {
   out.z = a.z + e.dz * w.s + e.dx * off;
 }
 const p = { x: 0, z: 0 };
+/** In the place of a hat: goes on four legs. */
+export const DOG = 9;
+/** So many kinds of hats `people.ts` can draw. */
+export const HATS = 6;
 export function newWalker(world: World, id: number, edge: number, s: number): Walker {
   const { chance, city, hour } = world;
   const e = city.edges[edge]!;

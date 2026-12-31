@@ -7,6 +7,8 @@ import { CELL, type Lie } from "./lie";
 import type { Palette } from "./palette";
 
 const SHAPES = 3;
+/** Yaw of the four ways. */
+const YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
 /** Who parts it: x, z, reach and strength, four numbers each. */
 export const PRESSERS = 14;
 
@@ -114,7 +116,8 @@ export class Grass {
   ): void {
     // prettier-ignore
     const o = slot * 16;
-    const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
     const slope = this.slope[i]!;
     m[o] = c;
     m[o + 1] = -s * slope;
@@ -140,21 +143,25 @@ export class Grass {
     const flowers = this.flowers?.matrices;
     for (let i = 0; i < count; i++) {
       const c = this.cell[i]!;
-      const [x, z] = [this.px[i]!, this.pz[i]!];
+      const x = this.px[i]!;
+      const z = this.pz[i]!;
       const long = Boolean(world.long[c]);
       let t = tall[i]!;
       if (!long) t = t > 0.02 ? Math.max(0, t - dt * 9) : 0;
       else t = Math.min(1, t + grow);
       for (const k of cutters) {
-        const [dx, dz] = [x - k.x, z - k.z];
+        const dx = x - k.x;
+        const dz = z - k.z;
         if (dx * dx + dz * dz < k.r * k.r && t > 0.12) t = 0;
       }
       tall[i] = t;
-      let [wx, wz] = [0, 0];
+      let wx = 0;
+      let wz = 0;
       if (t > 0.05)
         for (let p = 0; p < this.pressing; p++) {
           const o = p * 4;
-          const [dx, dz] = [x - pressers[o]!, z - pressers[o + 1]!];
+          const dx = x - pressers[o]!;
+          const dz = z - pressers[o + 1]!;
           const reach = pressers[o + 2]!;
           const d2 = dx * dx + dz * dz;
           if (d2 > reach * reach) continue;
@@ -165,7 +172,8 @@ export class Grass {
         }
       this.bx[i] = this.bx[i]! + (wx - this.bx[i]!) * ease;
       this.bz[i] = this.bz[i]! + (wz - this.bz[i]!) * ease;
-      const [bx, bz] = [this.bx[i]!, this.bz[i]!];
+      const bx = this.bx[i]!;
+      const bz = this.bz[i]!;
       if (t > 0.02) {
         const low = 1 - Math.min(0.62, 0.55 * (bx * bx + bz * bz));
         this.write(m, i, i, (0.2 + 0.8 * t) * low, (this.turn[i]! * Math.PI) / 2, bx, bz);
@@ -175,7 +183,7 @@ export class Grass {
       const across = laid === 1 || laid === 3 || laid < 0 ? this.col[i]! : this.row[i]!;
       const far = laid === 0 || laid === 3;
       const light = laid < 0 ? false : (across % 2 === 0) === far;
-      const yaw = laid < 0 ? this.turn[i]! * 1.57 : [Math.PI / 2, 0, -Math.PI / 2, Math.PI][laid]! + (light === far ? 0 : Math.PI); // prettier-ignore
+      const yaw = laid < 0 ? this.turn[i]! * 1.57 : YAW[laid]! + (light === far ? 0 : Math.PI); // prettier-ignore
       const [on, off] = light ? [count + i, count * 2 + i] : [count * 2 + i, count + i];
       if (t < 0.6) this.write(m, on, i, 1, yaw, 0, 0);
       else m.fill(0, on * 16, on * 16 + 16);

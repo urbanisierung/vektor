@@ -1,9 +1,9 @@
 /** The rules of one night in one garden, without a picture. 60 steps a second, the same in every browser. */
 import { Beast, Hedgehog, Mode, Mower } from "./beast";
 import { Chance } from "./chance";
-import { think } from "./hunters";
+import { lose, think } from "./hunters";
 import { back, beside, distances, Edge, Ground, isLawn, type Maze, parseMaze, setEdge } from "./maze"; // prettier-ignore
-import { BARE, BLADES, DEEP, DRAGON, type Fitted, GREAT, MOWER, NEAR, NOISE, POINTS, ROCKET, SCENT, sec, SPRINKLER, TOUCH } from "./tuning"; // prettier-ignore
+import { BARE, BLADES, DEEP, DRAGON, type Fitted, GREAT, MOWER, NEAR, NOISE, PACE, POINTS, ROCKET, SCENT, sec, SPRINKLER, TOUCH } from "./tuning"; // prettier-ignore
 
 export type Goal =
   | { kind: "mow" }
@@ -122,7 +122,7 @@ export class World {
     const n = (this.cells = maze.w * maze.h);
     this.chance = new Chance(night.seed);
     this.fitted = night.fitted ?? BARE;
-    this.pace = night.pace ?? 1;
+    this.pace = (night.pace ?? 1) * PACE;
     this.lives = night.lives ?? 3;
     this.points = night.points ?? 0;
     this.chain = night.chain ?? 1;
@@ -348,7 +348,7 @@ export class World {
         m.speed *= 0.8;
         m.still++;
         // It does not like to idle.
-        if (m.still === sec(5.5)) {
+        if (m.still >= (m.deep ? DEEP.coughs : sec(5.5))) {
           m.still = 0;
           m.exposed = DEEP.exposed;
           this.say("cough", m.x, m.y, 0, who);
@@ -397,7 +397,7 @@ export class World {
     const inside = m.dir < 0 ? this.long[m.cell] : this.long[next] || m.mowing || (this.long[m.cell] && m.t < 0.5); // prettier-ignore
     if (inside) m.cover = MOWER.cover;
     else if (m.cover > 0) m.cover--;
-    const under = m.up && this.long[m.cell] === 1 && this.long[next] === 1;
+    const under = m.up && this.long[m.at] === 1 && this.long[next] === 1;
     if (m.exposed > 0) m.exposed--;
     m.watched = under && !m.deep && (m.exposed > 0 || this.watched(m));
     if (!under || m.exposed > 0) m.deep = false;
@@ -429,13 +429,14 @@ export class World {
   private watched(m: Mower): boolean {
     for (const b of this.beasts) {
       if (b.ball > 0 || b.kind === "mole" || !(b.led || b.hurry || b.mode === Mode.hunt || (b.kind === "boar" && b.mode === Mode.ready))) continue; // prettier-ignore
-      if ((b.x - m.x) * (b.x - m.x) + (b.y - m.y) * (b.y - m.y) < DEEP.near * DEEP.near) return true;
+      if ((b.x - m.x) * (b.x - m.x) + (b.y - m.y) * (b.y - m.y) < DEEP.near * DEEP.near)
+        return true;
     }
     return false;
   }
-  /** Goes past somebody who has vanished. The mole feels them, and whoever still hunts runs into them. */
+  /** Goes past somebody who has vanished. Only the mole feels them, and a boar at full speed runs over everything. */
   private passes(b: Beast, m: Mower): boolean {
-    return m.deep && !b.led && !b.hurry && b.kind !== "mole" && b.mode !== Mode.hunt;
+    return m.deep && !b.led && !b.hurry && b.kind !== "mole";
   }
   /** May it go there? A dragon in the way is clipped, if the blades are sharp. */
   private enter(m: Mower, d: number, who: number): boolean {
@@ -507,6 +508,7 @@ export class World {
         if (far < TOUCH) {
           if (m.sharp > 0) this.clip(b, k, m, i);
           else if (this.passes(b, m)) {
+            if (b.mode === Mode.hunt) lose(this, b);
             if (b.close < 0) continue;
             b.close = -1;
             this.nears++;
@@ -597,6 +599,7 @@ export class World {
       b.ball = b.alarm = b.nose = b.blank = 0;
       b.wayTo = b.goal = -1;
       b.hurry = false;
+      b.sprint = 0;
       b.close = 9;
     }
     // The smell of the last try is gone.

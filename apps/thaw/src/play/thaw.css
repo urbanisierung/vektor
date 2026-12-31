@@ -538,7 +538,9 @@
   left: 50%;
   bottom: var(--bottom);
   translate: -50%;
-  text-shadow: 0 1px 6px rgb(0 8 22 / 0.9);
+  padding: 6px 18px;
+  border-radius: 8px;
+  background: rgb(8 24 44 / 0.78);
 }
 .sticks {
   position: absolute;
@@ -568,6 +570,19 @@
   }
 }
 @media (max-height: 420px) and (min-width: 640px) {
+  /* Clear of the page's own two buttons at the lower right. */
+  .menu:not(.home) .plate {
+    gap: 6px;
+    margin-bottom: 44px;
+    padding-block: 12px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .menu:not(.home) .plate table tbody {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 26px;
+  }
   .menu.home .plate {
     width: min(600px, 80%);
     gap: 7px;

@@ -1,12 +1,15 @@
 # Shortcut: mow the maze before the party
 
 `apps/shortcut`. After the great maze chases, and no copy of any: rules, animals, mazes, looks and tunes are our own. The hedge maze of an estate
-stands in long grass. A garden gnome on a small mower cuts it at night, while the topiary animals hunt whoever does. Long grass is slow and hides;
+stands in long grass. A garden gnome on a small mower cuts it at night, while the topiary animals hunt whoever does. Long grass is slow, and with the blades up one vanishes in it;
 short grass is quick for everybody. So the maze gets faster and barer the more is done, and what one leaves standing is the strategy.
 
 ## Rules that must hold
 
 - Four directions and one button (hold: blades up, slow, quiet, no track, the grass stays). A direction may be pressed before the corner; the mower takes it by itself.
+- Blades up in grass that still stands, with nobody who hunts nearer than `DEEP.near`: one has vanished (`Mower.deep`). The lamp goes out, there is no noise and no track,
+  whoever hunted stops, looks around (`lose`) and searches somewhere else, and may walk over the spot. What still finds one: the mole, a boar at full speed, an animal led by a
+  player, the dragon's head, and the cough of an engine that stood too long. The player sees it: lamp, ring, "Hidden" beside the hats, `!` and `?` above the animals.
 - Long grass must be worth something: over all levels the computer player that hides is caught less often than the one that doesn't (`balance.test.ts`).
 - Every animal finds one in an honest way that can be seen and used: the fox by the fresh track, the heron by sight along short straight paths, the boar by a charge
   that it announces, the goose by the sound of the engine in the ring around her, the mole where the grass is long, after the ground has trembled.
