@@ -276,18 +276,6 @@
 .gw-ghost {
   color: #7ff0e0;
 }
-.gw-keys {
-  font-size: 0.85rem;
-  line-height: 1.9;
-  opacity: 0.85;
-}
-.gw-keys kbd {
-  padding: 0.1rem 0.4rem;
-  margin-right: 0.3rem;
-  font: inherit;
-  background: #ffffff18;
-  border-radius: 0.25rem;
-}
 .gw-credit {
   font-size: 0.75rem;
   color: #aab6bd;
@@ -309,9 +297,6 @@
 @media (pointer: coarse) {
   .gw-panel button {
     min-height: 44px;
-  }
-  .gw-keys {
-    display: none;
   }
   .gw-speed {
     right: 50%;
@@ -351,5 +336,43 @@
   .gw-cities button {
     padding: 0.2rem;
     font-size: 0.88rem;
+  }
+}
+/* The lesson: its card stands where the map is, beside the car, and by touch at the top left, where place and time are. */
+#hud {
+  --coach-plate: rgb(6 10 12 / 88%);
+  --coach-accent: #2dff8c;
+}
+.gw-panel button.first {
+  border-color: #2dff8c;
+}
+.coach:not([data-device="touch"]) {
+  left: 18px;
+  width: min(430px, 40vw);
+  translate: none;
+}
+#hud.learning .gw :is(svg, .gw-place) {
+  display: none;
+}
+/* The next light is what the lesson is about: beside the card, never under it. */
+@media (orientation: landscape) {
+  .coach[data-device="touch"] {
+    width: 42vw;
+  }
+  #hud.learning.touching .gw-light {
+    left: calc(42vw + 20px + env(safe-area-inset-left));
+    min-width: 9.5rem;
+    transform: none;
+  }
+  #hud.learning.touching .gw-shout {
+    left: 62%;
+  }
+}
+@media (orientation: portrait) {
+  #hud.learning.touching .gw-light {
+    top: calc(env(safe-area-inset-top) + 6px);
+    left: calc(8px + env(safe-area-inset-left));
+    min-width: 9.5rem;
+    transform: none;
   }
 }

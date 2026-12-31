@@ -53,6 +53,10 @@ export const opening = signal(0);
 /** The ending being shown, as the sim numbers it, or 0. */
 export const ending = signal(0);
 export const medals = signal<Readonly<Record<number, number>>>({});
+/** The lesson is on: the story waits with what it has to say. */
+export const learning = signal(false);
+/** The page of keys is open: a dialog would lie over it. */
+export const keys = signal(false);
 /** Why the last thing was refused. */
 export const why = signal("");
 
@@ -73,6 +77,10 @@ export interface Actions {
   /** The latest save, from the title. */
   resume(): void;
   /** Scenario 0 is free play on `map`. */
+  /** The lesson, in First Street. */
+  learn(): void;
+  /** The page of keys. */
+  keys(): void;
   begin(what: { scenario: number; map?: number; rich?: boolean; name: string }): void;
   start(): void;
   playOn(): void;

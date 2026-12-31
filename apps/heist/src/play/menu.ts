@@ -3,6 +3,7 @@ import type { Tier } from "@vektor/engine";
 import {
   createPartyPanel,
   isPhone,
+  learned,
   type PadPrefs,
   padPrefs,
   type Session,
@@ -21,6 +22,7 @@ import {
   type Settings,
   type Side,
 } from "./settings";
+import type { Kind } from "./learn";
 import { ui } from "./ui";
 import "./menu.css";
 
@@ -48,9 +50,13 @@ export interface MenuCallbacks {
   /** The menu closed into the game: from a click or key press, so the mouse may be taken. */
   resume(): void;
   volume?(volume: number): void;
+  /** A lesson begins, or it is over. */
+  lesson(kind: Kind | null): void;
+  /** Shows the page of keys. */
+  keys(): void;
 }
 
-export type Screen = "title" | "room" | "pause" | "how" | "settings";
+export type Screen = "title" | "room" | "pause" | "how" | "learn" | "settings";
 
 const firstKey = (bindings: Settings["bindings"], a: Action): string =>
   keyName(bindings[a][0] ?? "") || "unset";
@@ -68,6 +74,7 @@ const template = (phone: boolean): string => `
     <h1>Drone Heist</h1>
     <p class="lead">Four drones steal the data. Security shoots them down.</p>
     <button type="button" class="play primary">Play solo</button>
+    <button type="button" class="learn" data-go="learn">Learn to play</button>
     ${choice("side", "Side", [
       ["drone", "Drone"],
       ["security", "Security"],
@@ -98,11 +105,19 @@ const template = (phone: boolean): string => `
     <h2>Paused</h2>
     <p class="lead live">The round goes on without you.</p>
     <button type="button" class="resume primary">Resume</button>
+    <button type="button" class="learn" data-go="learn">Learn to play</button>
     <button type="button" class="friends" data-go="room">Private room</button>
     <button type="button" data-go="how">How to play</button>
     <button type="button" data-go="settings">Settings</button>
     <button type="button" class="quit">Back to title</button>
     <p class="notice" aria-live="polite"></p>
+  </section>
+  <section data-screen="learn">
+    <h2>Learn to play</h2>
+    <p class="lead">Alone in the museum, one thing at a time. Each side takes about three minutes.</p>
+    <button type="button" class="primary" data-learn="drone">Fly a drone</button>
+    <button type="button" data-learn="security">Guard the museum</button>
+    <button type="button" class="leave">Back</button>
   </section>
   <section data-screen="how">
     <h2>How to play</h2>
@@ -131,6 +146,7 @@ const template = (phone: boolean): string => `
         <p class="keys tc">Drag to aim, hold Fire, EMP when charged. Prev, Next and Map switch cameras; a rover drives with the left thumb.</p>
       </div>
     </div>
+    <button type="button" class="keys-all">All controls</button>
     <button type="button" class="leave primary">Back</button>
   </section>
   <section data-screen="settings">
@@ -247,6 +263,13 @@ export function createMenu(
     q(`[data-screen="${next}"] .primary:not([hidden] *, [hidden])`)?.focus({ preventScroll: true });
   };
   const open = (pause: boolean): void => {
+    if (!pause && ui.lesson) {
+      ui.lesson = false;
+      callbacks.lesson(null);
+    }
+    // Offered first until one side was learned.
+    const first = !learned("heist-drone") && !learned("heist-security");
+    for (const b of all(".learn")) b.classList.toggle("first", first);
     ui.menuOpen = true;
     ui.title = !pause;
     ui.map = false;
@@ -333,13 +356,32 @@ export function createMenu(
     save();
     showKeys();
   });
-  q(".play").addEventListener("click", () => {
+  const solo = (side: Side): void => {
     session.online = false;
     // Ignored while still connected; "Back to title" has dropped the connection by now.
     // Six players: four drones and two guards.
-    sim.solo(5, settings.skill, sideOption(settings.side));
+    sim.solo(5, settings.skill, sideOption(side));
     close();
-  });
+  };
+  q(".play").addEventListener("click", () => solo(settings.side));
+  const learn = (kind: Kind): void => {
+    if (party?.code || session.online) {
+      // Learning is done alone.
+      const url = new URL(location.href);
+      url.searchParams.delete("room");
+      url.searchParams.set("offline", "");
+      url.searchParams.set("learn", "");
+      url.searchParams.set("side", kind);
+      location.assign(url);
+      return;
+    }
+    ui.lesson = true;
+    callbacks.lesson(kind);
+    close();
+  };
+  for (const b of all("[data-learn]"))
+    b.addEventListener("click", () => learn(b.dataset["learn"] as Kind));
+  q(".keys-all").addEventListener("click", callbacks.keys);
   q(".net").hidden = offline || !party;
   q(".online").addEventListener("click", () => {
     session.online = true;
@@ -483,6 +525,12 @@ export function createMenu(
   return {
     open,
     show,
+    learn,
+    /** Out of the lesson into a match. */
+    play(side: Side): void {
+      open(false);
+      solo(side);
+    },
     /** Once per frame: gamepad, pause requests and connection notices. */
     update(dt: number): void {
       if (ui.wantMenu) {

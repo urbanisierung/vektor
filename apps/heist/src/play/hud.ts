@@ -561,16 +561,16 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session, setting
       }
 
       let message = 0;
-      if (phase === Phase.lobby) message = 1;
+      if (phase === Phase.lobby) message = ui.lesson ? 0 : 1;
       else if (phase === Phase.countdown) message = 100 + Math.max(1, seconds);
       else if (playing && side === Role.drone) {
         if (state === DroneState.down) message = 2;
-        else if (state === DroneState.escaped) message = 3;
+        else if (state === DroneState.escaped) message = ui.lesson ? 0 : 3;
         else if (floats[own + Seat.stunned]) message = 4;
       }
       bannerShow(message);
 
-      const hinting = playing && !ui.map && seconds > ROUND_SECONDS - HINT_SECONDS;
+      const hinting = playing && !ui.lesson && !ui.map && seconds > ROUND_SECONDS - HINT_SECONDS;
       hintHidden(+!hinting);
       if (hinting) {
         const pad = !ui.touch && navigator.getGamepads().some((p) => p !== null);

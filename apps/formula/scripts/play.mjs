@@ -82,7 +82,7 @@ async function sit(context, query = "") {
       if (!(await screen())) return tap("#hud .pause");
       return tap(".ps-row", (await screen()) === "pause" ? "Resume" : "Back");
     },
-    Enter: () => tap(".ps-lesson button"),
+    Enter: () => tap(".coach-skip"),
     KeyC: () => tap(".touchpad .camera"),
     KeyF: () => tap("#hud .box"),
   };
@@ -270,15 +270,17 @@ const PARTS = {
       await g.press("Escape");
       await g.on("main", `menu: back from ${label}`);
     }
-    await g.ok("How to drive");
-    await g.on("", "how to drive: on the road");
-    const card = (n) => g.page.getByText(`How to drive ${n} / 5`).isVisible();
-    for (let n = 1; n <= 5; n++) {
-      check(await card(n), `how to drive: step ${n}`);
+    await g.ok("Learn to play");
+    await g.on("", "learn to play: on the road");
+    const card = (n) => g.page.getByText(`${n} of 9`).isVisible();
+    for (let n = 1; n <= 9; n++) {
+      check(await card(n), `learn to play: step ${n}`);
       if (n === 1) await g.picture("lesson");
       await g.press("Enter");
     }
-    check(!(await g.page.locator(".ps-lesson").isVisible()), "how to drive: ends");
+    // The button after the last step begins a race.
+    await g.press("Enter");
+    check(!(await g.page.locator(".coach").count()), "learn to play: ends in a race");
     // A race that is stopped and begun anew, and left.
     await g.press("Escape");
     await g.on("pause", "pause");
@@ -291,6 +293,8 @@ const PARTS = {
     await g.on("pause", "pause in a quick race");
     await g.picture("pause");
     await g.ok("Restart from your grid place");
+    // The display is written once in a few frames.
+    await g.frames(5);
     check((await g.text("[data-place]")) === "P10", "restart: tenth on the grid again");
     const wet = await g.drive("beginner");
     check(

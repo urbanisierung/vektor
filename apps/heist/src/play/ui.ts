@@ -23,6 +23,8 @@ export const ui = {
   calm: false,
   /** The title screen, as opposed to the pause menu or the game. */
   title: true,
+  /** The museum belongs to a lesson. */
+  lesson: false,
   /** Set to open the pause menu; the menu clears it. */
   wantMenu: false,
   /** The last input was a finger. */

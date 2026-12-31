@@ -519,3 +519,48 @@ fn a_rover_at_a_wall_is_not_pushed_into_it() {
     let [a, b] = m.game.rovers;
     assert!(a.pos.x < b.pos.x);
 }
+
+/// `options` 3: a drone alone in a round, for the lesson.
+#[test]
+fn the_lesson_is_a_round_alone_that_one_terminal_and_the_vent_belong_to() {
+    let level = Heist::level();
+    let mut game = Heist::new(1, 3);
+    game.join(&level, 0);
+    let mut m = Match {
+        level,
+        game,
+        tick: 0,
+        inputs: Default::default(),
+        cues: Cues::default(),
+    };
+    m.run(1);
+    assert_eq!(m.game.phase, Phase::Playing);
+    assert_eq!(m.game.world.decrypted(), NEEDED - 1);
+    assert_ne!(m.game.world.door(HATCH), door::OPEN);
+    // A free start in the atrium, and room ahead.
+    let start = m.game.drones[0].pos;
+    assert_eq!(level::room_at(start), Some(0));
+    m.inputs[0].y = 127;
+    m.run(60);
+    assert!((m.game.drones[0].pos - start).length() > 4.0);
+    assert_eq!(m.cues(cue::BUMP).count(), 0);
+    m.inputs[0].y = 0;
+    // It does not end by itself.
+    m.run(ROUND_TICKS + 10);
+    assert_eq!(m.game.phase, Phase::Playing);
+    // A wreck starts again.
+    m.game.drones[0].alive = false;
+    m.run(1);
+    assert!(m.game.flies(0));
+    assert_eq!(m.game.drones[0].pos, start);
+    // The third terminal opens the vent, and out it is.
+    m.put(0, level::TERMINALS[0] + Vec3::Z);
+    m.run(8 * TICK_HZ + 60);
+    assert_eq!(m.game.world.decrypted(), NEEDED);
+    assert_eq!(m.game.world.door(HATCH), door::OPEN);
+    m.put(0, Vec3::new(0.0, 7.5, -7.6));
+    m.inputs[0].buttons = button::UP;
+    m.run(120);
+    assert_eq!(m.game.escaped, 1);
+    assert_eq!(m.game.phase, Phase::Playing);
+}

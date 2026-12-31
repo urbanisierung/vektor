@@ -11,6 +11,8 @@ export interface Handoff {
   name: string;
   /** Scenario whose opening is still to be told, or 0. */
   opening: number;
+  /** The lesson goes with it. */
+  learn?: boolean;
 }
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -42,11 +44,12 @@ export function take(storage?: Store): Handoff | null {
     const found = from.getItem(KEY);
     if (found === null) return null;
     from.removeItem(KEY);
-    const { bytes, name, opening } = JSON.parse(found) as Handoff & { bytes: string };
+    const { bytes, name, opening, learn } = JSON.parse(found) as Handoff & { bytes: string };
     return {
       bytes: Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)),
       name: String(name),
       opening: Number(opening) || 0,
+      ...(learn === true && { learn }),
     };
   } catch {
     return null;

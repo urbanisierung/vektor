@@ -1,7 +1,7 @@
 //! The course of a match: lobby, countdown, round, results, and who plays which side.
 
 use crate::{
-    Backstage, Gun, Heist, Phase, ROUND_TICKS, Role, SEATS, TICK_HZ, TURRETS,
+    Backstage, Gun, HACKED, Heist, Phase, ROUND_TICKS, Role, SEATS, TICK_HZ, TURRETS,
     drone::{Drone, RECHARGE},
     level,
     rover::Rover,
@@ -150,8 +150,27 @@ impl Heist {
             .for_each(|o| o.node = 0);
     }
 
+    /// A round for one: no end, two terminals are done, and a wreck starts again.
+    fn teach(&mut self) {
+        self.ticks_left = self.ticks_left.saturating_sub(1);
+        if self.phase != Phase::Playing {
+            self.play();
+            self.world = World::closed();
+            self.world.terminals[3..].fill(HACKED);
+            self.drones[0] = Drone::at(level::LESSON);
+        } else if self.ticks_left == 0 {
+            self.ticks_left = ROUND_TICKS;
+        }
+        if !self.drones[0].alive && self.escaped == 0 {
+            self.drones[0] = Drone::at(level::LESSON);
+        }
+    }
+
     /// Clock and phases, after everything has moved.
     pub(crate) fn referee(&mut self) {
+        if self.backstage.lesson {
+            return self.teach();
+        }
         let both = self.count(Role::Drone) > 0 && self.count(Role::Security) > 0;
         self.ticks_left = self.ticks_left.saturating_sub(1);
         if !both {

@@ -6,6 +6,8 @@ small train drives over it, one tap gets in. One bedroom, two trains, six passen
 ## Rules that must hold
 
 - Nothing to read, no points, nothing to lose. Every touch is answered; every line becomes track that works.
+- A hand shows how, without a word (`src/play/show.ts`): it draws a line, taps on the train, points at the button to get in, each until the child has
+  done it. What a child finds out alone is not shown. `?learn` or "Show it again" on the grown-ups' page begins anew; words are only there and at `?`.
 - No account, ads, chat, tracking, links or purchases. Only `localStorage` is written (`rug-railway`: railway, settings, seconds played today).
 - Buttons have a touch area of about 2 x 2 cm. Settings are behind a button that is held for three seconds.
 - It ends: after the play time of a day (20 minutes, grown-ups choose) evening comes, a shed is set over the train, the room sleeps until tomorrow.

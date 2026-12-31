@@ -145,7 +145,7 @@ Owns `apps/formula/src/show` (new), may add to `packages/racing` (new files). Op
 
 - Names: check "Purple Sector" and all others by web search. Ten teams with a story of a line each, twenty drivers from twenty countries (invented, none a known racing driver's), sponsors, a trophy. Data in `src/names`.
 - Display like a broadcast of our own: timing tower with gaps and tyres, lap and sector colours, delta bar, speed, gear, revolutions, battery, wings, minimap with bends, flags, messages of race control, tyre wear, rain. Readable on a phone; can be reduced.
-- Flow: straight onto the grid, then result, then the menu: quick race, weekend, championship (first with one track), time trial with ghost and medals, garage (team, helmet, number, help, controls, sound, picture), how to drive in five steps on the road. Pause, restart, quit. Saves in the browser. Keyboard, gamepad and touch reach everything; reduced motion, colours for the colour-blind, text sizes.
+- Flow: straight onto the grid, then result, then the menu: quick race, weekend, championship (first with one track), time trial with ghost and medals, garage (team, helmet, number, help, controls, sound, picture), "Learn to play", nine steps on the road that watch the driver (`src/play/learn.ts`; played by a test through the real rules). Pause, restart, quit. Saves in the browser. Keyboard, gamepad and touch reach everything; reduced motion, colours for the colour-blind, text sizes.
 - Credits with the data's licences. Loading in under 8 s at 50 Mbit/s with something to look at.
 
 ### sound: one hears the gear

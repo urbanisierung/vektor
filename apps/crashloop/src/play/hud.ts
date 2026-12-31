@@ -49,6 +49,8 @@ export interface HudEvents {
   changed(view: StoryView): void;
   /** The postmortem comes now. */
   finished(): void;
+  /** Something that the lessons ask for, each time. */
+  did(step: LessonStep): void;
   /** A command was copied out of the handbook. */
   copied(command: string): void;
 }
@@ -70,8 +72,12 @@ export function createHud(
   let problem = "";
   let hold = 0;
 
+  const did = (step: LessonStep): void => {
+    lesson.did(step);
+    on.did(step);
+  };
   const deed = (what: Deed): void => {
-    if (what.type === "say") lesson.did("talk");
+    if (what.type === "say") did("talk");
     cluster.deed(what);
   };
   const play = sound.play.bind(sound);
@@ -124,7 +130,7 @@ export function createHud(
     {
       changed(tab) {
         phone.shown(tab === "phone");
-        if (tab === "book") lesson.did("handbook");
+        if (tab === "book") did("handbook");
         if (tab) play("page-turn");
         free();
       },
@@ -140,7 +146,7 @@ export function createHud(
     dialog = name;
     if (name === "map") map.open(view, at ?? { x: 0, y: 0, z: 0, yaw: 0 });
     else dialogs[name as "board" | "results"].open(view);
-    if (name === "board") lesson.did("board");
+    if (name === "board") did("board");
     free();
   };
 
@@ -210,7 +216,7 @@ export function createHud(
       return true;
     },
     save,
-    did: (step) => lesson.did(step),
+    did,
     skipLesson: () => lesson.dismiss(),
     hint() {
       if (view?.phase === "broken" && view.hintsLeft > 0) deed({ type: "hint" });
@@ -228,7 +234,7 @@ export function createHud(
       play("page-taken");
       stored.pages = [...book.pages];
       save();
-      lesson.did("page");
+      did("page");
       const first = content.pages.get(fresh[0]!)!;
       quest.say(
         fresh.length === 1

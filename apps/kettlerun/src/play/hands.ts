@@ -6,16 +6,34 @@ import { Button } from "../core/world";
 export interface Hands {
   /** What was used last, for the words of hints. */
   readonly with: "keys" | "pad" | "touch";
+  /** Codes of the keys that are down. */
+  readonly keys: ReadonlySet<string>;
   read(out: Controls): void;
   /** Once per frame. `playing`: the pad is shown. */
   sync(playing: boolean): void;
   release(): void;
 }
-const JUMP = ["Space", "KeyW", "ArrowUp", "KeyK"];
-const STEAM = ["ShiftLeft", "ShiftRight", "KeyJ", "KeyX"];
-const RIGHT = ["KeyD", "ArrowRight"];
-const LEFT = ["KeyA", "ArrowLeft"];
-const DOWN = ["KeyS", "ArrowDown"];
+export const KEYS = {
+  left: ["KeyA", "ArrowLeft"],
+  right: ["KeyD", "ArrowRight"],
+  jump: ["Space", "KeyW", "ArrowUp", "KeyK"],
+  steam: ["ShiftLeft", "ShiftRight", "KeyJ", "KeyX"],
+  down: ["KeyS", "ArrowDown"],
+} as const;
+
+const has = (keys: ReadonlySet<string>, codes: readonly string[]): boolean => {
+  for (const code of codes) if (keys.has(code)) return true;
+  return false;
+};
+export function readKeys(
+  keys: ReadonlySet<string>,
+  out: Pick<Controls, "x" | "y" | "buttons">,
+): void {
+  out.x = Number(has(keys, KEYS.right)) - Number(has(keys, KEYS.left));
+  out.y = has(keys, KEYS.down) ? -1 : 0;
+  out.buttons =
+    (has(keys, KEYS.jump) ? Button.jump : 0) | (has(keys, KEYS.steam) ? Button.steam : 0);
+}
 
 export function createHands(root: HTMLElement, pause: () => void): Hands {
   const { keys } = createDevices();
@@ -43,18 +61,14 @@ export function createHands(root: HTMLElement, pause: () => void): Hands {
   addEventListener("pointerdown", (e) => {
     if (e.pointerType === "touch") used = "touch";
   });
-  const has = (codes: readonly string[]): boolean => {
-    for (const code of codes) if (keys.has(code)) return true;
-    return false;
-  };
   return {
+    keys,
     get with() {
       return used;
     },
     read(out) {
-      let x = Number(has(RIGHT)) - Number(has(LEFT));
-      let y = has(DOWN) ? -1 : 0;
-      let buttons = (has(JUMP) ? Button.jump : 0) | (has(STEAM) ? Button.steam : 0);
+      readKeys(keys, out);
+      let { x, y, buttons } = out;
       const joy = navigator.getGamepads?.().find((g) => g) ?? null;
       if (joy) {
         const down = (i: number): boolean => joy.buttons[i]?.pressed ?? false;

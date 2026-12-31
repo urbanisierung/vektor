@@ -1,6 +1,7 @@
 import { createDevices, type Engine } from "@vektor/engine";
 import {
   buzz,
+  createKeysCard,
   createVoiceChip,
   createLook,
   Cue,
@@ -9,13 +10,15 @@ import {
   type Session,
   type Sim,
   Status,
+  wantsLesson,
 } from "@vektor/shell";
-import { CueKind, Match, Phase, Runner, RUNNER_STRIDE } from "@vektor/tag-wasm";
+import { CueKind, Match, Mode, Phase, Runner, RUNNER_STRIDE } from "@vektor/tag-wasm";
 import { createAudio } from "./feel/audio";
 import { createView } from "./feel/camera";
 import { createEffects } from "./feel/effects";
 import { createControls, createTouchPad } from "./game/controls";
 import { createHud } from "./game/hud";
+import { createLesson, keyGroups, type Lesson } from "./game/learn";
 import { createMenu } from "./game/menu";
 import { loadSettings } from "./game/settings";
 import { createCourtyard } from "./look/courtyard";
@@ -53,14 +56,36 @@ export async function create(
 
   const audio = still ? null : createAudio(settings.volume);
   const look = createLook(canvas);
-  const solo = (): void => {
-    sim.solo(settings.bots, settings.skill, settings.mode, (Math.random() * 2 ** 32) >>> 0);
+  const match = (bots: number, skill: number, mode: number, seed: number): void => {
+    sim.solo(bots, skill, mode, seed);
     seat = -1;
   };
+  const solo = (): void =>
+    match(settings.bots, settings.skill, settings.mode, (Math.random() * 2 ** 32) >>> 0);
   let seat = -1;
   let phase = -1;
+  // Before all that listens for Escape, too.
+  const card = still
+    ? null
+    : createKeysCard(root, {
+        groups: () => keyGroups(settings.bindings),
+        changed: (open) => menu!.hold(open),
+        learn: () => menu!.learn(),
+      });
+  let lesson: Lesson | null = null;
+  const teach = (on: boolean): void => {
+    lesson?.destroy();
+    lesson = on
+      ? createLesson(root, sim, look, devices, settings.bindings, {
+          match: (bots, seed) => match(bots, 0, Mode.hotPotato, seed),
+          play: () => menu!.play(),
+          leave: () => menu!.title(),
+        })
+      : null;
+  };
   const touch = createTouchPad(root, () => menu?.pause());
-  const controls = createControls(settings, look, createDevices(), touch);
+  const devices = createDevices();
+  const controls = createControls(settings, look, devices, touch);
   const menu = still
     ? null
     : createMenu(
@@ -69,13 +94,19 @@ export async function create(
         session,
         look,
         touch,
-        { volume: (v) => audio!.setVolume(v), solo },
+        {
+          volume: (v) => audio!.setVolume(v),
+          solo,
+          lesson: teach,
+          keys: () => card!.show(true),
+        },
         params.has("offline"),
       );
   if (session.party && session.voice)
     createVoiceChip(root, session.party, session.voice, { nobody: "Runner", key: "KeyM" });
   const hud = params.get("hud") === "0" ? null : createHud(root, sim, session);
   if (!still) solo();
+  if (wantsLesson() && !session.party?.code) menu?.learn();
 
   return {
     controls: (out) => controls.read(out, 0),
@@ -131,6 +162,10 @@ export async function create(
       const quiet = title || held;
       audio?.update(sim, camera, cues, runners.strikes, dt, quiet);
       hud?.update(camera, cues, dt, floats[own + Runner.lunge] === 1 ? LUNGE_REACH : REACH);
+      if (lesson) {
+        lesson.hide(ui.menuOpen);
+        if (!ui.menuOpen) lesson.update(dt, camera);
+      }
     },
   };
 }

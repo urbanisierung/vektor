@@ -1,5 +1,15 @@
 import { createDevices, type Engine } from "@vektor/engine";
-import { createLook, Cue, CUE_STRIDE, type GameParts, type Session, type Sim } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  createLook,
+  Cue,
+  CUE_STRIDE,
+  type GameParts,
+  type Session,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import {
   Act,
   Button,
@@ -27,6 +37,7 @@ import { createControls } from "./play/controls";
 import { blankMoment, createFight, createSaveClock } from "./play/controls-state";
 import { createHud } from "./play/hud";
 import { keyLabel, nearestPlace, padLabel, titleEye, yawToNeedle } from "./play/loop";
+import { createLesson, keyGroups, practise } from "./play/learn";
 import { createMap } from "./play/map";
 import { createMenu } from "./play/menu";
 import { createSaves } from "./play/saves";
@@ -171,6 +182,19 @@ function reveal(engine: Engine): void {
   requestAnimationFrame(() => void engine.context.device.queue.onSubmittedWorkDone().then(loaded));
 }
 
+/** Drops what the map keeps of a slot. */
+const forget = (of: number): void => {
+  try {
+    localStorage.removeItem(`longshadow.pins.${of}`);
+    localStorage.removeItem(`longshadow.visited.${of}`);
+  } catch {
+    // Without storage there is nothing to remove.
+  }
+};
+
+/** The slot of the lesson: no save has it. */
+const PRACTICE = -1;
+
 /** The game as played: title, menus, map, display, sound and saves around the world. */
 function play(
   engine: Engine,
@@ -193,6 +217,9 @@ function play(
   /** A save slot is being played; false on the title. */
   let playing = false;
   let slot = 0;
+  /** The lesson, in a game of its own that is not saved. */
+  let coach: Coach | null = null;
+  const seen = { map: false, journal: false };
   let played = 0;
   let wasRing = false;
   let polled = false;
@@ -234,6 +261,17 @@ function play(
   const camera = createCamera(engine.camera, valley);
   const sound = createSound(valley, settings.volume);
 
+  // Before the menu, which listens for Escape, too.
+  const card = createKeysCard(root, {
+    groups: () => keyGroups(settings),
+    changed(open) {
+      sync();
+      if (!open && !busy()) lock();
+    },
+    learn: () => learn(),
+  });
+  const cardBox = root.querySelector<HTMLElement>(".coach-keys")!;
+
   const apply = (): void => {
     camera.options.fov = (settings.fov * Math.PI) / 180;
     camera.options.reduced = settings.reducedMotion;
@@ -242,7 +280,7 @@ function play(
   };
 
   const autosave = (): void => {
-    if (!playing) return;
+    if (!playing || coach) return;
     saveClock.saved();
     const f = sim.floats;
     let bells = 0;
@@ -260,7 +298,7 @@ function play(
 
   /** Hands the controls over or back. What is held then must be let go before it counts. */
   const steady = (): void => {
-    const now = !playing || menu.isOpen || map.isOpen || story.busy;
+    const now = busy() || story.busy;
     if (now === neutral) return;
     neutral = now;
     controls.setMenu(now);
@@ -270,13 +308,13 @@ function play(
 
   /** Stops or starts the world and the controls, after a menu or the map came or went. */
   const sync = (): void => {
-    const open = !playing || menu.isOpen || map.isOpen;
+    const open = busy();
     session.paused = open;
     steady();
     root.classList.toggle("in-menu", open);
     if (open && look.locked) look.unlock();
   };
-  const busy = (): boolean => !playing || menu.isOpen || map.isOpen;
+  const busy = (): boolean => !playing || menu.isOpen || map.isOpen || card.open;
 
   function pause(): void {
     if (busy()) return;
@@ -284,12 +322,15 @@ function play(
     menu.pause();
     sync();
   }
+  const lock = (): void => {
+    // Refused without a click or key press: then the next click on the picture locks.
+    if (!usedPad && !touchControls.shown) look.lock();
+  };
   const resume = (): void => {
     menu.close();
     map.close();
     sync();
-    // Refused without a click or key press: then the next click on the picture locks.
-    if (!usedPad && !touchControls.shown) look.lock();
+    lock();
   };
   function openMap(): void {
     if (!playing || map.isOpen) return;
@@ -313,7 +354,14 @@ function play(
   /** Nothing said or open carries over into another game. */
   const hush = (): void => story.reset();
 
+  const endLesson = (): void => {
+    if (!coach) return;
+    coach.destroy();
+    coach = null;
+    forget(PRACTICE);
+  };
   const title = (): void => {
+    endLesson();
     hush();
     playing = false;
     map.close();
@@ -349,6 +397,46 @@ function play(
     resume();
   };
 
+  const newGame = (next: number): void => {
+    hush();
+    saves.erase(next);
+    forget(next);
+    sim.solo(0, 1, Place.haverley);
+    settle();
+    enter(next, 0);
+    autosave();
+  };
+  function learn(): void {
+    autosave();
+    endLesson();
+    hush();
+    sim.solo(0, 1, Place.haverley);
+    practise(valley);
+    settle();
+    const given = {
+      floats: sim.floats,
+      words: sim.words,
+      valley,
+      view: () => look.yaw,
+      face(yaw: number) {
+        look.yaw = yaw;
+        look.pitch = 0;
+      },
+      talking: () => story.busy,
+      seen,
+    };
+    coach = createLesson(root, settings, given, controls.holds, {
+      play() {
+        title();
+        const empty = saves.list().indexOf(null);
+        if (empty < 0) menu.newGame();
+        else newGame(empty);
+      },
+      leave: title,
+    });
+    enter(PRACTICE, 0);
+  }
+
   const menu = createMenu(root, {
     settings,
     changed() {
@@ -362,20 +450,9 @@ function play(
     },
     list: saves.list,
     latest: saves.latest,
-    newGame(next) {
-      hush();
-      saves.erase(next);
-      try {
-        localStorage.removeItem(`longshadow.pins.${next}`);
-        localStorage.removeItem(`longshadow.visited.${next}`);
-      } catch {
-        // Without storage there is nothing to remove.
-      }
-      sim.solo(0, 1, Place.haverley);
-      settle();
-      enter(next, 0);
-      autosave();
-    },
+    newGame,
+    learn: () => learn(),
+    keys: () => card.show(true),
     load(next) {
       const save = saves.read(next);
       if (!save) return false;
@@ -435,6 +512,7 @@ function play(
   });
   apply();
   title();
+  if (wantsLesson()) learn();
 
   const poll = (dt: number): void => {
     touchControls.read();
@@ -453,6 +531,7 @@ function play(
     const captured = wasCapturing || menu.capturing;
     wasCapturing = menu.capturing;
     if (captured) return;
+    if (card.open) return;
     if (!playing) {
       if (paused) menu.back();
     } else if (!busy()) {
@@ -584,13 +663,21 @@ function play(
       }
       sound.update(sim, engine.camera, cues, dt, playing && session.paused);
       for (const part of parts) part.update(dt, time);
-      story.muted = menu.isOpen || map.isOpen;
+      story.muted = menu.isOpen || map.isOpen || card.open;
       if (playing) story.update(session.paused ? 0 : dt, time);
       steady();
+      if (coach) {
+        seen.map ||= map.isOpen;
+        seen.journal ||= menu.reads || story.writing;
+        // A talk, and the journal need the room.
+        coach.element.hidden = busy() || story.busy || story.writing;
+        if (!coach.element.hidden) coach.update(dt);
+      }
       fillMoment();
       touchControls.sync(pad, moment, dt);
       // Last: a press here may change the world.
-      if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
+      if (card.open) menu.tick(pad, cardBox, () => card.show(false));
+      else if (menu.isOpen) menu.tick(pad, root.querySelector(".ls-menu"), cancel);
       else menu.tick(pad, map.isOpen ? mapBox : null, cancel);
       if (first && drawn) {
         first = false;

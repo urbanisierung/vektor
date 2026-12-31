@@ -77,8 +77,9 @@ export const Bolt = {
 } as const;
 
 export const Role = { none: 0, drone: 1, security: 2 } as const;
-/** The seat's options for `Sim.solo`: which side seat 0 plays, every round. 0 takes turns. */
-export const Side = { turns: 0, security: 1, drone: 2 } as const;
+/** The seat's options for `Sim.solo`: which side seat 0 plays, every round. 0 takes turns.
+ * `lesson`: a drone alone in a round without an end, with two terminals done. */
+export const Side = { turns: 0, security: 1, drone: 2, lesson: 3 } as const;
 /** `node` goes into the buttons above bit 8 as 1 + node, 0 for no change. */
 export const Button = { up: 1, down: 2, special: 4, fire: 8, nodeShift: 8 } as const;
 export const Phase = { lobby: 0, countdown: 1, playing: 2, results: 3 } as const;

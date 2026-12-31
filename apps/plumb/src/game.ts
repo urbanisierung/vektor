@@ -1,6 +1,13 @@
 /** Joins the rules, the picture, the hands, the sound and the menu. */
 import { type Engine, isLean } from "@vektor/engine";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  type GameParts,
+  type Session,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import "./play/plumb.css";
 import { LAMP } from "./core/level";
 import type { PlumbSim } from "./core/sim";
@@ -8,6 +15,7 @@ import { createEye } from "./play/eye";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
 import { finish, load, save } from "./play/keep";
+import { createLesson, keyGroups } from "./play/learn";
 import { createMenu } from "./play/menu";
 import { createSound } from "./play/sound";
 import { ACTS, words } from "./play/words";
@@ -61,22 +69,60 @@ export async function create(
     engine.lens.cut = true;
     here = 0;
   };
+  let coach: Coach | null = null;
+  const unlearn = (): void => {
+    coach?.destroy();
+    coach = null;
+    hands.lesson = false;
+  };
   const restart = (): void => {
+    unlearn();
     world.restart();
     ended = false;
     jump();
     enter();
+  };
+  const learn = (): void => {
+    restart();
+    hands.lesson = true;
+    coach = createLesson(root, world, {
+      jump,
+      play: unlearn,
+      leave() {
+        unlearn();
+        world.restart();
+        jump();
+        begun = false;
+        session.paused = true;
+        hud.show(false);
+        hands.release();
+        menu.home();
+      },
+    });
   };
   const back = (): void => {
     if (session.paused || world.done) return;
     world.back();
     jump();
   };
+  // Before the hands and the menu: its Esc is its own.
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    changed(open) {
+      if (menu.open) return;
+      session.paused = open;
+      hud.show(!open);
+      if (open) hands.release();
+    },
+    learn,
+  });
   const hud = createHud(root, rest, back);
   const hands = createHands(root, rest, back);
   const menu = createMenu(root, kept, {
     play: enter,
     again: restart,
+    learn,
+    keys: () => card.show(true),
     changed() {
       sound.volume(kept.sound, kept.music);
       save(kept);
@@ -93,7 +139,8 @@ export async function create(
   addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") rest();
   });
-  menu.home();
+  if (wantsLesson()) learn();
+  else menu.home();
   // For the script that plays.
   if (params.has("tour")) Object.assign(globalThis, { tour: { game, session, engine } });
 
@@ -118,9 +165,14 @@ export async function create(
       const says = playing && act ? ACTS[act] : null;
       hands.sync(playing && !world.done, says);
       hud.act(says, hands.with);
-      hud.hint(playing ? words(world, hands.with, here, stuck) : null);
+      hud.hint(playing && !coach ? words(world, hands.with, here, stuck) : null);
+      if (coach) {
+        coach.element.hidden = !playing;
+        if (playing) coach.update(dt);
+      }
       if (!ended && world.done > REST * 60) {
         ended = true;
+        unlearn();
         const seconds = (world.tick - world.done) / 60;
         const record = finish(kept, seconds);
         save(kept);

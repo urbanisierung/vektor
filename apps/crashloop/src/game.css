@@ -168,3 +168,85 @@
     display: none;
   }
 }
+
+/* --- the lesson: at the lower left, a terminal ends above it ---------------------------------------- */
+#hud {
+  --coach-ink: var(--ink);
+  --coach-dim: var(--dim);
+  --coach-plate: var(--panel);
+  --coach-accent: var(--warn);
+}
+#hud.learning .lesson-line {
+  display: none;
+}
+#hud > .coach {
+  bottom: 1rem;
+  left: 1rem;
+  width: min(35rem, 100vw - 2rem);
+  translate: none;
+}
+#hud.learning:not(.touching) .machine {
+  bottom: 13.5rem;
+}
+#hud.learning.with-side:not(.touching) > .coach {
+  max-width: calc(100vw - 400px - 3.5rem);
+}
+/* Fingers: at the top left, where the quest is else, and one flat row over a terminal. */
+#hud.touching.learning .quest-corner {
+  display: none;
+}
+#hud.touching > .coach {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+  width: min(400px, 46vw);
+}
+@media (orientation: portrait) {
+  #hud.touching > .coach {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    right: 8px;
+    width: auto;
+  }
+}
+#hud.touching.learning.at-screen {
+  --coach-row: calc(env(safe-area-inset-top, 0px) + 56px);
+}
+@media (orientation: portrait) {
+  #hud.touching.learning.at-screen {
+    --coach-row: calc(env(safe-area-inset-top, 0px) + 84px);
+  }
+}
+#hud.touching.learning.at-screen .machine {
+  top: calc(var(--view-top, 0px) + var(--coach-row));
+  height: calc(var(--view-height, 100dvh) - var(--coach-row));
+  padding-top: 0;
+}
+#hud.touching.at-screen > .coach {
+  top: var(--view-top, 0px);
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: auto;
+  height: var(--coach-row);
+  padding: env(safe-area-inset-top, 0px) calc(env(safe-area-inset-right, 0px) + 8px) 0
+    calc(env(safe-area-inset-left, 0px) + 12px);
+  border-radius: 0;
+}
+#hud.touching.at-screen > .coach[hidden] {
+  display: none;
+}
+#hud.touching.at-screen > .coach .coach-say {
+  flex: 1;
+  margin: 0;
+}
+#hud.touching.at-screen > .coach footer {
+  margin: 0;
+}
+#hud.touching.at-screen > .coach :is(header, .coach-hint, .coach-bar, .coach-back, .coach-leave) {
+  display: none;
+}
+/* There Enter and Backspace belong to the command. */
+#hud.at-screen > .coach footer kbd {
+  display: none;
+}

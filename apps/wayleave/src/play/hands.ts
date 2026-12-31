@@ -60,6 +60,10 @@ export interface Hands extends Part {
   edges: boolean;
   /** Takes back the last build. */
   undo(): void;
+  /** How often something was taken back. */
+  readonly undone: number;
+  /** The lesson has Enter; Space does the same. */
+  lesson: boolean;
   /** For stills: the tool stands at places of the world, pressed at the first and moved to the others. `ask`: names the last. */
   pose(places: readonly Point[], ask: boolean): void;
 }
@@ -73,7 +77,7 @@ const LONG = 0.45;
 const FRESH = 1;
 const BRUSH = { least: 8, most: 160 } as const;
 
-const KEYS: Readonly<Record<string, Tool>> = {
+export const KEYS: Readonly<Record<string, Tool>> = {
   Digit1: { do: "road", kind: RoadKind.street },
   Digit2: { do: "road", kind: RoadKind.avenue },
   Digit3: { do: "zone", zone: Zone.houses },
@@ -165,6 +169,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   let posed = false;
   /** Something to say for a moment, seconds. */
   let [notice, told] = ["", 0];
+  let undone = 0;
   const says = (what: string): void => {
     [notice, told] = [what, 2];
   };
@@ -436,13 +441,15 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     if (!tools.free) endStroke();
     stale = true;
   };
+  const uses = (code: string): boolean =>
+    code === "Space" || code === "NumpadEnter" || (code === "Enter" && !hands.lesson);
   addEventListener("keydown", (e) => {
     if (e.code === "Escape" && !e.defaultPrevented) {
       if (hands.tool.do !== "look") putDown();
       else choose(-1e4, -1e4);
       return;
     }
-    if (typing(e) && (e.code === "Enter" || e.target instanceof HTMLInputElement)) return;
+    if (typing(e) && (uses(e.code) || e.target instanceof HTMLInputElement)) return;
     if (e.ctrlKey || e.metaKey) {
       if (e.code === "KeyZ" && !e.shiftKey) {
         e.preventDefault();
@@ -456,8 +463,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     const tool = KEYS[e.code];
     if (tool)
       hands.tool = JSON.stringify(tool) === JSON.stringify(hands.tool) ? { do: "look" } : tool;
-    else if (e.code === "Enter") middle(true);
-    else if (e.code === "BracketLeft") size(0.8);
+    else if (uses(e.code)) {
+      e.preventDefault();
+      middle(true);
+    } else if (e.code === "BracketLeft") size(0.8);
     else if (e.code === "BracketRight") size(1.25);
     else if (e.code === "PageUp" && hands.tool.do === "road")
       hands.level = Math.min(1, hands.level + 1);
@@ -467,7 +476,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
   addEventListener("keyup", (e) => {
     keys.delete(e.code);
     loose(e);
-    if (e.code === "Enter" && !typing(e)) middle(false);
+    if (uses(e.code) && !typing(e)) middle(false);
   });
   addEventListener("blur", () => {
     keys.clear();
@@ -684,6 +693,10 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
     },
     cars: null,
     edges: false,
+    lesson: false,
+    get undone() {
+      return undone;
+    },
     undo() {
       // A drag may have been many deeds, and is one to the hand.
       let done = 0;
@@ -691,6 +704,7 @@ export function createHands(setup: Setup, camera: CityCamera): Hands {
       tools.deeds = 1;
       tools.reset();
       if (done === 0) says("Nothing left to take back");
+      else undone++;
       stale = true;
     },
     pose(places, ask) {

@@ -7,14 +7,21 @@ import type { With } from "./words";
 export interface Hands {
   /** What was used last, for the words. */
   readonly with: With;
+  /** In the lesson Enter belongs to its card. */
+  lesson: boolean;
   read(out: Controls): void;
   /** Once per frame. `act`: what the button does now, null for nothing. */
   sync(playing: boolean, act: string | null): void;
   release(): void;
 }
-const RIGHT = ["KeyD", "ArrowRight"];
-const LEFT = ["KeyA", "ArrowLeft"];
-const ACT = ["Space", "KeyE", "Enter"];
+export const KEYS = {
+  right: ["KeyD", "ArrowRight"],
+  left: ["KeyA", "ArrowLeft"],
+  act: ["Space", "KeyE", "Enter"],
+  back: ["KeyR"],
+} as const;
+/** In the lesson Enter skips a step. */
+const LESSON = KEYS.act.filter((k) => k !== "Enter");
 
 export function createHands(root: HTMLElement, pause: () => void, back: () => void): Hands {
   const { keys } = createDevices();
@@ -34,7 +41,7 @@ export function createHands(root: HTMLElement, pause: () => void, back: () => vo
     used = "keys";
     if (e.target === document.body && (e.code === "Space" || e.code.startsWith("Arrow")))
       e.preventDefault();
-    if (e.code === "KeyR" && !e.repeat) back();
+    if (e.code === KEYS.back[0] && !e.repeat) back();
   });
   addEventListener("pointerdown", (e) => {
     if (e.pointerType === "touch") used = "touch";
@@ -43,13 +50,14 @@ export function createHands(root: HTMLElement, pause: () => void, back: () => vo
     for (const code of codes) if (keys.has(code)) return true;
     return false;
   };
-  return {
+  const hands: Hands = {
+    lesson: false,
     get with() {
       return used;
     },
     read(out) {
-      let x = Number(has(RIGHT)) - Number(has(LEFT));
-      let act = has(ACT);
+      let x = Number(has(KEYS.right)) - Number(has(KEYS.left));
+      let act = has(hands.lesson ? LESSON : KEYS.act);
       const joy = navigator.getGamepads?.().find((g) => g) ?? null;
       if (joy) {
         const down = (i: number): boolean => joy.buttons[i]?.pressed ?? false;
@@ -79,4 +87,5 @@ export function createHands(root: HTMLElement, pause: () => void, back: () => vo
     },
     release: () => pad?.release(),
   };
+  return hands;
 }

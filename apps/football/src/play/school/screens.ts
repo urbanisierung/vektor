@@ -131,7 +131,11 @@ export const controls: Screen = (m) => {
           h("tr", {}, h("td", {}, ...actions.map(key)), h("td", {}, what)),
         ),
       ),
-      h("p", "note", "Other keys: Settings, Controls. Esc or P stops the match."),
+      h(
+        "p",
+        "note",
+        "Other keys: Settings, Controls. Esc or P stops the match, ? shows its keys at any time.",
+      ),
     ],
   };
 };

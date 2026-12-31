@@ -20,6 +20,10 @@ export interface Actions {
   again(): void;
   /** The corner for grown-ups is open: everything waits. */
   adults(open: boolean): void;
+  /** What fingers and keys do, for grown-ups. */
+  keys(): void;
+  /** The hand shows everything once more. */
+  teach(): void;
 }
 export interface Ui {
   ready(): void;
@@ -33,8 +37,8 @@ export interface Ui {
   wishes(all: readonly Passenger[], toys: Toys, eye: Eye, show: boolean): void;
   /** A tap here, in pixels, was meant for a wish. */
   hit(x: number, y: number): boolean;
-  /** The finger that shows how, 0..1 on the screen; null: away. */
-  finger(at: readonly [number, number] | null): void;
+  /** The finger that shows how: 0..1 on the screen, or at the button to get in; null: away. `down`: it presses. */
+  finger(at: readonly [number, number] | "ride" | null, down?: boolean): void;
 }
 
 /** Milliseconds one holds the button of the grown-ups. */
@@ -166,6 +170,25 @@ export function createUi(root: HTMLElement, settings: Settings, act: Actions): U
       "The railway is kept on this device only. The game has no account, no ads, no links and sends nothing.",
       form,
     );
+    make(
+      "p",
+      "",
+      "Children need no words: a small hand shows how to draw a line, how to tap on the train and how to get in, each until they have done it.",
+      form,
+    );
+    const help = make("div", "row", "", form);
+    const teach = make("button", "", "Show it again", help);
+    teach.type = "button";
+    teach.addEventListener("click", () => {
+      close();
+      act.teach();
+    });
+    const keys = make("button", "", "Fingers and keys", help);
+    keys.type = "button";
+    keys.addEventListener("click", () => {
+      close();
+      act.keys();
+    });
     const last = make("div", "row", "", form);
     const clear = make("button", "", "Clear the room", last);
     clear.type = "button";
@@ -254,10 +277,20 @@ export function createUi(root: HTMLElement, settings: Settings, act: Actions): U
       }
       return false;
     },
-    finger(to) {
+    finger(to, down = false) {
       finger.style.opacity = to ? "1" : "0";
-      if (to)
-        finger.style.transform = `translate(${(to[0] * root.clientWidth).toFixed(1)}px, ${(to[1] * root.clientHeight).toFixed(1)}px)`;
+      if (!to) return;
+      let [x, y] = [0, 0];
+      if (to === "ride") {
+        const [r, all] = [ride.getBoundingClientRect(), root.getBoundingClientRect()];
+        x = r.left - all.left + r.width / 2;
+        y = r.top - all.top + r.height / 2;
+      } else {
+        x = to[0] * root.clientWidth;
+        y = to[1] * root.clientHeight;
+      }
+      finger.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      finger.classList.toggle("down", down);
     },
   };
 }

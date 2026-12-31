@@ -106,3 +106,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   in a browser: `docs/plan/kettlerun.md`.
 - Plumb, the balance puzzle on a hanging mobile (`apps/plumb`, `packages/physics`, no server): rules, proof that it can be finished, stills and how to play it in a browser: `docs/plan/plumb.md`.
 - The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.
+- Every game teaches itself: "Learn to play", a played lesson, all keys at `?`, `?learn` in the address: `docs/plan/learn.md`, shared part `packages/shell/src/coach.ts`. A new game brings its own.

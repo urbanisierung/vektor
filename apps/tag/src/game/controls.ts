@@ -48,7 +48,7 @@ export function deadzone(v: number): number {
   return size <= DEADZONE ? 0 : Math.sign(v) * Math.min(1, (size - DEADZONE) / (1 - DEADZONE));
 }
 
-function held(keys: ReadonlySet<string>, mouse: number, codes: readonly string[]): boolean {
+export function held(keys: ReadonlySet<string>, mouse: number, codes: readonly string[]): boolean {
   for (let i = 0; i < codes.length; i++) {
     const code = codes[i]!;
     if (keys.has(code)) return true;

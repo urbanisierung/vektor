@@ -245,6 +245,8 @@ export interface PlayControls {
   read(out: Controls): void;
   /** Once per frame, also while paused. */
   update(dt: number): void;
+  /** Is it held right now, on the keyboard or by the mouse? */
+  down(action: Action): boolean;
   /** Take the mouse, from a click or a key press. */
   lock(): void;
   destroy(): void;
@@ -342,6 +344,9 @@ export function createControls(
 
   return {
     lock,
+    down: (action) =>
+      held(devices.keys, settings.bindings[action]) ||
+      (action === "fire" && (look.buttons & 1) !== 0),
     read(out) {
       const gamepad = devices.gamepad();
       if (ui.menuOpen) {
@@ -391,7 +396,8 @@ export function createControls(
       ui.zoom = own === Role.security && !ui.menuOpen && (look.buttons & 2) !== 0;
       if (!ui.menuOpen) {
         if (pressed & (1 << Pad.y)) act("view");
-        if (pressed & (1 << Pad.back)) act("map");
+        // In a lesson this button skips a step.
+        if (pressed & (1 << Pad.back) && !ui.lesson) act("map");
         if (pressed & (1 << Pad.rb)) act("next");
         if (pressed & (1 << Pad.lb)) act("previous");
         for (const tap of taps) {

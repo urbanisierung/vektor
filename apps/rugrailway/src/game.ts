@@ -1,12 +1,21 @@
 /** Joins the world, the picture, the fingers and the sound. */
 import { type Engine, isLean } from "@vektor/engine";
-import type { GameParts, Session, Sim } from "@vektor/shell";
-import type { P3 } from "./core/room";
+import {
+  createKeysCard,
+  type GameParts,
+  learned,
+  type Session,
+  setLearned,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import { PLACES, type PlaceId } from "./core/room";
 import type { RailSim } from "./core/sim";
 import { createEye } from "./play/eye";
 import { createFingers } from "./play/fingers";
 import { left, load, save } from "./play/keep";
+import { GAME, keyGroups } from "./play/keys";
+import { Show } from "./play/show";
 import { createSound } from "./play/sound";
 import { createUi } from "./play/ui";
 import { createBedroom } from "./scene/bedroom";
@@ -50,16 +59,6 @@ async function createStill(engine: Engine, { world }: RailSim): Promise<GamePart
   };
 }
 
-/** What the finger shows on the first day: from the end of the track in a bow over the rug. */
-const BOW: readonly P3[] = [
-  [2.1, 0.3, -0.2],
-  [4.6, 0.3, -0.7],
-  [6.9, 0.3, -2.2],
-  [7.2, 0.3, -4.6],
-  [5, 0.3, -6],
-  [1.6, 0.3, -5.6],
-];
-
 export async function create(
   engine: Engine,
   sim: Sim,
@@ -100,6 +99,7 @@ export async function create(
   };
   let slept = 0;
   const ride = (on: boolean): void => {
+    if (on) show.rode();
     eye.riding = on;
     ui.riding(on);
   };
@@ -142,13 +142,36 @@ export async function create(
     adults(open) {
       session.paused = open;
     },
+    keys: () => card.show(true),
+    teach: () => teach(),
+  });
+  const teach = (): void => {
+    if (evening) return;
+    ride(false);
+    tidy(false);
+    show.again();
+  };
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    changed(open) {
+      session.paused = open || ui.adultsOpen;
+    },
+    learn: teach,
   });
 
   if (kept.world) world.load(kept.world);
+  const show = new Show(world, learned(GAME));
+  if (wantsLesson()) show.again();
   const params = new URLSearchParams(location.search);
   const room = await createBedroom(engine, world, Number(params.get("texels")) || undefined);
   room.light.set(world.night, true);
-  const fingers = createFingers(canvas, world, eye, () => ui.adultsOpen || evening, ui.hit);
+  const fingers = createFingers(
+    canvas,
+    world,
+    eye,
+    () => ui.adultsOpen || card.open || evening,
+    ui.hit,
+  );
   const ear = (x: number, y: number, z: number): number =>
     Math.hypot(x - camera.position[0]!, y - camera.position[1]!, z - camera.position[2]!);
   room.onClick = (x, y, z, i) => sound.click(i, ear(x, y, z));
@@ -166,7 +189,7 @@ export async function create(
   let dirty = false;
   let unsaved = 0;
   let idle = 0;
-  let hint = -1.5;
+  let shown = false;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") keep();
   });
@@ -177,20 +200,19 @@ export async function create(
     else if (e.code === "Space" && document.activeElement === document.body) ride(!eye.riding);
   });
   // For `scripts/play.mjs`.
-  if (params.has("tour")) Object.assign(globalThis, { tour: { world, eye, room, kept, engine } });
+  if (params.has("tour"))
+    Object.assign(globalThis, { tour: { world, eye, room, kept, engine, show } });
 
   session.paused = false;
   ui.ready();
-  const [spot, way]: [[number, number], [number, number, number]] = [
-    [0, 0],
-    [0, 0, 0],
-  ];
+  const spot: [number, number] = [0, 0];
   return {
     controls() {},
     save: keep,
     update({ dt }) {
       for (const event of world.events) {
         room.show(event);
+        show.saw(event);
         switch (event.kind) {
           case "laid":
           case "taken":
@@ -257,24 +279,20 @@ export async function create(
       room.update(dt);
       ui.wishes(world.riders, room.toys, eye, !evening && !world.tidy);
 
-      // The finger that shows how, as long as nothing has been built.
-      if (hint < 90) {
-        hint += dt;
-        if (world.net.edges.length > 1 || fingers.count > 0) {
-          hint = world.net.edges.length > 1 ? 99 : -6;
-          ui.finger(null);
-        } else if (hint > 0 && !eye.riding && !evening) {
-          const t = (hint % 4.2) / 3;
-          if (t > 1) ui.finger(null);
-          else {
-            const s = t * t * (3 - 2 * t) * (BOW.length - 1);
-            const i = Math.min(BOW.length - 2, Math.floor(s));
-            for (let k = 0; k < 3; k++)
-              way[k] = BOW[i]![k]! + (BOW[i + 1]![k]! - BOW[i]![k]!) * (s - i);
-            eye.project(...way, spot);
-            ui.finger(spot);
-          }
-        } else ui.finger(null);
+      // The hand that shows how. On the train there is nothing to show.
+      if (!show.done) {
+        show.update(dt, fingers.count > 0 || eye.riding || world.tidy || evening);
+        if (!show.on) ui.finger(null);
+        else if (show.step === "ride") ui.finger("ride", show.down);
+        else {
+          const seen = eye.project(...show.at, spot);
+          ui.finger(seen ? spot : null, show.step === "tap" && show.down);
+        }
+        shown = true;
+      } else if (shown) {
+        shown = false;
+        ui.finger(null);
+        setLearned(GAME);
       }
 
       const far = ear(nose.pos[0]!, nose.pos[1]!, nose.pos[2]!);

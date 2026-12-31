@@ -1,5 +1,5 @@
 import { createDevices, type Engine } from "@vektor/engine";
-import { buzz } from "@vektor/shell";
+import { buzz, type Coach, createKeysCard } from "@vektor/shell";
 import {
   Button,
   Ev,
@@ -20,6 +20,7 @@ import { createDrift } from "./drift";
 import { createEffects } from "./effects";
 import { createHaptics } from "./haptics";
 import { createHud } from "./hud";
+import { createLesson, keyGroups } from "./learn";
 import { createMenu } from "./menu";
 import { loadSettings } from "./settings";
 import { createTouchControls, touch } from "./touch";
@@ -44,9 +45,37 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
   );
   // Stills have no menu.
   const params = new URLSearchParams(location.search);
-  const menu = params.has("shot")
+  const still = params.has("shot");
+  // Before the menu, which listens for Escape, too.
+  let before = false;
+  const card = still
     ? null
-    : createMenu(hud, settings, (volume) => audio.setVolume(volume), params.has("offline"));
+    : createKeysCard(hud, {
+        groups: () => keyGroups(ui.bindings),
+        changed(open) {
+          if (open) before = ui.menuOpen;
+          ui.menuOpen = open || before;
+        },
+        learn: () => menu!.learn(),
+      });
+  let coach: Coach | null = null;
+  const menu = still
+    ? null
+    : createMenu(
+        hud,
+        settings,
+        (volume) => audio.setVolume(volume),
+        params.has("offline"),
+        (on) => {
+          coach?.destroy();
+          coach = on
+            ? createLesson(hud, sim, devices, {
+                play: () => menu!.play(),
+                leave: () => menu!.title(),
+              })
+            : null;
+        },
+      );
   const fingers = menu && createTouchControls(hud, menu.pause);
   const drift = createDrift();
   const haptics = createHaptics(buzz);
@@ -59,7 +88,7 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
   return {
     update({ dt, events }) {
       const pad = devices.gamepad();
-      menu?.poll(pad, dt);
+      if (!card?.open) menu?.poll(pad, dt);
       fingers?.sync(pad);
       const driving = !ui.menuOpen;
       const { keys } = devices;
@@ -114,6 +143,10 @@ export function createGame(engine: Engine, sim: Sim, hud: HTMLElement): Part {
       );
       audio.update(sim, engine.camera, dt, events, engine.environment.rain, offline && ui.menuOpen);
       overlay.update(sim, engine.camera, dt, drift);
+      if (coach) {
+        coach.element.hidden = ui.menuOpen;
+        if (!ui.menuOpen) coach.update(dt);
+      }
     },
   };
 }

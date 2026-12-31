@@ -25,15 +25,18 @@ export function undrawn() {
   GPUQueue.prototype.writeBuffer = GPUQueue.prototype.writeTexture = () => {};
   // Nor does the GPU's process hear of the passes: it would fall behind by minutes.
   const nothing = () => {};
-  const pass = new Proxy({}, { get: () => nothing });
+  // A new one each time: the engine puts a prototype on every pass, on the same one they would pile up.
+  const pass = () => new Proxy({}, { get: () => nothing });
   const encoder = GPUCommandEncoder.prototype;
-  encoder.beginRenderPass = encoder.beginComputePass = () => pass;
+  encoder.beginRenderPass = encoder.beginComputePass = pass;
   for (const name of Object.keys(encoder)) if (/^(copy|clear)/.test(name)) encoder[name] = nothing;
   const { submit } = GPUQueue.prototype;
   GPUQueue.prototype.submit = function () {
     submit.call(this, []);
   };
   GPUQueue.prototype.copyExternalImageToTexture = () => {};
+  // Never busy: the game leaves frames out while the GPU is, and a fast clock would run ahead of it.
+  GPUQueue.prototype.onSubmittedWorkDone = async () => {};
   const { getCurrentTexture } = GPUCanvasContext.prototype;
   const kept = new WeakMap();
   GPUCanvasContext.prototype.getCurrentTexture = function () {
@@ -78,6 +81,11 @@ export function prepare(dry = false) {
   GPUQueue.prototype.submit = function (buffers) {
     // An empty one lets go of what `writeBuffer` holds.
     submit.call(this, window.drawing || loading ? buffers : []);
+  };
+  // Nor is the GPU busy then, see `undrawn`.
+  const { onSubmittedWorkDone } = GPUQueue.prototype;
+  GPUQueue.prototype.onSubmittedWorkDone = function () {
+    return window.drawing || loading ? onSubmittedWorkDone.call(this) : Promise.resolve();
   };
   // Nor are pictures copied, or shown.
   const { copyExternalImageToTexture } = GPUQueue.prototype;

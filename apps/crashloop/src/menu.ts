@@ -4,7 +4,7 @@
 import "./ui.css";
 import "./menu.css";
 import type { Tier } from "@vektor/engine";
-import { isPhone } from "@vektor/shell";
+import { isPhone, learned } from "@vektor/shell";
 import { el } from "./dom";
 import { backoff, HELP, LABELS, parts, TIPS, TOUCH_CONTROLS, TOUCH_HELP } from "./menu-text";
 import { type Action, ACTIONS, defaultSettings, keyName, rebind, type Settings } from "./settings";
@@ -21,6 +21,9 @@ export interface Menu {
 
 export interface MenuOptions {
   play(): void;
+  learn(): void;
+  /** All keys on one page. */
+  keys(): void;
   /** Changed in place, then handed to `changed`. */
   settings: Settings;
   changed(settings: Settings): void;
@@ -374,6 +377,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
       ]),
     ),
     refused,
+    button("menu-item", "Everything on one page", () => options.keys()),
     button("menu-quiet menu-restore", "Restore default keys", () => {
       settings.bindings = defaultSettings(settings.calm).bindings;
       showKeys();
@@ -408,6 +412,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
   // The column on the left.
   let started = false;
   const play = button("play", "Start your shift", () => options.play());
+  const learn = button("menu-item", "Learn to play", () => options.learn());
   const bar = el("progress", "menu-bar");
   bar.max = 1;
   const barText = el("span");
@@ -455,6 +460,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
     "nav",
     "menu-nav",
     play,
+    learn,
     load,
     again,
     openers.settings,
@@ -535,6 +541,7 @@ export function createMenu(root: HTMLElement, options: MenuOptions): Menu {
   });
 
   const enter = (): void => {
+    learn.classList.toggle("menu-first", !learned("crashloop"));
     sync();
     select(null);
     nextTip();
