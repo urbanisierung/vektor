@@ -68,6 +68,31 @@ await createEngine({ canvas, quality: { tier: "medium", shadowSize: 1024 } });
 
 Without a tier it is `phone` on phones and tablets, else `high`. A tier is chosen when the engine is made; only the render scale can change later.
 
+## A smaller download
+
+The shaders for land, cities, crowds and stadiums are files of their own. By default the engine fetches all of them. Name what your scene uses, and it
+fetches only that:
+
+```ts
+import { createEngine } from "vektorama";
+
+await createEngine({ canvas, parts: ["land", "clouds"] }); // [] for a scene with none of them
+```
+
+| Part      | What needs it                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `land`    | `setTerrain`, `reshapeTerrain`, `setGrass`, `addWater`                                               |
+| `town`    | `addCityBlock`, `setCityFronts`, `addStreetTile`, `raiseWater`, a terrain with `streets`; has `land` |
+| `crowd`   | `addCrowd`                                                                                           |
+| `fans`    | `addFans`                                                                                            |
+| `pitch`   | `setTurf`, `addNet`, `addFigures`                                                                    |
+| `track`   | `setTrack`                                                                                           |
+| `clouds`  | `environment.air`                                                                                    |
+| `panes`   | `addPane`                                                                                            |
+| `overlay` | `addOverlay`, `overlayField`                                                                         |
+
+A method whose part is missing throws an error that names it. Together the parts are about 180 kB, compressed.
+
 ## Phones
 
 - Memory ends a page, not speed. Aim for less than 300 MB of graphics memory on an iPhone, all textures and shadow maps counted.

@@ -26,7 +26,7 @@ import { inside } from "./cityplan";
 import drawShader from "./crowd_draw.wgsl?raw";
 import placeShader from "./crowd_place.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 
 export const SHAPE_WORDS = 2;
 export const THING_WORDS = 20;

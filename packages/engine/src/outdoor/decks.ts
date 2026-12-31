@@ -19,7 +19,8 @@ import deckShader from "./decks.wgsl?raw";
 import shadeShader from "./decks_shade.wgsl?raw";
 import landShader from "./land.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, type Ground, structOf } from "./terrain";
+import { before, structOf } from "./cut";
+import { type Ground } from "./terrain";
 import groundPasses from "./terrain_passes.wgsl?raw";
 
 const PIECE_WORDS = 6;

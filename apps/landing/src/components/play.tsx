@@ -70,6 +70,7 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   keeplight: { loading: "Winding the lamp" },
   kettlerun: { loading: "Filling the kettle" },
   plumb: { loading: "Hanging up the islands" },
+  secondhand: { loading: "Winding the clock" },
   gallery: { loading: "Unlocking the doors" },
 };
 

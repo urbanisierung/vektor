@@ -31,7 +31,7 @@ import sunShader from "./city_sun.wgsl?raw";
 import townShader from "./city_town.wgsl?raw";
 import { BLEND, createRanges } from "./cityplan";
 import { type Scene } from "./scene";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 import groundPasses from "./terrain_passes.wgsl?raw";
 
 const PIECE_WORDS = 16;

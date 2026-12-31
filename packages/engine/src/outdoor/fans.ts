@@ -33,7 +33,7 @@ import bakeShader from "./fans_bake.wgsl?raw";
 import bodyShader from "./fans_body.wgsl?raw";
 import drawShader from "./fans_draw.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 
 const INSTANCE_BYTES = 32;
 /** Lists begin at multiples of it: a binding begins at whole 256 bytes. */

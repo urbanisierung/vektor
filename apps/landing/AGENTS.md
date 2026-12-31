@@ -1,15 +1,15 @@
 # Landing page: the Vektor site
 
 Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` shows the engine and one card for each of the
-fifteen games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/`, `/kettlerun/` and `/plumb/` are their pages (`layouts/GamePage.astro`, colours per
+sixteen games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/`, `/kettlerun/`, `/plumb/` and `/secondhand/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` and `rugrailway` are light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
 - **The list of games** is `src/lib/shelf.ts`: kind, two short sentences, still and colour of each, in the order shown. The front page's cards
   and the bar's "All games" (a `popover`, no script) both come from it. A new game: an entry there and in `GAMES`; the count follows.
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight`, `kettlerun` and `plumb`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/,plumb/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight`, `kettlerun`, `plumb` and `secondhand`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/,plumb/,secondhand/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -24,7 +24,7 @@ needs to `dist/`, the game included.
   - `src/engine/scene.ts` is the live scene, and the page prints that file: keep it short, and only on the engine's public entry points. Its stills
     `engine-{noon,evening,night}[-tall].webp` show `setHour(11 | 17.3 | 21)`, `turn(0)`, `look(shape)` at 1600x900 and 780x1400 after ten frames:
     retake them when the scene changes.
-  - Name, address and whether npm has the package: `src/lib/engine.ts`. The size of 390 kB is that scene with the engine, built and gzipped.
+  - Name, address and whether npm has the package: `src/lib/engine.ts`. The size of 180 kB is that scene with the engine, built and gzipped (`scene.*.js`); the other 180 kB are the engine's `parts`.
 - **Solo** passes `?offline`, so a static host never sees a connection attempt. **Online** is offered
   once `/ws/info` answers on the same host, or at once when there is a `PUBLIC_GAME_SERVER`
   (`wss://host/ws`, read at build time). That server must list the page's origin in

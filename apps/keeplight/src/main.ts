@@ -20,6 +20,7 @@ runGame({
   sim: async () => createFlight((x, z) => ground.height(x, z)),
   views: VIEWS,
   cost: 59,
+  parts: ["land"],
   tier: () => (settings.tier === "auto" ? null : settings.tier),
   phone: { shadowSize: 1024, lean: true },
   create: (engine, sim, session, still) =>

@@ -35,6 +35,9 @@
 /plumb/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/secondhand/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /kettlerun/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

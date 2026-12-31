@@ -12,7 +12,9 @@
     "upload": "wrangler pages deploy --branch main",
     "bots": "node scripts/bots.mjs",
     "lint": "vp lint",
-    "format:check": "vp fmt --check"
+    "format:check": "vp fmt --check",
+    "policy": "node scripts/policy.mjs",
+    "test": "vp test run"
   },
   "devDependencies": {
     "vite-plus": "catalog:",

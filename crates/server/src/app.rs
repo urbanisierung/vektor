@@ -50,6 +50,7 @@ pub fn router(static_dir: Option<&Path>, origin_lock: Option<OriginLock>, net: N
         }
         None => router,
     };
+    let router = router.layer(middleware::from_fn(safety_headers));
     match origin_lock {
         Some(lock) => router.layer(middleware::from_fn_with_state(Arc::new(lock), origin_guard)),
         None => router,
@@ -88,6 +89,30 @@ async fn cache_headers(req: Request, next: Next) -> Response {
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     // Which file is sent depends on the encodings the browser takes.
     headers.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    response
+}
+
+/// What browsers may do with an answer. Which scripts may run is for whoever hosts the page: `packages/hosting`.
+const SAFETY: [(header::HeaderName, &str); 4] = [
+    (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    (header::REFERRER_POLICY, "strict-origin-when-cross-origin"),
+    // The site shows its games in a frame of its own; nobody else may.
+    (
+        header::CONTENT_SECURITY_POLICY,
+        "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+    ),
+    (
+        header::HeaderName::from_static("cross-origin-opener-policy"),
+        "same-origin",
+    ),
+];
+
+async fn safety_headers(req: Request, next: Next) -> Response {
+    let mut response = next.run(req).await;
+    let headers = response.headers_mut();
+    for (name, value) in SAFETY {
+        headers.insert(name, HeaderValue::from_static(value));
+    }
     response
 }
 
@@ -291,6 +316,18 @@ mod tests {
             assert!(!headers.contains_key("content-encoding"));
             assert_eq!(headers["content-type"], mime);
             assert_eq!(headers["vary"], "accept-encoding");
+        }
+    }
+
+    #[tokio::test]
+    async fn every_answer_says_what_browsers_may_do_with_it() {
+        let site = Site::new("safety", &["index.html"]);
+        for path in ["/", "/nope", "/healthz", "/ws/info"] {
+            let (_, headers, _) = site.get(path, PLAIN).await;
+            assert_eq!(headers["x-content-type-options"], "nosniff", "{path}");
+            assert_eq!(headers["cross-origin-opener-policy"], "same-origin");
+            let policy = headers["content-security-policy"].to_str().unwrap();
+            assert!(policy.contains("frame-ancestors 'self'"), "{path}");
         }
     }
 

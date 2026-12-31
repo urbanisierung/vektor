@@ -14,6 +14,7 @@ import kettlerun from "../stills/kettlerun-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
 import plumb from "../stills/plumb-hero.webp";
 import rugrailway from "../stills/rugrailway-hero.webp";
+import secondhand from "../stills/secondhand-hero.webp";
 import tag from "../stills/tag-runner.webp";
 import wayleave from "../stills/wayleave-hero.webp";
 
@@ -117,6 +118,14 @@ export const SHELF: readonly Card[] = [
     still: kettlerun,
     alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back",
     stripe: "#e8894a",
+  },
+  {
+    game: "secondhand",
+    kind: "Time-loop defence",
+    text: "The same thirty seconds, again and again. Each time you fight beside everybody you have been before.",
+    still: secondhand,
+    alt: "A keeper in a red coat with a lamp on a staff stands among blue ghosts of the same keeper before the burning lamp in the middle of a giant clock face",
+    stripe: "#e6b557",
   },
   {
     game: "plumb",

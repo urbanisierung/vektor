@@ -317,6 +317,28 @@
     --cascivo-color-accent-active: #ffe6ba;
   }
 
+  /* Blue enamel and leaf gold at night. */
+  [data-mood="secondhand"] {
+    --deck-blue: #2348a8;
+    --deck-yellow: #e6b557;
+    --deck-dark: #0a1230;
+    --deck-pillar: linear-gradient(90deg, #0d1836, #1f3470 35%, #0a1230);
+    --deck-pillar-edge: #a37c33;
+    --deck-number: #fff;
+    --deck-scrim: rgb(7 13 34 / 78%);
+    --cascivo-color-background: #070d22;
+    --cascivo-color-surface: #0f1a3c;
+    --cascivo-color-surface-2: #182753;
+    --cascivo-color-foreground: #f6ecd6;
+    --cascivo-color-foreground-muted: #b9c6e6;
+    --cascivo-color-border: #33477f;
+    --cascivo-color-accent: #e6b557;
+    --cascivo-color-accent-foreground: #0a1230;
+    --cascivo-color-text-on-accent: #0a1230;
+    --cascivo-color-accent-hover: #f0c878;
+    --cascivo-color-accent-active: #f8ddab;
+  }
+
   /* Evening light over clouds, brass and rust. */
   [data-mood="plumb"] {
     --deck-blue: #24697f;

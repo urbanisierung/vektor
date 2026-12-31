@@ -12,7 +12,7 @@ import {
   type Tier,
   VERTEX_FLOATS,
 } from "../api";
-import { before, structOf } from "../outdoor/terrain";
+import { before, structOf } from "../outdoor/cut";
 import brdfShader from "./brdf.wgsl?raw";
 import { frustumPlanes } from "./cull";
 import { type Drawer, type DrawerView } from "./drawer";

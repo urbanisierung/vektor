@@ -13,16 +13,12 @@ import {
   type Turf,
   type TurfDesc,
 } from "../api";
-import brdfShader from "../renderer/brdf.wgsl?raw";
 import { frustumPlanes } from "../renderer/cull";
 import { type Drawer, type MainView } from "../renderer/drawer";
-import mirrorLookup from "../renderer/mirror_lookup.wgsl?raw";
-import opaqueShader from "../renderer/opaque.wgsl?raw";
-import { probeLookup } from "../renderer/probes";
 import surfaceShader from "../renderer/surface.wgsl?raw";
 import vertexShader from "../renderer/vertex.wgsl?raw";
 import { type Scene } from "./scene";
-import { before, structOf } from "./terrain";
+import { before, structOf } from "./cut";
 import groundPasses from "./terrain_passes.wgsl?raw";
 import turfShader from "./turf.wgsl?raw";
 import bakeShader from "./turf_bake.wgsl?raw";
@@ -42,6 +38,7 @@ import {
   TILES,
   zoomOf,
 } from "./turfplan";
+import { litWithShine } from "./shine";
 
 const FLOATS = 32;
 /** Offsets into the uniform `Turf`. */
@@ -50,21 +47,6 @@ const MARK_FLOATS = 7;
 const SHEET = 12 * 8 * 6;
 /** Strips in which pressed blades rise again, one after the other. */
 const STRIPS = 64;
-
-/** The scene's shading with `shine` for things that hide themselves: of a lamp in one leaf the others hide the most. */
-export function litWithShine(): string {
-  const energy = "return 1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0);";
-  if (!brdfShader.includes(energy)) throw new Error("brdf.wgsl: compensation has changed");
-  return (
-    brdfShader.replace(
-      energy,
-      "return shine * (1.0 + f0 * (1.0 / clamp(terms.x + terms.y, 0.05, 1.0) - 1.0));",
-    ) +
-    probeLookup +
-    mirrorLookup +
-    opaqueShader.replace(/@vertex\s+fn vs\([\s\S]*?\n}\n/, "")
-  );
-}
 
 export function createTurf(ctx: EngineContext, scene: Scene, camera: Camera, stats: Stats) {
   const { device } = ctx;

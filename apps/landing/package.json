@@ -45,6 +45,7 @@
     "@vektor/longshadow": "workspace:*",
     "@vektor/plumb": "workspace:*",
     "@vektor/rugrailway": "workspace:*",
+    "@vektor/secondhand": "workspace:*",
     "@vektor/tag": "workspace:*",
     "@vektor/wayleave": "workspace:*",
     "@webgpu/types": "catalog:",

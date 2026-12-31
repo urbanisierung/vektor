@@ -981,7 +981,7 @@ export interface Rooms {
 export interface Beams {
   /**
    * Per beam: from xyz, radius, to xyz, veil, colour rgb (HDR), 0. Veil 1 is a ray of an aurora instead of a laser:
-   * wide and soft, brightest near its start.
+   * wide and soft, brightest near its start. Veil -1 is a line without the dot of light where it lands, for lines that join.
    */
   readonly data: Float32Array<ArrayBuffer>;
   count: number;

@@ -19,6 +19,7 @@ runGame({
   views: VIEWS,
   phone: { lean: true },
   cost: 77,
+  parts: ["fans", "pitch"],
   tier: () => {
     const { quality } = loadSettings();
     return quality === "auto" ? null : quality;

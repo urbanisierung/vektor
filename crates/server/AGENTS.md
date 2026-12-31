@@ -13,6 +13,7 @@ axum HTTP service in the root Cargo workspace; the binary is named like the crat
 - `src/app.rs` builds the `Router`; tests call it in-process with `tower::ServiceExt::oneshot`.
 - Static files: a missing file is a 404. `/_astro/` and `/play/assets/` (hashed names) are cached for ever, the
   rest is `no-cache`. `<file>.gz` beside a file is sent to clients that take gzip; the Dockerfile makes them.
+- `safety_headers` in `app.rs` puts `nosniff`, a referrer policy and the like on every answer.
 - `GET /healthz` returns 200 `ok`; orchestrators and load balancers probe it. Keep it dependency-free.
 - `GET /ws`: one protocol packet per binary message. `room.rs` (pure game state), `hub.rs` (quick join, clocks),
   `session.rs` (limits, any transport), `ws.rs` (route). Lock order: hub before room.

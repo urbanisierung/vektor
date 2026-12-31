@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { hashesIn, safetyRule } from "./headers.mjs";
 import { gameServer, root } from "./server.mjs";
 
 const here = join(import.meta.dirname, "..");
@@ -24,7 +25,7 @@ execFileSync("pnpm", ["--filter", "@vektor/landing...", "run", "build"], {
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, "apps/landing/dist"), dist, { recursive: true });
 // Without a 404.html Pages answers every unknown address with the start page.
-for (const file of ["_headers", "404.html"]) copyFileSync(join(here, file), join(dist, file));
+copyFileSync(join(here, "404.html"), join(dist, "404.html"));
 // The games know the server without being told in the address, so that a link into a private room is short.
 if (env.PUBLIC_GAME_SERVER) {
   const meta = `<head><meta name="game-server" content="${env.PUBLIC_GAME_SERVER}">`;
@@ -35,3 +36,9 @@ if (env.PUBLIC_GAME_SERVER) {
     writeFileSync(file, html.replace("<head>", meta));
   }
 }
+// Last: it names the scripts of all pages by their content.
+const rules = readFileSync(join(here, "_headers"), "utf8");
+writeFileSync(
+  join(dist, "_headers"),
+  `${safetyRule(hashesIn(dist), env.PUBLIC_GAME_SERVER)}${rules}`,
+);

@@ -15,6 +15,7 @@ runGame({
   views: VIEWS,
   tier: () => null,
   cost: 60,
+  parts: ["land"],
   phone: { shadowSize: 1024 },
   create,
 });

@@ -16,6 +16,7 @@ runGame({
   views: VIEWS,
   phone: { lean: true },
   cost: 57,
+  parts: [],
   tier: () => loadSettings().tier,
   create,
 });

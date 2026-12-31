@@ -229,6 +229,15 @@ const typeOf = (component: number) => {
   return type;
 };
 
+/** Files come from anywhere: what they say about sizes and places is a number to be checked, not a fact. */
+const whole = (value: number, what: string): number => {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new Error(`glTF: ${what} is no whole number: ${String(value)}`);
+  return value;
+};
+/** Bytes that a file may ask for without bringing them: zeros of accessors without a buffer, packed data. */
+const MOST_MADE = 2 ** 29;
+
 const GLB = 0x46546c67;
 
 /** The JSON of a .gltf or .glb file, and the .glb's own buffer. */
@@ -308,9 +317,16 @@ export async function readGltf(
     await decoder.ready;
   }
   const slice = (buffer: number, at: number, length: number): Uint8Array => {
-    const whole = buffers[buffer];
-    if (!whole || at + length > whole.byteLength) throw new Error("glTF: a buffer is too short");
-    return whole.subarray(at, at + length);
+    const from = buffers[buffer];
+    whole(at, "where a buffer view begins");
+    whole(length, "the length of a buffer view");
+    if (!from || at + length > from.byteLength) throw new Error("glTF: a buffer is too short");
+    return from.subarray(at, at + length);
+  };
+  let left = MOST_MADE;
+  const make = (size: number): void => {
+    left -= size;
+    if (left < 0) throw new Error("glTF: the file asks for too many numbers that it does not have");
   };
   const seen: (Uint8Array | undefined)[] = [];
   const viewOf = (i: number): Uint8Array => {
@@ -320,7 +336,10 @@ export async function readGltf(
     if (!v) throw new Error(`glTF: there is no buffer view ${i}`);
     const packed = meshoptOf(v);
     if (!packed) return (seen[i] = slice(v.buffer, v.byteOffset ?? 0, v.byteLength));
-    const out = new Uint8Array(packed.count * packed.byteStride);
+    const size =
+      whole(packed.count, "the count of a buffer view") * whole(packed.byteStride, "its stride");
+    make(size);
+    const out = new Uint8Array(size);
     decoder!.decodeGltfBuffer(
       out,
       packed.count,
@@ -342,13 +361,20 @@ export async function readGltf(
     stride = 0,
   ): Num => {
     const type = typeOf(component);
-    const out = new type(count * width);
-    if (view === undefined) return out;
-    const from = viewOf(view);
     const row = width * type.BYTES_PER_ELEMENT;
-    const step = stride || row;
+    whole(count, "the count of an accessor");
+    if (view === undefined) {
+      make(count * row);
+      return new type(count * width);
+    }
+    const from = viewOf(view);
+    const step = whole(stride, "a stride") || row;
+    whole(offset, "the offset of an accessor");
     if (count > 0 && offset + step * (count - 1) + row > from.byteLength)
       throw new Error("glTF: an accessor reaches beyond its buffer view");
+    // With a stride below a row the same bytes count many times.
+    if (step < row) make(count * row);
+    const out = new type(count * width);
     const to = new Uint8Array(out.buffer);
     if (step === row) to.set(from.subarray(offset, offset + row * count));
     else
@@ -359,7 +385,7 @@ export async function readGltf(
   const read = (index: number): { data: Num; width: number; count: number; normal: boolean } => {
     const a = gltf.accessors?.[index];
     if (!a) throw new Error(`glTF: there is no accessor ${index}`);
-    const width = SIZE[a.type];
+    const width = Object.hasOwn(SIZE, a.type) ? SIZE[a.type] : undefined;
     if (!width) throw new Error(`glTF: accessors of ${a.type} are not supported`);
     const stride = a.bufferView === undefined ? 0 : (views[a.bufferView]?.byteStride ?? 0);
     const data = raw(a.bufferView, a.byteOffset ?? 0, a.componentType, a.count, width, stride);
@@ -486,16 +512,18 @@ export async function readGltf(
   const from: number[] = [];
   const to = new Map<number, number>();
   const roots = gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? rootsOf(gltf);
-  const walk = (index: number, parent: number): void => {
+  // A list and no recursion: a long chain would be too deep for the stack.
+  const waiting = roots.map((index) => ({ index, parent: -1 })).toReversed();
+  for (let next; (next = waiting.pop());) {
+    const { index, parent } = next;
     const n = gltf.nodes?.[index];
     if (!n) throw new Error(`glTF: there is no node ${index}`);
     if (to.has(index)) throw new Error("glTF: a node has two parents");
     const at = nodes.push({ name: n.name ?? "", parent, rest: restOf(n) }) - 1;
     from.push(index);
     to.set(index, at);
-    for (const child of n.children ?? []) walk(child, at);
-  };
-  for (const root of roots) walk(root, -1);
+    for (const child of (n.children ?? []).toReversed()) waiting.push({ index: child, parent: at });
+  }
 
   const skins = (gltf.skins ?? []).map(({ joints, inverseBindMatrices }): ModelSkin => {
     const inverse = new Float32Array(joints.length * 16);
@@ -527,7 +555,9 @@ export async function readGltf(
       const material = p.material ?? plainMaterial();
       const uv = uvOf[material];
       const uvSet = uv?.set ?? 0;
-      const count = gltf.accessors?.[a.POSITION]?.count ?? 0;
+      // Before anything is made by their number: reading them proves it.
+      const positions = floats(a.POSITION);
+      const count = positions.length / 3;
       const order = triangles(
         p.indices === undefined ? undefined : read(p.indices).data,
         count,
@@ -541,7 +571,7 @@ export async function readGltf(
       if (colors !== undefined && !tint) noted.add("colours per vertex");
       const skinned = bent && a.JOINTS_0 !== undefined && a.WEIGHTS_0 !== undefined;
       const built = build({
-        positions: floats(a.POSITION),
+        positions,
         ...(a.NORMAL !== undefined && { normals: floats(a.NORMAL) }),
         ...(uvs && { uvs }),
         ...(uv?.move && { move: uv.move }),

@@ -22,6 +22,7 @@ runGame({
   views: {},
   tier: () => null,
   cost: 60,
+  parts: ["land"],
   phone: { shadowSize: 1024 },
   create: (engine, sim, session, still) =>
     still && !new URLSearchParams(location.search).get("shot")!.startsWith("play")

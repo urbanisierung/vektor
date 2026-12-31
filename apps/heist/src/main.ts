@@ -24,6 +24,7 @@ runGame({
     vent: { eye: [-7, 3.25, 9], at: [-7, 3.1, -4] },
   },
   cost: 39,
+  parts: [],
   tier: () => loadSettings().tier,
   create,
   stage: (sim, params) =>

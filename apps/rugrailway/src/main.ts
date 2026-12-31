@@ -11,6 +11,7 @@ runGame({
   sim: async () => createSim(await loadPhysics(fetch(wasm)).catch(() => null)),
   views: VIEWS,
   cost: 53,
+  parts: [],
   tier: () => null,
   phone: { shadowSize: 1024 },
   create,
