@@ -4,7 +4,7 @@
  */
 import { Mode, type Mower } from "./beast";
 import { back, beside, Edge } from "./maze";
-import { HUNTERS, MOWER, sec } from "./tuning";
+import { DEEP, HUNTERS, MOWER, sec } from "./tuning";
 import type { World } from "./world";
 
 export interface Habit {
@@ -14,6 +14,8 @@ export interface Habit {
 }
 /** Seconds that are kept between the mower and whoever is after it. */
 const MARGIN = 0.55;
+/** An animal nearer than this, in cells of way, is a reason to vanish. */
+const FEAR = 5;
 
 export class Bot {
   private readonly mine: Float32Array;
@@ -82,6 +84,7 @@ export class Bot {
     if (b.ball > 60 || b.kind === "mole") return -1;
     const far = world.from[this.habit.who ?? 0]![b.cell]!;
     const after = b.mode === Mode.hunt || b.hurry || b.alarm > 0 || b.mode === Mode.ready && b.kind === "boar"; // prettier-ignore
+    if (m.deep && !after) return 3;
     // Whoever hides knows that the others don't know.
     if (this.habit.hides !== false && !after && m.hidden && far > 3) return 1.4;
     return after ? 0 : 0.5;
@@ -121,6 +124,7 @@ export class Bot {
       this.flood(mine, [[at, rest]], MOWER.short * 0.97, MOWER.long, (c, d) => world.free(c, d), (c, t) => t + margin < theirs[c]! && !blocked(c), from); // prettier-ignore
     };
     flows(MARGIN);
+    if (hides && !sharp && this.vanish(m, at)) return;
     const { goal } = world.night;
     let [best, worth] = [-1, -1e9];
     const near = (c: number): number => (!Number.isFinite(theirs[c]) ? 6 : Math.min(6, theirs[c]! - mine[c]!)); // prettier-ignore
@@ -229,6 +233,56 @@ export class Bot {
       const hunted = world.beasts.some((b) => b.ball === 0 && (b.mode === Mode.hunt || b.hurry || b.alarm > 0)); // prettier-ignore
       this.lift = hunted || world.beasts.some((b) => b.kind === "goose" && b.ball === 0 && b.honked < 40); // prettier-ignore
     }
+  }
+  /** Blades up in grass that stands, until whoever hunts has lost it. True: that is what it does now. */
+  private vanish(m: Mower, at: number): boolean {
+    const { world, mine, theirs, from } = this;
+    const { maze, long } = world;
+    const away = world.from[this.habit.who ?? 0]!;
+    let [hunted, near, moles] = [false, 99, false];
+    for (const b of world.beasts) {
+      if (b.ball > 0) continue;
+      if (b.kind === "mole") {
+        moles ||= b.mode === Mode.ready && Math.abs(b.x - m.x) + Math.abs(b.y - m.y) < 1.5;
+        continue;
+      }
+      const far = away[b.cell]!;
+      if (far < 0) continue;
+      const after = b.mode === Mode.hunt || b.hurry || b.alarm > 0 || (b.kind === "boar" && b.mode === Mode.ready); // prettier-ignore
+      if (after && far < FEAR + 2) hunted = true;
+      near = Math.min(near, far);
+    }
+    if (moles) return false;
+    const stay = (): boolean => {
+      this.plan = at;
+      this.dir = -1;
+      this.lift = true;
+      return true;
+    };
+    // Not so long that the engine coughs.
+    if (m.deep && m.still < sec(5) && (near < 3 || (hunted && near < FEAR))) return stay();
+    if (m.exposed > 0 || !hunted || near > FEAR || world.night.goal.kind === "dragon") return false; // prettier-ignore
+    if (m.deep) return false;
+    let [best, worth] = [-1, -1e9];
+    for (let c = 0; c < world.cells; c++) {
+      if (!long[c] || !Number.isFinite(mine[c]!) || mine[c]! > 2.2) continue;
+      if (world.beasts.some((b) => b.kind === "mole" && b.goal === c)) continue;
+      const lead = Math.min(3, theirs[c]! - mine[c]!);
+      if (lead < DEEP.near / 2.6) continue;
+      const v = lead - mine[c]! * 1.5 + (c === this.plan ? 0.6 : 0);
+      if (v > worth) [best, worth] = [c, v];
+    }
+    if (best < 0) return false;
+    if (best === at) return stay();
+    let way = -1;
+    for (let c = best, i = 0; c !== at && i < world.cells; i++) {
+      way = from[c]!;
+      c = beside(maze, c, back(way));
+    }
+    this.plan = best;
+    this.dir = way;
+    this.lift = long[m.next] === 1 && m.next === best;
+    return true;
   }
   private escape(
     m: Mower,

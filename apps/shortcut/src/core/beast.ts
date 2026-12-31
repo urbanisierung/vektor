@@ -64,6 +64,12 @@ export class Mower extends Walker {
   sharp = 0;
   spared = 0;
   bumper = false;
+  /** Vanished: blades up in grass that stands, and nobody was close enough to see it dive in. */
+  deep = false;
+  /** Would vanish, but somebody is right behind it. */
+  watched = false;
+  /** Steps in which it can't vanish: the engine has coughed. */
+  exposed = 0;
   /** Steps that it has stood still. */
   still = 0;
   /** How far one hears it. */
@@ -82,7 +88,7 @@ export const Mode = {
   hunt: 1,
   /** Heron: stands and looks. Boar: paws. Mole: trembles. */
   ready: 2,
-  /** Heron: looks around. Mole: is up. */
+  /** Has lost somebody and looks around. Mole: is up. */
   look: 3,
   /** Boar: dazed after a charge. Mole: goes down. Everybody after waking up. */
   rest: 4,
@@ -97,6 +103,8 @@ export class Beast extends Walker {
   target = -1;
   /** Fox: how fresh the track was that it followed last. */
   nose = 0;
+  /** Fox: tracks up to this step lead nowhere, it has been there. */
+  blank = 0;
   /** Heron: where it looks. */
   gaze = 0;
   /** Clipped to a ball for so many steps. */

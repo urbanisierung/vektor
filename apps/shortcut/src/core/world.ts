@@ -3,7 +3,7 @@ import { Beast, Hedgehog, Mode, Mower } from "./beast";
 import { Chance } from "./chance";
 import { think } from "./hunters";
 import { back, beside, distances, Edge, Ground, isLawn, type Maze, parseMaze, setEdge } from "./maze"; // prettier-ignore
-import { BARE, BLADES, DRAGON, type Fitted, GREAT, MOWER, NEAR, NOISE, POINTS, ROCKET, SCENT, sec, SPRINKLER, TOUCH } from "./tuning"; // prettier-ignore
+import { BARE, BLADES, DEEP, DRAGON, type Fitted, GREAT, MOWER, NEAR, NOISE, POINTS, ROCKET, SCENT, sec, SPRINKLER, TOUCH } from "./tuning"; // prettier-ignore
 
 export type Goal =
   | { kind: "mow" }
@@ -43,7 +43,7 @@ export interface Night {
 export type What =
   | "cut" | "turn" | "stop" | "chain" | "lost-chain" | "sharp" | "blunt" | "clip" | "grown" | "caught" | "bump" | "back" | "near"
   | "smell" | "see" | "paw" | "charge" | "break" | "daze" | "honk" | "tremble" | "up" | "down" | "ball" | "flower" | "cough" | "stone"
-  | "curl" | "wake" | "home" | "gate" | "whistle" | "rocket" | "grow" | "segment" | "roar" | "won" | "lost" | "water" | "dodge"; // prettier-ignore
+  | "curl" | "wake" | "home" | "gate" | "whistle" | "rocket" | "grow" | "segment" | "roar" | "vanish" | "lose" | "pass" | "won" | "lost" | "water" | "dodge"; // prettier-ignore
 export interface Happening {
   what: What;
   x: number;
@@ -106,7 +106,7 @@ export class World {
   nears = 0;
   clips = 0;
   breaks = 0;
-  /** Steps in which somebody was hidden. */
+  /** Steps in which somebody had vanished. */
   hid = 0;
   gateOpen: boolean;
   /** A rocket stands in the sky: the animals look up. */
@@ -350,6 +350,7 @@ export class World {
         // It does not like to idle.
         if (m.still === sec(5.5)) {
           m.still = 0;
+          m.exposed = DEEP.exposed;
           this.say("cough", m.x, m.y, 0, who);
           for (const b of this.beasts) this.call(b, m.at);
         }
@@ -396,10 +397,18 @@ export class World {
     const inside = m.dir < 0 ? this.long[m.cell] : this.long[next] || m.mowing || (this.long[m.cell] && m.t < 0.5); // prettier-ignore
     if (inside) m.cover = MOWER.cover;
     else if (m.cover > 0) m.cover--;
-    if (m.cover > 0) this.hid++;
+    const under = m.up && this.long[m.cell] === 1 && this.long[next] === 1;
+    if (m.exposed > 0) m.exposed--;
+    m.watched = under && !m.deep && (m.exposed > 0 || this.watched(m));
+    if (!under || m.exposed > 0) m.deep = false;
+    else if (!m.deep && !m.watched) {
+      m.deep = true;
+      this.say("vanish", m.x, m.y, 0, who);
+    }
+    if (m.deep) this.hid++;
     const quiet = [1, 0.75, 0.5][fitted.silencer]!;
     m.noise = m.dir < 0 ? 0 : quiet * (m.up ? NOISE.lifted : m.mowing || this.long[next] ? NOISE.mowing : NOISE.riding); // prettier-ignore
-    if (this.wet[m.at]) m.noise = 0;
+    if (m.deep || this.wet[m.at]) m.noise = 0;
     if (m.turned > 0) m.turned--;
     // The whetstone.
     for (const s of this.stones)
@@ -415,6 +424,18 @@ export class World {
       this.points += POINTS.ball;
       this.say("ball", m.at % w, Math.floor(m.at / w), this.balls.length, who);
     }
+  }
+  /** Is somebody who is after it near enough to see where it dives in? */
+  private watched(m: Mower): boolean {
+    for (const b of this.beasts) {
+      if (b.ball > 0 || b.kind === "mole" || !(b.led || b.hurry || b.mode === Mode.hunt || (b.kind === "boar" && b.mode === Mode.ready))) continue; // prettier-ignore
+      if ((b.x - m.x) * (b.x - m.x) + (b.y - m.y) * (b.y - m.y) < DEEP.near * DEEP.near) return true;
+    }
+    return false;
+  }
+  /** Goes past somebody who has vanished. The mole feels them, and whoever still hunts runs into them. */
+  private passes(b: Beast, m: Mower): boolean {
+    return m.deep && !b.led && !b.hurry && b.kind !== "mole" && b.mode !== Mode.hunt;
   }
   /** May it go there? A dragon in the way is clipped, if the blades are sharp. */
   private enter(m: Mower, d: number, who: number): boolean {
@@ -485,7 +506,13 @@ export class World {
         }
         if (far < TOUCH) {
           if (m.sharp > 0) this.clip(b, k, m, i);
-          else if (m.spared === 0 && b.mode !== Mode.rest) {
+          else if (this.passes(b, m)) {
+            if (b.close < 0) continue;
+            b.close = -1;
+            this.nears++;
+            this.points += POINTS.near * this.chain;
+            this.say("pass", m.x, m.y, POINTS.near * this.chain, i);
+          } else if (m.spared === 0 && b.mode !== Mode.rest) {
             this.catch(m, i);
             return;
           }
@@ -493,7 +520,9 @@ export class World {
           // Got away: only one who was after somebody counts.
           if (far < NEAR && (b.mode === Mode.hunt || b.hurry)) b.close = Math.min(b.close, far);
           else if (far > NEAR + 0.35 && b.close < NEAR) {
+            const past = b.close < 0;
             b.close = 9;
+            if (past) continue;
             this.nears++;
             this.points += POINTS.near * this.chain;
             this.say("near", m.x, m.y, POINTS.near * this.chain, i);
@@ -556,8 +585,8 @@ export class World {
       m.stand(this.maze.starts[i] ?? this.maze.starts[0]!);
       m.sharp = m.cover = m.speed = 0;
       m.want = -1;
-      m.mowing = false;
-      m.still = 0;
+      m.mowing = m.deep = m.watched = false;
+      m.still = m.exposed = 0;
       m.spared = MOWER.spared;
     });
     for (const b of this.beasts) {
@@ -565,7 +594,7 @@ export class World {
       b.stand(b.home);
       b.mode = Mode.rest;
       b.wait = sec(1);
-      b.ball = b.alarm = b.nose = 0;
+      b.ball = b.alarm = b.nose = b.blank = 0;
       b.wayTo = b.goal = -1;
       b.hurry = false;
       b.close = 9;

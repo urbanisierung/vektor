@@ -9,6 +9,7 @@ test.runIf(N > 0)(
   () => {
     const rows: string[] = [];
     const pars: string[] = [];
+    const gardens: Record<string, number[]> = {};
     const sums = { hides: [0, 0, 0], shows: [0, 0, 0] };
     for (const l of LEVELS) {
       if (process.env["ONLY"] && !l.id.startsWith(process.env["ONLY"])) continue;
@@ -30,10 +31,14 @@ test.runIf(N > 0)(
         sum[0]! += won;
         sum[1]! += caught;
         sum[2]!++;
+        const g = (gardens[l.garden] ??= [0, 0, 0, 0]);
+        g[hides ? 0 : 2]! += won;
+        g[hides ? 1 : 3]! += caught;
         row.push(`${hides ? "hides" : "shows"} won ${won}/${N} caught ${(caught / N).toFixed(1)} mean ${won ? (secs / won).toFixed(0) : "-"} s`); // prettier-ignore
       }
       rows.push(row.join("  "));
     }
+    for (const [g, [a, b, c, d]] of Object.entries(gardens)) rows.push(`${g.padEnd(13)}  hides won ${a} caught ${b}  shows won ${c} caught ${d}`); // prettier-ignore
     rows.push(JSON.stringify(sums));
     if (process.env["PARS"]) rows.push(`{ ${pars.join(", ")} }`);
     console.log(rows.join("\n"));
