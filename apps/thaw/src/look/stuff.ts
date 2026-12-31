@@ -32,6 +32,11 @@ export function createStuff(kit: Kit) {
     glassViolet: kit.material({ baseColor: rgb(0xa88cff), roughness: 0.08, opacity: 0.38 }),
     glassGreenDeep: ice(0x7fd8c4, within(0x2fa08c, 0.34)),
     lampRose: kit.glow(0xff6f86, 4),
+    // Panes of a window with the hour behind them.
+    paneRose: of("clear", 0xc24a6c, { clearcoat: 1, emissive: rgb(0xe0587a, 0.8), lit: true, atNight: true }), // prettier-ignore
+    paneGold: of("clear", 0xc98a34, { clearcoat: 1, emissive: rgb(0xf0a044, 0.95), lit: true, atNight: true }), // prettier-ignore
+    paneGreen: of("clear", 0x2b8a72, { clearcoat: 1, emissive: rgb(0x35b890, 0.7), lit: true, atNight: true }), // prettier-ignore
+    paneViolet: of("clear", 0x5c4ab4, { clearcoat: 1, emissive: rgb(0x7a64dc, 0.8), lit: true, atNight: true }), // prettier-ignore
     glowRose: kit.glow(0xe88a96, 1.2),
     glowWarm: kit.glow(0xd9782e, 1.6),
     lampGreen: kit.glow(0x6fe8a4, 3),

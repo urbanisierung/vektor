@@ -65,6 +65,7 @@ test("the computer reaches the heart by the real rules: early, late, by either w
     [30, 1],
     [45, 0],
   ] as const) {
+    if (!FULL && (began === 45 || (began === 0 && door === 1))) continue;
     const { journey, end } = through(began, door);
     const ending = endingOf(end.run, true);
     expect(journey.arrivals.length).toBeGreaterThanOrEqual(10);

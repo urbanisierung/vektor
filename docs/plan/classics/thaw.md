@@ -20,19 +20,19 @@ as the last ornament. She carries an ember in a lantern.
 
 ## Folders
 
-| Where                                     | What                                                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `src/core/halls.ts`                       | the twelve halls and the lesson's yard, drawn letter by letter; `hall.ts` says what a thing can be                       |
-| `src/core/wings.ts`                       | the second half of every hall, put beside the first by `halls.ts` (`left`: before it, then `Hall.shift` says how far)    |
-| `src/core/world.ts`, `tuning.ts`          | the rules, one hall at a time; all numbers                                                                               |
-| `src/core/journey.ts`                     | from hall to hall, arrivals one may go back to, endings                                                                  |
-| `src/core/climb.ts`                       | the climb of the day: eleven kinds of floor, drawn by the date                                                           |
-| `src/core/trial.ts`                       | halls against the clock; medals are measured by the computer's own time                                                  |
-| `src/core/reach.ts`, `solve.ts`, `bot.ts` | the computer player: a map of ways, then a search with copies of the real world                                          |
-| `src/core/keep.ts`                        | what stays in the browser, read as if a stranger had written it                                                          |
+| Where                                     | What                                                                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/halls.ts`                       | the twelve halls and the lesson's yard, drawn letter by letter; `hall.ts` says what a thing can be                                                        |
+| `src/core/wings.ts`                       | the second half of every hall, put beside the first by `halls.ts` (`left`: before it, then `Hall.shift` says how far)                                     |
+| `src/core/world.ts`, `tuning.ts`          | the rules, one hall at a time; all numbers                                                                                                                |
+| `src/core/journey.ts`                     | from hall to hall, arrivals one may go back to, endings                                                                                                   |
+| `src/core/climb.ts`                       | the climb of the day: eleven kinds of floor, drawn by the date                                                                                            |
+| `src/core/trial.ts`                       | halls against the clock; medals are measured by the computer's own time                                                                                   |
+| `src/core/reach.ts`, `solve.ts`, `bot.ts` | the computer player: a map of ways, then a search with copies of the real world                                                                           |
+| `src/core/keep.ts`                        | what stays in the browser, read as if a stranger had written it                                                                                           |
 | `src/look/`                               | the picture: `rig`, `body`, `motion` (figure by code), `set` (rooms), `wingset` (their second halves), `things` (what changes), `day` (light of the hour) |
-| `src/play/`                               | camera, hands, display, menu, sound, lesson, panes, words                                                                |
-| `src/scene.ts`, `game.ts`                 | joins the picture; joins everything                                                                                      |
+| `src/play/`                               | camera, hands, display, menu, sound, lesson, panes, words                                                                                                 |
+| `src/scene.ts`, `game.ts`                 | joins the picture; joins everything                                                                                                                       |
 
 ## Modes
 
@@ -61,7 +61,7 @@ the Host spared or not, and too late. Glass birds bring other lights for the lan
 ## Commands
 
 ```bash
-pnpm --filter @vektor/thaw test                      # about 25 s
+pnpm --filter @vektor/thaw test                      # about 30 s
 FULL=1 TELL=1 npx vp test run --silent=false src/core/palace.test.ts src/core/hidden.test.ts   # every minute; some minutes
 pnpm --filter @vektor/thaw build
 pnpm --filter @vektor/thaw play [out/]               # real keys in the real page; HALLS=12 the palace whole

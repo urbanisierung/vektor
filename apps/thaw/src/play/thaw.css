@@ -31,6 +31,17 @@
   flex-wrap: wrap;
   gap: 6px 10px;
 }
+@media (max-width: 760px) {
+  #hud .coach {
+    width: min(360px, 48vw);
+  }
+  #hud .coach footer button {
+    padding: 0 10px;
+  }
+  #hud .coach footer kbd {
+    display: none;
+  }
+}
 /* Between the bars and the button for a break, clear of both thumbs. */
 #hud .coach[data-device="touch"] {
   top: 8px;
@@ -573,12 +584,13 @@
   /* Clear of the page's own two buttons at the lower right. */
   .menu:not(.home) .plate {
     gap: 6px;
+    max-height: calc(100% - 44px);
     margin-bottom: 44px;
     padding-block: 12px;
     font-size: 15px;
     line-height: 1.35;
   }
-  .menu:not(.home) .plate table tbody {
+  .menu:not(.home) .plate table {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 26px;
