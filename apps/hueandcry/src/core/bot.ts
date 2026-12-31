@@ -285,15 +285,25 @@ export class Bot {
     input.x = (tx - me.x) / l;
     input.z = (tz - me.z) / l;
     input.run = true;
-    // Around what stands in the way.
-    if (Math.hypot(me.vx, me.vz) > 2 && Math.hypot(me.x - me.px, me.z - me.pz) < 0.02)
-      this.run = 40;
+    // Around what stands in the way: to one side for a while, the next time further and to the other.
     if (this.run > 0) {
       this.run--;
-      const s = (w.tick >> 6) & 1 ? 1 : -1;
-      [input.x, input.z] = [input.x * 0.3 - input.z * s, input.z * 0.3 + input.x * s];
+      [input.x, input.z] = [input.x * -0.25 - input.z * this.bend, input.z * -0.25 + input.x * this.bend]; // prettier-ignore
+      return;
     }
+    if (Math.hypot(me.x - me.px, me.z - me.pz) > 0.03) this.pushing = Math.max(0, this.pushing - 1);
+    else this.pushing += 2;
+    if (this.pushing < 24) return;
+    this.pushing = 0;
+    this.bend = -this.bend;
+    this.bends = w.tick - this.bentAt < 8 * HZ ? Math.min(5, this.bends + 1) : 1;
+    this.bentAt = w.tick;
+    this.run = 40 * this.bends;
   }
+  private pushing = 0;
+  private bend = 1;
+  private bends = 1;
+  private bentAt = -999;
   private onFoot(w: World, x: number, z: number, near: number, fast: number): void {
     const { me } = w;
     const d = Math.hypot(x - me.x, z - me.z);

@@ -1,6 +1,6 @@
 /**
  * Pictures without a player: `level=fullmoon&at=900` is that level after 15 seconds, played as `core/plan.ts` says. `zoom=3&x=12&y=5`: nearer,
- * around that place in metres; `moon=0.4`: the moon stands right behind it, 40 cm above; `on=3`: around that sleeper; `yaw=0.4&pitch=0.2` from the side; `home`: the camera of the menu;
+ * around that place in metres; `moon=0.4`: the moon stands right behind it, 40 cm above; `on=3&up=0.3`: around that sleeper, 30 cm higher; `yaw=0.4&pitch=0.2` from the side; `home`: the camera of the menu;
  * `day=2027-01-04`: the level of that day; `ears`: how far one hears; `pick=2&dream=4`: one is chosen. Several in one load, each with
  * what differs: `shot=play@level:drift;at:900,play@level:pillows;zoom:3`.
  */
@@ -73,7 +73,10 @@ export async function createStill(engine: Engine, sim: NightSim): Promise<GamePa
       eye.zoom = n("zoom", 1);
       eye.x = n("x", 16);
       eye.y = n("y", 9);
-      if (params.has("on") && scene.where(n("on", 0), place)) Object.assign(eye, place);
+      if (params.has("on") && scene.where(n("on", 0), place)) {
+        eye.x = place.x;
+        eye.y = place.y + n("up", 0);
+      }
       eye.update(first ? 100 : dt, time, canvas.clientWidth / canvas.clientHeight);
       first = false;
       const { camera, lens } = engine;

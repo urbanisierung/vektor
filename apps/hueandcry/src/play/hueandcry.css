@@ -1133,6 +1133,12 @@ button.pin::after {
 .sticks:not(.suitcase) .pad-tap.coat {
   display: none;
 }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .slip {
+    top: calc(var(--top) + 52px);
+    right: var(--right);
+  }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .things {
     top: calc(var(--top) + 66px);
@@ -1239,8 +1245,19 @@ button.pin::after {
     right: var(--right);
   }
   .low {
-    bottom: 215px;
+    bottom: 232px;
     width: 88vw;
+  }
+  .sticks .pad-taps {
+    top: auto;
+    bottom: calc(var(--bottom) + 168px);
+    right: var(--right);
+  }
+  .cry {
+    top: 268px;
+  }
+  .legend {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

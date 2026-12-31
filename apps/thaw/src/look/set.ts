@@ -525,6 +525,11 @@ const HALLS: Readonly<Record<HallId, (b: Builder) => void>> = {
     }
     m.flat(s.woodDark).box([hall.w / 2, 4.1, BACK + 0.6], [hall.w / 2 + 8, 1.1, 0.8], 0.08);
     m.flat(s.gold).box([hall.w / 2, 5.25, BACK + 0.8], [hall.w / 2 + 8, 0.08, 0.7], 0.03);
+    for (let x = -4; x < hall.w + 6; x += 2.6) {
+      m.flat(s.wood).box([x, 4.1, BACK + 1.42], [1, 0.72, 0.04], 0.03);
+      m.flat(s.gold).box([x + 1.3, 4.1, BACK + 1.42], [0.05, 1, 0.05], 0.02);
+      lathe(m.round(s.gold), [[0, 0.22], [0.04, 0.2], [0.06, 0.05], [0.1, 0]], 10, ([p, y, r]) => [x + p, 4.1 + r, BACK + 1.46 + y]);
+    }
     // The case below the pipes: arches with a light behind each.
     const arches = b.bays(5.2, 2.6, 5.4, 1.3, 1.1);
     wall(m, s.block, -9, hall.w + 9, 5.2, 8.6, BACK + 1.7, 0.3, arches);

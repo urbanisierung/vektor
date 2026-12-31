@@ -76,7 +76,12 @@ export function createHands(
     used = "keys";
     if (e.target instanceof HTMLInputElement) return;
     if (!sticks.hidden && (e.code === "Space" || e.code.startsWith("Arrow") || e.code === "Tab")) e.preventDefault(); // prettier-ignore
-    if (e.repeat || sticks.hidden) return;
+    if (e.repeat) return;
+    if (sticks.hidden) {
+      // The key that has opened the map puts it away, too.
+      if (e.code === "KeyM" && root.querySelector(".menu.chart:not([hidden])")) acts.map();
+      return;
+    }
     for (const a of ACTIONS) if ((KEYS[a] as readonly string[]).includes(e.code)) quick[a] = 2;
     if (KEYS.map.includes(e.code as "KeyM")) acts.map();
     if (KEYS.radio.includes(e.code as "KeyR")) acts.radio();
