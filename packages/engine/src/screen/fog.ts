@@ -1,4 +1,4 @@
-import { type EngineContext, type Feature, FOG_SIZE } from "../api";
+import { type EngineContext, type Feature, FOG_SIZE, type Lens } from "../api";
 import compositeShader from "./fog-composite.wgsl?raw";
 import integrateShader from "./fog-integrate.wgsl?raw";
 import injectShader from "./fog.wgsl?raw";
@@ -7,7 +7,11 @@ import { computePipeline, screenPipeline, storage, texture, volume } from "./pip
 const [WIDTH, HEIGHT, DEPTH] = FOG_SIZE;
 
 /** Froxel volumetric fog: inject lights, integrate into `targets.fog`, lay it over the opaque pass. A stadium has air of its own (floodair.ts). */
-export function createFog(ctx: EngineContext, stadium: () => boolean): Feature {
+export function createFog(
+  ctx: EngineContext,
+  lens: Readonly<Pick<Lens, "cut">>,
+  stadium: () => boolean,
+): Feature {
   const { device } = ctx;
   const flags = `const TAA = ${ctx.quality.taa};\n`;
   const inject = computePipeline(ctx, "fog inject", flags + injectShader, [
@@ -44,6 +48,16 @@ export function createFog(ctx: EngineContext, stadium: () => boolean): Feature {
   );
   const views = froxels.map((t) => t.createView());
   const injectGroups = views.map((view, i) => inject.bind(view, views[1 - i]!));
+  // Never written, which the shader takes for "no last frame": after a cut the old scene's haze is gone.
+  const nothing = device.createTexture({
+    label: "fog nothing",
+    format: "rgba16float",
+    dimension: "3d",
+    size: [1, 1, 1],
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const empty = nothing.createView();
+  const cutGroups = views.map((view) => inject.bind(view, empty));
 
   const computeDesc: GPUComputePassDescriptor = { label: "fog" };
   let integrateGroups: GPUBindGroup[];
@@ -69,7 +83,7 @@ export function createFog(ctx: EngineContext, stadium: () => boolean): Feature {
         const pass = frame.encoder.beginComputePass(computeDesc);
         pass.setBindGroup(0, frame.globals);
         pass.setPipeline(inject.pipeline);
-        pass.setBindGroup(1, injectGroups[side]!);
+        pass.setBindGroup(1, (lens.cut ? cutGroups : injectGroups)[side]!);
         pass.dispatchWorkgroups(Math.ceil(WIDTH / 4), Math.ceil(HEIGHT / 4), Math.ceil(DEPTH / 4));
         pass.setPipeline(integrate.pipeline);
         pass.setBindGroup(1, integrateGroups[side]!);
@@ -87,6 +101,6 @@ export function createFog(ctx: EngineContext, stadium: () => boolean): Feature {
         pass.end();
       },
     },
-    destroy: () => froxels.forEach((t) => t.destroy()),
+    destroy: () => [...froxels, nothing].forEach((t) => t.destroy()),
   };
 }

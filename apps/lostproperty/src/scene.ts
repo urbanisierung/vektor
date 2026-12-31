@@ -69,11 +69,6 @@ export class World {
     this.stage = new Stage(this.kit, engine);
     this.glow = { slot: -1 };
   }
-  /**
-   * Pictures for which the camera is far up in the air: haze remembers the light of the last ones, also that of another scene, unless it was
-   * never seen from here. There is a sheet of paper over the picture meanwhile.
-   */
-  elsewhere = 0;
   /** A scene is being built: nothing moves yet. */
   loading = false;
   async enter(scene: SceneId, from = ""): Promise<void> {
@@ -130,7 +125,6 @@ export class World {
     this.close = 0;
     this.loading = false;
     this.snap();
-    this.elsewhere = 2;
   }
   /** Somebody who comes to the counter without being in the story now: a customer of the day. */
   guest = "";
@@ -276,7 +270,7 @@ export class World {
     ex += (p.x - ex) * Math.max(0.03, follow);
     tx += (cx - tx) * k;
     // Lower than the heads: the questions cover the foot of the picture.
-    ty += (cy - ty) * k - 1.05 * this.close;
+    ty += (cy - ty) * k - (innerHeight < 460 ? 1.5 : 1.05) * this.close;
     tz += (cz - tz) * k;
     ex += (cx * 0.8 - ex) * k;
     ey += (cy + 1.4 - ey) * k;
@@ -300,11 +294,8 @@ export class World {
       camera.position[1]! += 0.07 * this.quake * Math.sin(this.time * 57);
       this.quake *= 0.93;
     }
-    const up = this.elsewhere > 0 ? 3000 : 0;
-    if (up > 0) this.elsewhere--;
-    camera.position[1]! += up;
     camera.target[0] = cam.tx;
-    camera.target[1] = cam.ty + up;
+    camera.target[1] = cam.ty;
     camera.target[2] = cam.tz;
     camera.fov = cam.f;
     lens.focus = Math.hypot(cam.x - cam.tx, cam.y - cam.ty, cam.z - cam.tz);

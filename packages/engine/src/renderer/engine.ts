@@ -245,7 +245,7 @@ export async function createEngine({
     volume.feature,
     shadows.feature,
     createLightGrid(device, common, globals.buffers, shadowResources, shadows),
-    ...createScreenSpace(context, stadium),
+    ...createScreenSpace(context, lens, stadium),
     stadiumAir,
     nets?.feature,
     panes?.feature, // over the scene's glass

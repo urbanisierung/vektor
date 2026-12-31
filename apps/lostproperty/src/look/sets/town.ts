@@ -353,7 +353,7 @@ export function square(s: Set): void {
     const a = i * 2.094 + 0.5;
     const f = new Model().ball(stone, 0, 0.14, 0, 0.14, [0.7, 0.9, 1.7], 12).cut(stone, 0, 0.34, -0.24, [[-0.02, -0.1], [0.02, -0.1], [0.1, 0.14], [-0.1, 0.14]], 0.05).ball(kit.plain(0x28242a, 0.3), 0.08, 0.2, 0.12, 0.02).ball(kit.plain(0x28242a, 0.3), -0.08, 0.2, 0.12, 0.02); // prettier-ignore
     f.pipe(
-      kit.glass(0xc0e4ff, 0.8),
+      kit.plain(0xc8e8ff, 0.12),
       [
         [0, 0.17, 0.24],
         [0, 0.32, 0.5],
@@ -382,8 +382,14 @@ export function square(s: Set): void {
   for (let i = 0; i < 44; i++) {
     const h = 0.1 + (i / 44) * 0.8;
     const a = i * 2.4;
-    const r = 1.42 * (1 - h) + 0.12;
-    const [x, y, z] = [tx + Math.sin(a) * r, 0.65 + h * 3.9, tz + Math.cos(a) * r];
+    const up = 0.65 + h * 3.9;
+    // On the widest branch at this height (the measures of `fir`).
+    let r = 0.05;
+    for (let tier = 0; tier < 5; tier++) {
+      const [low, wide, high] = [4.6 * (0.16 + tier * 0.14), 1.242 * (1 - tier * 0.16), 1.472 * (1 - tier * 0.07)]; // prettier-ignore
+      if (up > low - 0.05) r = Math.max(r, wide * 0.9 * (1 - (up - low) / high));
+    }
+    const [x, y, z] = [tx + Math.sin(a) * r, up, tz + Math.cos(a) * r];
     if (i % 3) m.ball(kit.glow(0xffd070, 6), x, y, z, 0.036, [0.8, 1.6, 0.8], 6);
     else
       m.ball(

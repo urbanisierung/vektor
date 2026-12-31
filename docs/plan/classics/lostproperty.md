@@ -16,13 +16,13 @@ office where everything arrives that anybody has lost, tempers, voices and the t
 
 ## Where things are
 
-| Folder            | What                                                                                                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/core/story/` | everything that is said and can be done, a text file for each scene, with things, hints, notes of the journal and the lines for when nobody thought of anything                             |
+| Folder            | What                                                                                                                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/story/` | everything that is said and can be done, a text file for each scene, with things, hints, notes of the journal and the lines for when nobody thought of anything                           |
 | `src/core/`       | `parse.ts` reads it (its head explains the format), `rules.ts` plays it, `search.ts` and `bot.ts` prove it, `places.ts` where things stand, `walk.ts`, `daily.ts`, `people.ts`, `keep.ts` |
-| `src/look/`       | `kit.ts` materials, boards and movers, `shapes.ts`, `figures.ts` and `looks.ts` people, `sets/` the seventeen scenes, `stage.ts` light, air, steam                                          |
-| `src/play/`       | `play.ts` what a click means, `director.ts`, `hud.ts`, `hands.ts`, `icons.ts`, `counter.ts` the case of the day, `menu.ts`, `sound.ts`, `learn.ts`                                          |
-| `src/`            | `scene.ts` people and camera in a scene, `game.ts` joins everything, `still.ts` pictures                                                                                                   |
+| `src/look/`       | `kit.ts` materials, boards and movers, `shapes.ts`, `figures.ts` and `looks.ts` people, `sets/` the seventeen scenes, `stage.ts` light, air, steam                                        |
+| `src/play/`       | `play.ts` what a click means, `director.ts`, `hud.ts`, `hands.ts`, `icons.ts`, `counter.ts` the case of the day, `menu.ts`, `sound.ts`, `learn.ts`                                        |
+| `src/`            | `scene.ts` people and camera in a scene, `game.ts` joins everything, `still.ts` pictures                                                                                                  |
 
 ## More of it
 
