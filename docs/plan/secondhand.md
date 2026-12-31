@@ -19,7 +19,7 @@ seconds; then time runs back, one more gate opens, and the same thirty seconds c
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/core/` | the game without a picture, 60 steps a second. `tuning.ts` all numbers and texts of cards, `parties.ts` who comes, `world.ts` rules, `bot.ts` a computer player, `link.ts`, `keep.ts` |
 | `src/look/` | clock, dial, foes and keepers, surfaces (`paint.wgsl`), all by code                                                                                                                   |
-| `src/play/` | camera, hands, display, words, menu, sound                                                                                                                                            |
+| `src/play/` | camera, hands, display, words, the lesson (`learn.ts`), menu, sound                                                                                                                   |
 | `src/`      | `scene.ts` shows a world, `game.ts` joins everything, `still.ts` pictures                                                                                                             |
 
 A new weapon: its row in `ARMS`, what it does in `world.ts`, a colour in `shapes.ts`, a voice in `sound.ts`, a goal in `keep.ts`. A gear: `GEARS`, and where it counts in `world.ts`.
@@ -34,5 +34,7 @@ pnpm --filter @vektor/secondhand play                 # by keys, with a link to 
 pnpm --filter @vektor/secondhand touch out/           # by thumbs on the emulated phone, really drawn; `out/ landscape`, `out/ desktop`
 cd apps/secondhand && node ../../packages/shell/shot.mjs out.png "shot=play&loop=6&at=1130&ticks=14&settle=5&texels=256&hud=0" 960x540
 ```
+
+The lesson in the page: `FIRST=KeyD node ../../packages/shell/learn.mjs [out/] [phone]`. Its night has a seed of its own; `World.still` stops the clock while one learns to walk.
 
 Stills: `loop` from 0 to 7, `at` the step within it, `seed`, `hour`, `keeper`, `arm`, `phase=back`; `on=-1&from=x,y,z` is a camera that looks at a self (-1: the living one).

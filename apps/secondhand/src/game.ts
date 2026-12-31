@@ -1,6 +1,13 @@
 /** Joins the rules, the picture, the hands, the sound and the menu. */
 import type { Engine } from "@vektor/engine";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  type GameParts,
+  type Session,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import "./play/secondhand.css";
 import { seedOf } from "./core/chance";
 import { finish, load, save, today, weaponsOf } from "./core/keep";
@@ -10,6 +17,7 @@ import { WEAPONS } from "./core/tuning";
 import { createEye } from "./play/eye";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
+import { createLesson, keyGroups, lessonWorld, type Stage } from "./play/learn";
 import { createMenu } from "./play/menu";
 import { createSound, type Heard } from "./play/sound";
 import { words } from "./play/words";
@@ -59,7 +67,42 @@ export async function create(
     hud.hint(null);
     hands.release();
   };
+  let coach: Coach | null = null;
+  const unlearn = (): void => {
+    coach?.destroy();
+    coach = null;
+  };
+  /** A world is there that has just begun. */
+  const enter = (): void => {
+    scene.keeper = night.world.night.keeper;
+    [begun, ended, phase, waited] = [true, false, "", 0];
+    eye.home = false;
+    engine.lens.cut = true;
+  };
+  const stage: Stage = {
+    get world() {
+      return night.world;
+    },
+    set(world) {
+      night.world = world;
+      enter();
+      go();
+    },
+  };
+  const learn = (): void => {
+    unlearn();
+    beat = day = null;
+    coach = createLesson(root, stage, {
+      play() {
+        kept.taught = true;
+        save(kept);
+        begin("day");
+      },
+      leave,
+    });
+  };
   const begin = (which: typeof what): void => {
+    unlearn();
     what = which;
     beat = what === "friend" ? friend : null;
     day = what === "day" ? today() : null;
@@ -75,13 +118,11 @@ export async function create(
         keeper: kept.keeper,
         weapons: weaponsOf(kept),
       });
-    scene.keeper = night.world.night.keeper;
-    [begun, ended, phase, waited] = [true, false, "", 0];
-    eye.home = false;
-    engine.lens.cut = true;
+    enter();
     halt();
   };
   const leave = (): void => {
+    unlearn();
     halt();
     begun = false;
     eye.home = true;
@@ -92,10 +133,22 @@ export async function create(
     halt();
     menu.pause();
   };
+  // Before the hands and the menu: its Esc is its own.
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    changed(open) {
+      if (menu.open) return;
+      if (open) halt();
+      else go();
+    },
+    learn,
+  });
   const hud = createHud(root, rest);
   const hands = createHands(root, rest);
   const menu = createMenu(root, kept, friend, {
     begin,
+    learn,
+    keys: () => card.show(true),
     resume: go,
     leave,
     again: () => begin(what),
@@ -110,7 +163,7 @@ export async function create(
       sound.volume(kept.sound, kept.music);
       save(kept);
     },
-    pressed: (card) => sound.play(card ? "card" : "button"),
+    pressed: (taken) => sound.play(taken ? "card" : "button"),
     link() {
       const { world } = night;
       // Who did the most of all that one has been.
@@ -136,7 +189,8 @@ export async function create(
   addEventListener("hashchange", () => {
     if (location.hash.startsWith(MARK)) location.reload();
   });
-  menu.home();
+  if (wantsLesson()) learn();
+  else menu.home();
   if (params.has("tour"))
     Object.assign(globalThis, { tour: { sim: night, session, engine, menu } });
 
@@ -158,12 +212,15 @@ export async function create(
           kept.taught = true;
           save(kept);
         }
+      } else if (coach && (phase === "won" || phase === "lost")) {
+        // A lesson has no end but its own.
+        stage.set(lessonWorld(Math.min(world.loop, 1)));
       } else if (phase === "won" || phase === "lost") {
         sound.play(phase);
         hands.release();
       }
     }
-    if ((phase === "won" || phase === "lost") && !ended && (waited += dt) > REST) {
+    if (!coach && (phase === "won" || phase === "lost") && !ended && (waited += dt) > REST) {
       ended = true;
       const outcome = finish(kept, world, day);
       save(kept);
@@ -190,7 +247,11 @@ export async function create(
       hands.sync(playing, world.rest === 0);
       if (playing) {
         hud.update(world, dt);
-        hud.hint(words(world, hands.with, kept.taught));
+        hud.hint(coach ? null : words(world, hands.with, kept.taught));
+      }
+      if (coach) {
+        coach.element.hidden = !playing;
+        if (playing) coach.update(dt);
       }
       heard.voices = begun ? (world.selves as unknown as { weapon: Heard["voices"][number] }[]).map((s) => s.weapon) : []; // prettier-ignore
       heard.flame = world.flame / world.mostFlame;

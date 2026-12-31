@@ -12,6 +12,26 @@
   --bottom: max(16px, env(safe-area-inset-bottom, 0px));
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   color: var(--cream);
+  --coach-ink: var(--cream);
+  --coach-dim: #b9c6e6;
+  --coach-plate: rgb(9 17 42 / 0.95);
+  --coach-accent: var(--gold);
+  --coach-font: inherit;
+}
+/* Beside the clock, over the wheels. */
+#hud .coach {
+  bottom: var(--bottom);
+  left: var(--left);
+  translate: none;
+  width: min(350px, 30vw);
+}
+/* Under the points and above the dash: the walking thumb needs the left side. */
+#hud .coach[data-device="touch"] {
+  top: calc(var(--top) + 56px);
+  right: var(--right);
+  bottom: auto;
+  left: auto;
+  width: min(300px, 34vw);
 }
 :where(#hud) :where(h1, h2, h3, p, ul, ol) {
   margin: 0;
@@ -164,20 +184,11 @@
   height: 100%;
   background: var(--gold);
 }
-.keys,
 .goals,
 .selves {
   list-style: none;
   display: grid;
   gap: 7px;
-}
-.keys li {
-  display: grid;
-  grid-template-columns: 7.5em 1fr;
-  gap: 10px;
-}
-.keys b {
-  color: var(--gold);
 }
 .goals {
   font-size: 16px;
@@ -541,16 +552,19 @@
   .keepers {
     grid-template-columns: 1fr;
   }
-  .keys li {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
   .score {
     font-size: 18px;
   }
   .hint {
     bottom: auto;
     top: 78px;
+  }
+  #hud .coach {
+    width: calc(100vw - var(--left) - var(--right));
+  }
+  #hud .coach[data-device="touch"] {
+    top: calc(var(--top) + 78px);
+    width: calc(100vw - var(--left) - var(--right));
   }
 }
 @media (max-height: 430px) {

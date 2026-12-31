@@ -12,7 +12,14 @@ export interface Hands {
   sync(playing: boolean, rested: boolean): void;
   release(): void;
 }
-const pressed = (keys: ReadonlySet<string>, ...codes: string[]): number =>
+export const KEYS = {
+  up: ["KeyW", "ArrowUp"],
+  left: ["KeyA", "ArrowLeft"],
+  down: ["KeyS", "ArrowDown"],
+  right: ["KeyD", "ArrowRight"],
+  dash: ["Space", "ShiftLeft", "ShiftRight", "KeyJ"],
+} as const;
+const pressed = (keys: ReadonlySet<string>, codes: readonly string[]): number =>
   Number(codes.some((c) => keys.has(c)));
 
 const joystick = (): Gamepad | null => navigator.getGamepads?.().find((g) => g) ?? null;
@@ -59,9 +66,9 @@ export function createHands(root: HTMLElement, pause: () => void): Hands {
       return used;
     },
     read(out) {
-      let x = pressed(keys, "KeyD", "ArrowRight") - pressed(keys, "KeyA", "ArrowLeft");
-      let y = pressed(keys, "KeyW", "ArrowUp") - pressed(keys, "KeyS", "ArrowDown");
-      let dash = pressed(keys, "Space", "ShiftLeft", "ShiftRight", "KeyJ") > 0;
+      let x = pressed(keys, KEYS.right) - pressed(keys, KEYS.left);
+      let y = pressed(keys, KEYS.up) - pressed(keys, KEYS.down);
+      let dash = pressed(keys, KEYS.dash) > 0;
       const joy = joystick();
       if (joy) {
         const down = (i: number): boolean => joy.buttons[i]?.pressed ?? false;

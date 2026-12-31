@@ -151,6 +151,8 @@ export class World {
   /** Loops held without a scratch on the flame. */
   clean = 0;
   rescues = 0;
+  /** In the lesson: the clock waits, and nobody comes. */
+  still = false;
   readonly gears = new Set<Gear>();
   /** What one may choose from now, by phase. */
   arms: Weapon[] = [];
@@ -382,7 +384,7 @@ export class World {
   private play(): void {
     const { selves } = this;
     this.aimHand();
-    this.invite();
+    if (!this.still) this.invite();
     this.walk(selves.at(-1)!);
     for (let i = 0; i < selves.length - 1; i++) this.replay(selves[i]!);
     this.brush();
@@ -391,7 +393,7 @@ export class World {
     if (this.phase !== "loop") return;
     this.moveShots();
     if (this.phase !== "loop") return;
-    if (++this.tick >= LOOP) this.hold();
+    if (!this.still && ++this.tick >= LOOP) this.hold();
   }
 
   /** Who comes now, of this loop and of all before it. */

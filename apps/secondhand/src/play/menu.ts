@@ -1,5 +1,5 @@
 /** The beginning, the cards between two loops, a break, and what became of the night. */
-import { isPhone } from "@vektor/shell";
+import { isPhone, learned } from "@vektor/shell";
 import {
   GOALS,
   type Goal,
@@ -15,6 +15,7 @@ import { ARMS, FOES, type Gear, GEARS, HARDER, HOURS, KEEPERS, type KeeperName, 
 import type { World } from "../core/world";
 import { COLOURS } from "../look/shapes";
 import { el } from "./dom";
+import { GAME } from "./learn";
 
 export interface Menu {
   readonly open: boolean;
@@ -30,6 +31,9 @@ export interface Menu {
 interface Acts {
   /** The night that is the same for all today, or one's own, or a friend's. */
   begin(what: "day" | "own" | "friend"): void;
+  learn(): void;
+  /** The page with all keys. */
+  keys(): void;
   resume(): void;
   leave(): void;
   again(): void;
@@ -46,8 +50,6 @@ const row = (...nodes: Node[]): HTMLElement => el("div", { cls: "row" }, ...node
 const points = (n: number): string => n.toLocaleString("en");
 export const nameOf = (id: string): string =>
   id in ARMS ? ARMS[id as Weapon].name : KEEPERS[id as KeeperName].name;
-const line = (key: string, text: string): HTMLElement =>
-  el("li", {}, el("b", {}, key), el("span", {}, text));
 /** "14 moths, 2 beetles" */
 function guests(world: World): string {
   // The last loop may open two gates.
@@ -114,26 +116,6 @@ export function createMenu(
       el("div", { cls: "bar" }, bar),
     );
   };
-  const how = (): void => {
-    const phone = isPhone();
-    show(
-      "",
-      el("h2", {}, "How to play"),
-      el("p", {}, "Keep the flame on the clock alight for half a minute. Then time runs back, one more gate opens, and you play the same half minute again, together with everybody you have been before."), // prettier-ignore
-      el(
-        "ul",
-        { cls: "keys" },
-        line(phone ? "Left thumb" : "W A S D", "Walk. Weapons aim and work by themselves."),
-        line(phone ? "Round button" : "Space", "Dash. Nothing bites you while it lasts."),
-        line("Short hand", "Points to the gate that opens next."),
-        line("Long hand", "Whoever it passes over works twice as fast for a while."),
-        line("The sun", "Within it one is dazzled and hits much less. Go out to meet them."),
-        line("Springs", "If you fall or the flame goes out, a spring turns time back. The self that failed stays and helps."), // prettier-ignore
-      ),
-      !phone && el("p", {}, "Gamepad: stick, A to dash, Start for a break."),
-      row(button("Back", () => from(), "play")),
-    );
-  };
   const slider = (name: "sound" | "music", text: string): HTMLElement =>
     el(
       "label",
@@ -180,7 +162,7 @@ export function createMenu(
     );
   };
   const more = (): HTMLElement =>
-    row(button("How to play", how, "quiet"), button("Records", records, "quiet"), button("Settings", settings, "quiet")); // prettier-ignore
+    row(button("Keys", acts.keys, "quiet"), button("Records", records, "quiet"), button("Settings", settings, "quiet")); // prettier-ignore
   const own = (): void => {
     from = own;
     const open = keepersOf(kept);
@@ -348,6 +330,7 @@ export function createMenu(
         row(
           button(day ? "Tonight, once more" : "Tonight", () => acts.begin("day"), friend ? "" : "play"), // prettier-ignore
           button("Your own night", own),
+          button("Learn to play", acts.learn, learned(GAME) ? "quiet" : ""),
         ),
         el(
           "p",
@@ -362,7 +345,7 @@ export function createMenu(
     },
     pause() {
       from = menu.pause;
-      show("", el("h2", {}, "Time stands still"), row(button("Go on", acts.resume, "play"), button("Give up this night", acts.leave)), more()); // prettier-ignore
+      show("", el("h2", {}, "Time stands still"), row(button("Go on", acts.resume, "play"), button("Give up this night", acts.leave), button("Learn to play", acts.learn, "quiet")), more()); // prettier-ignore
     },
     arm(world) {
       const kind = describe(world.parties[world.loop]!)[0]!.kind;

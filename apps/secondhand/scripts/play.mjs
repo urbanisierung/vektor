@@ -85,9 +85,9 @@ try {
   };
 
   await picture("menu");
-  await page.getByRole("button", { name: "How to play" }).click();
-  await picture("how");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Keys" }).click();
+  await picture("keys");
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Your own night" }).click();
   await picture("own");
   check(await page.getByRole("button", { name: "Hour 2", exact: true }).isDisabled(), "hour II is closed at first"); // prettier-ignore
