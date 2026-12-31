@@ -682,7 +682,10 @@
       [data-mood="heist"],
       [data-mood="formula"],
       [data-mood="rugrailway"],
-      [data-mood="kettlerun"]
+      [data-mood="kettlerun"],
+      [data-mood="secondhand"],
+      [data-mood="fairshare"],
+      [data-mood="tubthumpers"]
     )
     h1 {
     font-size: clamp(4.5rem, 10vw, 9rem);
@@ -691,7 +694,7 @@
   }
 
   /* One long word. */
-  [data-mood="longshadow"] h1 {
+  :is([data-mood="longshadow"], [data-mood="tidewright"], [data-mood="slowacre"]) h1 {
     font-size: clamp(3.5rem, 11vw, 9rem);
   }
 
@@ -705,7 +708,10 @@
       [data-mood="heist"],
       [data-mood="formula"],
       [data-mood="rugrailway"],
-      [data-mood="kettlerun"]
+      [data-mood="kettlerun"],
+      [data-mood="secondhand"],
+      [data-mood="fairshare"],
+      [data-mood="tubthumpers"]
     )
     h1
     b {

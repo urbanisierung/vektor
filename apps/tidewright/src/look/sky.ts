@@ -5,6 +5,8 @@ import { yOf } from "../core/grid";
 import type { World } from "../core/world";
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+/** Light from nowhere at dusk and at night. */
+const FAINT = 0.09;
 export class Sky {
   /** Share of a day that the picture shows; the rules may run faster while one sleeps. */
   private shown = -1;
@@ -95,6 +97,11 @@ export class Sky {
     // Between sun and moon the sky alone lights the land: the eye opens for it.
     const gloom = 1 - ease(0.09, 0.3, up);
     lens.contrast = below || !isDay ? 0.02 : 0.1;
+    // What the sky does not reach would be black, and one builds until the night and through it.
+    const faint = below ? 0 : Math.max(gloom, isDay ? 0 : 0.8) * FAINT;
+    environment.ambient[0] = 0.75 * faint;
+    environment.ambient[1] = 0.9 * faint;
+    environment.ambient[2] = 1.25 * faint;
     environment.exposure = below ? 0.95 : mix(1, 1.35, night) * (1 + 0.8 * gloom);
   }
 }

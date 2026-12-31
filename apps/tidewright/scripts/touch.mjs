@@ -79,7 +79,7 @@ try {
   await press(page.locator(".gauge"));
   await page.getByText("Tomorrow").waitFor();
   await picture("almanac");
-  await press(button("Pack"));
+  await press(page.getByRole("navigation").getByRole("button", { name: "Pack", exact: true }));
   await picture("pack");
   await press(button("Close"));
   await page.waitForFunction(() => !window.tour.session.paused);
