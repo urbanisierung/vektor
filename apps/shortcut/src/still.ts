@@ -10,7 +10,7 @@ import { Bot } from "./core/bot";
 import { levelOf, LEVELS, nightOf } from "./core/levels";
 import type { NightSim } from "./core/sim";
 import { createEye, type View } from "./play/eye";
-import { createScene } from "./scene";
+import { createScene, YAW } from "./scene";
 
 export async function createStill(engine: Engine, sim: NightSim): Promise<GameParts> {
   const first = new URLSearchParams(location.search);
@@ -67,12 +67,20 @@ export async function createStill(engine: Engine, sim: NightSim): Promise<GamePa
     eye.update(dt, time, canvas.clientWidth / canvas.clientHeight);
     const from = params.get("from")?.split(",").map(Number);
     if (from?.length !== 3) return;
+    // `ahead`: seen from the way the mower looks, the third number is ahead of it.
+    if (params.has("ahead")) {
+      const [x, , z] = from as [number, number, number];
+      const yaw = YAW[world.mowers[0]!.face]!;
+      from[0] = x * Math.cos(yaw) + z * Math.sin(yaw);
+      from[2] = z * Math.cos(yaw) - x * Math.sin(yaw);
+    }
+    const high = n("high", 0.6);
     const b = params.has("on") ? world.beasts[n("on", 0)] : undefined;
     const { lie } = scene.garden!;
     if (b) Object.assign(at, { x: lie.x(b.x), y: lie.y(b.x, b.y), z: lie.z(b.y) });
     else scene.where(0, at);
-    engine.camera.target.set([at.x, at.y + 0.6, at.z]);
-    engine.camera.position.set([at.x + from[0]!, at.y + 0.6 + from[1]!, at.z + from[2]!]);
+    engine.camera.target.set([at.x, at.y + high, at.z]);
+    engine.camera.position.set([at.x + from[0]!, at.y + high + from[1]!, at.z + from[2]!]);
     engine.lens.focus = Math.hypot(...from);
     engine.lens.aperture = 0.03;
   };

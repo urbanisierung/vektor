@@ -68,6 +68,26 @@ try {
   await picture("title");
   await press(page.getByRole("button", { name: /^Begin: / }));
   await pass("w.active(0) && w.s[0] > 28");
+  if (kind === "phone") {
+    // Upright one begins near enough for a finger, goes along with the first of them, and has the whole stage as a strip.
+    await page.waitForTimeout(3000);
+    const first = await place(0);
+    const { width } = page.viewportSize();
+    check(first.x > 0 && first.x < width, "the picture goes along with the first sleeper");
+    check((await read("(5 * 0.25 / (t.eye.right - t.eye.left))")) * width > 34, "a sleeper is tall enough for a finger"); // prettier-ignore
+    const strip = await page.locator(".strip").boundingBox();
+    const here = await read("t.eye.x");
+    await page.touchscreen.tap(strip.x + strip.width * 0.8, strip.y + strip.height / 2);
+    await until(`t.eye.x > ${here} + 5`);
+    await page.waitForTimeout(1200);
+    check((await read("t.eye.x")) > here + 5, "a tap on the strip looks at another part of the stage, and stays there"); // prettier-ignore
+    await picture("strip");
+    await press(button("The whole town"));
+    await until("t.eye.zoom === 1");
+    await press(button("The whole town"));
+    await until("t.eye.zoom > 1.5");
+    check(true, "one button shows the whole town and goes back to the sleepers");
+  }
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
   await page.waitForTimeout(600);

@@ -8,7 +8,7 @@ import { errandOf, scoreOf, seedOf, today } from "./core/day";
 import { type Job, Run } from "./core/job";
 import { fresh, load, note, save, settle } from "./core/keep";
 import type { CitySim } from "./core/sim";
-import { GIVERS } from "./core/story";
+import { GIVERS, JOBS } from "./core/story";
 import { STAGE_NAMES } from "./core/tuning";
 import { type Happened, World } from "./core/world";
 import { createScene } from "./look/scene";
@@ -276,7 +276,7 @@ export async function create(
   if (wantsLesson()) learn();
   else menu.home();
   if (params.has("tour"))
-    Object.assign(globalThis, { tour: { sim, session, engine, menu, kept, town, hud, Bot } });
+    Object.assign(globalThis, { tour: { sim, session, engine, menu, kept, town, hud, Bot, JOBS } });
 
   /** What has happened in the town is seen, heard and called out. */
   const tell = (): void => {

@@ -31,8 +31,17 @@ export interface Hud {
   /** A new night: other dreams. */
   begin(): void;
   update(dt: number, zoomed: boolean): void;
+  /** Pixels that it covers above and below. */
+  readonly above: number;
+  readonly below: number;
 }
-export function createHud(root: HTMLElement, sim: NightSim, desk: Desk, acts: HudActs): Hud {
+export function createHud(
+  root: HTMLElement,
+  sim: NightSim,
+  desk: Desk,
+  acts: HudActs,
+  strip: HTMLElement,
+): Hud {
   const phone = isPhone();
   const home = el("b");
   const need = el("span");
@@ -58,36 +67,39 @@ export function createHud(root: HTMLElement, sim: NightSim, desk: Desk, acts: Hu
   const take = button("take", "Call the dream back", "X", acts.take, "take");
   const give = button("give", "Give the dream", "Space", acts.give, "give");
   const enough = el("button", { type: "button", cls: "night", hidden: true, tabIndex: -1, onclick: acts.night }, phone ? "Good night" : "Good night (G)"); // prettier-ignore
-  const whole = button("whole", "The whole town", "0", acts.whole);
+  const whole = button("whole", "The whole town", "0", acts.whole, "whole");
   const moon = el("i", { cls: "moon" });
   const lived = el("i", { cls: "lived" });
   const dots = el("div", { cls: "dots" });
   const track = el("div", { cls: "track", title: "Drag the moon to go back in the night", aria: { hidden: "true" } }, lived, dots, moon); // prettier-ignore
-  const all = el(
+  const top = el(
     "div",
-    { cls: "play-hud", hidden: true },
+    { cls: "top" },
     el(
       "div",
-      { cls: "top" },
-      el(
-        "div",
-        { cls: "chips" },
-        el("div", { cls: "chip", title: "Home in bed" }, sign("bed", 24), home, need),
-        woken,
-        enough,
-      ),
-      track,
-      el("div", { cls: "time" }, back, plan, slow, fast, button("pause", "Menu", "Esc", acts.pause, "menu-button")), // prettier-ignore
+      { cls: "chips" },
+      el("div", { cls: "chip", title: "Home in bed" }, sign("bed", 24), home, need),
+      woken,
+      enough,
     ),
-    words,
-    el(
-      "div",
-      { cls: "bottom" },
-      label,
-      el("div", { cls: "hand" }, whole, bar, take, phone ? give : null),
-    ),
+    track,
+    el("div", { cls: "time" }, back, plan, slow, fast, button("pause", "Menu", "Esc", acts.pause, "menu-button")), // prettier-ignore
   );
+  const bottom = el(
+    "div",
+    { cls: "bottom" },
+    strip,
+    label,
+    el("div", { cls: "hand" }, whole, bar, take, phone ? give : null),
+  );
+  const all = el("div", { cls: "play-hud", hidden: true }, top, words, bottom);
   root.append(all);
+  const room = [0, 0];
+  const watch = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) if (contentRect.height > 0) room[target === top ? 0 : 1] = contentRect.height; // prettier-ignore
+  });
+  watch.observe(top);
+  watch.observe(bottom);
 
   // Time as long as a finger is on the moon's track.
   let reach = 1;
@@ -115,6 +127,12 @@ export function createHud(root: HTMLElement, sim: NightSim, desk: Desk, acts: Hu
   let hand = -1;
   let left = 0;
   return {
+    get above() {
+      return room[0]!;
+    },
+    get below() {
+      return room[1]!;
+    },
     show(on) {
       all.hidden = !on;
     },

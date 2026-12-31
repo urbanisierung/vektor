@@ -67,13 +67,13 @@ try {
   await picture("title");
   await press(button("Play"));
   await page.waitForFunction(() => window.tour.sim.world.open && !window.tour.session.paused);
-  const near = () =>
-    page.evaluate(() => {
+  const near = async () => {
+    await page.waitForFunction(() => window.tour.sim.world.vehicles.some((o) => !o.kept && o.driver === 0)); // prettier-ignore
+    await page.evaluate(() => {
       // The nearest parked car comes to me.
       const { world: w } = window.tour.sim;
       const { me } = w;
-      const v =
-        w.vehicles.find((o) => !o.kept && o.driver === 0) ?? w.vehicles.find((o) => !o.kept);
+      const v = w.vehicles.find((o) => !o.kept && o.driver === 0);
       const [x, z] = [me.x + 2.4, me.z];
       Object.assign(v, {
         x,
@@ -87,6 +87,7 @@ try {
         yaw: Math.PI / 2,
       });
     });
+  };
   if (!wide) {
     const client = await context.newCDPSession(page);
     const { width, height } = page.viewportSize();
@@ -143,7 +144,7 @@ try {
     w.rain = w.rainTo = w.wet = 1;
     w.holdRain = true;
     w.deed("job");
-    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "here", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << w.me.car.over, kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
+    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "here", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << (w.me.car.over < 0 ? w.me.car.paint : w.me.car.over), kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
   });
   await page.locator(".slip:not([hidden])").waitFor();
   check(true, "the slip shows what they look for");

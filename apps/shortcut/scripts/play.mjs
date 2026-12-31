@@ -181,7 +181,6 @@ try {
   await start();
   check(await world("w.beasts[0].led && w.mowers.length === 1"), "against each other the first animal is led"); // prettier-ignore
   await page.keyboard.press("KeyD");
-  const met = await page.evaluate(() => window.tour.sim.world.beasts[0].cell);
   let last = "";
   for (let i = 0; i < 4000 && (await world("w.catches")) === 0; i++) {
     // The computer looks for the way, the keys are real.
@@ -205,7 +204,7 @@ try {
     await page.waitForTimeout(16);
   }
   if (last) await page.keyboard.up(last);
-  check((await world("w.catches")) === 1 && (await world("w.beasts[0].cell !== undefined")) && met >= 0, "the arrows lead the fox, and it catches the mower"); // prettier-ignore
+  check((await world("w.catches")) === 1, "the arrows lead the fox, and it catches the mower"); // prettier-ignore
   await picture("against");
   await page.evaluate(() => (window.tour.sim.world.catches = 2));
   await page.waitForFunction(() => window.tour.sim.world.phase === "ready", null, { polling: 50 });
@@ -217,10 +216,9 @@ try {
     w.beasts[0].stand(w.mowers[0].at);
   });
   await button("Once more").waitFor({ timeout: 60_000 });
-  check((await page.locator(".plate h2").innerText()).length > 0, "after the third catch the results say who has won"); // prettier-ignore
+  check(await page.getByRole("heading", { name: "The animal wins" }).isVisible(), "after the third catch the animal has won"); // prettier-ignore
   await picture("versus-results");
-  await button("Gardens").click();
-  await button("Back").click();
+  await button("Menu").click();
   await page.close();
 
   page = await load();

@@ -1,6 +1,7 @@
 /** Mouse, fingers, keys and gamepad. All of them end at the desk. */
 import { isPhone } from "@vektor/shell";
 import type { NightSim } from "../core/sim";
+import { F } from "../core/world";
 import type { Desk } from "./desk";
 import type { Eye } from "./eye";
 
@@ -47,6 +48,8 @@ export interface HandActs {
 }
 export interface Hands {
   readonly with: With;
+  /** The player moved the picture and wants to look there: nobody is followed until one is chosen again. */
+  free: boolean;
   /** Once a frame. */
   sync(dt: number): void;
   release(): void;
@@ -110,6 +113,7 @@ export function createHands(
   addEventListener("blur", () => acts.wind(false));
   const jump = (dx: number, dy: number): void => {
     desk.jump(dx, dy);
+    hands.free = false;
     acts.jumped();
     if (acts.where(desk.chosen, place)) eye.follow(place.x, place.y);
   };
@@ -167,7 +171,10 @@ export function createHands(
     const [dx, dy] = [e.clientX - at.x, e.clientY - at.y];
     moved += Math.abs(dx) + Math.abs(dy);
     [at.x, at.y] = [e.clientX, e.clientY];
-    if (moved > 12) eye.drag(dx / box.width / down.size, dy / box.height / down.size);
+    if (moved > 12) {
+      eye.drag(dx / box.width / down.size, dy / box.height / down.size);
+      hands.free = true;
+    }
     if (down.size === 2) {
       const [a, b] = [...down.values()] as [typeof at, typeof at];
       const far = Math.hypot(a.x - b.x, a.y - b.y);
@@ -183,6 +190,7 @@ export function createHands(
     const who = nearest(e.clientX, e.clientY, REACH[e.pointerType === "touch" ? "touch" : "mouse"]);
     if (who < 0) return;
     desk.chosen = who;
+    hands.free = false;
     if (e.button === 2) acts.take();
     else acts.give();
   };
@@ -248,13 +256,16 @@ export function createHands(
     if (Math.abs(ry) > 0.2) eye.nearer(Math.exp(-ry * dt * 1.8), 0.5, 0.5);
     if (Math.abs(rx) > 0.2) eye.drag(-rx * dt * 0.7, 0);
   };
-  return {
+  const hands: Hands = {
+    free: false,
     get with() {
       return used;
     },
     sync(dt) {
       pad(dt);
-      if (used === "keys" || used === "pad")
+      if (eye.narrow && eye.zoom > 1.05) {
+        if (!hands.free && acts.where(desk.chosen, place)) eye.along(place.x, place.y, sim.night.world.get(desk.chosen, F.dir), dt); // prettier-ignore
+      } else if (used === "keys" || used === "pad")
         if (acts.where(desk.chosen, place)) eye.follow(place.x, place.y);
     },
     release() {
@@ -262,4 +273,5 @@ export function createHands(
       acts.wind(false);
     },
   };
+  return hands;
 }

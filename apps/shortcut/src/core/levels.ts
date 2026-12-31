@@ -934,7 +934,7 @@ const lawn: Draft[] = [
     name: "Everybody",
     goal: MOW,
     rockets: true,
-    pace: 0.94,
+    pace: 0.98,
     says: "Mow every path. All of them came.",
     maze: mirrored(`
 ##################

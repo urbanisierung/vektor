@@ -4,7 +4,7 @@
  */
 import { Mode, type Mower } from "./beast";
 import { back, beside, Edge } from "./maze";
-import { HUNTERS, MOWER, sec } from "./tuning";
+import { DEEP, HUNTERS, MOWER, sec } from "./tuning";
 import type { World } from "./world";
 
 export interface Habit {
@@ -15,11 +15,11 @@ export interface Habit {
 /** Seconds that are kept between the mower and whoever is after it. */
 const MARGIN = 0.55;
 /** It vanishes when somebody could be with it in so many seconds. */
-const PRESSED = 1.3;
+const PRESSED = 1;
 /** By so much it has to be there first. */
-const LEAD = 0.8;
+const LEAD = 0.6;
 /** Hidden it stays while anybody is nearer than this, in cells. */
-const STAY = 2.7;
+const STAY = 2.2;
 
 export class Bot {
   private readonly mine: Float32Array;
@@ -250,7 +250,11 @@ export class Bot {
       near = Math.min(near, far);
     }
     this.lift = true;
-    if (m.deep && near < (hunted ? STAY + 1.5 : STAY)) {
+    // Where grass grows again, or the gate stands open, waiting is dear.
+    const dear =
+      world.night.goal.kind === "hold" || (world.night.goal.kind === "gate" && world.gateOpen);
+    const stay = dear ? 1.6 : STAY;
+    if (m.deep && near < (hunted ? stay + (dear ? 0.5 : 1.5) : stay)) {
       if (m.still < sec(near < 2.4 ? 8.5 : 4)) {
         this.plan = at;
         this.dir = -1;
@@ -275,7 +279,14 @@ export class Bot {
     this.lift = false;
     const { dive } = this;
     this.dive = -1;
-    if (m.deep || m.exposed > 0 || !hunted || (pressed > PRESSED && dive < 0)) return false;
+    if (
+      m.deep ||
+      m.exposed > 0 ||
+      !hunted ||
+      (m.watched && near < DEEP.near) ||
+      (pressed > PRESSED && dive < 0)
+    )
+      return false;
     let [best, worth] = [-1, -1e9];
     for (let c = 0; c < world.cells; c++) {
       if (!long[c] || !Number.isFinite(mine[c]!) || mine[c]! > 2) continue;

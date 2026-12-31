@@ -26,7 +26,7 @@ import {
 
 const TAU = Math.PI * 2;
 /** Yaw of the four ways: z is ahead of every model. */
-const YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
+export const YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
 const Puff = { clip: 0, dry: 1, dust: 2, mist: 3, leaf: 4, rust: 5, water: 6, petal: 7 } as const;
 const MOTHS = 26;
 const FLASHES = 60;
@@ -528,8 +528,10 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         const part = (slot: number, px: number, py: number, pz: number, spin: number): void =>
           kit.put(slot, x + (c * px + s * pz) * size, up + (py - Math.sin(pitch) * pz) * size, z + (c * pz - s * px) * size, yaw, spin, 0, size); // prettier-ignore
         part(reel, 0, 0.15 + lifts[i]! * 0.16, 0.56, m.up ? time * 2 : time * (run > 0 ? 26 : 6));
+        if (blink) kit.hide(reel);
         const roll2 = (spins[i]! / 0.19) % TAU;
         for (let k = 0; k < 4; k++) part(wheel + k, k % 2 ? 0.33 : -0.33, 0.19, k < 2 ? 0.26 : -0.3, roll2); // prettier-ignore
+        if (blink) for (let k = 0; k < 4; k++) kit.hide(wheel + k);
         // Whoever vanishes puts out the lamp.
         under[i] = under[i]! + (Number(m.deep) - under[i]!) * (1 - Math.exp(-10 * dt));
         const dim = world.phase === "won" ? 0.5 : 1;

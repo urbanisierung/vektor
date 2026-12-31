@@ -19,6 +19,7 @@ import { createHud } from "./play/hud";
 import { createLesson, keyGroups, type Stage } from "./play/learn";
 import { createMenu } from "./play/menu";
 import { createSound, type Heard } from "./play/sound";
+import { createStrip } from "./play/strip";
 import { createScene } from "./scene";
 import { createStill } from "./still";
 
@@ -91,7 +92,8 @@ export async function create(
     hud.begin();
     hud.say(show ? "One way of many. You can stop it whenever you like." : level.says);
     eye.home = false;
-    eye.whole();
+    eye.near();
+    hands.free = false;
     engine.lens.cut = true;
   };
   /** The night behind the menu, that plays itself. */
@@ -226,7 +228,11 @@ export async function create(
       if (!on) waited = 0;
     },
     again,
-    whole: () => eye.whole(),
+    whole() {
+      hands.free = false;
+      if (eye.narrow && eye.zoom < 1.05) eye.near();
+      else eye.whole();
+    },
     seek(share: number) {
       if (!shown) desk.seek(share);
     },
@@ -235,7 +241,9 @@ export async function create(
       waited = 0;
     },
   };
-  const hud = createHud(root, town, desk, { ...acts, night: () => town.night.world.won && over() });
+  const strip = createStrip(town, eye, () => (hands.free = true));
+  const enough = (): unknown => town.night.world.won && over();
+  const hud = createHud(root, town, desk, { ...acts, night: enough }, strip.element);
   const hands = createHands(canvas, town, desk, eye, {
     ...acts,
     playing: () => begun && !ended && !session.paused,
@@ -377,7 +385,8 @@ export async function create(
         if (spilt > world.tick) spilt = -1;
         session.hold = desk.plan || desk.held;
         town.timeScale = desk.speed;
-        hud.update(dt, eye.zoom > 1.05);
+        hud.update(dt, eye.narrow || eye.zoom > 1.05);
+        if (eye.narrow) strip.update(desk.chosen);
         if (coach) coach.update(dt);
         else if (!world.over || desk.held) waited = 0;
         else if ((waited += dt) > REST) over();
@@ -401,8 +410,11 @@ export async function create(
       heard.still = begun && (!playing || desk.plan);
       heard.back = playing && desk.winding < 0;
       sound.update(heard);
-      eye.foot = Math.min(0.165, 92 / canvas.clientHeight);
-      eye.update(dt, time, canvas.clientWidth / canvas.clientHeight);
+      const { clientWidth, clientHeight } = canvas;
+      const upright = clientWidth < clientHeight * 0.8 && begun;
+      eye.foot = upright ? Math.min(0.36, (hud.below + 22) / clientHeight) : Math.min(0.165, 92 / clientHeight); // prettier-ignore
+      eye.head = upright ? Math.min(0.2, (hud.above + 14) / clientHeight) : 0;
+      eye.update(dt, time, clientWidth / clientHeight);
       scene.update(dt, time);
     },
     save: () => save(kept),
