@@ -5,7 +5,7 @@
   bottom: calc(max(22px, env(safe-area-inset-bottom)) + 5.2em);
   z-index: 1;
   box-sizing: border-box;
-  width: min(25em, 36vw);
+  width: min(25em, 33vw);
   padding: 10px 16px 12px;
   border-radius: 8px;
   border-left: 3px solid #f0cd7a;
@@ -181,6 +181,14 @@
     display: grid;
     grid-template-columns: 1fr auto;
     column-gap: 12px;
+  }
+  /* The horizon and the runway lie where the numbers are otherwise. */
+  .touching.learning .hd-hud > .hd-numbers {
+    position: fixed;
+    left: 50%;
+    bottom: calc(26px + env(safe-area-inset-bottom));
+    translate: -50%;
+    flex-wrap: nowrap;
   }
   .touching .sc-card > * {
     grid-column: 1;

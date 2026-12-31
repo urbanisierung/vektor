@@ -90,7 +90,7 @@ export const SCHOOLS: Readonly<Record<string, School>> = {
       side: -1,
       trip: [
         ["Montjuïc Castle", 12_194, 10_180],
-        ["the airport again, from the other side", 5742, 17_100],
+        ["the Camp Nou stadium", 8587, 8236],
       ],
     },
     heron: { name: "The sea off the harbour", at: [17_500, 12_500], heading: 50 },

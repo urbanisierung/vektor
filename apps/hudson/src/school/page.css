@@ -1,6 +1,8 @@
 /* The Learn page: the next lesson large, the rest as a tree of skills that fills with ticks. */
-.hd-panel section:has(.lp-tree) {
-  height: 26em;
+@media (hover: hover) or (pointer: fine) {
+  .hd-panel section:has(.lp-tree) {
+    height: 26em;
+  }
 }
 .lp-next,
 .lp-refresh,

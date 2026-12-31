@@ -460,8 +460,7 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
     helps.hidden = showing || held.size === 0;
     if (held.size > 0) {
       // Short: what is held, and how to take it.
-      const names =
-        held.size > 2 ? `${held.size} controls` : [...held].map((h) => HELPS[h]).join(", ");
+      const names = held.size > 1 ? `${held.size} controls` : HELPS[[...held][0]!];
       helps.textContent = label(`I hold: ${names}. Take`, "J");
       helps.setAttribute("aria-label", `The instructor holds ${list(held)}. Take over`);
     }

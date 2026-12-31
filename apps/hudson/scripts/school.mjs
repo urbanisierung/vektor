@@ -198,7 +198,10 @@ const PARTS = {
     await s.card.waitFor({ timeout: 90_000 });
     check((await s.card.innerText()).includes("Three minutes"), "a newcomer is asked");
     await s.picture("offer");
-    check(!(await page.locator(".hd-menu").isVisible()), "and flies on meanwhile");
+    check(
+      !(await page.getByRole("dialog", { name: "Menu" }).isVisible()),
+      "and flies on meanwhile",
+    );
     await keyboard.press("Enter");
     await page.evaluate((v) => (window.pace = v), Number(process.env.PACE ?? 2));
     const flown = await fly(
@@ -421,7 +424,6 @@ const PARTS = {
     const s = await open(process.env.PICTURES === "0");
     const { page } = s;
     await s.menu();
-    await page.getByRole("button", { name: "Kite", exact: false }).first().waitFor();
     await page.locator(".lp-choice").nth(1).getByRole("button", { name: "Left" }).click();
     await page.getByRole("button", { name: "Put me on final" }).click();
     for (const round of [1, 2]) {
@@ -459,6 +461,8 @@ const PARTS = {
         await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
         await page.waitForTimeout(500);
       }
+      // An answer goes away by itself, by the page's own clock.
+      await page.evaluate(() => (window.pace = 0.2));
       await page.keyboard.press("g");
       await s.card.waitFor();
       console.log(`     ${(await s.card.innerText()).split("\n").join(" | ")}`);

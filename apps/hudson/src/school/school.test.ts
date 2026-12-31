@@ -119,6 +119,27 @@ const diver = (times: number): Pupil => {
   };
 };
 
+/** Never pulls or pushes unasked, and has never heard of a glide path. */
+const literal: Pupil = (hands, _, s, { teacher }) => {
+  const at = teacher.index;
+  const wish = Math.max(-25, Math.min(25, -s.off * 0.25)) - s.turned;
+  const steers = at === 7 || at === 8 ? Math.sign(wish) * Number(Math.abs(wish) > 3) : 0;
+  const across = Math.abs(s.bank) > 14 && s.bank * steers > 0 ? 0 : steers;
+  hands.roll = at === 0 ? -1 : at === 1 ? 1 : across;
+  hands.pitch = at === 3 ? -1 : at === 4 || (at === 8 && s.up < 25) ? 1 : 0;
+  hands.rudder = 0;
+  if (at === 6 && teacher.tally.time > 2) hands.throttle = 0.3;
+  if (at === 9) hands.brake = true;
+};
+
+describe("somebody who does only what the card says", () => {
+  it("flies the first flight at the first go", async () => {
+    const { teacher, crashes, marks, log } = await practise("kite-first", literal);
+    expect([teacher.finished, crashes, teacher.retries], log.join("\n")).toEqual([true, 0, 0]);
+    expect(mean(marks), log.join("\n")).toBeGreaterThan(0.65);
+  }, 60_000);
+});
+
 describe("the instructor adapts", () => {
   it("a crash repeats only the last part", async () => {
     const { teacher, crashes, log } = await practise("kite-slow", diver(1));
