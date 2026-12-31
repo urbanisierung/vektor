@@ -1,0 +1,126 @@
+/* The Learn page: the next lesson large, the rest as a tree of skills that fills with ticks. */
+.hd-panel section:has(.lp-tree) {
+  height: 26em;
+}
+.lp-next,
+.lp-refresh,
+.lp-lesson {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1em;
+  padding: 0.5em 0.8em !important;
+  text-align: left;
+}
+.lp-next {
+  padding: 0.7em 1em !important;
+  border-color: #f0cd7a !important;
+  background: rgb(240 205 122 / 14%) !important;
+}
+.lp-next > small {
+  grid-column: 1 / -1;
+  color: #f0cd7a;
+}
+.lp-next > b {
+  font-size: 1.25em;
+}
+.lp-next > i {
+  align-self: center;
+  font-style: normal;
+  opacity: 0.75;
+}
+:is(.lp-next, .lp-refresh, .lp-lesson) > span {
+  grid-column: 1 / -1;
+  opacity: 0.78;
+}
+.lp-trainer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 1px solid rgb(242 238 228 / 18%);
+  border-radius: 6px;
+}
+.lp-trainer > * {
+  margin: 0;
+}
+.lp-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lp-choice > span {
+  width: 3.6em;
+}
+.lp-choice > button {
+  min-height: 2em !important;
+  padding: 0 0.7em !important;
+}
+.lp-go {
+  border-color: #f0cd7a !important;
+}
+.lp-machine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8em;
+  padding-top: 0.6em;
+}
+.lp-machine h3 {
+  margin: 0;
+}
+.lp-machine small {
+  opacity: 0.75;
+}
+.lp-licence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+  padding: 0.6em 1em;
+  border: 1px solid #f0cd7a;
+  border-radius: 6px;
+  background: linear-gradient(100deg, rgb(240 205 122 / 26%), rgb(240 205 122 / 6%));
+}
+.lp-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lp-skill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 10px 18px;
+  border-left: 2px solid rgb(242 238 228 / 22%);
+  margin-left: 6px;
+}
+.lp-skill h4 {
+  margin: 0;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.lp-lesson::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  margin-top: 0.45em;
+  border-radius: 50%;
+  background: #55606f;
+}
+.lp-lesson.done::before {
+  background: #9fd3a5;
+}
+.lp-lesson.next::before {
+  background: #f0cd7a;
+}
+.lp-lesson small {
+  opacity: 0.75;
+}
+.lp-lesson.done small {
+  color: #9fd3a5;
+  opacity: 1;
+}

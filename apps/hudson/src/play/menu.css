@@ -183,17 +183,3 @@
 .in-menu .hd-hud {
   visibility: hidden;
 }
-.hd-lesson {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 1em;
-  padding: 0.5em 0.8em !important;
-  text-align: left;
-}
-.hd-lesson span {
-  grid-column: 1 / -1;
-  opacity: 0.75;
-}
-.hd-lesson small {
-  color: #9fd3a5;
-}

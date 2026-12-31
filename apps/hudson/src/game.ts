@@ -12,6 +12,7 @@ import { createLife } from "./life";
 import { createPlay } from "./play/flow";
 import { loadSettings } from "./play/settings";
 import { createGates } from "./school/gates";
+import { createLamps } from "./school/lamps";
 import { createSky } from "./sky";
 import { HERE } from "./places";
 import { loadSurfaces } from "./surfaces";
@@ -96,9 +97,16 @@ export async function create(
     parts.push(
       createGates(engine, {
         way: () => coach.way,
-        field: () => coach.field,
+        field: () => coach.field!,
         ground: () => coach.ground,
         rotor: () => coach.lesson?.aircraft === 2,
+      }),
+      createLamps(engine, sim, {
+        aids: () => coach.aids,
+        field: () => coach.field!,
+        ground: () => coach.ground,
+        height: city.ground,
+        spot: () => coach.lesson?.aircraft === 2 && !coach.finished && !coach.lesson.free,
       }),
     );
     cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);

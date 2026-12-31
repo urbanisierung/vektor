@@ -3,7 +3,7 @@ import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vekto
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import { HERE } from "../places";
-import { SCHOOLS } from "../school/fields";
+import { schoolIn } from "../school/fields";
 import type { Settings, Sight } from "./api";
 import {
   climbText,
@@ -20,7 +20,7 @@ import {
 import "./hud.css";
 import { TASK_TEXTS, taskLine } from "./tasks";
 
-const LESSONS = HERE.id in SCHOOLS;
+const LESSONS = schoolIn(HERE.id) !== null;
 
 export interface HudState {
   settings: Settings;

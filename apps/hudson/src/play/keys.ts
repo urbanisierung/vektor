@@ -39,8 +39,11 @@ export const KEYS: readonly KeyGroup[] = [
   {
     title: "Always",
     rows: [
+      { what: "Ask the instructor: what now?", keys: "G", touch: "More, Ask" },
       { what: "In a lesson: go on", keys: "Enter" },
       { what: "In a lesson: show me", keys: "T" },
+      { what: "In a lesson: take a control, give it back", keys: "J" },
+      { what: "In a lesson: marks in the picture", keys: "O" },
       { what: "Menu, a break", keys: ["Esc", "P"], pad: "Start", touch: "Menu" },
       { what: "These keys", keys: ["?", "F1"] },
     ],

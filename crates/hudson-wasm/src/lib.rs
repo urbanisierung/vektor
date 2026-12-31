@@ -45,6 +45,26 @@ pub extern "C" fn top(x: f32, z: f32) -> f32 {
         city.roof(x, z).unwrap_or(f32::MIN).max(city.ground(x, z))
     })
 }
+/// The highest thing there, bridges and towers too, which `top` leaves out. A ray: for a search, not for every frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn solid(x: f32, z: f32) -> f32 {
+    with(|s| s.client.level.solid(x, z))
+}
+/// What covers the ground there: `Area` of packages/newyork. Exact where the tile is here, else by the land's wide grid.
+#[unsafe(no_mangle)]
+pub extern "C" fn cover(x: f32, z: f32) -> u32 {
+    with(|s| u32::from(s.client.level.cover_at(x, z)))
+}
+/// Of the place's runway `index`, x and z of one end, then of the other, by `part` 0 to 3. NaN: there is none.
+#[unsafe(no_mangle)]
+pub extern "C" fn runway(index: usize, part: usize) -> f32 {
+    with(|s| {
+        let all = s.client.level.place.runways();
+        all.get(index).map_or(f32::NAN, |&(a, b)| {
+            [a.0, a.1, b.0, b.1].get(part).copied().unwrap_or(f32::NAN)
+        })
+    })
+}
 /// See `Command::from_raw`. Unknown ones do nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn command(kind: u32, a: f32, b: f32, c: f32, d: f32) {
