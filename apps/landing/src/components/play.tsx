@@ -151,7 +151,7 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
       if (!seen.value && doc?.querySelector(OWN_WORDS)) setSeen(true);
       // Hudson has no menu at the start: one is in the air once its loading picture has gone.
       const up =
-        ".menu .play, .menu .enter:enabled, .ls-menu button, #menu[data-screen] button, #hud .sheet button, body:not(:has(#loading)) .hd-credit";
+        ".menu .play, .menu .enter:enabled, .ls-menu button, #menu[data-screen] button, #hud .sheet button, body:not(:has(#loading)) .hd-credit, .coach";
       if (!doc?.querySelector(`${up}, #fatal:not([hidden])`)) return;
       setReady(true);
       frame.current?.contentWindow?.focus();
@@ -201,6 +201,11 @@ export function Play({ base, server, game = "deck9", hub = false }: Props) {
                 Play online
               </Button>
             )}
+            <Button asChild size="lg" variant="ghost">
+              <a href={gameUrl(base, "learn", "", "", game)} data-play="learn">
+                Learn to play
+              </a>
+            </Button>
           </div>
           {soloOnly(game) ? (
             <div className="play-status">

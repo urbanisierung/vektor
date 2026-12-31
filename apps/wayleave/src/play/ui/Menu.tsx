@@ -1,5 +1,6 @@
 /** The title over the running city, and the pause menu. */
 import { useSignals } from "@cascivo/react";
+import { isPhone, learned } from "@vektor/shell";
 import { useState } from "react";
 import { dateOf, short } from "../format";
 import { type Slot, SLOTS, type SlotId } from "../saves/store";
@@ -77,7 +78,15 @@ function Main({ act, titled }: { act: Actions; titled: boolean }) {
         <button type="button" autoFocus={any} disabled={!any} onClick={() => act.resume()}>
           Continue
         </button>
-        <button type="button" autoFocus={!any} onClick={go("scenarios")}>
+        <button
+          type="button"
+          className={learned("wayleave") ? "" : "first"}
+          autoFocus={!any}
+          onClick={() => act.learn()}
+        >
+          Learn to play
+        </button>
+        <button type="button" onClick={go("scenarios")}>
           Scenarios
         </button>
         <button type="button" onClick={go("free")}>
@@ -96,6 +105,12 @@ function Main({ act, titled }: { act: Actions; titled: boolean }) {
     <div className="choices">
       <button type="button" autoFocus onClick={() => act.closeMenu()}>
         Continue
+      </button>
+      <button type="button" onClick={() => act.keys()}>
+        {isPhone() ? "What your fingers do" : "Keys"}
+      </button>
+      <button type="button" onClick={() => act.learn()}>
+        Learn to play
       </button>
       <button type="button" onClick={go("save")}>
         Save

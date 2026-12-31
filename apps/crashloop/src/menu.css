@@ -148,6 +148,9 @@
   border-color: var(--warn);
   background: rgb(255 194 75 / 12%);
 }
+#hud .menu .menu-first {
+  border-color: var(--good);
+}
 #hud .menu .menu-quiet {
   min-height: 2.4em;
   border-color: transparent;
@@ -544,7 +547,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  #hud.touching .menu-nav > :is(.play, .menu-load, button:nth-of-type(2)) {
+  #hud.touching .menu-nav > :is(.play, .menu-load, button:nth-of-type(3)) {
     grid-column: 1 / -1;
   }
   #hud.touching .menu-reading .menu-side {

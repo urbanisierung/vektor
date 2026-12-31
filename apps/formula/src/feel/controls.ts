@@ -26,6 +26,23 @@ import type { Stage } from "../part";
 import { loadPrefs, prefs } from "./prefs";
 import { createTouch } from "./touch";
 
+/** `KeyboardEvent.code`s of everything one can press on the road. play/input.ts has the last three. */
+export const KEYS = {
+  go: ["ArrowUp", "KeyW"],
+  brake: ["ArrowDown", "KeyS"],
+  left: ["ArrowLeft", "KeyA"],
+  right: ["ArrowRight", "KeyD"],
+  battery: ["Space"],
+  wings: ["ShiftLeft", "ShiftRight"],
+  up: ["KeyE"],
+  down: ["KeyQ"],
+  back: ["KeyB"],
+  camera: ["KeyC"],
+  recover: ["KeyR"],
+  box: ["KeyF"],
+  pause: ["KeyP", "Escape"],
+} as const satisfies Record<string, readonly string[]>;
+
 export type Device = "keys" | "gamepad" | "wheel" | "touch";
 
 export interface Inputs {
@@ -156,10 +173,13 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
   const root = document.getElementById("hud");
   const touch = root && !stage.still ? createTouch(root, nextCamera) : null;
   addEventListener("keydown", (e) => {
-    if (!e.repeat && e.code === "KeyC") nextCamera();
+    if (!e.repeat && e.code === KEYS.camera[0]) nextCamera();
   });
 
-  const key = (a: string, b = a): number => (devices.keys.has(a) || devices.keys.has(b) ? 1 : 0);
+  const key = (of: readonly string[]): number => {
+    for (let i = 0; i < of.length; i++) if (devices.keys.has(of[i]!)) return 1;
+    return 0;
+  };
   let saved: WheelMap | null = null;
   let gamepad: Gamepad | null = null;
   let wheelPad: Gamepad | null = null;
@@ -206,16 +226,16 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       // Buttons of a wheel count the same as a controller's.
       const press = (i: number): number => on(gamepad, i) | on(wheelPad, i);
 
-      const left = key("ArrowLeft", "KeyA");
-      const right = key("ArrowRight", "KeyD");
-      const up = key("ArrowUp", "KeyW");
-      const down = key("ArrowDown", "KeyS");
+      const left = key(KEYS.left);
+      const right = key(KEYS.right);
+      const up = key(KEYS.go);
+      const down = key(KEYS.brake);
       let buttons =
-        key("Space") * Button.push +
-        key("ShiftLeft") * Button.wings +
-        key("KeyE") * Button.up +
-        key("KeyQ") * Button.down;
-      const back = key("KeyB");
+        key(KEYS.battery) * Button.push +
+        key(KEYS.wings) * Button.wings +
+        key(KEYS.up) * Button.up +
+        key(KEYS.down) * Button.down;
+      const back = key(KEYS.back);
       const keyed = claims(used.keys, left, right, up, down);
       if (claims(used.keyButtons, buttons / 16, back) || keyed) device = "keys";
 
@@ -261,9 +281,13 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
         (press(5) * Button.up) |
         (press(4) * Button.down);
       out.buttons = buttons;
+      stage.hands.x = out.x;
+      stage.hands.y = out.y;
+      stage.hands.buttons = buttons;
       view.back = back > 0 || press(1) > 0 || !!touch?.back;
       const view8 = press(8) > 0;
-      if (view8 && !camera) nextCamera();
+      // In the lesson this button skips a step.
+      if (view8 && !camera && !view.learning) nextCamera();
       camera = view8;
     },
     rumble(dt, cues) {

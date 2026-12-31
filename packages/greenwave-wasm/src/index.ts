@@ -116,7 +116,7 @@ export function chooseCity(sim: Pick<Sim, "exports">, city: number): void {
 
 /** `Command` in crates/greenwave/src/command.rs. */
 export interface Desk {
-  /** `rivals` up to 5, `level` 0..1. */
+  /** `rivals` up to 5, `level` 0..1, down to -1 for a lesson. */
   race(rivals: number, level: number): void;
   autopilot(on: boolean): void;
   /** The player's car to `s` metres along the course at `speed` m/s; the race runs. For pictures and tests. */

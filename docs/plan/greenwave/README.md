@@ -61,3 +61,7 @@ Open: smoke and skid marks (from the shared base), shop signs are blank, rooms, 
 - A ghost from an older version of the course: refused with a message, since its path would lead through a wall.
 - Crossing a junction while its light changes: judged by the tick on which the car's nose crosses the line, and the display says the same.
 - A phone turned during the race: paused, not lost.
+
+## Learn to play
+
+Eight steps in the city that is open (`apps/greenwave/src/play/learn.ts`), `?learn` opens them. The last one races five rivals at level -1, slower than the menu offers. After a change to the course, cars or rivals: `npx vp test run src/play` in `apps/greenwave`, which plays the lesson in all ten cities.

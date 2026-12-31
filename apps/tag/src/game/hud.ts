@@ -308,7 +308,8 @@ export function createHud(root: HTMLElement, sim: Sim, session: Session) {
         phaseFlag("hot", playing && hunting);
         el.classList.toggle("over", phase === Phase.results);
       }
-      phaseText.show(phase !== Phase.countdown);
+      // In the lesson nobody else is meant to come.
+      phaseText.show(phase !== Phase.countdown && !(ui.lesson && phase === Phase.lobby));
       const seconds = Math.ceil(ticks / TICK_HZ);
       time.show(playing);
       if (playing && seconds !== shownTime) time.text(clock((shownTime = seconds) * TICK_HZ));

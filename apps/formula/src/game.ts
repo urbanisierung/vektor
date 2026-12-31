@@ -73,7 +73,9 @@ export async function create(
       air: "own",
       calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
       line: params.has("line"),
+      learning: false,
     },
+    hands: { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 },
     ground: null,
     growth: null,
     show: null,
@@ -112,7 +114,8 @@ export async function create(
       !params.has("bench") &&
       !params.has("auto") &&
       !params.has("trial") &&
-      !params.has("go")
+      !params.has("go") &&
+      !all.view.learning
     )
       show.flight();
   }

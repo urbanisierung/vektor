@@ -305,3 +305,7 @@
     display: none;
   }
 }
+
+.menu .learn.first {
+  border-color: var(--accent);
+}

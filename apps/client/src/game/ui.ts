@@ -12,7 +12,9 @@ export const ui: {
   inRoom: boolean;
   mode: number;
   /** Solo match wanted, as of the last time the menu closed; `round` rises with Play on the title. */
-  solo: { round: number; opponents: number; skill: number };
+  solo: { round: number; opponents: number; skill: number; seed?: number };
+  /** The lesson runs: alone, and the match is the lesson's. */
+  lesson: boolean;
   /** Rises when a solo match is started over, so that the HUD forgets the old one. */
   restarts: number;
 } = {
@@ -33,5 +35,6 @@ export const ui: {
   /** The `Mode` to play, as of the last time the menu closed. */
   mode: 0,
   solo: { round: 0, opponents: 0, skill: 1 },
+  lesson: false,
   restarts: 0,
 };

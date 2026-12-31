@@ -200,6 +200,8 @@ export function createControls(settings: Settings, look: Look, devices: Devices 
       pressed[i] = false;
       return hit;
     },
+    /** It is held right now. */
+    holds: (action: Action): boolean => down[ACTIONS.indexOf(action)]!,
     /** The hour ring is open. */
     get hourHeld(): boolean {
       return ringHeld;

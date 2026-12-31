@@ -109,3 +109,4 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - What a page may load: `packages/hosting/scripts/headers.mjs` writes the policy at the build. A game that needs another host, or a new part of the engine (`parts` in `main.ts`,
   checked by `scripts/engine-parts.mjs`), says so there.
 - The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.
+- Every game teaches itself: "Learn to play", a played lesson, all keys at `?`, `?learn` in the address: `docs/plan/learn.md`, shared part `packages/shell/src/coach.ts`. A new game brings its own.

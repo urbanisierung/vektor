@@ -366,6 +366,19 @@
         inset: 1rem 1rem auto auto;
         z-index: 1;
       }
+      #hud {
+        --coach-plate: rgb(5 8 12 / 86%);
+        --coach-accent: var(--sodium);
+      }
+      /* Beside the car, not over it. */
+      .coach:not([data-device="touch"]) {
+        left: 18px;
+        width: min(430px, 46vw);
+        translate: none;
+      }
+      .menu .learn.first {
+        border-color: var(--sodium);
+      }
       .menu {
         position: absolute;
         inset: 0;

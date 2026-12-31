@@ -68,7 +68,8 @@ export function createEye(
       cy += (wy - cy) * ease(rate * 1.15, dt);
       tall += (high - tall) * ease(rate * 0.75, dt);
       side += ((world.face * 0.8 - side) * ease(fresh ? 1e9 : 0.8, dt)) as number;
-      fresh = false;
+      // While the game loads no time goes by, and nothing can be reached.
+      fresh &&= dt === 0;
       shaking *= Math.exp(-6 * dt);
       const far = tall / 2 / Math.tan(FOV / 2);
       const [jx, jy] = [Math.sin(time * 47) * shaking * 0.12, Math.cos(time * 61) * shaking * 0.14];

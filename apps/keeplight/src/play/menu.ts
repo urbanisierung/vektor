@@ -1,4 +1,5 @@
 /** The harbour: tonight's lamps, the sets, sharing, settings, what an evening brought. */
+import { isPhone, learned } from "@vektor/shell";
 import { renderSVG } from "uqr";
 import type { Tally } from "../cards/evening";
 import type { Library, Settings } from "../cards/library";
@@ -7,6 +8,7 @@ import type { CardSet } from "../cards/set";
 import { islandsOf, ISLANDS } from "../cards/set";
 import { button, copy, el, many } from "./dom";
 import { createEditor } from "./editor";
+import { GAME } from "./learn";
 
 /** Longer links make a pattern too fine for a phone's camera. */
 const MOST_IN_QR = 1500;
@@ -19,6 +21,9 @@ export interface MenuActs {
   /** Sets or places changed. `rising`: islands that are new come up before one's eyes. */
   changed(rising: boolean): void;
   settings(): void;
+  learn(): void;
+  /** The page with all keys. */
+  keys(): void;
   /** Mean brightness of a set, and how many of its lamps call now. */
   state(set: CardSet): { glow: number; due: number; fresh: number };
   now(): number;
@@ -317,7 +322,13 @@ export function createMenu(root: HTMLElement, library: Library, acts: MenuActs):
         "Every card is a lamp. The more surely you know it, the brighter it burns.",
       ),
       el("p", { cls: "tonight-is" }, tonight),
-      go,
+      // Offered first until it was done once.
+      el(
+        "div",
+        { cls: "bottom" },
+        go,
+        button("Learn to play", acts.learn, learned(GAME) ? "quiet" : "first"),
+      ),
       !library.safe &&
         problem(
           "This browser does not let the page save anything. Save a backup before you close it.",
@@ -339,11 +350,7 @@ export function createMenu(root: HTMLElement, library: Library, acts: MenuActs):
         "div",
         { cls: "bottom" },
         button("Settings", settings, "quiet"),
-        el(
-          "span",
-          { cls: "note" },
-          "A and D or the arrows steer, W and S climb and dive, Space beats the wings.",
-        ),
+        button(isPhone() ? "Controls" : "Keys", acts.keys, "quiet"),
       ),
     );
     if (!panel.contains(document.activeElement)) go.focus({ preventScroll: true });

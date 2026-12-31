@@ -1,13 +1,14 @@
 import "@vektor/shell/shell.css";
-import { runGame } from "@vektor/shell";
+import { runGame, wantsLesson } from "@vektor/shell";
 import { LEVELS } from "./core/levels";
+import { lesson } from "./core/levels/lesson";
 import { createSim } from "./core/sim";
 import { create } from "./game";
 import { VIEWS } from "./views";
 
 /** One level a page: the next one is a new page, and the graphics memory of the last one is free again. */
 const wanted = new URLSearchParams(location.search).get("level");
-const level = LEVELS.find((l) => l.id === wanted) ?? LEVELS[0]!;
+const level = wantsLesson() ? lesson : (LEVELS.find((l) => l.id === wanted) ?? LEVELS[0]!);
 
 runGame({
   sim: async () => createSim(level),

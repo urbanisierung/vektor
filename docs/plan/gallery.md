@@ -35,6 +35,12 @@ Day, evening and night (`build/hours.ts`, key N) change the sun, the lamps and w
 - In the engine for this: `Material.relief` (strokes catch the light), `Material.gilding` (leaves of gold), `Beams.veil` (northern lights),
   `EngineOptions.picturePages`, and pictures in a floor's `Mirror`.
 
+## The tour
+
+`src/play/learn.ts`: "Learn to play" (or `?learn`), ten steps from the entrance to the man with the cat, whose cat is one of the hunt's details, and on to the lift. After a
+skip or a step back the visitor is put before that painting, otherwise they go on from where they are. The same button ends it in the menu, because a locked mouse
+cannot press the card's own. `src/play/learn.test.ts` takes the tour with real feet and eyes. In the page: `FIRST=KeyW QUERY=tex=64 node ../../packages/shell/learn.mjs`.
+
 ## Elsewhere: five places by lift
 
 Adam's wish, 2026-12-27: about five other new and innovative places for art. A lift in the foyer goes to them (keys 0 to 5, or its list). Only one world exists

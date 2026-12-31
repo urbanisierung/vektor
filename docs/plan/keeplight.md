@@ -33,6 +33,12 @@ No wasm, no server, no accounts. Ages 10 to 14, menus in English (our choices).
   emulated phone: `... touch [out/]`.
 - The vite config must use `wgsl()` of `@vektor/shell/wgsl`: the gallery's own minifier breaks `beyond.ts`.
 
+## The lesson
+
+`src/play/learn.ts`: nine steps on an island of its own with a set of a few cards; the player's own sets and memory are not touched, only the
+settings are shared. A new card that is alone comes back at once as rings, so the lesson ends the evening after "Got it" and starts the next one.
+`learn.test.ts` flies and answers through the real round. In the page: `FIRST=Space node ../../packages/shell/learn.mjs`, then with `phone`.
+
 ## Next, not started
 
 Sync between devices and class codes (Cloudflare D1), "Place it" on a map, "Order it" on a line of time.

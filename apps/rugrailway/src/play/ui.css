@@ -146,6 +146,19 @@
   }
 }
 
+#hud {
+  --coach-ink: var(--ink);
+  --coach-plate: var(--paper);
+  --coach-accent: #c8432f;
+  --coach-font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+}
+#hud .coach-keys button {
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #efe2c6;
+  font-weight: 600;
+}
 .finger {
   position: absolute;
   left: 0;
@@ -155,6 +168,14 @@
   margin: -6px 0 0 -38px;
   filter: drop-shadow(0 6px 6px rgb(40 24 10 / 35%));
   transition: opacity 0.4s;
+}
+
+.finger svg {
+  transform-origin: 38px 6px;
+  transition: scale 0.15s;
+}
+.finger.down svg {
+  scale: 0.84;
 }
 
 .adults {

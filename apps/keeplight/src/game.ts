@@ -1,6 +1,15 @@
 /** Joins the sea, the bird, the evening's cards and the harbour. */
 import { createDevices, type Engine } from "@vektor/engine";
-import { createPad, type GameParts, isPhone, type Session } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  createPad,
+  type GameParts,
+  isPhone,
+  learned,
+  type Session,
+  wantsLesson,
+} from "@vektor/shell";
 import "./play/keeplight.css";
 import { createEvening, LIMITS, plan } from "./cards/evening";
 import type { Library } from "./cards/library";
@@ -13,6 +22,7 @@ import { Button, type FlightSim, Fly } from "./fly/flight";
 import { createCard } from "./play/card";
 import { createChart } from "./play/chart";
 import { createHud } from "./play/hud";
+import { createLesson, GAME, keyGroups } from "./play/learn";
 import { createMenu } from "./play/menu";
 import { createRound } from "./play/round";
 import { type Air, createSound } from "./play/sound";
@@ -36,6 +46,14 @@ function press(down: number): void {
   if (down & 1) key("Enter", "Enter");
 }
 
+/** The lesson is a page of its own. */
+const lesson = (on: boolean): void => {
+  const next = new URLSearchParams(location.search);
+  if (on) next.set("learn", "1");
+  else next.delete("learn");
+  location.search = next.toString();
+};
+
 export async function create(
   engine: Engine,
   sim: FlightSim,
@@ -56,6 +74,17 @@ export async function create(
   session.paused = true;
   let flying = false;
   let clock = 0;
+  const learning = wantsLesson();
+  library.taught ||= learned(GAME);
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    // The evening stands still behind it.
+    changed(open) {
+      session.hold = open;
+      pad?.release();
+    },
+    ...(!learning && { learn: () => lesson(true) }),
+  });
 
   const enter = (questions: boolean): void => {
     menu.close();
@@ -72,7 +101,7 @@ export async function create(
       flying = true;
       sim.place(START.x, START.y, START.z, START.yaw);
       chase.cut();
-      if (!library.taught)
+      if (!library.taught && !learning)
         hud.say(
           isPhone()
             ? "Steer with your left thumb. Hold Wings to climb."
@@ -83,6 +112,7 @@ export async function create(
     (document.activeElement as HTMLElement | null)?.blur();
   };
   const harbour = (): void => {
+    if (learning) return lesson(false);
     session.paused = true;
     hud.show(false);
     pad?.release();
@@ -103,6 +133,8 @@ export async function create(
       }
     },
     settings: apply,
+    learn: () => lesson(true),
+    keys: () => card.show(true),
     state(set) {
       const { due } = plan([{ ...set, asleep: false }], library.memories, now());
       const fresh = set.cards.filter((c) => !library.memories.has(`${set.id}/${c.id}`)).length;
@@ -123,7 +155,8 @@ export async function create(
 
   const gift = await fromHash(location.hash);
   if (location.hash) history.replaceState(null, "", withoutSet(location.href));
-  if (gift) menu.gift(gift);
+  if (learning) menu.close();
+  else if (gift) menu.gift(gift);
   else menu.home();
 
   const texels = Number(params.get("texels")) || undefined;
@@ -155,6 +188,7 @@ export async function create(
     now,
     play: (what, run) => sound.play(what, run),
     done() {
+      if (learning) return round.start(null);
       sound.play("done");
       library.evenings++;
       void library.save();
@@ -195,7 +229,8 @@ export async function create(
       }
       return;
     }
-    if (round.card.open && round.card.key(e)) return;
+    // Enter on a card is not Enter for the lesson.
+    if (round.card.open && round.card.key(e)) return e.stopImmediatePropagation();
     if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   });
   addEventListener("visibilitychange", () => {
@@ -207,6 +242,18 @@ export async function create(
     const hidden = Math.max(0, innerHeight - view.height - view.offsetTop);
     root.style.setProperty("--keys", `${hidden.toFixed(0)}px`);
   });
+
+  // After the listener above, which takes Enter first.
+  let coach: Coach | null = null;
+  if (learning) {
+    coach = createLesson(
+      root,
+      { sim, round, library, chart, now, cut: () => chase.cut() },
+      devices.keys,
+      { play: () => lesson(false), leave: () => lesson(false) },
+    );
+    root.classList.add("learning");
+  }
 
   const air: Air = { speed: 0, low: 0, beat: 0, phase: 0, warm: 0 };
   const covers = { below: 0, right: 0 };
@@ -284,8 +331,9 @@ export async function create(
       world.update(dt, time);
       marks.update(time);
       bird.update(floats, dt);
-      if (!session.paused) {
+      if (!session.paused && !card.open) {
         round.update(dt);
+        coach?.update(dt);
         hud.breath(floats[Fly.breath]!);
       }
       sticks.hidden = session.paused || round.state !== "fly";
@@ -299,6 +347,7 @@ export async function create(
     save: () => void library.save(),
   };
   menu.ready();
+  if (learning) enter(false);
   if (params.has("tour"))
     Object.assign(globalThis, {
       tour: {

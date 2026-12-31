@@ -17,12 +17,16 @@ import {
 import { chaseCamera, cockpitCamera, createHands, type Followed, planOf } from "@vektor/racing";
 import {
   buzz,
+  type Coach,
   type Controls,
+  createKeysCard,
   createPad,
   Cue,
   CUE_STRIDE,
   type GameFrame,
   isPhone,
+  type KeysCard,
+  wantsLesson,
 } from "@vektor/shell";
 import { CITIES } from "../cities";
 import { placeAt } from "../course/course";
@@ -38,6 +42,8 @@ import {
   packGhost,
   readGhost,
 } from "./ghost";
+import { KEYS } from "./keys";
+import { createLesson, keyGroups } from "./learn";
 import { createPanel, NAMES, ordinal, type Page } from "./panel";
 import type { Phantom } from "./phantom";
 import { load, save } from "./save";
@@ -70,8 +76,12 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   };
   const hands = createHands();
   const devices = createDevices();
-  const key = (...codes: string[]): number =>
-    codes.some((code) => devices.keys.has(code)) ? 1 : 0;
+  const key = (codes: readonly string[]): number => {
+    for (let i = 0; i < codes.length; i++) if (devices.keys.has(codes[i]!)) return 1;
+    return 0;
+  };
+  /** What the player asked for last. */
+  const asked: Controls = { x: 0, y: 0, buttons: 0, yaw: 0, pitch: 0 };
   const sound = still ? undefined : createSound(stage);
   if (sound) sound.volume = saved.volume;
 
@@ -137,8 +147,36 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   let last: Ghost | null = null;
   let page: Page = still ? null : "menu";
   let menuTime = 0;
+  let resultAt = Infinity;
 
+  let coach: Coach | null = null;
+  let card: KeysCard | null = null;
+  const endLesson = (): void => {
+    coach?.destroy();
+    coach = null;
+    root.classList.remove("learning");
+  };
+  const learn = (): void => {
+    endLesson();
+    sound?.unlock();
+    phantom.ghost = null;
+    desk.autopilot(false);
+    resultAt = Infinity;
+    root.classList.add("learning");
+    coach = createLesson(
+      root,
+      { sim, desk, course, hands: asked, keys: devices.keys },
+      { play: () => start(), leave: () => home() },
+    );
+    open(null);
+  };
+  const home = (): void => {
+    endLesson();
+    desk.race(CARS - 1, LEVELS[saved.level as 0 | 1 | 2]);
+    open("menu");
+  };
   const start = (): void => {
+    endLesson();
     sound?.unlock();
     phantom.ghost = rival ?? saved.bests[city] ?? null;
     desk.autopilot(params.has("auto"));
@@ -173,10 +211,10 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
     },
     start,
     resume: () => open(null),
-    menu: () => {
-      desk.race(CARS - 1, LEVELS[saved.level as 0 | 1 | 2]);
-      open("menu");
-    },
+    menu: home,
+    learn,
+    learning: () => coach !== null,
+    keys: () => card!.show(true),
     link: () =>
       `${location.origin}${location.pathname}#ghost=${last ? packGhost({ ...last, name: saved.name }) : ""}`,
   });
@@ -210,11 +248,23 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
     const text = params.get("ghost");
     if (text) phantom.ghost = readGhost(text);
   } else {
-    open("menu");
+    /** When the page of keys was opened. */
+    let before: { page: Page; paused: boolean } = { page: null, paused: false };
+    card = createKeysCard(root, {
+      groups: keyGroups,
+      changed(on) {
+        if (on) before = { page, paused: session.paused };
+        // Hidden meanwhile, the page has opened the pause under it.
+        if (on || before.page === page) session.paused = on || before.paused;
+      },
+      learn,
+    });
+    if (wantsLesson()) learn();
+    else open("menu");
     addEventListener("keydown", (e) => {
       if (e.repeat || e.target instanceof HTMLInputElement) return;
-      if (e.code === "KeyC") swap();
-      if (e.code === "KeyP" || e.code === "Escape") pause();
+      if (KEYS.camera.some((code) => code === e.code)) swap();
+      if (KEYS.pause.some((code) => code === e.code)) pause();
       if (page === null && (e.code === "Space" || e.code.startsWith("Arrow"))) e.preventDefault();
     });
     document.addEventListener("visibilitychange", () => {
@@ -266,7 +316,6 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
   const spot: [number, number, number, number] = [0, 0, 0, 0];
   const spirit = new Float64Array(3);
   let beat = 1;
-  let resultAt = Infinity;
 
   const camera = (dt: number): void => {
     if (page !== "menu") {
@@ -274,7 +323,7 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
         engine.camera,
         car,
         dt,
-        key("KeyB") > 0,
+        key(KEYS.back) > 0,
         calm,
       );
       return;
@@ -397,8 +446,8 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
       const gamepad = devices.gamepad();
       const touch = pad?.shown ?? false;
       const thumb = touch ? pad!.buttons : 0;
-      const steer = key("ArrowRight", "KeyD") - key("ArrowLeft", "KeyA");
-      const pedal = key("ArrowUp", "KeyW") - key("ArrowDown", "KeyS");
+      const steer = key(KEYS.right) - key(KEYS.left);
+      const pedal = key(KEYS.go) - key(KEYS.brake);
       const stick = gamepad?.axes[0] ?? 0;
       const pull = (gamepad?.buttons[7]?.value ?? 0) - (gamepad?.buttons[6]?.value ?? 0);
       const held = (i: number): boolean => gamepad?.buttons[i]?.pressed ?? false;
@@ -411,11 +460,14 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
       out.x = hands.steer;
       out.y = hands.pedal;
       out.buttons =
-        (key("ShiftLeft", "ShiftRight") || held(0) ? Button.boost : 0) |
-        (key("Space") || held(1) ? Button.handbrake : 0) |
-        (key("KeyR") || held(3) || tapReset > 0 ? Button.reset : 0) |
+        (key(KEYS.boost) || held(0) ? Button.boost : 0) |
+        (key(KEYS.drift) || held(1) ? Button.handbrake : 0) |
+        (key(KEYS.reset) || held(3) || tapReset > 0 ? Button.reset : 0) |
         (thumb & (Button.boost | Button.handbrake));
       if (tapReset > 0) tapReset--;
+      asked.x = out.x;
+      asked.y = out.y;
+      asked.buttons = out.buttons;
     },
     update(frame) {
       const { floats, words } = sim;
@@ -426,9 +478,13 @@ export function createPlay(stage: Stage, phantom: Phantom): Play {
       for (let k = 0; k < 4; k++) car.rot[k] = floats[Car.rot + k]!;
       car.steer = floats[Car.steer]! / 0.62;
       camera(frame.dt);
-      pad?.sync(page !== null, devices.gamepad());
+      pad?.sync(page !== null || card?.open === true, devices.gamepad());
       sound?.update(frame, session.paused);
       tell(frame);
+      if (coach) {
+        coach.element.hidden = page !== null;
+        if (page === null && !session.paused) coach.update(frame.dt);
+      }
       if (words[Word.phase] === Phase.race && page === null) {
         placeAt(course, floats[Car.s]!, spot);
         // The nose: -z of the car, turned by its quaternion, against the course.

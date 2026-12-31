@@ -40,9 +40,9 @@ try {
     await page.evaluate(() => (window.drawing = false));
   };
   await picture("menu");
-  await page.getByRole("button", { name: "How to play" }).click();
-  await picture("how-to-play");
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Keys" }).click();
+  await picture("keys");
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.keyboard.press("Escape");
   check(await page.locator(".menu").isVisible(), "Escape makes a break");

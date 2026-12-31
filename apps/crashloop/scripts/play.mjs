@@ -138,10 +138,10 @@ try {
   );
   await type("kubectl rollout restart deployment console-backend -n console", "restarted");
   await see("Ready, Willing, Unreachable", ".quest-layer", 90_000);
-  await page.keyboard.press("F1");
+  await page.keyboard.press("F3");
   await page.waitForTimeout(500);
   await picture("terminal");
-  await page.keyboard.press("F1");
+  await page.keyboard.press("F3");
   await type("kubectl get endpoints console-backend -n console", "<none>");
   await edit(
     "kubectl edit service console-backend -n console",

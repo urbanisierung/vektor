@@ -49,9 +49,9 @@ try {
       });
   await picture("menu");
   check(await fits(".tag"), "the menu fits on the screen");
-  await page.getByRole("button", { name: "How to play" }).tap();
-  await picture("how-to-play");
-  await page.getByRole("button", { name: "Back" }).tap();
+  await page.getByRole("button", { name: "Keys" }).tap();
+  await picture("keys");
+  await page.getByRole("button", { name: "Close" }).tap();
   await page.getByRole("button", { name: "Play", exact: true }).tap();
   const hand = await fingers(page);
   const size = page.viewportSize();

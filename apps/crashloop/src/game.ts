@@ -3,7 +3,16 @@ import "./ui.css";
 import "./game.css";
 import { createDevices, type Engine, isPhone } from "@vektor/engine";
 import type { Place, Prop, TerminalId } from "@vektor/incidents";
-import { coarsen, createLook, type GameParts, type Session, type Sim } from "@vektor/shell";
+import {
+  type Coach,
+  coarsen,
+  createKeysCard,
+  createLook,
+  wantsLesson,
+  type GameParts,
+  type Session,
+  type Sim,
+} from "@vektor/shell";
 import { createStands, pagesAt, standOf } from "./book/stands";
 import { type Building, createBuilding } from "./building/building";
 import type { Mood } from "./building/mood";
@@ -14,6 +23,7 @@ import { createMachines } from "./machines";
 import { createMenu } from "./menu";
 import { createHud } from "./play/hud";
 import { createLabel } from "./play/label";
+import { createLesson, keyGroups, SHOWS_PODS } from "./play/learn";
 import { createPad, turnLook } from "./play/pad";
 import { rayThrough, watchTaps } from "./play/tap";
 import { createTouch, drag, fovFor } from "./play/touch";
@@ -22,6 +32,7 @@ import { startProps } from "./props/client";
 import { closer, presentIn } from "./props/present";
 import { type Action, actionOf, keyName, loadSettings, saveSettings } from "./settings";
 import { createSound, type SoundState } from "./sound/sound";
+import type { LessonStep } from "./story/ui/lesson";
 import { loadContent, problemOf, problemsOf } from "./story/content";
 import { whoGrants } from "./story/forbidden";
 import { load, store } from "./story/store";
@@ -132,6 +143,12 @@ export async function create(
   const feel = createFeel(sim.solids, (sim as WalkSim).passable);
   const root = document.getElementById("hud")!;
   const canvas = document.getElementById("view")!;
+  // Before the devices: its keys are nobody else's.
+  const card = createKeysCard(root, {
+    groups: () => keyGroups(settings),
+    changed: (open) => reads(open),
+    learn: () => learnToPlay(),
+  });
   const devices = createDevices();
   const pad = createPad();
   // First of all in the HUD, so that everything else lies over it.
@@ -187,6 +204,65 @@ export async function create(
     }
   };
 
+  /** The page of keys is open: the building waits, without the menu. */
+  const reads = (open: boolean): void => {
+    if (menu.open) return;
+    paused = session.paused = open;
+    cluster.pause(open);
+    sound.pause(open);
+    if (open) look.unlock();
+    // The page lets go of the keys right after this.
+    else if (atScreen) queueMicrotask(() => overlay.focus());
+    else grab();
+  };
+
+  // --- the lesson ----------------------------------------------------------------------------------
+  let coach: Coach | null = null;
+  const did = new Set<LessonStep>();
+  const endLesson = (): void => {
+    coach?.destroy();
+    coach = null;
+    root.classList.remove("learning");
+  };
+  const learnToPlay = (): void => {
+    endLesson();
+    while (hud.close());
+    leave();
+    const start = spotOf("desk", "start");
+    (sim as WalkSim).place(start);
+    look.yaw = start.yaw;
+    look.pitch = 0;
+    root.classList.add("learning");
+    const given = {
+      floats: sim.floats,
+      yaw: () => look.yaw,
+      get screen() {
+        return atScreen;
+      },
+      get side() {
+        return hud.side;
+      },
+      get dialog() {
+        return hud.dialog;
+      },
+      did,
+    };
+    const holds = (action: Action): boolean =>
+      settings.bindings[action].some((code) => devices.keys.has(code));
+    coach = createLesson(root, settings, given, holds, {
+      play() {
+        endLesson();
+        // Its first minutes in one line would say the same again.
+        hud.skipLesson();
+      },
+      leave() {
+        endLesson();
+        pause(true);
+      },
+    });
+    pause(false);
+  };
+
   const hud = createHud(root, content, cluster, sound, stored, {
     free(mouse) {
       overlay.fit();
@@ -195,6 +271,7 @@ export async function create(
       else grab();
     },
     finished: () => leave(),
+    did: (step) => did.add(step),
     copied(command) {
       if (!touch.on || !overlay.open) return;
       if (!overlay.type(command)) hud.quest.say("Copied. Paste puts it in.");
@@ -248,7 +325,7 @@ export async function create(
     written: (id: TerminalId) => screens.written(id),
     ran(_, line) {
       heard.kubectl++;
-      if (/\b(kubectl|k)\b.*\bpods?\b/.test(line)) hud.did("pods");
+      if (SHOWS_PODS.test(line)) hud.did("pods");
     },
     forbidden,
   });
@@ -265,6 +342,8 @@ export async function create(
   };
   const menu = createMenu(root, {
     play: () => pause(false),
+    learn: () => learnToPlay(),
+    keys: () => card.show(true),
     settings,
     changed(now) {
       saveSettings(now);
@@ -430,7 +509,7 @@ export async function create(
     (e) => {
       if (paused) return;
       // Also from a terminal, where letters are letters.
-      const tab = e.code === "F1" ? "book" : e.code === "F2" ? "phone" : null;
+      const tab = e.code === "F3" ? "book" : e.code === "F2" ? "phone" : null;
       if (!tab) return;
       e.preventDefault();
       e.stopPropagation();
@@ -511,6 +590,7 @@ export async function create(
       },
     });
   }
+  if (wantsLesson()) learnToPlay();
   return {
     save: () => hud.save(),
     controls: (out) =>
@@ -566,6 +646,12 @@ export async function create(
       if (heard.alarm && !wasAlarm) building.ring(20);
       wasAlarm = heard.alarm;
       machines.update(dt);
+
+      if (coach) {
+        // A dialog, or a panel on a phone, has the screen for itself.
+        coach.element.hidden = paused || hud.dialog !== null || (touch.on && hud.side !== null);
+        if (!paused) coach.update(dt);
+      }
 
       const idle = paused || busy();
       dot.hidden = idle;

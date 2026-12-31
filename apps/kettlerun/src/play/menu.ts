@@ -1,8 +1,9 @@
 /** The enamel sign: levels, how to play, settings, pause and results. */
-import { isPhone } from "@vektor/shell";
+import { isPhone, learned } from "@vektor/shell";
 import type { Level } from "../core/level";
 import { LEVELS } from "../core/levels";
 import { el } from "./dom";
+import { GAME } from "./learn";
 import { type Best, clock, type Kept } from "./keep";
 
 export interface Menu {
@@ -19,6 +20,9 @@ interface Acts {
   again(): void;
   /** Another level is another page. */
   go(level: Level["id"], start: boolean): void;
+  learn(): void;
+  /** The page with all keys. */
+  keys(): void;
   changed(): void;
   pressed(): void;
 }
@@ -52,9 +56,6 @@ const sugar = (bits: number): HTMLElement =>
   );
 
 const row = (...nodes: Node[]): HTMLElement => el("div", { cls: "row" }, ...nodes);
-const line = (key: string, text: string): HTMLElement =>
-  el("li", {}, el("b", {}, key), el("span", {}, text));
-
 export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Acts): Menu {
   const sign = el("div", { cls: "sign" });
   const all = el("div", { cls: "menu", hidden: true }, sign);
@@ -106,33 +107,6 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
       }),
     );
 
-  const how = (): void => {
-    const phone = isPhone();
-    show(
-      el("h2", {}, "How to play"),
-      el(
-        "ul",
-        { cls: "keys" },
-        line(phone ? "Left thumb" : "A D or arrows", "Run."),
-        line(
-          phone ? "Jump" : "Space",
-          "Jump. Hold it to jump higher. Once more in the air: a puff of steam.",
-        ),
-        line(
-          phone ? "Steam" : "Shift",
-          "Burst forward. It blows enemies away, spins pinwheels and breaks jars.",
-        ),
-        line(phone ? "Pull down" : "S or down", "In the air: come down hard and break pots."),
-      ),
-      el(
-        "p",
-        {},
-        "Water is your health and your steam. A little dew comes back by itself, drops bring more. Fill the tank and you boil: for seven seconds nothing can hurt you.",
-      ),
-      !phone && el("p", {}, "Gamepad: stick, A to jump, X for steam, Start for a break."),
-      row(button("Back", () => from(), "play")),
-    );
-  };
   const slider = (name: "sound" | "music", text: string): HTMLElement =>
     el(
       "label",
@@ -159,7 +133,7 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
     );
   };
   const more = (): HTMLElement[] => [
-    button("How to play", how, "quiet"),
+    button(isPhone() ? "Controls" : "Keys", acts.keys, "quiet"),
     button("Settings", settings, "quiet"),
   ];
 
@@ -179,7 +153,12 @@ export function createMenu(root: HTMLElement, level: Level, kept: Kept, acts: Ac
             : "The water is hot, but there is no tea in the house. Tilly packs the kettle and goes to get some.",
         ),
         levels(),
-        row(button(`Play ${level.name}`, acts.play, "play"), ...more()),
+        row(
+          button(`Play ${level.name}`, acts.play, "play"),
+          // Offered first until it was done once.
+          button("Learn to play", acts.learn, learned(GAME) ? "quiet" : ""),
+          ...more(),
+        ),
       );
     },
     pause() {

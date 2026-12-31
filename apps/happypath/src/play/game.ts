@@ -1,7 +1,15 @@
 /** The game: goes from the Ministry into a case and out again, leads the hare, and shows what the rules say. */
 import type { Engine } from "@vektor/engine";
 import type { GameFrame, GameParts, Session as Shell } from "@vektor/shell";
-import { isPhone } from "@vektor/shell";
+import {
+  type Coach,
+  createKeysCard,
+  isPhone,
+  type KeysCard,
+  learned,
+  setLearned,
+  wantsLesson,
+} from "@vektor/shell";
 import { type CaseId, CASES, loadCase, loadMinistry } from "../cases";
 import { iconSvg, ITEMS } from "../look/icons";
 import { ground, project } from "../look/view";
@@ -26,6 +34,7 @@ import { restOf, Walk } from "../world/walk";
 import { button, chooseText, el, escape, ICONS, nameOf } from "./dom";
 import { Eye } from "./eye";
 import { createHands, type Hands, HOP } from "./hands";
+import { createLesson, GAME, keyGroups } from "./learn";
 import { closeCase, load, save } from "./save";
 import type { PathSim } from "./sim";
 import { Sound } from "./sound";
@@ -56,6 +65,10 @@ export class Game implements GameParts {
   private readonly hud = document.getElementById("hud")!;
   private readonly canvas = document.getElementById("view") as HTMLCanvasElement;
   private readonly hands: Hands;
+  private readonly card: KeysCard;
+  /** The first case is played with somebody beside you. */
+  private taught = false;
+  private coach: Coach | null = null;
   private readonly marks = el(`<div class="marks"></div>`);
   private readonly page = el(`<div class="page"></div>`);
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,6 +98,11 @@ export class Game implements GameParts {
     readonly shell: Shell,
   ) {
     this.hud.replaceChildren(this.marks, this.page);
+    this.card = createKeysCard(this.hud, {
+      groups: keyGroups,
+      changed: () => {},
+      learn: () => !this.shell.move && this.travel("letter", true),
+    });
     this.hands = createHands(this.hud, this.canvas, {
       tap: (x, y) => this.tap(x, y),
       drag: (dx, dy) => this.eye.drag(dx, dy, innerHeight),
@@ -108,9 +126,10 @@ export class Game implements GameParts {
   }
 
   /** Fills an engine with a world. */
-  async enter(engine: Engine, id: CaseId | "ministry"): Promise<void> {
+  async enter(engine: Engine, id: CaseId | "ministry", taught = false): Promise<void> {
     this.engine = engine;
     this.id = id;
+    this.taught = taught;
     this.c = id === "ministry" ? loadMinistry() : loadCase(id);
     this.session = open(this.c);
     const world = (this.world = await createWorld(engine, this.c, id));
@@ -126,17 +145,42 @@ export class Game implements GameParts {
     this.fitMap();
     if (id === "ministry") this.ministry();
     else this.start();
+    if (taught) {
+      document.body.classList.add("learning");
+      this.coach = createLesson(this.hud, this, this.hands.keys, () => this.travel("ministry"));
+    }
+  }
+
+  /** For the lesson: to another moment of the case. */
+  set(session: Session, mapped: boolean): void {
+    this.page.querySelector(".cover")?.remove();
+    if (this.screen === "end") this.back();
+    const token = session.state.tokens[0]!;
+    this.jump(session, this.c.nodes.get(token.at)!.text || " ");
+    this.setMap(mapped);
+  }
+  private unteach(): void {
+    this.taught = false;
+    this.coach?.destroy();
+    this.coach = null;
+    document.body.classList.remove("learning");
   }
 
   /** To another world. The screen shows how far it is. */
-  private travel(id: CaseId | "ministry"): void {
+  private travel(id: CaseId | "ministry", taught = false): void {
     this.turn++;
+    this.unteach();
+    this.card.show(false);
     this.page.replaceChildren();
     this.marks.replaceChildren();
     this.chips = [];
-    history.replaceState(null, "", id === "ministry" ? location.pathname : `?case=${id}`);
+    history.replaceState(
+      null,
+      "",
+      id === "ministry" ? location.pathname : taught ? "?learn" : `?case=${id}`,
+    );
     this.shell.paused = true;
-    this.shell.move = { arrive: (engine) => this.enter(engine, id) };
+    this.shell.move = { arrive: (engine) => this.enter(engine, id, taught) };
   }
 
   // The Ministry
@@ -171,12 +215,18 @@ export class Game implements GameParts {
           next
             ? "You are the token: a hare who carries stories through their process. Every one of them is stuck. Bring it to its end."
             : "Every case is closed. Only the Ministry itself still has no end."
-        }</p></header>`,
+        }</p><div class="row"></div></header>`,
       ),
       el(`<section class="stop" aria-live="polite"></section>`),
       el(
         `<div class="corner"><button class="round" data-do="sound" aria-label="Sound"></button></div>`,
       ),
+    );
+    this.page.querySelector(".name .row")!.append(
+      button(`teach ${learned(GAME) ? "" : "first"}`, "Learn to play", () =>
+        this.travel("letter", true),
+      ),
+      button("teach", isPhone() ? "Controls" : "Keys <kbd>?</kbd>", () => this.card.show(true)),
     );
     this.wireSound();
     this.showStop();
@@ -348,6 +398,7 @@ export class Game implements GameParts {
         <button class="round" data-do="leave" aria-label="Back to the Ministry"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="title"><b>${escape(c.name)}</b><span class="beats"></span></div>
         <button class="round" data-do="sound" aria-label="Sound"></button>
+        <button class="round" data-do="keys" aria-label="${keys ? "Keys" : "Controls"}">?</button>
       </header>`),
       el(`<ul class="tray" aria-label="You carry"></ul>`),
       el(`<nav class="tools">
@@ -368,6 +419,7 @@ export class Game implements GameParts {
       wait: () => this.beat(null),
       swap: () => this.swap(),
       hint: () => this.hint(),
+      keys: () => this.card.show(true),
     };
     for (const [name, run] of Object.entries(actions))
       this.button(name).addEventListener("click", (e) => {
@@ -882,6 +934,8 @@ export class Game implements GameParts {
     const tall = Math.max(d / 0.74, (w / innerWidth) * innerHeight);
     map.x = (min[0] + max[0]) / 2;
     map.z = (min[1] + max[1]) / 2 + tall * 0.025;
+    // Beside the lesson's card, which would cover the place where the line belongs.
+    if (this.taught && innerWidth > innerHeight) map.x -= (tall * 0.16 * innerWidth) / innerHeight;
     map.far = tall / 2 / Math.tan(map.fov / 2);
   }
 
@@ -1072,7 +1126,7 @@ export class Game implements GameParts {
   }
 
   private key(key: string): void {
-    if (this.page.querySelector(".cover")) return;
+    if (this.card.open || this.page.querySelector(".cover")) return;
     if (this.screen === "ministry") {
       if (key === "Enter" || key === " ") this.page.querySelector<HTMLElement>(".main")?.click();
       if (key === "ArrowRight" || key === "ArrowDown" || key === "d" || key === "s") this.go(1);
@@ -1083,6 +1137,8 @@ export class Game implements GameParts {
     if (key === "Escape") return this.mapped ? this.setMap(false) : this.travel("ministry");
     const ways = this.doors.filter((d) => d.open);
     if (key === "Enter") {
+      // In the lesson it skips the step.
+      if (this.coach?.element.hidden === false) return;
       if (this.troupe.busy) this.troupe.haste = 3;
       else if (ways.length === 1) this.follow(ways[0]!.flow.id);
       else if (ways.length > 1) this.say(chooseText(this.c, ways));
@@ -1106,14 +1162,26 @@ export class Game implements GameParts {
     this.hands.read(out);
   }
 
-  update({ dt, time, drawn }: GameFrame): void {
+  update({ dt: passed, time, drawn }: GameFrame): void {
+    let dt = passed;
     if (this.waiting === drawn) {
       this.waiting = !drawn;
       document.body.classList.toggle("waiting", !drawn);
     }
     const { engine, eye, troupe, world } = this;
     const { player } = troupe;
-    const covered = !!this.page.querySelector(".cover");
+    const covered = this.card.open || !!this.page.querySelector(".cover");
+    if (this.card.open) dt = 0;
+    if (this.coach) {
+      // The sheet of a happy end says what comes next.
+      if (covered && !this.card.open && this.session.state.over?.good) {
+        setLearned(GAME);
+        this.unteach();
+      } else {
+        this.coach.element.hidden = covered;
+        if (!covered) this.coach.update(dt);
+      }
+    }
     // The shell offers its own buttons, to stop and for the graphics, where nothing is being played.
     this.shell.paused = covered || this.screen === "ministry" || !!this.shell.move;
     this.hands.sync(this.screen === "case" && !this.mapped, dt);
@@ -1145,7 +1213,7 @@ export class Game implements GameParts {
     const { walk, troupe, eye } = this;
     const { player } = troupe;
     const { hands } = this.sim;
-    const free = this.screen === "case" && !this.mapped && !player.stone;
+    const free = this.screen === "case" && !this.mapped && !player.stone && !this.card.open;
     const push = free ? Math.hypot(hands.x, hands.y) : 0;
     let went: number | null = null;
     const pace = (want: number): number => {
@@ -1209,7 +1277,8 @@ export async function createGame(engine: Engine, sim: PathSim, shell: Shell): Pr
   const game = new Game(engine, sim, shell);
   Object.assign(globalThis, { happypath: game });
   const wanted = new URLSearchParams(location.search).get("case");
-  await game.enter(engine, CASES.includes(wanted as CaseId) ? (wanted as CaseId) : "ministry");
+  if (wantsLesson()) await game.enter(engine, "letter", true);
+  else await game.enter(engine, CASES.includes(wanted as CaseId) ? (wanted as CaseId) : "ministry");
   game.pose(new URLSearchParams(location.search));
   return game;
 }

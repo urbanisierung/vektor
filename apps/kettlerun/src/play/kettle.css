@@ -13,6 +13,28 @@
     ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, "Arial Rounded MT Bold",
     system-ui, sans-serif;
   color: var(--deep);
+  --coach-ink: var(--deep);
+  --coach-dim: #55607c;
+  --coach-plate: var(--cream);
+  --coach-accent: #d8741c;
+  --coach-font: inherit;
+}
+/* Below the tank, behind Tilly: she looks to the right. */
+#hud .coach {
+  top: calc(var(--top) + 74px);
+  bottom: auto;
+  left: var(--left);
+  translate: none;
+  width: min(400px, 44vw);
+  border: 4px solid var(--blue);
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+#hud .coach-bar {
+  background: rgb(20 38 79 / 0.16);
+}
+#hud :is(.coach, .coach-keys) button {
+  border-color: rgb(31 63 143 / 0.45);
 }
 :where(#hud) :where(h1, h2, p, ul, dl, dd) {
   margin: 0;
@@ -171,16 +193,6 @@
   padding: 0 10px;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.keys {
-  list-style: none;
-  display: grid;
-  gap: 7px;
-}
-.keys li {
-  display: grid;
-  grid-template-columns: 8.4em 1fr;
-  gap: 10px;
 }
 .slider {
   display: grid;
@@ -352,10 +364,6 @@
   }
   .level {
     min-height: 74px;
-  }
-  .keys li {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
   .tank i {
     width: 12px;

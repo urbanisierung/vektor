@@ -1,6 +1,7 @@
 /** What the browser side of every game shares: the sim module, the frame loop, the look controls. */
 export { type Ability, abilityFor } from "./ability";
 export * from "./boxes";
+export * from "./coach";
 export { PACKED_FORMAT, packPicture, packPipeline, packTexture } from "./etc2";
 export * from "./flat";
 export * from "./glyphs";

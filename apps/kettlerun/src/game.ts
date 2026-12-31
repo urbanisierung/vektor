@@ -1,14 +1,16 @@
 /** Joins the rules, the picture, the hands, the sound and the menu. */
 import { type Engine, isLean } from "@vektor/engine";
-import type { GameParts, Session, Sim } from "@vektor/shell";
+import { type Coach, createKeysCard, type GameParts, type Session, type Sim } from "@vektor/shell";
 import "./play/kettle.css";
 import type { Level } from "./core/level";
+import { lesson } from "./core/levels/lesson";
 import type { KettleSim } from "./core/sim";
 import { BOIL, F, FOE, GONE, S } from "./core/world";
 import { createEye } from "./play/eye";
 import { createHands } from "./play/hands";
 import { createHud } from "./play/hud";
 import { finish, load, save } from "./play/keep";
+import { createLesson, keyGroups } from "./play/learn";
 import { createMenu } from "./play/menu";
 import { createSound, type Heard } from "./play/sound";
 import { createScene } from "./scene";
@@ -22,6 +24,14 @@ const go = (to: Level["id"], start: boolean): void => {
   next.set("level", to);
   if (start) next.set("go", "1");
   else next.delete("go");
+  next.delete("learn");
+  location.search = next.toString();
+};
+/** The lesson is a page of its own, too. */
+const learn = (): void => {
+  const next = new URLSearchParams(location.search);
+  next.delete("go");
+  next.set("learn", "1");
   location.search = next.toString();
 };
 
@@ -67,12 +77,27 @@ export async function create(
     eye.cut();
     enter();
   };
+  // What a break was before the page of keys: a menu, or nothing.
+  let before = false;
+  const card = createKeysCard(root, {
+    groups: keyGroups,
+    changed(open) {
+      if (open) {
+        before = !session.paused;
+        session.paused = true;
+        hands.release();
+      } else if (before) enter();
+    },
+    learn,
+  });
   const hud = createHud(root, rest);
   const hands = createHands(root, rest);
   const menu = createMenu(root, level, kept, {
     play: enter,
     again: restart,
     go,
+    learn,
+    keys: () => card.show(true),
     changed() {
       sound.volume(kept.sound, kept.music);
       save(kept);
@@ -90,7 +115,14 @@ export async function create(
   addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") rest();
   });
-  if (params.has("go")) enter();
+  let coach: Coach | null = null;
+  if (level === lesson) {
+    coach = createLesson(root, world, hands.keys, {
+      play: () => go("garden", true),
+      leave: () => go("garden", false),
+    });
+    enter();
+  } else if (params.has("go")) enter();
   else menu.home();
   // For the script that plays.
   if (params.has("tour")) Object.assign(globalThis, { tour: { game, session, engine, restart } });
@@ -137,6 +169,10 @@ export async function create(
         }
       }
       world.events!.length = 0;
+      if (coach) {
+        coach.element.hidden = session.paused;
+        if (!session.paused) coach.update(dt);
+      }
       stop = Math.max(0, stop - dt);
       session.hold = stop > 0;
       const playing = !session.paused;
@@ -149,7 +185,7 @@ export async function create(
       for (const h of level.hints) if (shown.x > h.x && shown.x < h.x + h.w) words = h[hands.with];
       if (s[S.done]! > 0) words = null;
       hud.hint(words);
-      if (!ended && s[S.done]! > REST * 60) {
+      if (!coach && !ended && s[S.done]! > REST * 60) {
         ended = true;
         const run = {
           sugar: s[S.sugar]!,

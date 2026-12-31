@@ -206,6 +206,8 @@ pub struct Heist {
 pub struct Backstage {
     /// The side that seat 0 always takes, None to take turns.
     pub wish: Role,
+    /// Seat 0 learns to fly, alone.
+    pub lesson: bool,
     /// The seat from which the next guards are chosen.
     pub turn: u8,
     /// Bits by seat: drones shot down in this round, and seats that got a second one.
@@ -230,15 +232,16 @@ impl Game for Heist {
     }
 
     /// `options`: seat 0 takes turns like everybody (0, online), or is always security (1) or a
-    /// drone (2).
+    /// drone (2). 3: a drone alone in a round that does not end, for the lesson.
     fn new(seed: u32, options: u32) -> Self {
         Self {
             backstage: Backstage {
                 wish: match options {
                     1 => Role::Security,
-                    2 => Role::Drone,
+                    2 | 3 => Role::Drone,
                     _ => Role::None,
                 },
+                lesson: options == 3,
                 // a newcomer flies first
                 turn: 1,
                 seed,

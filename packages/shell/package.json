@@ -24,6 +24,7 @@
     "./shell.css": "./src/shell.css",
     "./pad.css": "./src/pad.css",
     "./party.css": "./src/party.css",
+    "./coach.css": "./src/coach.css",
     "./phone.css": "./src/phone.css"
   },
   "scripts": {
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@webgpu/types": "catalog:",
+    "happy-dom": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

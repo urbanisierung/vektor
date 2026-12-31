@@ -210,7 +210,8 @@ export function createCard(root: HTMLElement, acts: CardActs): CardView {
       if (!question || e.ctrlKey || e.metaKey || e.altKey) return false;
       const typing = question.form === "write" && stage === "ask";
       if (e.code === "Enter" || e.code === "NumpadEnter" || (e.code === "Space" && !typing)) {
-        if (e.repeat || !main) return !typing;
+        if (e.repeat) return !typing;
+        if (!main) return e.code === "Space";
         e.preventDefault();
         main();
         return true;

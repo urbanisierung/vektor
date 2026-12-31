@@ -1,4 +1,5 @@
-export type Mode = "solo" | "online";
+/** `learn` is alone, too: the game opens in its lesson. */
+export type Mode = "solo" | "online" | "learn";
 
 /**
  * The games on this site. `scripts/game.mjs` reads this too. `dir` is the folder in apps/, `path`
@@ -161,7 +162,8 @@ export function gameUrl(
   const entry = GAMES[game];
   const { path, socket } = entry;
   const params = new URLSearchParams(search);
-  if (mode === "solo" || soloOnly(game)) params.set("offline", "");
+  if (mode === "learn") params.set("learn", "");
+  if (mode !== "online" || soloOnly(game)) params.set("offline", "");
   else {
     params.delete("offline");
     const host = params.get("server") || server;

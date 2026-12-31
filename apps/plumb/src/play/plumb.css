@@ -11,6 +11,28 @@
   --bottom: max(16px, env(safe-area-inset-bottom, 0px));
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   color: var(--ink);
+  --coach-ink: var(--ink);
+  --coach-dim: #80604a;
+  --coach-plate: rgb(251 241 221 / 0.96);
+  --coach-accent: #d98a3a;
+  --coach-font: inherit;
+}
+/* At the top left: Pim and the button's word are in the middle and below. */
+#hud .coach {
+  top: var(--top);
+  bottom: auto;
+  left: var(--left);
+  translate: none;
+  width: min(400px, 44vw);
+  border: 1px solid #d9bd8c;
+  border-top: 3px solid var(--rust);
+  box-shadow: 0 5px 18px rgb(50 20 10 / 0.3);
+}
+#hud .coach-bar {
+  background: rgb(74 42 28 / 0.16);
+}
+#hud :is(.coach, .coach-keys) button {
+  border-color: rgb(180 72 42 / 0.5);
 }
 :where(#hud) :where(h1, h2, p, ul, dl, dd) {
   margin: 0;
@@ -107,16 +129,6 @@
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.keys {
-  list-style: none;
-  display: grid;
-  gap: 8px;
-}
-.keys li {
-  display: grid;
-  grid-template-columns: 8em 1fr;
-  gap: 10px;
 }
 .slider {
   display: grid;
@@ -248,10 +260,6 @@
     place-items: end center;
     padding-left: var(--left);
     background: linear-gradient(transparent 30%, rgb(50 20 16 / 0.5));
-  }
-  .keys li {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
   .hint {
     top: 58px;
