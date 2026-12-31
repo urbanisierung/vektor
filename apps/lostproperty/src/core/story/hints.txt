@@ -1,0 +1,632 @@
+// The Second Thought. Each hint belongs to one step and is only given while that step can be done. A nudge, a direction, the thing itself.
+hint ask halt knows
+  Mr Halt ought to hear what you've found out.
+  ---
+  You've heard the box, read the ledger and torn off the calendar. That adds up to something.
+  ---
+  Go to Mr Halt in the office, and tell him about the ledger and the calendar.
+hint take temperjar
+  It's so cold in this office. The boiler isn't angry about anything.
+  ---
+  Somebody's temper must have been handed in. Have a look on the shelves for something hot.
+  ---
+  Take the hot jar from the shelves.
+hint with boiler temper
+  You've got something very hot in that jar.
+  ---
+  Hephzibah has lost her temper. You've got one.
+  ---
+  Give the hot temper to the boiler in the office.
+hint use parcel
+  You've looked at the box. Have you listened to it?
+  ---
+  Mr Halt wants you to look into the box on the counter.
+  ---
+  Use the box on the counter in the office. Put your ear to it.
+hint use ledger
+  Whatever arrives is written down somewhere.
+  ---
+  The ink has thawed. One could turn a page now.
+  ---
+  Open the ledger on the counter in the office.
+hint use calendar
+  What's the date today?
+  ---
+  And what's under today? One tears those off, doesn't one.
+  ---
+  Tear a leaf off the calendar in the office.
+hint ask sharpe counter
+  There's a lady in grey in the waiting room who'd like to be served properly.
+  ---
+  The Inspector will come to the counter if you tell her that you'll be there.
+  ---
+  Talk to Inspector Sharpe in the waiting room, and say that you'll be at the counter.
+hint ask sharpe number
+  She's never lost her patience. She's very proud of it.
+  ---
+  There's a machine in your office that turns people into numbers.
+  ---
+  Ask the Inspector at your counter to take a number.
+hint use numbers
+  She's thirty-two. Whose turn is it?
+  ---
+  She'll only be hopeful if she sees the numbers move.
+  ---
+  Turn the number machine, until it's nearly her turn.
+hint take signnail
+  What's the worst that a clerk can do, just before it's one's turn?
+  ---
+  There's a sign hanging behind your counter. Miss Pell used it a lot.
+  ---
+  Take the sign "Back in five minutes" in the office.
+hint with bell sign
+  She's next. She's got up already.
+  ---
+  Now would be a dreadful moment for a break.
+  ---
+  Hang the sign "Back in five minutes" on the counter bell.
+hint take patiencefloor
+  Something fell out of the Inspector.
+  ---
+  It rolled away under a table.
+  ---
+  Pick up what's lying under the table in the office.
+hint with dot patience
+  You've got a great deal of patience. Who's run out of it?
+  ---
+  There's a child in the waiting room who's got nothing to play with except somebody's beads.
+  ---
+  Give the patience to Dot in the waiting room.
+hint with crumb count
+  Those beads belong to somebody who has to keep starting again.
+  ---
+  Mrs Crumb never gets further than two.
+  ---
+  Give the count to Mrs Crumb at the tea counter.
+hint ask crumb bun
+  Mrs Crumb can count again. Even buns.
+  ---
+  Her bun has got a certain effect on people. That could be useful.
+  ---
+  Ask Mrs Crumb for a bun.
+hint take jars
+  Some things haven't got edges. One would need something for them.
+  ---
+  In the shelves there's a crate of something empty.
+  ---
+  Take an empty jar from the shelves.
+hint use bun
+  You've got a bun, and a jar with a lid. I'm only saying.
+  ---
+  Everybody loses their appetite over that bun. An appetite's worth having.
+  ---
+  Eat the bun. Use it in your bag.
+hint with plough appetite
+  Who, around here, isn't eating properly?
+  ---
+  It's standing on the platform with a painted mouth, and pushing its food about.
+  ---
+  Give the appetite to the snow plough on the platform.
+hint use drawers
+  That lady on the platform hasn't got a clue where she is.
+  ---
+  Something in the shelves always wants to go the same way. The cabinet has to go along.
+  ---
+  Open the drawers from D to F in the shelves.
+hint with strake direction
+  It's pointing at somebody.
+  ---
+  At somebody who's walking in circles.
+  ---
+  Give the sense of direction to Augusta Strake on the platform.
+hint with ladder head
+  You've got a head that doesn't mind how far down it is.
+  ---
+  There are things right at the top of the shelves that you haven't been able to get at.
+  ---
+  Use the head for heights on the ladder in the shelves.
+hint take voicejar
+  Something's rumbling, up on the top shelf.
+  ---
+  There's somebody in town with his mouth open and nothing coming out.
+  ---
+  Take the rumbling jar from the top shelf.
+hint take vacancybox
+  There's a hotel in this town, and it's full of nobody.
+  ---
+  On the top shelf there's a box with a great deal of nothing in it.
+  ---
+  Take the white box, the vacancy, from the top shelf.
+hint use gate
+  You know what's in the box, and the road's open.
+  ---
+  Nobody here can tell you more. They can in town.
+  ---
+  Take the road to town from the platform.
+hint with founder crumbs
+  He'd say something. But he's got his mouth full.
+  ---
+  A pigeon moves out if there's something better outside. You've still got crumbs.
+  ---
+  Give the crumbs to the pigeon on the statue.
+hint with founder voice
+  Now his mouth is free, and you've got something in a jar that likes making announcements.
+  ---
+  A bass is just the thing for bronze.
+  ---
+  Give the deep voice to the statue in the square.
+hint ask founder witness
+  Somebody's been looking at the way from the hotel to the station for a hundred and forty years.
+  ---
+  And now he can say what he saw.
+  ---
+  Ask Sir Basil who had the box.
+hint use telescope
+  There's something running through the square, always the same way. But from down here one always sees it too late.
+  ---
+  One would have to see it coming. From above, say.
+  ---
+  Look through the telescope in the clock tower.
+hint with joke1 jar
+  You know which way it's coming.
+  ---
+  It has to run into something that's got a lid.
+  ---
+  Use the empty jar on the thing that's running through the square.
+hint with founder joke
+  A joke needs somebody who's never laughed.
+  ---
+  In the square there's somebody with the straightest face in town. And now he's got a voice to laugh with.
+  ---
+  Tell the statue the running joke.
+hint take face
+  Something fell off him.
+  ---
+  It's lying in the snow at the foot of the plinth, and isn't batting an eyelid.
+  ---
+  Pick up the straight face in the square.
+hint with pim straight
+  Somebody in this town can't keep a straight face.
+  ---
+  He's supposed to be a king, and he's giggling.
+  ---
+  Give the straight face to Pim Motley in the opera.
+hint with dunn balance
+  That balance belongs to somebody who's leaning.
+  ---
+  The bank clerk lost it on his own front steps.
+  ---
+  Give the balance to Mr Dunn in the bank.
+hint ask dunn vault
+  There's something in the vault that you need. What does it say on the door?
+  ---
+  Mr Dunn would open it for anybody who's interested in banking. In all of it.
+  ---
+  Ask Mr Dunn about the vault, and then about everything that he'd like to talk about, before you tell him it's interesting.
+hint use vaultdoor
+  Time is money. So they've kept it in the bank.
+  ---
+  The vault's open, and in it lies something with two rails.
+  ---
+  Look around in the vault in the bank.
+hint with ida track
+  Who's lost track of time?
+  ---
+  She's having breakfast and supper, up there in the tower.
+  ---
+  Give the track of time to Ida in the clock tower.
+hint with towerbell jar
+  There's something sitting in the bell, very high.
+  ---
+  When it strikes, that falls out. One would have to hold something underneath.
+  ---
+  Use an empty jar on the bell in the clock tower.
+hint with serafina soprano
+  There's a singer in this town who's writing on a slate.
+  ---
+  Her voice carried too far. You've got it in the jar.
+  ---
+  Give the high voice to Serafina Bell in the opera.
+hint ask serafina door
+  The hotel's door is made of ice. What breaks when somebody sings really high?
+  ---
+  You know a soprano who's been looking for an audience for a year.
+  ---
+  Ask Serafina to sing at the hotel's door.
+hint use tohotel
+  You know whom you're asking for, and the door's turning.
+  ---
+  Room thirty-one, a lady with a green suitcase.
+  ---
+  Go into the Grand Hotel on the square.
+hint take facespare
+  Somebody in the hotel is wearing somebody else's face. He won't let go of it for nothing.
+  ---
+  In the clock tower there's a face left over.
+  ---
+  Take the spare clock face from the corner of the clock tower.
+hint with nil vacancy
+  The hotel's full, although there's nobody there. What's it lacking?
+  ---
+  A vacancy. It blew out of the window in the direction of your shelves.
+  ---
+  Give the vacancy to Mr Nil at the hotel's desk.
+hint ask nil reserve
+  He asks if you've got a reservation. Do you?
+  ---
+  I've got several about this hotel. Haven't you?
+  ---
+  Ask Mr Nil about the room, and tell him all three of your reservations.
+hint ask winifred where
+  Those two in the winter garden are so polite that it hurts. They're missing something.
+  ---
+  Each of them says that the other one knows where it is. Somebody should ask both.
+  ---
+  Ask Edgar where they lost the argument, then Winifred, and then Edgar once more about his hat.
+hint ask edgar where
+  Those two in the winter garden are so polite that it hurts. They're missing something.
+  ---
+  Each of them says that the other one knows where it is. Somebody should ask both.
+  ---
+  Ask Edgar where they lost the argument, then Winifred, and then Edgar once more about his hat.
+hint ask winifred said
+  Edgar says that Winifred knows. Does Winifred know that?
+  ---
+  Pass it on to her. It'll do her good.
+  ---
+  Tell Winifred that her husband says she knows.
+hint ask edgar hat
+  What has he got in that hat?
+  ---
+  Winifred has told you something that she'd never say to him. You could.
+  ---
+  Tell Edgar what his wife said about his hat.
+hint with grote ticket
+  Number 7. Somebody would like to have that.
+  ---
+  Somebody who only ever says one word, and it's that one.
+  ---
+  Give the ticket to Grote in the hotel's cloakroom.
+hint with jonty argument
+  That argument's really heated. Is anybody here cold?
+  ---
+  There's a bridegroom in the winter garden with cold feet.
+  ---
+  Use the heated argument on Jonty.
+hint ask winifred borrow
+  You needed something really heated, and you've already given it back.
+  ---
+  They've got so much of it now. They'd lend you some.
+  ---
+  Ask Winifred if you may borrow the argument.
+hint with winifred argument
+  That argument belongs to somebody. They must be missing it.
+  ---
+  They'd be so happy if they could shout at each other.
+  ---
+  Give the argument back to the Quarrells in the winter garden.
+hint with liftdoor spirits
+  The lift only goes up in high spirits. You've got a whole bottle.
+  ---
+  It's floating in your hand already.
+  ---
+  Use the bottle of high spirits on the lift.
+hint use door31
+  Room thirty-one's on the third floor. One would only have to knock.
+  ---
+  It takes a bit of nerve. We'll see.
+  ---
+  Go to the door of room thirty-one on the third floor.
+hint with nil feet
+  Somebody's got your nerve, and he's behaving like it.
+  ---
+  When somebody's got too bold, what would he need to get? You've got a pair with you.
+  ---
+  Give the cold feet to Mr Nil.
+hint with portrait spareface
+  That portrait on the third floor is wearing somebody's face. It won't give it up for nothing.
+  ---
+  It doesn't have to be a good one. It only has to be a face.
+  ---
+  Give the clock face to the portrait on the third floor.
+hint with bassavel countface
+  You've got a face with a moustache. Who's hiding behind a napkin?
+  ---
+  He lost it at cards.
+  ---
+  Give the face to the Count in the winter garden.
+hint with bassavel interest
+  The Count says that nobody takes an interest in him.
+  ---
+  You've got some, certified by the bank.
+  ---
+  Give the interest to the Count.
+hint ask bassavel whistle
+  He's won something that you need, and he's never lost a bet.
+  ---
+  It'd have to be a bet that he can only lose.
+  ---
+  Ask the Count for the whistle, and bet him that he'll lose this very bet.
+hint use walls
+  Miss Pell has been thinking on the walls.
+  ---
+  One ought to read that.
+  ---
+  Read the notes on the wall in room thirty-one.
+hint take sewing
+  Something in Miss Pell's room is tugging in the direction of the station.
+  ---
+  She's kept something for Mr Halt. In a box with needles.
+  ---
+  Take the thread from the sewing box in room thirty-one.
+hint with halt thread
+  Somebody's lost the thread. In the middle of a sentence.
+  ---
+  It's Mr Halt's, and he's standing on the platform.
+  ---
+  Give the thread of the conversation to Mr Halt.
+hint with track2 whistle
+  Mr Halt knows what he's lost now. Somebody would have to whistle for it.
+  ---
+  On platform two, where nothing has stopped for a year.
+  ---
+  Blow the whistle on platform two.
+hint use train
+  It's standing there, with its lamps on.
+  ---
+  It was Miss Pell's train, too.
+  ---
+  Get into the train on platform two.
+hint ask doubt door
+  A tiny old lady with a handbag has got questions. Honest ones.
+  ---
+  She only grows if one's sure of everything. You aren't, are you?
+  ---
+  Ask the Nagging Doubt what she wants to ask, and say honestly each time that you don't know.
+hint ask doubt alarm
+  Somebody's lying on something here, and won't wake up.
+  ---
+  The Nagging Doubt always finds a cause for alarm. She might lend it.
+  ---
+  Ask the Nagging Doubt if there's any cause for alarm.
+hint with heavy alarm
+  That's a very heavy sleeper. And that's a very loud clock.
+  ---
+  He's lying on a trunk. He'd have to get up.
+  ---
+  Use the cause for alarm on the heavy sleeper.
+hint take tiredjoke
+  Somebody in here would like to be entertained.
+  ---
+  There's an old acquaintance lying in the luggage net.
+  ---
+  Take the thing that's asleep in the luggage net.
+hint with idea tired
+  One has to entertain an idea, otherwise it goes out.
+  ---
+  It doesn't know the one about the goose yet.
+  ---
+  Tell the Bright Idea the old joke.
+hint use trunk
+  Now one could get at the trunk, and see something, too.
+  ---
+  There's something in there without a lid. The driver could do with it.
+  ---
+  Look into the trunk under the seat.
+hint with driver openmind
+  The driver's only got one track in his head.
+  ---
+  He'd have to have more room in there. You've got something open.
+  ---
+  Give the open mind to the driver in the engine.
+hint with reardoor rope
+  Somebody's running after us.
+  ---
+  He'll never make it like that. One would have to throw him something to hold on to.
+  ---
+  Use the rope on the window at the back of the carriage.
+hint use offtrain
+  We're there. Or as good as.
+  ---
+  It's got light outside.
+  ---
+  Get off the train through the carriage door.
+hint talk after
+  Somebody's sitting on the ground by the train, with one shoe on.
+  ---
+  He's run after us the whole way. He belongs to Mr Halt.
+  ---
+  Talk to the Afterthought.
+hint ask pell box
+  You came because you've got a question. She's sitting there, at the desk under the lamp.
+  ---
+  Whose tomorrow is it? She's looked it up.
+  ---
+  Ask Miss Pell about the box.
+hint ask stubb read
+  There's somebody with a placard whom nobody's ever listened to properly.
+  ---
+  It's a long text. One mustn't stop halfway.
+  ---
+  Ask Mr Stubb if you may read his placard, and read on, right to the end.
+hint with pell heart
+  Miss Pell has lost heart, and you've just been given one.
+  ---
+  It's got sand on it, and it goes faster when it sees the lamp.
+  ---
+  Give the heart to Miss Pell.
+hint ask yore price
+  That boy would like a ride on the roundabout. It costs a penny.
+  ---
+  Mr Yore pays for thoughts. For good ones.
+  ---
+  Ask Mr Yore what a ride costs, and think of somebody who waited on a platform for forty minutes.
+hint with youth penny
+  You've got a penny. Who's never had one?
+  ---
+  He's skimming stones, and trying not to look at the roundabout.
+  ---
+  Give the penny to the Lost Youth.
+hint with pell direction
+  She'd like to come. She just doesn't know the way back.
+  ---
+  You've got something with you that always knows where one ought to be going.
+  ---
+  Give the sense of direction to Miss Pell.
+hint ask pell said
+  She doesn't want to stand there for forty minutes again without knowing why.
+  ---
+  The Lost Youth has seen what Mr Halt wanted to say.
+  ---
+  Tell Miss Pell that you know what he was going to say.
+hint use totrain
+  Everybody's here. It's late.
+  ---
+  The train of thought is steaming already.
+  ---
+  Get into the train on the shore.
+hint with sharpe benefit
+  The Inspector doesn't believe us. She's never been given the chance to.
+  ---
+  In that velvet case there's something that would do her good.
+  ---
+  Give the benefit of the doubt to Inspector Sharpe.
+hint with bigface sign
+  Five minutes won't be enough for a whole town.
+  ---
+  You've got a sign that's good for five minutes. The clock can read.
+  ---
+  Hang the sign "Back in five minutes" on the big clock face in the tower.
+hint with halt nerve
+  He's got the beginning and the end. He just hasn't got the nerve.
+  ---
+  You've got one. You could do without it for one sentence.
+  ---
+  Give your nerve to Mr Halt.
+hint ask halt saying
+  Now. Quickly, before he looks at the clock.
+  ---
+  He was going to say something.
+  ---
+  Ask Mr Halt: "You were saying?"
+hint ask dot plan
+  There's somebody who's noticed more than all the others, and won't say it.
+  ---
+  She's on the floor in the waiting room, right at the back.
+  ---
+  Ask Dot what she'll do tomorrow.
+hint ask linger place
+  Dot would like to be first, just once. Somebody's got that place.
+  ---
+  He's had it for as long as anybody can remember, and he doesn't know what for.
+  ---
+  Ask Mr Linger if he'd give up his place in the queue.
+hint with dot place
+  You've got the first place. It isn't for you.
+  ---
+  There's a child who's always been told that she's next.
+  ---
+  Give the place in the queue to Dot.
+hint ask pane plan
+  You've asked everybody. Has anybody asked you?
+  ---
+  In your office, in the dark window, there's a clerk.
+  ---
+  Ask the clerk in the window what they'll do tomorrow.
+hint ask sharpe plan
+  There's one person at the counter who's asked everybody's name, and nobody's asked her.
+  ---
+  She'll want to talk about her report. Ask all the same.
+  ---
+  Ask Inspector Sharpe what she'll do tomorrow.
+hint with box form
+  The form's full. Look at it. There's writing all the way up the margin.
+  ---
+  A claim is good when somebody reads it out, next to the thing itself.
+  ---
+  Use Form Thirty-one on the box in the office.
+// One hint for everybody else who could still be asked in the fifth act.
+hint ask crumb plan
+  The form needs more lines. The people of Lastly each have one.
+  ---
+  Ask everybody what they'll do tomorrow. Mrs Crumb, for one, has got a recipe in the till.
+  ---
+  Ask Mrs Crumb in the waiting room what she'll do tomorrow.
+hint ask tarry plan
+  The form needs more lines. Somebody in the waiting room is waiting for the right moment.
+  ---
+  It might be now.
+  ---
+  Ask Mrs Tarry what she'll do tomorrow.
+hint ask linger plan
+  The form needs more lines. Somebody in the waiting room has had one printed in the paper.
+  ---
+  He's got it on his knees.
+  ---
+  Ask Mr Linger what he'll do tomorrow.
+hint ask strake plan
+  The form needs more lines. On the platform there's somebody who knows about beginnings.
+  ---
+  She's standing by the lamp.
+  ---
+  Ask Augusta Strake what she'll do tomorrow.
+hint ask founder plan
+  The form needs more lines. In the square somebody's seen every day so far, from one side.
+  ---
+  He's made of bronze.
+  ---
+  Ask Sir Basil what he'll do tomorrow.
+hint ask dunn plan
+  The form needs more lines. In the bank somebody's just closing the year.
+  ---
+  He's upright now. He'd like to use it.
+  ---
+  Ask Mr Dunn what he'll do tomorrow.
+hint ask ida plan
+  The form needs more lines. If anybody knows about tomorrow, it's the keeper of the clock.
+  ---
+  She's up in the tower.
+  ---
+  Ask Ida what she'll do tomorrow.
+hint ask serafina plan
+  The form needs more lines. There's light in the opera.
+  ---
+  A singer with a year's worth of songs.
+  ---
+  Ask Serafina what she'll do tomorrow.
+hint ask pim plan
+  The form needs more lines. There's light in the opera.
+  ---
+  A king with a very straight face.
+  ---
+  Ask Pim what he'll do tomorrow.
+hint ask nil plan
+  The form needs more lines. At the hotel, too, there's somebody who's never been asked.
+  ---
+  He says no to everything. Ask all the same.
+  ---
+  Ask Mr Nil what he'll do tomorrow.
+hint ask grote plan
+  The form needs more lines. The shortest one's in the hotel's cloakroom. You'd think.
+  ---
+  Give him time.
+  ---
+  Ask Grote what he'll do tomorrow.
+hint ask winifred plan
+  The form needs more lines. Two people in the winter garden have got one between them.
+  ---
+  They won't agree about it. That's as it should be.
+  ---
+  Ask Winifred what the two of them will do tomorrow.
+hint ask jonty plan
+  The form needs more lines. In the winter garden somebody's got something on at eleven.
+  ---
+  He's standing by the cake.
+  ---
+  Ask Jonty what he'll do tomorrow.
+hint ask bassavel plan
+  The form needs more lines. The Count has been betting against tomorrow for a year.
+  ---
+  He'd like to lose, for once.
+  ---
+  Ask the Count what he'll do tomorrow.

@@ -1,0 +1,241 @@
+scene shelves: The Shelves
+  enter if !x.shelves
+    ~ The shelves of Lastly. They go on until they're blue, and then they go on.
+    second: That's where I stood. Third row, next to somebody's sense of proportion. It took up so much room.
+    * set x.shelves
+
+thing temperjar: a hot jar #jar if !temper.taken
+  look
+    It rattles on its shelf. The label's scorched. "TEMPER, hot, one. Lost on the 8.15, over a window seat."
+    ---
+    The jars to the left and right of it have moved away a little.
+  use
+    I knock on the glass. It knocks back. Harder.
+  take
+    * anim me reach
+    * get temper
+    * set temper.taken
+    I've got it by the lid. It says something about my shoes.
+  any
+    It throws it back. There's a dent in the shelf where others have tried.
+
+thing drawers: the drawers from D to F #wood
+  look if !direction.taken
+    Little brass drawers. DECORUM. DIGNITY. DIRECTION, SENSE OF. The last one keeps pointing north, and the cabinet has to go along.
+  look
+    DECORUM, empty. DIGNITY, one, slightly trodden on. DIRECTION, out on loan, and the cabinet has stopped turning.
+  use if !warm
+    Frozen. The whole letter D is one lump of ice. It needs a warmer building.
+  use if !direction.taken
+    I pull at DIRECTION. It pulls, too. We agree on straight ahead.
+    * anim me reach
+    * get direction
+    * set direction.taken
+    One sense of direction, brass, with a needle. It knows exactly where it is. That's more than I can say.
+  use
+    I read a few labels. "DOUBT, benefit of: see under B." Under B it says: "See under D."
+    ---
+    "EXCUSES, assorted. Do not open near the management."
+    ---
+    "FAITH, in human nature. Collected Tuesday. Handed in Wednesday. Collected Thursday."
+  take
+    The drawers stay. It's a principle of furniture.
+  any
+    That would be under a different letter.
+    ---
+    Then somebody looks for it under what it is, and finds it under what I thought it was.
+
+thing jars: empty jars #jar #vessel
+  look
+    A crate of empty jars with good lids. FOR THINGS THAT HAVE NO EDGES, it says.
+    ---
+    They aren't quite empty. Each of them has kept a little bit of quiet.
+  use if has:jar
+    I've got one. If I carry two I'll clink.
+  use
+    * get jar
+    I take one along. You never know what comes loose.
+  take if has:jar
+    One's enough. When it's full, I'll come back for the next.
+  take
+    * get jar
+    I take one along. You never know what comes loose.
+  any
+    It has a place already. These are for the ones that haven't.
+
+thing ladder: the ladder #wood
+  look if !ladder
+    It goes up to the top shelf and a good deal further. My hands go damp just reading it.
+    ---
+    I've no head for heights. I've looked. It isn't among the things I brought.
+  look
+    The plaster head sits on the top rung and enjoys the view. It makes everything up there quite ordinary.
+  use if !ladder
+    I climb three rungs. The shelf stays where it is, but the floor leaves. I come down and hold on to it a little.
+    I haven't got the head for this.
+  use
+    I go up, I nod to the head, I come down. It's a very calm sort of ladder now.
+  take
+    It's holding up the ceiling, or the other way round. I won't be the one to find out.
+  with head
+    I climb as far as I dare, and put the head for heights on the next rung. It looks round. It isn't impressed.
+    * anim me reach
+    * lose head
+    * set ladder
+    And now I'm not, either. That's a good head. I can get to the top shelf.
+  with nerve
+    I've got the nerve now. But somebody else's head is doing very well up there, and I wouldn't want to hurt it.
+  with rope
+    A ladder and a rope is a bridge, or an accident. I leave it at the ladder.
+  any
+    I'd need my hands for the ladder. All of them.
+
+thing voicejar: a rumbling jar on the top shelf #jar if !voice.taken
+  look if !ladder
+    Right at the top a big jar is rumbling. When I stand still, I can feel it in the floor. I can't read the label from here.
+  look
+    "VOICE, bass, one. Station announcer's. Lost shouting at a goose." The glass hums.
+  use if !ladder
+    It's too high. And I'm too low.
+  use
+    I lift the lid a crack. "THE TRAIN NOW STANDING." I close it. The whole row trembles for a while.
+  take if !ladder
+    I'd have to go up there. And up there is so far down.
+  take
+    * anim me reach
+    * get voice
+    * set voice.taken
+    One bass voice. It makes the front of my coat vibrate.
+  any
+    It's all bass in there. No room.
+
+thing vacancybox: a box on the top shelf #paper if !vacancy.taken
+  look if !ladder
+    A white box, right at the top. It looks light. It looks so light that the shelf bends upwards.
+  look
+    "VACANCY, one. Blown out of a hotel window in a draught." I shake it. There's nothing in it. There's a great deal of nothing in it.
+  use if !ladder
+    Too high for me.
+  use
+    I look inside. Room for one, with breakfast.
+  take if !ladder
+    It needs a head for heights. I've got the ordinary kind.
+  take
+    * anim me reach
+    * get vacancy
+    * set vacancy.taken
+    One vacancy. It weighs less than nothing. My arm goes up by itself.
+  any
+    I mustn't put anything in. Then it wouldn't be one.
+
+thing weekend: a cage with a cloth over it #metal
+  look
+    "WEEKEND, lost." I lift the cloth. Two days are lying there in the straw, and they've got no idea how they came here.
+    ---
+    The Saturday is asleep on the Sunday. I let the cloth down again.
+  use
+    I whistle softly. The Sunday opens one eye, sees that I'm in uniform, and shuts it.
+  take
+    Somebody will want it back. They won't remember it, but they'll want it back.
+  with bun
+    The Saturday sniffs at it and lies down again. It's been through enough.
+  any
+    They're having a lie-in. I don't disturb.
+
+thing lastword: a very small box #paper
+  look
+    "WORD, last, one. Both claim it." And in another hand: "Do NOT." And in the first: "I shall if I like."
+    ---
+    I'd open it, but then I'd have had it.
+  use
+    I open it a crack. It says: "So." I shut it. I can see why they both want it.
+  take
+    No. I'd use it, and then we'd never hear the end of it.
+  with argument
+    Together those two would be a lifelong marriage. They can meet at the hotel.
+  any
+    It has something to say to that. I keep the lid on.
+
+thing marblebag: an empty bag #cloth
+  look if #m.>=31
+    "MARBLES, thirty-one, one bag." All here. I count them twice, because one can.
+    ---
+    Somebody has all their marbles again. It turns out it's the bag.
+  look
+    "MARBLES, one set of thirty-one. Lost, all at once, on a staircase." The bag's empty. They must be all over the place.
+    I'll put them back in if I come across any. So far I've got ${marbles}.
+  use
+    I hold it upside down. A little sand. A little July.
+  take
+    I'll leave the bag here, then the marbles know where to go.
+  any
+    It's strictly for marbles.
+
+thing echo: a jar that talks back #jar
+  look
+    "ECHO, one, from a valley that was sold."
+    Hello!
+    ~ hello, says the jar, and a moment later, very shyly: who's there?
+    ---
+    ~ still there? asks the jar.
+    ...still there.
+  use
+    I don't open it. In a room this long it would never find its way home.
+  take
+    It belongs next to something that says things first.
+  with voice
+    I hold the two jars together. THE TRAIN NOW STANDING, says one. standing, says the other, full of admiration.
+  with soprano
+    They try a third together. It's beautiful, and a pane of the roof falls in.
+  any
+    Do you need this?
+    ~ need this, says the jar. It's no judge.
+
+thing sleep: a pillow in a net #cloth
+  look
+    "SLEEP, eight hours, unbroken. Lost by the parents of twins." The net's moving up and down.
+    ---
+    I look at it a little too long and have to prop myself on ETIQUETTE.
+  use
+    I only sit down beside it for a momE
+    ~ Some time later: the clerk, with the pattern of a net on one cheek.
+  take
+    I'd be asleep before I got to the door.
+  with alarm
+    That would be the cruellest thing that anybody ever did in this building.
+  any
+    Shh.
+
+thing chance: a jar that keeps opening #jar
+  look
+    "CHANCES, missed. Various." They're quite small, close to. One could have taken any of them.
+    ---
+    One of them says TO DANCE. One says LADDER, 1874. One just says HER.
+  use
+    I reach in, and they're gone. Then I pull my hand out, and they're back. So that's how it works.
+  take
+    I had one in my fingers just now.
+  any
+    I miss. Naturally.
+
+thing index: the great index #paper
+  look
+    "Things are filed under what people call out when they notice." OH NO has eleven drawers.
+    ---
+    "MARBLES: see under STAIRCASE. TEMPER: see under HOT. TOMORROW: see under" and there's a hole. Somebody cut the card out.
+  use
+    I look for TRAIN. "TRAIN, last: see THOUGHT, train of. THOUGHT, train of: see STATIONMASTER." So.
+    ---
+    I look for CLERK. "See behind counter." That's fair.
+    ---
+    I look for FORGOOD. "One doesn't look for it."
+  take
+    The index weighs more than the things.
+  any
+    It would have to be filed first. I'd have to know what I'd call out.
+
+exit fromshelves: the door to the office -> office
+  look
+    Back to where the shelves are finite.
+  any
+    I'll simply carry it through.

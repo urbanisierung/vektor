@@ -1,0 +1,709 @@
+// Everything one can carry, and what one thinks of using it on anything else.
+item jar: an empty jar #vessel
+  look
+    An empty jar with a good lid. For things that have no edges.
+  use
+    I say something into it and shut the lid. Now it's a bit less empty.
+  on person
+    I hold up the jar. One doesn't put people into jars, though. Only what comes loose from them.
+    ---
+    I look to see whether anything's coming loose. Not just now.
+  on item
+    It doesn't go through the neck.
+    ---
+    That's got edges. This is for things that haven't.
+  on thing
+    I hold the jar to it, and wait. Nothing comes out.
+    ---
+    There's nothing loose in there.
+    ---
+    Then it'd be in a jar. That wouldn't be any better for it.
+
+item temper: a hot temper #quality #jar
+  look
+    TEMPER, hot, one. It's boiling away about a window seat.
+  use
+    I lift the lid. IT WAS MY SEAT! I shut the lid. It's still in good order.
+  on person
+    I hold out the jar to them. Everybody has got one, and nobody would like a second.
+    ---
+    If I gave it to somebody like that, I'd be standing right next to them.
+  on machine
+    It'd get going at once. I'm just not sure that it'd stop.
+  on ice
+    It would melt a hole and then be gone. I want to have it do something decent.
+  on item
+    If I put those two together, I'll need a third pair of hands.
+  on thing
+    The poor thing's never done anything to anybody. Why should it be angry?
+    ---
+    It'd only get hot and bothered. There's somebody else here who really ought to be hot.
+    ---
+    The temper's quite willing. It's always quite willing. That's why I'm careful with it.
+
+item patience: a tin of patience #quality
+  look
+    One patience, grey, tightly wound. It doesn't mind how long I look at it.
+  use
+    I wait a little. It's quite good. It goes on being quite good.
+  on person
+    I offer them a bit of patience. They've got to have the use for it, though.
+    ---
+    I could wait here until they need it. That's the thing about having it.
+  on item
+    It can wait.
+  on thing
+    That's a thing. Things are patience already.
+    ---
+    It has more of it than I have.
+    ---
+    It'd only wait. It's doing that now.
+
+item count: somebody's count #quality
+  look
+    A string of beads. It's at four million, one hundred and twelve thousand and forty. One mustn't jog it.
+  use
+    I count my fingers. Four million, one hundred and twelve thousand and fifty.
+  on person
+    Have you lost count of anything?
+    ---
+    I hold up the beads. It has to be somebody who'd got as far as two, and then had to start again.
+  on item
+    One. That's quickly done.
+  on thing
+    One. And then it stops. It isn't much of a use for four million beads.
+    ---
+    I count it. There's one of it. I feel overqualified.
+    ---
+    That doesn't add up to anything.
+
+item bun: Mrs Crumb's bun #food
+  look
+    A bun. It's the bun. There are several people's teeth in it, but nobody's got through.
+  use if !has:jar
+    I ought to eat it. But everybody says that one loses one's appetite over it, and I'd have nothing to keep it in.
+    An empty jar would be good. On the shelves there's a crate of them.
+  use
+    Right. One bite. For the railway.
+    * anim me sad
+    * sound munch
+    * wait 1
+    ~ It's like biting into a Sunday afternoon in November.
+    ~ Something small and pink jumps out from under my waistcoat and rolls about, looking for a better place.
+    * lose bun
+    * lose jar
+    * get appetite
+    * get crumbs
+    * set eaten
+    I've got it. Lid on. That's my own appetite. I don't believe that I'll ever be hungry again. And there are some crumbs.
+    * note appetite
+  on person
+    I offer them the bun. I do it with both hands, because of the weight.
+    ---
+    Would you like a bite? I wouldn't, either.
+  on item
+    I don't want to dent it.
+  on metal
+    It goes clang.
+  on thing
+    One could knock a nail in with it. But not here.
+    ---
+    I press the bun against it. One of the two gives way, and it isn't the bun.
+    ---
+    It's supposed to be eaten. That's what makes it so sad.
+
+item crumbs: some crumbs #food
+  look
+    Crumbs of the bun. Each of them could scratch glass.
+  use
+    I scatter one. It sinks into the floor.
+  on person
+    I offer them some crumbs. It's a gesture. It's a very small one.
+    ---
+    One could feed something with that. But nobody who's got a hat on.
+  on item
+    Then I'd have crumbs in it.
+  on tree
+    That's not a tree with birds in it. I can see that from the crumbs lying there.
+  on thing
+    I crumb it a little. That helps nobody.
+    ---
+    Nobody's pecking here.
+    ---
+    There'd have to be a beak on it.
+
+item appetite: a healthy appetite #quality #jar
+  look
+    My own appetite, pink, in a jar. It's licking the glass on the inside.
+  use
+    I could take it back. But then I'd be hungry, and there's only the bun.
+  on person
+    They'd only get hungry. And here there's just the one bun.
+    ---
+    I'd like to see somebody eat again. But it'd have to be somebody who's got nothing else to do.
+  on machine
+    That machine doesn't eat. It'd just be unhappy, with levers.
+  on item
+    It'd eat it up.
+  on thing
+    If that got an appetite, I wouldn't dare to go to bed any more.
+    ---
+    It hasn't got a mouth. That'd be cruel.
+    ---
+    The jar presses its nose against the glass. No. We're looking for something with a mouth.
+
+item direction: a sense of direction #quality
+  look
+    Brass, with a needle. It doesn't point north. It points to where one ought to be going.
+  use
+    I turn round. It turns round. It's got firm views.
+  on person
+    I hold it out. The needle looks at them, and thinks that they know where they are. More or less.
+    ---
+    It's for somebody who's lost their way. That's not everybody. One wouldn't think so.
+  on item
+    The needle points at it, and then at something more important.
+  on thing
+    It knows where it is. It's standing there.
+    ---
+    That isn't going anywhere.
+    ---
+    The needle points past it. I take the hint.
+
+item head: a head for heights #vessel
+  look
+    A plaster head with a calm smile. HEAD, for heights. One could look down on anything with that.
+  use
+    I hold it in front of mine. The floor's further away, and I don't mind.
+  on person
+    I hold it next to their own. One's enough for down here.
+    ---
+    We're on the ground. It isn't being used to its full potential.
+  on item
+    It smiles down at it.
+  on thing
+    That's not high. The head looks at me with understanding.
+    ---
+    I set it on top. From there it's got a view of me. I take it down again.
+    ---
+    It wants to go up something. This is more of a something that stands about.
+
+item voice: a deep voice #quality #jar
+  look
+    VOICE, bass, one. It hums, so that the coins tremble in one's pocket.
+  use
+    THE CLERK NOW LIFTING THE LID IS KINDLY ASKED TO CLOSE IT. I do.
+  on person
+    They've got a voice already. Two in one throat, that'd be a crowd.
+    ---
+    I lift the lid a bit. PLEASE KEEP YOUR LUGGAGE WITH YOU AT ALL TIMES. They take a step back.
+  on item
+    It'd fall to bits. It's a very low note.
+  on snow
+    No. The avalanche.
+  on thing
+    If that starts to talk, it'll never stop again.
+    ---
+    It's got nothing to say. And it'd say it very loudly.
+    ---
+    It'd need a mouth, and an opinion. The voice brings along the rest.
+
+item vacancy: a vacancy #vessel
+  look
+    An empty box. There's a great deal of nothing in it, with breakfast.
+  use
+    I put my hand in. It's quite free in there.
+  on person
+    Nobody wants to be told that there's a vacancy in them.
+    ---
+    I hold out the box. They look into it for a long time. It does that to people.
+  on item
+    If I put that in, it isn't one any more.
+  on thing
+    There's no room for it there. It needs a house with a great many rooms.
+    ---
+    I open the lid. There's a draught. I shut the lid.
+    ---
+    That's filled already.
+
+item sign: a sign "Back in five minutes" #paper
+  look
+    BACK IN FIVE MINUTES. It's the most hopeful sentence in the whole office.
+  use
+    I hold it in front of me. It's surprising how quickly one feels away.
+  on person
+    I hang it round their neck. They look as if they were gone. I take it down again, it's rude.
+    ---
+    They'd believe it. That's not nice.
+  on clock
+    It'd have to be the right clock at the right time.
+  on item
+    It's coming straight back, then.
+  on thing
+    BACK IN FIVE MINUTES. Now everybody'd wait for it. I take it down.
+    ---
+    It's not going away. So it doesn't have to come back.
+    ---
+    That'd be a lie. It's a sign that only lies by a few minutes.
+
+item joke: a running joke #jar
+  look
+    It's running in circles, and it giggles before the end. It's the one about the goose and the stationmaster.
+  use
+    I tell it to myself. I know how it ends, and it gets me all the same.
+  on person
+    I open the lid a crack. They smile. They know it. Everybody in this town knows it.
+    ---
+    They're not in the mood. One has to pick one's moment. And somebody who's never laughed.
+  on item
+    It'd only run round it.
+  on thing
+    It runs round it twice and looks at me. No reaction.
+    ---
+    That's no audience.
+    ---
+    It didn't get it.
+
+item straight: a straight face #metal
+  look
+    Bronze, extremely straight. I can't look at it for long. I'd have to apologise.
+  use
+    I put it on. I feel like a town council. I take it off.
+  on person
+    They need their own. Even if it isn't as straight.
+    ---
+    I hold it up in front of them. No. One'd miss something.
+  on item
+    It keeps a straight face about it.
+  on thing
+    I put it on that. Now it looks as if it disapproved of me. I take it off.
+    ---
+    It would only be taken more seriously than it deserves.
+    ---
+    That doesn't laugh anyway.
+
+item balance: somebody's balance #quality
+  look
+    It stands on one corner, on my palm, and doesn't even sway.
+  use
+    I stand on one leg. I read the paper on one leg. It's quite tempting not to give that back.
+  on person
+    They're standing quite well.
+    ---
+    I hold it out to them. They're upright. It's for somebody who isn't.
+  on item
+    I balance it on that. It works. It'd work with anything. That's the trouble.
+  on thing
+    That stands by itself.
+    ---
+    It's balanced. In its way.
+    ---
+    It's got four corners. It copes.
+
+item interest: some interest #paper
+  look
+    INTEREST, three per cent, certified. I showed it, and he wrote it out for me.
+  use
+    I take an interest in the slip. It's quite an interesting slip.
+  on person
+    I show some interest. They're pleased. But they've already got somebody who listens.
+    ---
+    They tell me something about their aunt. It costs me nothing, the slip is still at three.
+  on item
+    It gets a little more interesting.
+  on thing
+    I take an interest in it. It doesn't take one in me.
+    ---
+    Three per cent of that isn't much.
+    ---
+    I look at it with interest. That's how long it takes. Right.
+
+item track: a track of time #metal
+  look
+    Two rails, as long as my arm, and between them the sleepers: Monday, Tuesday, Wednesday.
+  use
+    I run a finger along it. It's later now.
+  on person
+    They know what time it is. Roughly. For somebody here that's quite good.
+    ---
+    I hold the track out to them. It's meant for somebody who's lost it.
+  on clock
+    It doesn't belong to the clock. It belongs to whoever looks after it.
+  on item
+    One after the other, says the track.
+  on thing
+    That's always been standing here. It doesn't need track of anything.
+    ---
+    I lay it down in front of it. Nothing comes.
+    ---
+    Time goes by it. It doesn't turn its head.
+
+item soprano: a high voice #quality #jar
+  look
+    One soprano. She's bowing, in there. She's never stopped.
+  use
+    I lift the lid by a hair. Somewhere a window goes. I put the lid on again.
+  on person
+    It's nobody's from here. It's somebody's with a bigger chest.
+    ---
+    I hold it out. They hold their glasses.
+  on glass
+    No. No, no, no. That's glass.
+  on item
+    It'd sing at it, and it wouldn't survive.
+  on thing
+    It'd sing. But who'd want to hear that from there?
+    ---
+    She's looking down on it. She's expecting something with velvet.
+    ---
+    That hasn't got the figure for it.
+
+item spareface: a spare clock face #clock
+  look
+    A clock face, round and open. If one puts it face down, it's shy. If one puts it up, it's five past something.
+  use
+    I look it in the face. It isn't giving away anything about the time.
+  on person
+    They've got a face. I've been looking at it the whole time.
+    ---
+    I hold it in front of them. Punctual, but it isn't them.
+  on item
+    That's got no head to put it on.
+  on thing
+    Now it's got a face. It's looking at me. I take that off again.
+    ---
+    It'd look as if it knew what time it was. That'd be a false impression.
+    ---
+    What one hasn't got, one can't lose.
+
+item key32: the key to room thirty-two #metal
+  look
+    32. It's got a brass ball on it, so that one doesn't lose it. They ought to send some to head office.
+  use
+    I turn it in the air. Nothing opens. That's quite reassuring.
+  on person
+    I don't share. There's only one bed.
+    ---
+    That's my key. It's the first one that I've ever had with a number on it.
+  on wood
+    It doesn't fit there. It's only for one door in the world, and it's got a bed behind it.
+  on item
+    There's no lock on it.
+  on thing
+    There's no keyhole. I did look.
+    ---
+    It isn't locked. It's just like that.
+    ---
+    That's not my room.
+
+item ticket: a cloakroom ticket #paper
+  look
+    Number 7. On the back somebody's written "HOT", and underlined it.
+  use
+    I look at it. I'm next. I've got the ticket.
+  on person
+    They don't take tickets. There's just one here who takes tickets, and it's all he takes.
+    ---
+    I show them the ticket. They nod. They've got one like that as well.
+  on item
+    One can't swap that for it.
+  on thing
+    That isn't a cloakroom.
+    ---
+    I hold out the ticket to it. It hasn't got my coat.
+    ---
+    Somebody in a uniform would be good, with a counter.
+
+item argument: a heated argument #hot
+  look
+    A box that one has to pass from one hand to the other. "As I have said", it hisses. "As I have ALSO said."
+  use
+    I lift the lid. INWARDS! OUTWARDS! I shut it. It hasn't cooled at all.
+  on person
+    I don't want to have an argument with them. I've only got one, and it belongs to somebody.
+    ---
+    They hold their hands to it for a moment. It's nicely warm. But it's not theirs.
+  on ice
+    It hisses. It'd take until spring. By then those two will have died of politeness.
+  on item
+    They'd fall out.
+  on thing
+    One can't argue with that.
+    ---
+    It says nothing. That makes it worse.
+    ---
+    It'd scorch it. There's somebody here who needs it warmer.
+
+item feet: a pair of cold feet #ice
+  look
+    A pair of cold feet. Blue. They'd like to go. They don't mind where, as long as it isn't there.
+  use
+    I hold them. I'm suddenly quite sure that I'd better do all this tomorrow.
+  on person
+    They'd only run off with them. It's supposed to be somebody who's got too bold.
+    ---
+    I hold them out. They step back. It works from here, too.
+  on item
+    It's got goose pimples now.
+  on thing
+    Then it'd have feet, and it'd be off.
+    ---
+    It isn't planning anything. It doesn't need any.
+    ---
+    It'd only stand on them. In both senses.
+
+item spirits: a bottle of high spirits #glass
+  look
+    HIGH SPIRITS. The bottle floats a finger's breadth above my hand.
+  use
+    I sniff at the cork. I giggle. I'm on duty. I'm on duty, hihi.
+  on person
+    I hold out the bottle. They're already as cheerful as they can manage.
+    ---
+    A small glass wouldn't hurt. But I need all of it, for something that ought to go up.
+  on machine
+    That goes round, or it goes down. It's got to be something that goes up.
+  on item
+    It'd get silly.
+  on thing
+    It'd only float about, and one would keep bumping into it.
+    ---
+    It isn't sad. It's just heavy.
+    ---
+    That's as high as it'll ever go.
+
+item nerve: my own nerve #quality
+  look
+    Small, springy, a bit out of breath. I'm glad that I've got it back. I've never seen it from outside before.
+  use
+    I put my shoulders back. That's all. But one notices.
+  on person
+    I need it myself. One day I'll meet somebody who needs it more.
+    ---
+    They've got one. I believe that they've even got some to spare.
+  on item
+    It gets quite cheeky.
+  on thing
+    That doesn't need nerve. It only has to stand there.
+    ---
+    I've got the nerve to try it. It doesn't help.
+    ---
+    One doesn't need courage for that. One needs something else.
+
+item countface: a face with a moustache #quality
+  look
+    A face, with a moustache like a signature. It's looking at me as if it'd raised, and I'd have to follow.
+  use
+    I don't put it on. One hears about gambling.
+  on person
+    They've got a face, even if it isn't as good a one.
+    ---
+    I hold it up. The moustache trembles. No. It isn't them.
+  on item
+    It raises an eyebrow at it.
+  on thing
+    It'd be a thing with a moustache. One would have to say good morning to it.
+    ---
+    The face pulls a face.
+    ---
+    It's above that sort of thing.
+
+item whistle: a driver's whistle #metal
+  look
+    Brass, with a pea in it. O.H. is scratched on it. He must've put his very last thing on "tomorrow".
+  use
+    I blow, very softly. A long way off, something lifts its head.
+  on person
+    One doesn't whistle at people.
+    ---
+    I hold up the whistle. They look round, to see whether something's leaving.
+  on item
+    Fweet. Nothing.
+  on thing
+    I could whistle for it. It wouldn't come.
+    ---
+    Fweet. It doesn't leave.
+    ---
+    There'd have to be rails here.
+
+item thread: the thread of a conversation #cloth
+  look
+    Quite plain, quite strong. If one holds it to one's ear: "What I have always meant to say, Miss Pell, is"
+  use
+    I pull a bit. It pulls back. There's somebody on the other end.
+  on person
+    I hold it out to them. "Go on," they say. It isn't theirs, they haven't got the beginning.
+    ---
+    Somebody's lost the thread. But it isn't anybody here. It pulls towards the station.
+  on item
+    It gets tangled up in it. I'll never explain that to him.
+  on thing
+    I could tie it on. But it's meant for talking.
+    ---
+    One can't have a conversation with that. It's one-sided.
+    ---
+    It leads on. Not here.
+
+item rope: forty feet of rope #cloth
+  look
+    Good rope. It's been twice to the Greater Nothing, and it's still got frost in it.
+  use
+    I tie a bowline. I untie it again. That took longer.
+  on person
+    I'm not going to tie anybody up. It's a rope for holding on to.
+    ---
+    They aren't falling, and they aren't running after us.
+  on item
+    Tied up. Untied. That's what I was afraid of.
+  on thing
+    I tie it up. It hadn't been going to go anywhere. I untie it.
+    ---
+    It's firmly fixed. The rope's for somebody who isn't.
+    ---
+    One could climb down. But there's a floor.
+
+item benefit: the benefit of the doubt #quality
+  look
+    A little velvet case. In it, on a slip of paper: "Perhaps they're right." That's the whole of it. It's quite heavy.
+  use
+    I give it to myself, for a moment. Perhaps I'm doing it right. I'm putting it back, somebody else needs it more.
+  on person
+    I'd give it to them at once. But they've never asked for it. There's somebody at the station who won't believe anything.
+    ---
+    With them I haven't got a doubt.
+  on item
+    It might be useful. Who knows.
+  on thing
+    Perhaps it's right. It doesn't say anything.
+    ---
+    I'm in no doubt about that.
+    ---
+    That's a thing. It is what it is.
+
+item alarm: a cause for alarm #metal
+  look
+    Red, with two bells on it. It's trembling. It knows something.
+  use if dark
+    They're awake.
+  use
+    I don't press it. It'd just be everybody running about, and nobody'd know where to.
+  on person
+    I hold it out. They get nervous. There's no cause. Yes there is, it's in my hand.
+    ---
+    They're awake. More or less.
+  on item
+    No cause.
+  on thing
+    That's no cause for alarm.
+    ---
+    It isn't asleep. It only looks like that.
+    ---
+    I'd need somebody who's really, really fast asleep.
+
+item tired: an old joke #joke
+  look
+    It lies in my arm and breathes. The goose and the stationmaster. It's told itself so often.
+  use
+    I tell it to myself again. I smile. That's still in it.
+  on person
+    They know it. One can see it from the way that they breathe in.
+    ---
+    It needs somebody who's quite new to the world.
+  on item
+    It curls up next to it.
+  on thing
+    It's fallen asleep on it. I pick it up again.
+    ---
+    It isn't as tired as all that.
+    ---
+    No ears.
+
+item openmind: an open mind #vessel
+  look
+    A box with no lid. There's a bit of sky in it, and an argument for each side.
+  use
+    I look in. Perhaps I was wrong about herrings.
+  on person
+    They've got theirs a little bit open already. There's somebody up at the front who's shut.
+    ---
+    I hold it out. Something falls out of them and into it. "Oh," they say. Nothing else happens.
+  on item
+    It goes in. It comes out again. We've both learned something.
+  on thing
+    It's quite open to the idea. The thing isn't.
+    ---
+    I look at it with an open mind. It's still just that.
+    ---
+    There's more than one way to see it. But they all end with it standing there.
+
+item heart: somebody's heart #quality
+  look
+    A heart. It's small, and it goes like a wound-up clock. There's a bit of sand on it, and a badge: READ THIS TO THE END.
+  use
+    I hold it in both hands. That's how one does it. One doesn't have to be told.
+  on person
+    They've got one. One can hear it, when it's quiet.
+    ---
+    I'm not giving this to just anybody. It's got somebody.
+  on item
+    One doesn't put anything on top of a heart.
+  on thing
+    I haven't got the heart to. No. I have got the heart. That's why I'm careful.
+    ---
+    It isn't made for hearts. It'd only get cold.
+    ---
+    It knows where it wants to go. It gets quicker when I look towards the lamp.
+
+item penny: a penny for a thought #metal
+  look
+    A copper penny. On the one side the King, on the other forty minutes on a platform.
+  use
+    I toss it. It stays in the air a moment longer than it should, thinking.
+  on person
+    A penny for your thoughts? They'd be ashamed to take it.
+    ---
+    They've been round. One can see that. It's for somebody who hasn't.
+  on item
+    One can't buy that for a penny.
+  on thing
+    There's no slot.
+    ---
+    That doesn't cost anything. That's nice, for once.
+    ---
+    I'll keep it. There's somebody here who has never had one.
+
+item place: a place in the queue #quality
+  look
+    PLACE, first, in the queue. A round piece of floor, worn smooth. It's still warm.
+  use
+    I stand on it. There's nobody in front of me. I quickly get down again. It isn't mine.
+  on person
+    That's the first place. They've been first already, once. There's somebody who hasn't.
+    ---
+    I hold it out. "After you," they say. They all say that. Except for one.
+  on item
+    Then it'd be first. And what would it do with that?
+  on thing
+    A thing can't be first. It's just there.
+    ---
+    It doesn't mind being second.
+    ---
+    It isn't waiting for anything.
+
+item form: Form Thirty-one #paper
+  look
+    DESCRIPTION OF THE ITEM. "Tomorrow, one." I've got ${lines} so far. Twelve would be a good description. A child's ought to be on it, and Mr Halt's.
+  use
+    I read what's on it. ${read}
+  on person
+    I hold out the form. They look at it as one looks at a form. I'd rather ask them out loud.
+    ---
+    I write "says nothing about it, yet". I cross it out. I'll ask.
+  on item
+    That'd make a stain.
+  on thing
+    I look for the line for things. There isn't one. It's got nothing planned.
+    ---
+    It'll still be there tomorrow. But it won't say so.
+    ---
+    I use it to write on. That works quite well.

@@ -1,0 +1,209 @@
+scene bank: The Bank
+  enter if !x.bank
+    ~ The savings bank. Everything in it stands straight. It only looks odd because of the man.
+    * set x.bank
+
+person dunn: Mr Dunn
+  at bank "desk"
+  look if !dunn
+    He's leaning to the left, at the angle of a ladder. The pens have rolled to his side of the desk. He holds on to the inkwell.
+  look
+    He stands up perfectly straight. He looks as if he'd been drawn with a ruler, and liked it.
+  talk if !dunn
+    dunn: Good day. Do excuse the angle. If you'd be so kind as to tilt your head? There. Now we're level.
+    ---
+    dunn: Two columns, clerk. They've always been the same at the bottom. And now one of them is longer. Or I am.
+  talk if act5
+    dunn: The year closes at midnight. In my books, that's a very exciting sentence.
+  talk
+    dunn: Good day. Or, to be exact about it, a fair one.
+    ---
+    dunn: It adds up, clerk. I've had it add up four times, just to watch.
+  topic angle "Why are you standing like that?" if !dunn
+    dunn: I've lost my balance. On the front steps, on the ice. I went one way and it went the other.
+    dunn: Without a balance I can't close the books, and I can't open the vault, and I can't, strictly speaking, put on trousers.
+    * set x.balance
+  topic pim "Did anybody find a balance?" if !dunn
+    dunn: There was a young man from the opera. He helped me up. He's been walking about on railings ever since.
+    * set x.pimbalance
+  topic money "Do you keep only money here?"
+    dunn: Time, mostly. Time is money, so people brought it in. A quarter of an hour here, a summer holiday there.
+    dunn: They always say that they'll come and use it later. The vault's full of it.
+    * set x.time
+  topic vault "Could I look into the vault?" if dunn !vault
+    dunn: For that you'd have to show an interest.
+    In what?
+    dunn: In banking. Nobody ever has. The bank has quite lost its own interest, over the years.
+    * node interest
+  topic i1 "How does a savings account work?" in interest
+    dunn: Oh. Well. One brings something in, and leaves it.
+    dunn: And one doesn't touch it. That's it. That's the whole of it. But the not touching is an art.
+    * set i.1
+  topic i2 "And what's the difference between gross and net?" in interest
+    dunn: Gross is the whole fish. And net is what one
+    ~ He laughs, quite alone, until he has to put his glasses on again.
+    dunn: Thirty years I've had that one ready.
+    * set i.2
+  topic i3 "Tell me about the compound interest." in interest
+    dunn: You'd like to hear about COMPOUND interest?
+    ~ It takes a while. There's a part with rabbits. In the end one does see that it's rather beautiful.
+    dunn: So that in the end, you see, out of a penny and enough patience, one gets a town.
+    * set i.3
+  topic i4 "Well, I've got what I need, I think." in interest if !i.1|!i.2|!i.3
+    dunn: Of course. Most people do.
+    ~ He puts a small cloth over the adding machine.
+    * node top
+  topic i5 "I find that really interesting." in interest if i.1 i.2 i.3
+    dunn: You do. You really do. I can see it from here. It's three per cent!
+    * get interest
+    * set vault
+    * sound clack
+    ~ He writes it out for me on a slip, with a stamp. Then he turns the wheel of the vault, like a man who opens a window.
+    * note interest
+    * node top
+  topic pell "Did a Miss Pell have an account here?" if knows
+    dunn: Miss Pell? She paid in forty minutes. New Year's Eve. She said that she'd stood them on a platform and never used them.
+    dunn: I've put them on one side. One doesn't like to lend out that sort.
+    * set x.forty
+  topic plan "What will you do tomorrow, Mr Dunn?" if act5 dunn !tm.dunn
+    dunn: Close at noon. And go skating.
+    Skating?
+    dunn: I have my balance. I've only ever kept it in here. I'd like to take it out on the pond and see what it can do.
+    * set tm.dunn
+  topic plannot "What will you do tomorrow, Mr Dunn?" if act5 !dunn
+    dunn: Lean.
+  topic planned "Can you skate?" if tm.dunn
+    dunn: Not a bit. Isn't it marvellous?
+  with balance
+    I think this is yours. It's been out a good deal, but it's in one piece.
+    * lose balance
+    * anim me give
+    ~ He takes it in both hands. He sways. The pens sway. Then something in the room goes click, like a drawer shutting.
+    * anim dunn nod
+    * sound clack
+    dunn: Oh. The floor's flat. Has it always been flat?
+    dunn: Forty pounds, six and eight on the left. Forty pounds, six and eight on the right. Oh, look at them.
+    * set dunn
+    * note balance
+  with count
+    dunn: That's four million, one hundred and twelve thousand and forty. Of what? Snow? One can't lend against snow. One could try.
+  with patience
+    dunn: We have that. It's just that nobody comes to draw it out.
+  with penny
+    dunn: It isn't legal tender. But it's tender.
+  with interest
+    dunn: That's yours. You showed it, you keep it.
+  with bun
+    dunn: As a paperweight? One doesn't want to be unkind. As a paperweight, yes.
+  with spareface
+    dunn: Is it time to pay in, or time to draw out?
+  with form if act5 dunn !tm.dunn
+    dunn: A form! With lines! Do ask me. Ask me in the order of the lines.
+  any if !dunn
+    dunn: Would you put it on the left? No, the other left. No, now I'm going. Take it off again, please.
+    ---
+    dunn: Oh dear, no. One more gram and I'll be on the floor.
+  any
+    dunn: I'd have to enter that under "sundries". And sundries are full.
+    ---
+    dunn: Is it worth something? No. I ask that all day. Is it dear to somebody? That's a different window.
+    ---
+    dunn: We lend, we don't borrow. But thank you for thinking of us.
+  bye
+    dunn: Do come again. Do people still say that? I'd like it if they did.
+
+thing vaultdoor: the vault #metal
+  look if !vault
+    A round steel door as tall as a house. It's got a wheel on it, and a small brass plate. PLEASE SHOW INTEREST.
+  look
+    Behind the door are little boxes up to the ceiling, and all of them are ticking. "Summer holidays, unused." "A Sunday." "Forty minutes. E. P."
+  use if !vault
+    I turn the wheel. It turns me.
+  use if track.taken
+    I listen. It's like standing in a wood made of watches.
+  use
+    I go along the boxes. "Time, spare." "Time, nick of." And across the bottom one something is lying that's got two rails.
+    "TRACK, of time, one length." So that's where it's got to. No wonder that she never knows when it is.
+    * get track
+    * set track.taken
+    dunn: Oh, take that along. Somebody brought it in for scrap.
+    * note track
+  take if vault !track.taken
+    * get track
+    * set track.taken
+    "TRACK, of time, one length." It was lying across the summer holidays. No wonder that she never knows when it is.
+    dunn: Oh, take that along. Somebody brought it in for scrap.
+    * note track
+  take
+    The door alone weighs more than the town.
+  with interest
+    It's a slip of paper. He'd rather hear it from me than read it.
+  with alarm
+    There's cause, but I'd rather not give it to a bank.
+  any
+    It's safe where it is. With me. I think.
+
+thing scales: the scales #metal
+  look if !dunn
+    Brass scales. The left pan's on the table, the right one's in the air, and there's nothing in either.
+  look
+    Both pans hang at the same height. There's nothing in either. It's beautifully done.
+  use
+    I press the light side down. It comes up again. It isn't a matter of strength.
+  take
+    dunn: Please don't. It took me the whole morning to get it to agree with me.
+  with temper
+    A hot temper against a cold vault. It hangs there for a while. Then the vault wins.
+  with heart
+    A light heart. It goes up.
+  with nerve
+    A nerve weighs more than one would think.
+  with bun
+    The beam bends. Mr Dunn closes his eyes. I take it down again.
+  any
+    It goes up. It goes down. Then it says: about the same as most things.
+    ---
+    It weighs less than it means.
+
+thing plant: a rubber plant #tree
+  look if !dunn
+    It has grown towards Mr Dunn. That is to say, to the left.
+  look
+    It stands up straight and a little embarrassed, like somebody who's been imitating the teacher.
+  use
+    I turn the pot round. Now it leans the other way. That's no better, but it's fair.
+  take
+    It's the only one here who's earned anything. It's got two new leaves.
+  any
+    The soil's full of coins. People have tried.
+
+thing queue: a rope for the queue #cloth
+  look
+    A red rope between two brass posts. It goes three times round for people, and nobody's in it.
+  use
+    I walk the whole way round, to the front. One feels as if one had achieved something.
+  take
+    Without the rope it'd just be a room with a man in it.
+  with place
+    That's the first place in another queue.
+  any
+    I hang it over the rope. It looks as if it was waiting for its turn. I take it down again.
+
+thing books: the account books #paper
+  look if !dunn
+    Two columns. The left one ends one line before the right one. It's hardly anything. It must be unbearable.
+  look
+    Two columns, the same length. He's drawn a little sun under the line.
+  use
+    "To Miss Pell: forty minutes." "To Mr Halt: a tie, never worn." "To the town of Lastly: one tomorrow, not collected."
+    * set x.books
+  take
+    dunn: Oh, not the books. They've only just settled.
+  any
+    I don't write in other people's books. I'm still shy about my own.
+
+exit frombank: the door to the square -> square
+  look
+    The square, through a door that's a good deal straighter than when I came in. Or it isn't. One gets used to it.
+  any
+    I'll simply carry it through.

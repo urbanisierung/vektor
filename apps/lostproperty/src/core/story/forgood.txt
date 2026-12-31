@@ -1,0 +1,310 @@
+scene forgood: Forgood
+  enter if !x.forgood5
+    ~ Forgood. The last halt. A shore, very wide, and a sea that's as still as a sheet of paper before the first word.
+    ~ Here's everything that nobody came for. It's been laid out neatly. It goes to the horizon.
+    * set x.forgood5
+
+person stubb: Fennimore Stubb
+  at forgood "stubb"
+  look if !stubb
+    A man with a placard, all alone, on a small soapbox. He's a lost cause. He's been hoarse for years, but he's kept his tie on.
+  look
+    He's sitting on his soapbox and swinging his legs. The placard's standing next to him, like a friend.
+  talk if !stubb
+    stubb: Friends! Comrades! Passers-by! You!
+    ---
+    stubb: They said, it's a lost cause! And I said: then it's MINE!
+  talk
+    stubb: Friend! One! I've only got one, but I've got ONE!
+  topic who "What are you fighting for?" if !stubb
+    stubb: It's on the placard!
+    It's a very long placard.
+    stubb: That's what they all say! They read the first line, they say "quite right", and off they go!
+    * set x.placard
+  topic heart "You seem to be in very good heart." if !heart.given
+    stubb: I took heart! It was lying here in the sand, last New Year's Eve, not a week old! I thought, it'll do for another year!
+    I think it belongs to a lady with a green suitcase.
+    stubb: Does it? Then let me have a victory first. Just one. Without a heart AND without a victory, friend, I'd fall over.
+    * set x.stubbheart
+  topic read "May I read your placard?" if !stubb
+    stubb: Help yourself! They all do!
+    ~ In big letters: LET US NOT STAND FOR THIS ANY LONGER!
+    * node p1
+  topic p1a "Quite right. Good luck!" in p1
+    stubb: Thank you, friend. Yes. That's what they say.
+    ~ He straightens the placard. One can see that his arms are tired.
+    * node top
+  topic p1b "Stand for what?" in p1
+    ~ I bend down. In smaller letters: "SINCE THE YEAR OF THE GREAT FROST THE UNDERSIGNED HAS BEEN STANDING HERE,"
+    stubb: You're reading on?
+    * node p2
+  topic p2a "I get the general idea." in p2
+    stubb: One does get it, doesn't one. In general.
+    * node top
+  topic p2b "And then?" in p2
+    ~ In small letters: "AND HAS PUT FORWARD THE FOLLOWING, IN TWELVE POINTS, OF WHICH THE FIRST ELEVEN HAVE BEEN DROPPED,"
+    stubb: They were good ones. One has to be able to give way.
+    * node p3
+  topic p3a "I've got a train waiting." in p3
+    stubb: Of course. A train. That's important. One can always read it another time.
+    * node top
+  topic p3b "And the twelfth?" in p3
+    ~ I kneel down in the sand. In tiny letters, right at the bottom, where the rain has been: "THAT SOMEBODY READS THIS TO THE END."
+    ~ I read it to the end. I say it aloud, so that he can hear it.
+    * wait 1
+    stubb: That's
+    ~ He takes off his hat. There's nobody there to wave it at. He waves it all the same.
+    * anim stubb jump
+    stubb: That's it. That was it. We've WON! Friend! We've WON!
+    * set stubb
+    * node top
+    * note placard
+    stubb: Here. The heart. I shan't need a borrowed one any more. I can feel my own going like mad.
+    * get heart
+    * set heart.given
+  topic now "And what will you do, now that you've won?" if stubb
+    stubb: I hadn't thought of that. I should have to sit down. Do you know, I believe that's the first of the eleven points.
+  with heart
+    stubb: No, no! That's hers! Off with you!
+  with nerve
+    stubb: I've got that! I've been standing here with nothing BUT!
+  with bun
+    stubb: Is it for the comrades? I'll distribute it. To me.
+  with form
+    stubb: Forms! That's how THEY get you! Point four!
+  with sign
+    stubb: Five minutes! I was told five minutes in the year of the Great Frost!
+  any if !stubb
+    stubb: Bribery! No? Pity!
+    ---
+    stubb: Is that for the cause? No? Then hold up your hand and be counted! One!
+  any
+    stubb: Put it down in the sand, friend. Things lie well here.
+    ---
+    stubb: You'll need that for the next cause! There's always a next one!
+  bye
+    stubb: Tell the others!
+
+person yore: Mr Yore
+  at forgood "yore"
+  look
+    He's got a striped waistcoat, a ticket punch, and a moustache one could hang a coat on. He looks at one as if one had been better earlier.
+  talk
+    yore: Roll up, roll up! The Good Old Days! Every ride goes backwards!
+    ---
+    yore: You should've been here before. It was much more before, then.
+  topic days "Were they really so good?"
+    yore: The Good Old Days?
+    ~ He looks left and right. He bends down.
+    yore: It rained a lot. Everybody had a cough. But I've painted it all again. Look at the colours on that horse!
+    * set x.yore
+  topic price "What does a ride cost?" if !penny.given !youth
+    yore: One penny. Same as ever.
+    I haven't got a penny.
+    yore: Then I'll give you one. For your thoughts. That's a fair trade, it always was.
+    * node thoughts
+  topic y1 "I'm thinking of nothing." in thoughts
+    yore: For that there's nothing. I'm an honest man.
+  topic y2 "I'm thinking of somebody who stood on a platform for forty minutes." in thoughts
+    ~ He lets the ticket punch sink.
+    yore: I remember that day. I've got it here. It's the horse at the back, the green one. Nobody ever takes it.
+    yore: That's worth a penny. There.
+    * get penny
+    * set penny.given
+    * node top
+    * note penny
+  topic y3 "I'm thinking that I'd like one of those horses for the office." in thoughts
+    yore: I had that one yesterday.
+  topic ride "How was the ride?" if youth
+    yore: That boy laughed. On the good old days! I didn't know that one could do that. They usually sigh.
+  topic plan "Don't you ever want to see something new?"
+    yore: New? That's just what's going to be old. I'll wait till it's done.
+    ~ But he does look round, for a moment, in the direction of the train.
+  with penny
+    yore: That's not for you, is it? You haven't got the look of it. Give it to somebody who's never had the time of his life.
+  with interest
+    yore: Three per cent! In my day it was four!
+  with bun
+    yore: Ah! That's how they used to be!
+  with count
+    yore: In my day we counted to ten, and we were glad of it.
+  any
+    yore: They don't make them like that any more. They never did.
+    ---
+    yore: I had one of those. It was bigger.
+    ---
+    yore: Now, THAT'S new. No, thank you.
+  bye
+    yore: It was nice to have had you here.
+
+person youth: the Lost Youth
+  at forgood "youth" if !youth
+  at forgood "youthup" if youth !act5
+  at platform "youth" if act5
+  look if !youth
+    A lost youth. Sixteen or so, in a railway uniform that's too big for him. He's skimming stones on a sea that doesn't ripple.
+  look
+    He's got candyfloss in his hair. He's grinning, and there's a gap in his teeth that I know from somewhere.
+  talk if !youth
+    youth: What? If you're looking for somebody's youth, you're out of luck. I'm taken. I'm nobody's.
+    ---
+    youth: You lot always come too late. You say: ah, if only. And then you've got no change on you.
+  talk if act5
+    youth: He's old! He's got EYEBROWS! ...he's all right, though. He's still got the same whistle.
+  talk
+    youth: Again! No. Once was right. Once was exactly right.
+  topic who "Whose youth are you?" if !youth
+    youth: Ossie's. Oswin Halt's. He lost me between two trains. He was always on duty.
+    youth: "I'll go dancing tomorrow," he said. "I'll go to the sea tomorrow." So I went by myself.
+    * set x.ossie
+  topic want "What would you like?" if !youth
+    youth: The time of my life. Just once. Everybody says that you're supposed to have that when you're me.
+    ~ He looks over at the roundabout. He looks away again, quickly.
+    youth: It costs a penny. He never gave me one. He was saving up.
+    * set x.wantride
+  topic saw "What did you see on the roundabout?" if youth
+    youth: Me. And him. And her! She's standing there with a green suitcase, and he takes off his cap, and he goes: "What I have always meant to say."
+    youth: And then it stops. And she waits. She'd have waited longer! He should just have SAID it! It's about BREAKFAST!
+    * set x.sawit
+  topic back "Will you come back with me, to Mr Halt?" if youth !act5
+    youth: Is he still on duty?
+    Until midnight.
+    youth: Then somebody ought to show him how one does it.
+  topic plan "What will you do tomorrow?" if act5
+    youth: Him. No, honest. He's got to do me now. He said so. We're starting with the slide by the church.
+  with penny if !youth
+    There you are. It's been thought about.
+    * lose penny
+    * anim me give
+    youth: For me? Just like that? What do I have to do for it?
+    Nothing. Go round.
+    * sound carousel
+    * fx carousel
+    * wait 1
+    ~ The lamps come on, one by one. The horses start off, backwards, with all their paint on.
+    ~ He begins on a swan, very bored. After the second time round he's on the green horse, standing up, with no hands.
+    youth: I'M HAVING IT! I'M HAVING IT NOW!
+    * anim youth jump
+    ~ Somewhere, on a cold platform, an old stationmaster suddenly has to smile, and doesn't know why.
+    * set youth
+    * note youth
+  with direction
+    youth: I don't want to know where. That's the whole point of me.
+  with spirits
+    youth: I'm sixteen!
+  with nerve
+    youth: Got some.
+  with feet
+    youth: Urgh.
+  with bun
+    ~ He bites into it. He chews. He takes a second bite. He finishes it.
+    Nobody's ever done that before.
+    youth: 'S all right. Got another?
+  any if !youth
+    youth: That's for old people.
+    ---
+    youth: Has that got a penny in it? No.
+  any
+    youth: Can one throw it? Can one ride it?
+    ---
+    youth: Give it to him. He keeps things.
+  bye
+    youth: Bye. Don't say "when I was your age".
+
+thing carousel: the roundabout #machine
+  look if !youth
+    THE GOOD OLD DAYS. Horses, a swan, a little steam engine. Freshly painted, and quite dark. Only the green horse at the back has any dust on it.
+  look
+    It's still turning, very slowly, backwards. The green horse has got no more dust on it.
+  use if !youth
+    yore: One penny.
+  use
+    I lay my hand on the swan. It's warm, as if a summer had been sitting on it.
+  take
+    One can't take the good old days along. One can only go on about them.
+  with penny
+    I could go for a ride myself. But I've had this morning, and I'm quite happy with it. It'd be better for somebody who's missed something.
+  any
+    yore: Hands and luggage off the horses, please!
+
+thing gloves2: a hill of gloves #cloth
+  look
+    Single gloves, as high as a house. These are the others. The forty-one in my basket belong to these.
+    I look for a green mitten with a hole. There are nine hundred. All of them were somebody's favourite.
+  use
+    I press one hand. It presses back a bit. It's probably the wind. There isn't any wind.
+    * set x.hand
+  take
+    If I take one, I'll have to take them all. I'll come back with a cart, one day.
+  with bun
+    It's too hard to be a hand and too round to be a foot.
+  any
+    I don't leave anything here. Not here.
+
+thing keys: a tree of keys #metal
+  look
+    Somebody's hung up all the keys in a dead tree. When one walks by, it sounds like a great many people coming home.
+  use
+    I turn one in the air. Somewhere far away a door opens, and somebody says: "Oh, THERE it was open."
+    * set x.keys
+    ---
+    I turn another. That's enough now. One doesn't know what's behind there.
+  take
+    Each of them's got a door that has long since got a new lock.
+  with key32
+    I hold it up. The others go quite quiet. It isn't lost. They can tell.
+  any
+    It'd hang well there. But it hasn't earned it.
+
+thing sea2: the quiet sea #water
+  look
+    No waves. Things are floating on it that haven't sunk in yet. A straw hat. A plan for a boat. A song without its second verse.
+  use
+    I put one finger in. It's lukewarm, like something that one once meant to do.
+  take
+    A bit of it stays on my shoes. It'll dry, and leave a line.
+  with rope
+    There's nobody there to pull in. Only hats.
+  with penny
+    I'd wish for something. But I haven't got the time to be careful about it.
+  any
+    It'd float. And one'd stand here and look after it, and miss one's train.
+
+thing bottle: a message in a bottle #glass
+  look
+    "To whoever finds this: never mind. It's sorted itself out. Best wishes."
+    ---
+    On the back: "P.S. It hasn't, really. But the walk did me good."
+  use
+    I put the cork back in. It ought to stay dry, one way or the other.
+  take
+    It's arrived. That's more than most letters manage.
+  any
+    There's a letter in there already, and it doesn't like company.
+
+exit tofar: the lamp at the end of the shore -> far
+  look
+    There's a desk under a signal lamp, quite small from here. Somebody's writing at it. There's a green suitcase beside it.
+  any
+    I'll simply carry it over.
+
+exit totrain: the train -> sleeper
+  look
+    The train of thought. It's steaming quietly, like somebody who's about to say something.
+  use if pell.come pell.way !after
+    second: On second thought. There's somebody sitting on the ground, there, getting his breath back. He ran the whole way.
+    True. We mustn't leave him. He comes after.
+  use if pell.come pell.way
+    ~ Miss Pell picks up her suitcase. The Lost Youth sits on the coal. The Afterthought gets in last.
+    pell: One. I'm frightened. Two. It's very pleasant.
+    driver: I know a way back with a BEND in it!
+    * set act5
+    * card act5
+    * go platform
+    * sound train
+    * get form
+    pell: Three. You'll need this, clerk. Form Thirty-one. Description of the item. It has to be full by midnight.
+    pell: Four. It isn't one person's. So don't ask whose it is. Ask them what it'll look like.
+    * note act5
+  any
+    I'll take it aboard. Later.

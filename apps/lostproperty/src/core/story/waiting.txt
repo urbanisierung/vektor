@@ -1,0 +1,376 @@
+scene waiting: The Waiting Room
+  enter if !x.waiting
+    ~ The waiting room. It smells of tea and wet wool, and of having been about to leave for quite some time.
+    * set x.waiting
+
+person crumb: Mrs Crumb
+  at waiting "bar"
+  look if !crumb
+    She pours, she wipes, she hums, and in between she stops and moves her lips and starts again at one.
+  look
+    She's adding something up in her head. It's plainly coming out in her favour.
+  talk if !crumb
+    crumb: One, two. Tea, dear? One, two. Oh, now I'll have to start again. One, two.
+    ---
+    crumb: That's a penny. Or it's four pounds. One of the two, dear, I couldn't say.
+  talk if act5
+    crumb: Evening, dear. That's nobody's tea getting cold. I've put it down to the railway.
+  talk
+    crumb: There's my clerk. Eleven cups today, forty lumps, and one spoon short. I know who, too.
+    ---
+    crumb: Sit down, dear, that's free. It's getting up that costs.
+  topic count "You keep starting again at one." if !crumb
+    crumb: I've lost count, dear. I had it this morning. Or the morning before. Those three have had tea since
+    crumb: Well, that's just it. Since when? And how many? I daren't ask. They're too polite to say, and I'm too polite to charge.
+    * set x.count
+  topic three "Who are those three on the bench?"
+    crumb: Mrs Tarry, Mr Linger, and little Dot. They're waiting. They were here before the urn.
+    crumb: I asked them once what for. They all said tomorrow. I thought, well, that's soon.
+    * set x.three
+  topic buns "What sort of buns are these?" if !crumb
+    crumb: Seed. I think. I'd give you one, but I don't know how many there are, and if I sell one I'll never find out.
+    * set x.buns
+  topic bun "May I have a bun now?" if crumb !bun.had
+    crumb: There's one, dear. It's always the one. Nobody's ever finished it, so I put it back. On the house.
+    * get bun
+    * set bun.had
+    ~ It lands in the hand with a weight that one wouldn't have expected from baked goods.
+    Do people like them?
+    crumb: They take one bite, and then they say that they've quite lost their appetite. It's a very filling bun.
+    * note bun
+  topic bun2 "Do people really lose their appetite?" if bun.had !road
+    crumb: Every time, dear. I used to sweep them up. Little pink things, they roll under the bench. Somebody ought to keep one.
+  topic pell "Do you remember Miss Pell?" if knows
+    crumb: Two sugars, and she always paid. Every New Year's Eve she sat there with him, and he talked about trains.
+    crumb: Last time she'd got her suitcase with her. She said, Ada, if he says it today, I'll stay. Then he didn't.
+    * set x.pellcrumb
+  topic plan "What will you do tomorrow, Mrs Crumb?" if act5 crumb !tm.crumb
+    crumb: Bake, dear. From the beginning. With butter in it. I've had the recipe in the till for years.
+    crumb: I kept thinking, tomorrow, when I've sold this one. That was my mistake, wasn't it. It was all the same bun.
+    * set tm.crumb
+  topic plannot "What will you do tomorrow, Mrs Crumb?" if act5 !crumb
+    crumb: One, two. I'd have to know first how many we've had, dear.
+  topic planned "What kind of bun will it be?" if tm.crumb
+    crumb: A soft one, dear. The very first soft one. I'm quite nervous.
+  with count
+    Is this yours, Mrs Crumb? It was in good hands. They've been using it on the snow.
+    * lose count
+    * anim me give
+    crumb: My count! Oh, look at it, it's been all the way to four million, the poor thing.
+    ~ She runs her thumb along the beads. It takes a moment. The bench becomes very quiet.
+    crumb: That's two thousand, nine hundred and four cups. No sugar for the child.
+    * anim crumb laugh
+    linger: We were going to settle up tomorrow.
+    crumb: I'm sure you were, dears. And I'll not charge for the days that were the same day. That makes eight.
+    * set crumb
+    * note count
+  with bun
+    crumb: Is there something wrong with it, dear? No? Then eat up.
+  with jar
+    crumb: That's a good jar. No, dear, you keep it. You'll be glad of a jar with my baking.
+  with appetite
+    crumb: Bless you, there it is, the little pink thing. Another one. They always leave them.
+  with interest
+    crumb: Three per cent, on two thousand cups? Dear, put that away before I think about it.
+  with form if act5
+    crumb: Do I sign, dear? No? Just say it? Out loud? Goodness.
+  any
+    crumb: Not on the counter, dear. That's for food. In a manner of speaking.
+    ---
+    crumb: What would I want with that? I've only the one shelf, and it's full of cup.
+    ---
+    crumb: Lovely, dear. Does it want tea?
+    ---
+    crumb: You take that back to your office, dear, that's got lost written all over it.
+  bye
+    crumb: Mind the draught, dear.
+    ---
+    crumb: You'll be back. They all are. That's the trouble.
+
+person tarry: Mrs Tarry
+  at waiting "tarry"
+  look
+    She sits on the front edge of the bench with her hat on. She's sat there so long that it has become the middle.
+    ---
+    Her gloves are buttoned. All it'd take is for somebody to say: now.
+  talk if act5
+    tarry: Is it now? Is it really? Don't say so if you're only being kind.
+  talk
+    tarry: It'll be along any moment. It would be silly to go now, wouldn't it, just before.
+    ---
+    tarry: All good things come to those who. How does it go on?
+    ---
+    linger: She asked you something.
+    tarry: Did I? I asked it yesterday, then.
+  topic what "What are you waiting for?"
+    tarry: The right moment. I don't want to be early. It's such a bad beginning.
+    And how will you know that it's the right one?
+    tarry: Oh, one knows. It isn't this one. It isn't this one, either.
+    * set x.moment
+  topic bench "How long have you been here?"
+    tarry: Only today.
+    And how long's that been?
+    tarry: That's not a nice question to ask a lady on the thirty-first.
+  topic under "The box was found under this bench." if ledger
+    tarry: Oh, that. That lay there for a long time. We kept our feet on it. It was nice and warm.
+    linger: I thought it was hers.
+    tarry: I thought it was his. One doesn't like to say.
+    * set x.under
+  topic plan "What will you do tomorrow, Mrs Tarry?" if act5 !tm.tarry
+    tarry: What I was going to do today. And yesterday. Then it's three at once, and I shall have to run.
+    tarry: I'll dance. There's always a band somewhere. I've kept my gloves on for it.
+    * set tm.tarry
+  topic planned "With whom?" if tm.tarry
+    tarry: Whoever's nearest. I've been choosy for long enough.
+    ~ Mr Linger moves one inch nearer.
+  with patience
+    tarry: I've some of my own, dear. Give it to somebody young. They go through it so quickly.
+  with bun
+    tarry: Not before a journey.
+  with sign
+    tarry: Five minutes! Oh, five minutes would be nothing at all.
+  with nerve
+    tarry: I'd only get up, and then where would I be? Somewhere else.
+  with place if act5
+    tarry: You keep that for the child, dear.
+  any
+    tarry: Hold that for me until the right moment, would you?
+    ---
+    tarry: Not now. It's so nearly now.
+    ---
+    tarry: That's kind. Put it with the luggage. I'll see to it as soon as I'm off.
+  bye
+    tarry: Don't go just yet. Well. Go. But don't let it be because of me.
+
+person linger: Mr Linger
+  at waiting "linger"
+  look
+    He's got a newspaper from the thirty-first. He knows it by heart. He still turns the pages, out of respect.
+    ---
+    He's first in the queue. There's a rope, and then there's him. You can see that it means something to him.
+  talk if act5
+    linger: I've read tonight's paper. It says what it always says. But the crossword's different.
+  talk
+    linger: No hurry. No hurry at all. That's rather the point.
+    ---
+    linger: I'd get up, but I've just sat down. In a sense.
+  topic what "And what are you waiting for?"
+    linger: I was here first. If I went, somebody else would be first. That's a responsibility.
+    First for what?
+    linger: They haven't said.
+    * set x.first
+  topic paper "Anything in the paper?"
+    linger: Snow. A cow in the town hall. "Mr F. Linger, of this town, will be moving to the seaside tomorrow."
+    linger: That's me. I had it put in myself. So that I'd do it.
+    * set x.seaside
+  topic place "Would you give up your place in the queue?" once if act5 dot.asks !place.given
+    ~ He puts down the paper. It's the first time that anybody has seen all of his face.
+    linger: I've held this place for a very long time. It's worn to my shape.
+    linger: Who's it for?
+    It's for somebody who's never been first for anything.
+    linger: Ah. Then it was hers all along. I was only keeping it warm.
+    * anim linger give
+    * get place
+    * set place.given
+  topic place2 "How does it feel, not to be first?" if place.given
+    linger: Draughty. And rather light. I might stand up in a minute.
+  topic plan "What will you do tomorrow, Mr Linger?" if act5 !tm.linger
+    linger: The seaside. It's in the paper, so I suppose I must.
+    linger: They say it comes in and goes out again, all day, and doesn't mind. I'd like to see how it's done.
+    * set tm.linger
+  topic planned "Will you go alone?" if tm.linger
+    linger: I've two tickets. One has been for the newspaper up to now.
+  with bun
+    linger: I was here when that one was new. No, thank you.
+  with patience
+    linger: I couldn't. It would be like bringing sand. Oh, now I'm thinking of the sea.
+  with sign
+    linger: I like a sign that keeps its promises. That one has said the same thing for years.
+  with interest
+    linger: At three per cent I'd only have to wait for another
+    linger: No. One should stop some time.
+  any
+    linger: Put it in the queue. Behind me.
+    ---
+    linger: I'll have a look at that when I'm through with the paper.
+    ---
+    linger: No room. This is hand luggage.
+  bye
+    linger: I'll be here.
+
+person dot: Dot
+  at waiting "dot"
+  look if !dot.cards
+    A girl of nine, on the floor, with a string of beads. She looks out at the snow, and pushes a bead, and looks out at the snow.
+  look
+    She's laying cards on the floor in rows. She's winning. She'd be winning at anything.
+  talk if act5 !tm.dot
+    dot: They all talk about tomorrow. I don't. I've noticed something.
+  talk if act5
+    dot: I'm first. You're second, if you like.
+  talk if !dot.cards
+    dot: Shh. Four million, one hundred and twelve thousand and six. Seven. Eight.
+    ---
+    dot: That one I've had already. It came back up. I saw it.
+  talk
+    dot: Black ten on red jack. You're standing on the queen.
+    ---
+    dot: This is a good one. It takes exactly as long as you want.
+  topic what "What are you counting?" if !dot.cards
+    dot: The snow. Somebody has to. She's always saying one, two, one, two, so I took over.
+    dot: The beads were under the bench. I'd give them back, but then I'd have nothing to do, and I've run out of patience.
+    * set x.dotcount
+  topic age "How old are you, Dot?"
+    dot: Nine. I'm ten tomorrow.
+    Since when are you ten tomorrow?
+    dot: Since always.
+    * set x.ten
+  topic box "Did you see who took the box from under the bench?" if ledger
+    dot: The lady with the green suitcase. She looked underneath and said "oh no". She said it very quietly.
+    dot: Then she took it next door and came back without it. Then she went. She said happy birthday for tomorrow.
+    * set x.dotbox
+  topic plan "What will you do tomorrow, Dot?" if act5 !tm.dot
+    dot: I'm not saying.
+    Why not?
+    dot: Because every time I say it and go to sleep and wake up, it's today, and I'm nine.
+    dot: They always say "you're next". But I'm at the back. He's first, then her, then the suitcases. Then me.
+    dot: If I was first in the queue, I'd say it.
+    * set dot.asks
+  topic planned "And what do you wish for?" if tm.dot
+    dot: You're not supposed to tell. A cake with a ten on it. And that she counts the candles, out loud.
+  with patience
+    This is patience. A very good one. It comes from an Inspector.
+    * lose patience
+    * anim me give
+    ~ She shakes it. It falls apart into fifty-two cards. She looks at it the way other people look at a pony.
+    dot: You can play it on your own!
+    That's what it's for.
+    dot: Then you can have the count. I'm at four million, one hundred and twelve thousand and forty. Don't lose it.
+    * set dot.cards
+    * get count
+  with place if act5
+    Dot. This is the first place in the queue. Mr Linger's kept it warm.
+    * lose place
+    * anim me give
+    ~ She sits down on it. She looks out. There's nobody at all between her and what comes next.
+    * anim dot jump
+    dot: Then I'll say it. Tomorrow I'm ten.
+    dot: I'm going to be ten all day, and there's cake, and I'm going outside, and I'm not counting ANYTHING.
+    * set tm.dot
+    * sound warm
+    tarry: Oh, Dot. We had our feet on it the whole time.
+    * note dot
+  with bun
+    dot: I've got one. I use it as a table.
+  with voice
+    dot: Make it say my name.
+    DOT, says the jar, and three cups fall off the shelf.
+    dot: Again!
+  with joke
+    dot: I know that one.
+  with jar
+    dot: You can put snow in it. Then you've got water. It's a trick that always works.
+  with form if act5 !tm.dot
+    dot: Everybody gets a line, and then it's midnight, and then it's today. I know how that goes.
+  with penny
+    dot: That's a wrong penny. It's got a thought on it.
+  any
+    dot: What does it do?
+    That's what it does.
+    dot: Hm.
+    ---
+    dot: Is that lost too? Everything you've got is lost. That's funny.
+    ---
+    dot: Can I hold it? No, it's all right. I've held it now.
+    ---
+    dot: Swap for a snowflake?
+  bye
+    dot: Four million, one hundred and. Bye.
+
+thing urn: the tea urn #metal
+  look
+    A silver urn with a tap and a temperament. It's had the same tea in it since the crowning of somebody.
+  use
+    * sound steam
+    I draw myself a cup. It's strong enough to hold the spoon upright, and it holds it out to me.
+    ---
+    I've had one. I can still hear it.
+  take
+    Mrs Crumb has one hand on it. She's not looking at me, but the hand is.
+  with temper
+    It has one already. It's just better brought up.
+  with crumbs
+    That'd be a soup.
+  any
+    crumb: Not in the tea, dear.
+
+thing bundish: a glass dome #glass
+  look if !bun.had
+    One bun. It's got a price on it from before the last king.
+  look
+    An empty dome. The light falls on it as if something great had been there.
+  use
+    crumb: Ask first, dear.
+  take
+    crumb: Ask first, dear. I'll have to count.
+  with bun
+    I could put it back. That's what everybody's done. That's how one gets a bun like that.
+  any
+    It'd look like something to eat. That wouldn't be fair to anyone.
+
+thing bench: the bench #wood
+  look
+    Oak. Underneath there's a clean square in the dust, the size of a box, where everybody's feet have been.
+  use
+    I sit down for a moment. It's a terribly good bench. I get up while I still can.
+    * set x.bench
+    ---
+    No. I've got things to do. That's what one tells a bench like this.
+  take
+    There are people on it. They're part of it, more or less.
+  any
+    One leaves things on benches. That's how all this starts.
+
+thing timetable: the timetable #paper
+  look
+    "Arrivals: from everywhere. Departures: see tomorrow." It's been framed.
+  use
+    I look for a train back to where I came from. It's there. It left before I'd arrived.
+  take
+    I know it by heart now. "See tomorrow."
+  any
+    It's a timetable. It only takes trains, and it takes them lightly.
+
+thing stove: the stove #metal
+  look
+    A small stove. It isn't related to Hephzibah, and says so.
+  use
+    I warm my hands. That's one of the few things here that work at once.
+  take
+    The three on the bench have only just got warm.
+  with feet
+    The feet stretch out their toes. But a stove can only do outside-cold. These are cold from the inside.
+  with bun
+    Toasted. That has made it angry.
+  any
+    I'm not heating with the public's property. Not on my first day.
+
+thing doll: a clock without hands #clock
+  look
+    A clock with a face and no hands. Somebody's waited so hard that they fell off.
+    ---
+    It isn't wrong. That's more than one can say for the others.
+  use
+    I tap the glass. It looks at me with twelve eyes.
+  take
+    It would take time. It wouldn't say how much.
+  with spareface
+    It's got a face. It needs hands, and I've only got the two.
+  any
+    It can't hold anything. No hands.
+
+exit fromwaiting: the door to the platform -> platform
+  look
+    TO THE TRAINS. That's optimistic, in the plural.
+  any
+    I'll simply carry it through.

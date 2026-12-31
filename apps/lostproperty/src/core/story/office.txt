@@ -1,0 +1,586 @@
+// ACT ONE: the office. Halt never ends a sentence, because he has lost his train of thought.
+scene office: The Lost Property Office
+  enter if !begun
+    ~ Lastly, at the end of the line. The thirty-first of December.
+    halt: Ah! The new clerk. Punctual. We value that here, because it is so seldom
+    halt: Never mind. This is the office. That is the counter. Whatever anybody loses, anywhere, it arrives
+    halt: Gloves. Tempers. A cello, once. People are so careless with their
+    * face halt me
+    ~ He looks at the place where the end of the sentence should be. It is not there.
+    halt: The box on the counter came in this morning. Do look into that. And whatever you do, you must never
+    ~ He nods, as if that settled it.
+    * set begun
+    * note first
+    second: Psst. In the jar. By the bell.
+    second: I'm a second thought. Somebody had me and left me on a seat. Take me along, I'm no trouble.
+    * set second
+    second: Whenever you don't know what to do, ask me. I always come right after.
+  enter if tomorrow.home !x.home
+    ~ The office. Somebody has swept it. Somebody always had, now that one looks.
+    * set x.home
+
+person me: the clerk
+  look
+    New coat, new cap, first day. So far nothing of mine has been handed in.
+    ---
+    The cap says CLERK. It is a relief to have that settled.
+    ---
+    I seem to be all here. I'll check again in the evening.
+  any
+    I already have it.
+    ---
+    I'd only have to hand it in again.
+    ---
+    That is mine as long as nobody describes it to me.
+
+person second: the Second Thought
+  look
+    A small glow in a jam jar. It hums when it disagrees.
+
+person halt: Mr Halt
+  at office "door" if !act2
+  at platform "halt" if act2 !act4
+  at platform "halt" if act5
+  look if !halt.thread
+    Stationmaster for forty years. His uniform is pressed. His sentences come to a stop in open country.
+    ---
+    There is a small space in front of him where the ends of his sentences ought to be. He keeps looking at it.
+  look if !tm.halt
+    He has picked up the thread. He holds it as if it might be somebody's hand.
+  look
+    I have never seen a man so pleased about breakfast.
+  talk if !act2
+    halt: Clerk! I was just going to
+    ---
+    halt: Is there anything you
+    ---
+    halt: Good, good. All in order? I always say that order is
+  talk if act5 !tm.halt
+    halt: You came back. Nobody has ever come back on that line. I'd quite like to
+    halt: No. I'd quite like to finish that one.
+  talk if act5
+    halt: Good evening, clerk. That was a whole sentence. So is that. It gets easier.
+  talk if halt.thread
+    halt: I have the beginning in my hand, clerk. Now I need what comes after it.
+  talk
+    halt: Mind the edge. The platform simply
+    ---
+    halt: Everything runs on time here. It is only that nothing
+  topic job "What does a clerk do here, exactly?" if !act2
+    halt: Things come in. You write them down. People come in. You ask them to describe the thing.
+    halt: If they can describe it, it's theirs. Rule Two. If nobody can, by midnight tonight it goes to
+    Goes to where?
+    halt: Oh, for good.
+    ~ It is the only sentence so far that he has ended. It does not sound as if he liked it.
+    * set x.forgood
+  topic sentence "You never finish your sentences." if !halt.thread
+    halt: Don't I? I'm always quite sure that I
+    halt: It began last New Year's Eve. I was about to say something. Something of some importance, to
+    halt: And then a train went by, and it was gone. Mid-word. I've been waiting on the platform for it ever
+    * set halt.lost
+    So you lost your train of thought.
+    halt: Yes. That is very well put. You must do this for a
+  topic box "Who handed in the box?" if !act2
+    halt: It stood on the counter when I unlocked. String, label, no person. I thought it was from Miss
+    From Miss who?
+    halt: Miss Pell. She had your post. She left last New Year's Eve, on a train that isn't in the
+    ~ He straightens a cap that is already straight.
+    * set x.pell
+  topic knows "I've read the ledger, and I've looked at the calendar." once if ledger calendar parcel !act2
+    halt: Then you know what's in the box.
+    It says TOMORROW on the label. Something in it crows. And the calendar has nothing but thirty-firsts.
+    halt: Yes. We've all been so busy today that we hadn't
+    halt: How long have you been here, clerk?
+    It's my first day.
+    halt: Yes. That's what I thought, too.
+    ~ For a moment nobody in the office says anything, and the clock says it louder.
+    halt: Somebody has lost tomorrow. If nobody claims it by midnight, it goes on the goods train with the rest.
+    halt: Find out whose it is. Ask in town. Ask everybody. I would go myself, but somebody must stay and
+    * set knows
+    * note tomorrow
+  topic town "How do I get into town?" if knows !road
+    halt: By the gate on the platform. The snow is rather in the way of it. We do have a plough, but it has no
+    No driver?
+    halt: No appetite. It used to eat its way to the church and back. Now it only picks at the
+    * set x.plough
+  topic cold "Is it always this cold in here?" if !boiler !act2
+    halt: That's Hephzibah. The boiler. She used to be in a rage from October to March, it was lovely.
+    halt: She has lost her temper. If you should find it on the shelves
+    * set x.temper
+  topic whistle "What brings back a train of thought?" if halt.thread !train !act4
+    halt: A whistle. A driver's whistle, blown on platform two. Ours was lost at cards.
+    halt: To the Count, at the hotel. He plays every evening. He says it passes the evening.
+    * set x.whistle
+  topic more "What did you mean to say, last New Year's Eve?" if halt.thread !act5
+    halt: It was to Miss Pell. She stood where you stand. I took off my cap.
+    halt: I said: What I have always meant to say, Miss Pell, is
+    ~ The thread runs out of his fingers, along the rails, into the dark.
+    halt: You see. The rest of it left on platform two. And so did she.
+    * set halt.pell
+  topic saying "You were saying?" once if act5 halt.nerve !tm.halt
+    ~ Halt takes off his cap. Miss Pell puts down her suitcase. The Afterthought tiptoes between them.
+    halt: Miss Pell. What I have always meant to say is
+    after: Is me! It's me now! This is where I go!
+    after: Would you have breakfast with me. Tomorrow. And that is why I should like it very much, if it came.
+    halt: Would you have breakfast with me. Tomorrow. And that is why I should like it very much, if it came.
+    ~ It is the longest silence of the year, and the year has been a long one.
+    pell: One. You took your time.
+    pell: Two. Eggs.
+    pell: Three. Yes.
+    * sound warm
+    * anim halt jump
+    * set tm.halt
+    * set tm.pell
+    * note breakfast
+    halt: Clerk, your nerve. I only needed it for the one sentence. Do have it back.
+    * get nerve
+  topic saying2 "You were saying?" if act5 !halt.nerve
+    halt: I was. She's there. She is standing just there, with the suitcase. I have the beginning and the end.
+    halt: And now I haven't got the nerve. Isn't that ridiculous. Forty years of trains, and I
+  topic plan "What will you do tomorrow?" if tm.halt
+    halt: Eggs. Two. I've bought them. I bought them last year, come to think of it. I'll buy new ones.
+  with thread
+    That was in Miss Pell's sewing box. The label says: thread of a conversation. Yours, I think.
+    * lose thread
+    * anim me give
+    halt: The thread! I had it in my hand, and then I'd lost it, and then
+    halt: And then a train went by. My train of thought. It went through platform two, straight through my sentence.
+    * set halt.thread
+    ~ He ended a sentence. We both noticed. We both pretended that we hadn't.
+    halt: It comes round again, clerk. Thoughts do. If somebody whistled for it, on platform two
+    * note thread
+  with nerve if act5 !tm.halt
+    Here. I had to run after it myself. It's a good one.
+    * lose nerve
+    * set halt.nerve
+    * anim me give
+    halt: Oh. Oh, it's quite warm. Is this what people have? All the time?
+    Not all the time. Say it while it lasts.
+  with form if act5
+    halt: A form. Thirty-one. I haven't seen one of those since
+    pell: Since I filed them under T. Ask people, clerk. They have to say it themselves.
+  any if tm.halt
+    halt: Thank you, no. I have everything. I've checked.
+    ---
+    halt: Keep it. I'm travelling light. As far as the egg cups.
+  any
+    halt: Very kind. I shall put it where I always put
+    ---
+    halt: Is that for me? I'd have to look it up in the
+    ---
+    halt: I had one of those. I left it on the. In the. It was next to the
+    ---
+    halt: No, no. You hold on to it. One never knows when one might
+  bye
+    halt: Quite. Well then. Until
+
+thing parcel: the box from this morning #paper if !act5
+  look
+    A cardboard box with string. The label says: FOUND. TOMORROW. ONE. HANDLE WITH CARE.
+    Underneath, smaller: Waiting room, under everybody.
+    * set x.label
+    ---
+    One box, tomorrow. It weighs less than I expected, and more than I'd like.
+  use if !parcel
+    I put my ear to it.
+    * anim me bend
+    * sound rooster
+    Somewhere far inside, a cock crows. Then somebody opens a shutter, and it smells of bread.
+    I take my ear away again. This is not addressed to me.
+    * set parcel
+  use if knows
+    Rule Two. It goes to whoever can describe it. I can't. I've only heard it crow.
+    ---
+    Still in there. Still tomorrow.
+  use
+    It crows again. Softly, like something that doesn't want to be a nuisance.
+  take
+    It stays on the counter. If I walked about with it and dropped it, I'd have it on my conscience for days.
+    Or for one very long one.
+    ---
+    No. One doesn't run ahead with tomorrow under one's arm.
+  any
+    The box takes no notice. It has other things ahead of it.
+    ---
+    I don't want to open it to put things in. People have always wanted to put things into tomorrow.
+    ---
+    Not on top. The label says HANDLE WITH CARE, and somebody underlined it three times.
+
+thing parcel5: the box #paper if act5 !sharpe.doubt
+  look
+    It stands on the counter with a goods label on it. FORGOOD. ONE WAY. She has filled it in very neatly.
+  use
+    There is an Inspector's seal on the string. One doesn't pull at those.
+  take
+    She'd see it. She is the kind who counts the counter.
+  any
+    The Inspector's seal doesn't care for it.
+
+thing box: tomorrow #paper if act5 sharpe.doubt !finished
+  look
+    The box. The label is a little loose. It crows now without being asked.
+    ---
+    It has begun to be light around the edges of the lid.
+  use
+    Form first. Then string.
+  with form if #tm.>=12 tm.dot tm.halt tm.sharpe tm.me pause
+    ~ I lay Form Thirty-one on the counter. It is full. There is writing up the margins.
+    ~ And since a claim is only good if it is read out, I read it out.
+    "Description of the item. It smells of bread that can be eaten. It goes somewhere, straight.
+    "It closes at noon for skating. It is on time, or it is early, to see what that is like.
+    "Somebody sings in it with the window open. There are eggs. Somebody in it is ten."
+    * sound warm
+    sharpe: And the owner? There has to be an owner. The line is there.
+    pell: One. We looked for the one who had lost it. Two. There isn't one.
+    pell: Three. It wasn't lost in one go. Everybody here put down a little of it, once, and thought: not today.
+    pell: Four. One day it was all on the floor of the waiting room, and somebody tidied it into a box.
+    I write into the line for the owner: Everybody. There's just room.
+    halt: Then it wants everybody's hands on the string. Come in, come in. Mind the
+    halt: Mind the step.
+    ~ They come in from the platform, from the town, from the hotel. It is the longest queue the office has seen.
+    ~ Nobody pushes.
+    * set finished
+    * lose form
+    * note end
+    * go tomorrow
+  with form if #tm.>=12 tm.dot tm.halt tm.sharpe tm.me
+    sharpe: It is one minute to twelve, clerk. You will not get through all that in one minute.
+    She's right. I need more time than there is. The clock in the tower ought to be told.
+  with form if #tm.>=12 tm.dot tm.halt tm.sharpe
+    One line is empty. "The clerk." I hadn't seen that. That's me.
+    second: On second thought, you've been asking everybody. Has anybody asked you?
+    There's a clerk in the window pane who looks as if I ought to.
+  with form
+    Form Thirty-one, description of the item. It isn't full yet. A tomorrow has to be described from all sides.
+    ---
+    Not yet. There are people who haven't said what theirs looks like.
+  any
+    I'd rather not put anything on it now. It's listening.
+    ---
+    Form first. She's standing right behind me, with a pencil.
+
+thing bell: the counter bell #metal
+  look
+    One bell. PRESS FOR ATTENTION. I've been at the wrong side of these all my life.
+    ---
+    PRESS FOR ATTENTION. It doesn't say whose.
+  use if sharpe.office !patience.lost
+    * sound bell
+    Next, please!
+    sharpe: I am next. I have been next for some time.
+  use
+    * sound bell
+    It gets everybody's attention. Everybody is me.
+    ---
+    * sound bell
+    I come at once. Prompt service. I'm quite satisfied with me.
+    ---
+    * sound bell
+    halt: Yes? Did somebody
+  take
+    Then nobody could call me. I see the appeal, but it's the first day.
+  with sign if sharpe.office !patience.lost !n31
+    If I put it up now she'll simply sit down again. She has to be nearly there. That's the cruel part.
+  with sign if sharpe.office !patience.lost
+    ~ I call thirty-one. She rises. She is thirty-two. She has her papers in the right order.
+    ~ I hang the sign on the bell. BACK IN FIVE MINUTES.
+    sharpe: You are standing there. I can see you standing there.
+    I'm sorry, we're closed for five minutes.
+    ~ There is a small sound, like a marble made of glass. Something falls out of the Inspector.
+    * sound drop
+    * anim sharpe shake
+    sharpe: I have waited in Upper Stoving. I have waited in Dunkley Marsh in a flood. I have never in my life
+    ~ It rolls across the floor and under the table.
+    * set patience.lost
+    sharpe: I have lost my patience! I had it when I came in! I shall wait on the platform, where one may stamp.
+    * anim sharpe stamp
+    I take the sign down again. One could get used to that sign.
+    * note patience
+  with sign
+    Nobody's waiting. There's no point in being away if nobody misses one.
+  any
+    It goes ding. It's a simple nature.
+    ---
+    The bell takes it as a compliment.
+
+thing ledger: the ledger #paper
+  look if !warm
+    The ledger. Everything that was ever lost, in ink. The ink is frozen, and so is the page.
+    ---
+    A frost flower has grown across last Tuesday.
+  look
+    Two hundred years in brown ink. "One glove, left. One glove, left. One faith in human nature. One glove."
+    ---
+    "Found: a night's sleep. Claimed at 6 a.m. by a father of three. Wept."
+    ---
+    "Found: one marriage. Both parties came. Neither would describe it first."
+    ---
+    "Found: the ability to whistle. In a tram. Handed in by a dog."
+  use if !warm
+    I can't turn the page. It's one block of ice with two hundred years in it. Somebody should heat this place.
+  use if !ledger
+    * sound paper
+    Today. The thirty-first. "One tomorrow. Found: waiting room, under everybody. Finder: E. Pell."
+    "Owner:" and then nothing. Somebody has begun to write there, and stopped, and drawn a small egg.
+    E. Pell. That's the handwriting on the label, too.
+    * set ledger
+  use
+    "One tomorrow. Finder: E. Pell. Owner:" and the egg.
+    ---
+    I look up my own name, in case. Nothing. That's either good or it's under U for unclaimed.
+  take
+    It's chained to the counter. Someone once handed in the ledger. It took a week to notice.
+  with bun
+    There are crumbs in it already. The seventeenth century was a messy eater.
+  any
+    I'd have to enter it. And then I'd have to describe it. And then it would be mine.
+    ---
+    That goes on the shelves, not into the book.
+    ---
+    I make a small note of it. In pencil. In case it was nothing.
+
+thing boiler: Hephzibah, the boiler #metal #machine
+  look if !boiler
+    A cast-iron boiler the size of a small chapel. HEPHZIBAH, it says on the door. She's stone cold and perfectly polite.
+    ---
+    There's coal in her. There's air. What she hasn't got is a reason.
+  look
+    She glows and mutters. Now and then she kicks a pipe. It's lovely and warm.
+    ---
+    She's furious about something that happened in 1911. I stretch out my hands towards it.
+  use if !boiler
+    I light a match. She lets it go out, in a friendly way. Nothing gets her worked up.
+    ---
+    I tell her that the office on platform two is supposed to be warmer. Nothing. Not a spark of resentment.
+  use
+    I open the small door. She says something in steam. I close the small door.
+  take
+    She came by rail, in four pieces, with a letter of complaint. I'm not going to be next.
+  with temper
+    I hold the jar to the little door and take off the lid.
+    * anim me give
+    * lose temper
+    ~ Nothing at all happens. Then somebody in the pipes says a word that isn't printed.
+    * set boiler
+    * set warm
+    * sound steam
+    * fx steam
+    ~ Hephzibah goes red, from the inside. The windows run. The ink in the ledger lets go of the page.
+    halt: She's back! Oh, that's the voice. Do you hear what she calls me? She hasn't called me that since
+    * note boiler
+  with feet
+    She'd warm them through in no time. But nobody would then have them, and they're somebody's.
+  with bun
+    I offer her the bun. She has a temper, not a death wish.
+  any if boiler
+    I don't put things into her that I'll be asked about later.
+    ---
+    She growls. I put it away again.
+    ---
+    She'd burn it just to make a point.
+  any
+    She's too cold to care. That's exactly what's wrong with her.
+    ---
+    No heat. No interest. No.
+
+thing rules: the regulations #paper
+  look
+    "One. Everything that is lost arrives. Two. It goes back to whoever can describe it."
+    "Three. What nobody has claimed by midnight on the thirty-first of December goes to Forgood."
+    "Four. No dogs, unless lost."
+    * set x.rules
+  use
+    Somebody has written under it, in green ink: "Five. Be nice to them. They looked everywhere first."
+  take
+    I took them to heart. The frame stays here.
+  any
+    There's no rule about that. That isn't the same as allowed.
+
+thing calendar: the calendar #paper
+  look if !calendar
+    The thirty-first of December. A leaf for each day, one tears off the old one. It looks well fed, for the last of the year.
+  look
+    The thirty-first. And behind it the thirty-first. It's the same day all the way to the wall.
+  use if !calendar
+    * sound paper
+    I tear off the leaf. Underneath it's the thirty-first of December.
+    I tear off that one. The thirty-first of December. And the next. And there's a whole drawer of old leaves here.
+    I count them, and then I decide to stop counting them.
+    ~ They've had this day before. They've had it rather a lot.
+    * set calendar
+  use
+    I tear off one more, just in case. No. Still today.
+    ---
+    The thirty-first. One can't say that I haven't tried.
+  take
+    What for? I know what day it is. That's exactly the trouble.
+  any
+    It wouldn't change the date. I'd have been surprised.
+
+thing clock: the office clock #metal #clock
+  look if act5
+    Five to twelve. For the first time today it looks as if it meant it.
+  look
+    It goes. It gets to five to twelve at night, thinks better of it, and it's morning again.
+    ---
+    It ticks like someone clearing his throat before saying something.
+  use
+    I put it right. It thanks me and goes wrong again, a little more politely.
+  take
+    Take your time, people say. I don't think they mean from the wall.
+  any
+    No. It's got its hands full.
+
+thing numbers: the number machine #machine
+  look if sharpe.number !n31
+    PLEASE TAKE A NUMBER. She has thirty-two. The board says we're serving ${n}. I could move it on with the lever.
+  look
+    A roll of numbers with a crank, and a board: NOW SERVING. It's a machine that makes order out of one person.
+    ---
+    The next one is forty-something. People must have come here in crowds, before everybody stopped expecting things.
+  use if sharpe.number !n29
+    * sound clack
+    Now serving twenty-nine!
+    ~ The Inspector sits up a little.
+    * set n29
+  use if sharpe.number !n30
+    * sound clack
+    Thirty!
+    ~ She closes her newspaper. She folds it. It folds very straight.
+    * set n30
+  use if sharpe.number !n31
+    * sound clack
+    Thirty-one! Is there a thirty-one?
+    ~ There isn't. There's only her. She has already picked up her bag, and she's looking at the bell.
+    * set n31
+  use if sharpe.number !patience.lost
+    If I turn once more it's really her turn. Then I'd have to help her. There must be something better.
+  use
+    * sound clack
+    I take a number. Forty-seven. I sit down for a moment. It's a good feeling, to be somebody's turn eventually.
+    ---
+    * sound clack
+    Forty-eight. I'm getting on.
+  take
+    It's screwed on. Someone must have been in a hurry once.
+  any
+    It wants to give out numbers. It doesn't take anything.
+
+thing signnail: the sign "Back in five minutes" #paper if !sign.taken
+  look
+    BACK IN FIVE MINUTES. It hangs on a nail behind the counter. The corners are worn. Miss Pell must have liked it.
+  use
+    I turn it over. On the back it says the same. That's thorough.
+  take
+    * get sign
+    * set sign.taken
+    I'll take that. You never know when you need five minutes.
+  any
+    It hangs there so nicely by itself. Two things on one nail, that's how arguments start.
+
+thing patiencefloor: something under the table #small if patience.lost !patience.taken
+  look
+    Something small and grey and extremely even has rolled under the table. It lies there and waits.
+  use
+    It doesn't mind if I pick it up. It doesn't mind if I don't.
+  take
+    * anim me bend
+    * get patience
+    * set patience.taken
+    One patience, grey, tightly wound. The Inspector's initials are on it. I'll look after it. Or somebody will.
+  any
+    I roll it after it. It takes it quite calmly.
+
+thing gloves: the glove basket #cloth
+  look
+    Forty-one single gloves. No two match. I've tried. It took me until just now.
+    ---
+    A left mitten, green, with a hole, somebody's favourite. You can tell from the hole.
+  use
+    I shake hands with a few. It's a friendly basket.
+    ---
+    I put on two. I look like two different people who don't get on.
+  take
+    I'd need the other halves. The other halves need these. It's the saddest arithmetic in the office.
+  with feet
+    They're hands, not feet. But I admire the attempt.
+  any
+    It's cosy in there, but I'd never find it again.
+
+thing window: the window #glass if !act5
+  look if !boiler
+    Ice flowers, inside and out. One has a little ice bee on it.
+  look
+    The panes run with water. Behind them there's the platform, and snow that falls as if it had all day. It has.
+  use
+    It's frozen shut. It was painted shut before that. Somebody really didn't want to lose the window.
+  take
+    I'd rather leave it where the wall is.
+  any
+    If I throw it out it'll only be handed in again tomorrow. Or, well. Today.
+
+person pane: the clerk in the window
+  at office "pane" if act5
+  look
+    It's dark outside, so there's a clerk in the window. The cap sits a little better than this morning.
+    ---
+    We look at each other. One of us has been out all day and it shows.
+  talk if !tm.me
+    You there. You've been asking people all day.
+    ~ The clerk in the window has just said the same thing.
+  talk
+    We nod to each other, one clerk to another.
+  topic plan "And what will you do tomorrow?" if !tm.me
+    I hadn't thought about it. I've only been here for a day.
+    ~ The clerk in the window waits. It's somebody who has learned to wait.
+    * node plan
+  topic open "I'll open the office. At eight." once in plan
+    I'll open the office at eight. I'll put the kettle on. And when somebody comes in, I'll ask what it looked like.
+    * set tm.me
+    * set me.open
+    * node top
+  topic away "I'll take the first train. To see where the line begins." once in plan
+    I've only ever seen the end of the line. I'd like to see what it's like when something begins.
+    And I'll come back. I have a shelf to look after.
+    * set tm.me
+    * set me.away
+    * node top
+  topic nothing "Nothing at all. All day." once in plan
+    Nothing. With my feet on the counter. I shall do it thoroughly, and I'll enter it in the ledger.
+    * set tm.me
+    * set me.nothing
+    * node top
+  topic later "I'll think about it." in plan
+    That's how it got lost in the first place.
+    ~ The clerk in the window raises an eyebrow. We both do.
+  topic plan2 "Still sure about tomorrow?" if tm.me
+    Surer than this morning. This morning I hadn't got one.
+  any
+    It holds up the same thing. Now there are two, and still only one of us has it.
+    ---
+    I can't hand it through the glass. We've both tried.
+  bye
+    We both go away at the same time. It's the politest way.
+
+thing coats: the coat hooks #cloth
+  look
+    Three hooks. A scarf, a stationmaster's second-best cap, and a green ribbon that nobody has had the heart to file.
+  use
+    I hang up my coat. I'm cold. I take it down again. That's exercise.
+  take
+    The ribbon's got a label. "E. P. Not lost. Left." I put it back exactly as it was.
+    * set x.ribbon
+  any
+    They're for coats. I'm new here, I don't want to start a custom.
+
+exit toshelves: the door to the shelves -> shelves
+  look
+    THE SHELVES. PLEASE CLOSE THE DOOR, THINGS GET OUT.
+  any
+    I'll simply carry it through.
+
+exit toplatform: the door to the platform -> platform
+  look
+    The way out. Through the glass one sees snow, and a lamp, and somebody walking round it.
+  any
+    The door has a handle. It copes without that.

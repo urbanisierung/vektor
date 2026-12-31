@@ -1,0 +1,295 @@
+scene square: The Square
+  enter if act5 !x.square5
+    ~ The square, at five to midnight. Every window's lit. Nobody has gone to bed. They'd all had a feeling.
+    * set x.square5
+  enter if !x.square
+    ~ Lastly, all of it. A clock, a bank, an opera, a hotel, and a man on a horse who's had to do without the horse.
+    * set x.square
+
+person founder: Sir Basil Lastly
+  at square "plinth"
+  look if !founder
+    SIR BASIL LASTLY, FOUNDER. Bronze. He was cast in the middle of a speech. His mouth's wide open.
+    ---
+    He's pointing at the station. One gets the impression that he's been trying to say something about it.
+  look
+    He's still pointing. But now one can hear at what.
+  talk if !pigeon
+    I say good day. A pigeon answers. It's sitting in his mouth, and it isn't going to get up for me.
+  talk if !founder
+    ~ His mouth is free. Nothing comes out of it. He has everything for a speech, except for the one thing.
+  talk if act5
+    founder: CLERK. IT IS FIVE TO TWELVE. I MENTION IT, SINCE NOBODY ELSE HERE CAN SEE BOTH THE CLOCK AND THE POINT.
+  talk
+    founder: THE CLERK NOW STANDING AT THE FOOT OF THE FOUNDER.
+    ---
+    founder: STAND BACK. I AM ABOUT TO BE GRACIOUS.
+    ---
+    founder: ATTENTION PLEASE. IT IS YOU AGAIN.
+  topic who "Who are you, sir?" if founder
+    founder: I FOUNDED THIS TOWN. IT WAS NOT LOST AT THE TIME. PEOPLE MIX THOSE UP.
+    founder: I SAID: HERE. AND THEY SAID: WHY HERE. AND I SAID: BECAUSE THE RAILS HAVE RUN OUT.
+  topic voice "How's the voice?" if founder
+    founder: LARGE. I LIKE IT. IT WANTS TO SAY THINGS ABOUT PLATFORMS. I LET IT.
+  topic witness "Did you see who had the box, last New Year's Eve?" if founder !witness
+    founder: I SEE EVERYTHING THAT HAPPENS BETWEEN THE HOTEL AND THE STATION. I LOOK NOWHERE ELSE. I CANNOT.
+    founder: A LADY, SMALL, WITH A LARGE GREEN SUITCASE. SHE CAME OUT OF THE HOTEL. KEY OF ROOM THIRTY-ONE ON HER FINGER.
+    founder: SHE CAME TO THE STATION. SHE CARRIED A BOX FROM ONE DOOR TO THE NEXT. SHE STOOD FORTY MINUTES ON THE PLATFORM.
+    founder: THEN A TRAIN TOOK HER THAT WAS NOT ANNOUNCED. I TAKE THAT PERSONALLY.
+    * set witness
+    * note witness
+  topic claim "Is it your tomorrow, by any chance?" if founder
+    founder: NATURALLY. EVERYTHING HERE IS MINE. DESCRIBE IT? IT IS LIKE TODAY, WITH A PARADE. NEXT QUESTION.
+  topic laugh "Do you ever laugh, sir?" if founder !straight.lost
+    founder: I WAS CAST WITH A STRAIGHT FACE. IT TOOK THREE WEEKS AND A BUCKET. NOBODY HAS EVER GOT ME TO LOSE IT.
+    * set x.straight
+  topic plan "What will you do tomorrow, Sir Basil?" if act5 founder !tm.founder
+    founder: STAND HERE.
+    founder: BUT I SHOULD LIKE TO BE TURNED ROUND. I HAVE HAD THE STATION FOR A HUNDRED AND FORTY YEARS.
+    founder: THEY TELL ME THAT THERE IS A SUNRISE ON THE OTHER SIDE. I FOUNDED IT, AND I HAVE NEVER SEEN IT.
+    * set tm.founder
+  topic planned "Which way shall we turn you?" if tm.founder
+    founder: THE WAY PEOPLE COME FROM. SLOWLY. I AM NOT A WEATHERCOCK.
+  with crumbs if !pigeon
+    I hold the crumbs up. The pigeon puts its head on one side. It looks at them, and at me, and it seems to feel sorry for me.
+    * lose crumbs
+    * anim me give
+    * sound wings
+    ~ It comes down for the crumbs, tries one, and walks off stiffly towards the chemist's.
+    * set pigeon
+    The mouth's free. It really is a remarkably straight face, all round.
+  with bun if !pigeon
+    It's too much for a pigeon. It's too much for a horse. But if there were crumbs of it
+  with voice if !pigeon
+    There's a pigeon in his mouth. It'd be announced for the rest of its life.
+  with voice
+    I climb up on the plinth and pour him the voice, carefully, down to the last rumble.
+    * lose voice
+    * anim me give
+    * wait 1
+    founder: THE
+    ~ Snow falls off four roofs.
+    * shake
+    * sound boom
+    founder: THE STATUE NOW STANDING IN THE SQUARE IS SIR BASIL LASTLY. HE HAS BEEN STANDING FOR A HUNDRED AND FORTY YEARS.
+    founder: PLEASE MIND THE GAP BETWEEN WHAT I SAID AND WHAT IS ON THE PLINTH.
+    * set founder
+    * note founder
+  with soprano if !founder
+    It'd be a soprano in bronze. He'd ring every time that somebody drove by with a cart. It isn't for him.
+  with joke if !founder
+    He'd have to be able to laugh. For that he needs something to laugh with. He hasn't got a sound in him.
+  with joke
+    Sir Basil. Have you heard this one?
+    * anim me give
+    ~ I open the jar at his ear. One can hear it running, round and round, getting closer to the end.
+    founder: I DO NOT SEE WHAT IS SUPPOSED TO BE
+    founder: THE GOOSE WAS THE STATIONMASTER?
+    * wait 1
+    founder: HA.
+    * anim founder laugh
+    * sound boom
+    * shake
+    founder: HA. HA. THE GOOSE. HA!
+    ~ Something falls off him and clangs on the stones. It's a face, extremely straight. He's got another one under it, with dimples.
+    * lose joke
+    * set straight.lost
+    ~ The joke's out of the jar and away. It isn't a joke that stays.
+    * note laugh
+  with straight
+    founder: KEEP IT. IT PINCHED.
+  with balance
+    founder: I HAVE A PLINTH.
+  with nerve
+    founder: I WAS BORN WITH THREE.
+  with interest
+    founder: MY OWN AFFAIRS HAVE ALWAYS BEEN OF INTEREST. I NEED NO MORE OF IT.
+  with countface
+    founder: A FACE LIKE THAT ONE OWES MONEY.
+  with bun
+    founder: IS IT A CORNERSTONE?
+  with form if act5 founder !tm.founder
+    founder: A FORM. WITH MY NAME IN CAPITALS? GOOD. ASK.
+  any if !founder
+    I hold it up to him. He looks over it. He looks over everything. That's what they're put up for.
+    ---
+    He'd need a free hand. They've cast one of them pointing and the other one holding a scroll.
+    ---
+    The pigeons know better what he likes, and it isn't that.
+  any
+    founder: NOT NOW. I AM POINTING.
+    ---
+    founder: PLACE IT AT THE FOOT OF THE MONUMENT, WITH THE WREATHS.
+    ---
+    founder: DID I FOUND THAT? NO? THEN NO.
+  bye if founder
+    founder: STAND CLEAR OF THE FOUNDER.
+
+thing pigeonbird: the pigeon #animal if !pigeon
+  look
+    It's moved in. There's a twig between the teeth, and a little moss. It has the look of an owner.
+  use
+    Shoo.
+    ~ It looks at me with one eye. Then, to be fair, with the other.
+  take
+    It's too high up, and it's got more experience of clerks than I have of pigeons.
+  with crumbs
+    I hold the crumbs up. The pigeon puts its head on one side. It looks at them, and at me, and it seems to feel sorry for me.
+    * lose crumbs
+    * anim me give
+    * sound wings
+    ~ It comes down for the crumbs, tries one, and walks off stiffly towards the chemist's.
+    * set pigeon
+    The mouth's free. It really is a remarkably straight face, all round.
+  with bun
+    It could only move in beside it. It needs to be smaller. Crumbs, say.
+  any
+    It isn't interested. It's got a town to look at.
+    ---
+    It's a pigeon. It wants bread, or to be left alone, and preferably both.
+
+thing face: a straight face #metal if straight.lost !straight.taken
+  look
+    A bronze face lies in the snow, and doesn't think anything of it.
+  use
+    I pull one at it. Nothing. It's really very straight.
+  take
+    * anim me bend
+    * get straight
+    * set straight.taken
+    One straight face. When I look at it, I sit up properly.
+  any
+    It doesn't bat an eyelid.
+
+thing joke1: something that runs through #joke if !joke.caught
+  look if !seen.joke
+    There! Something small ran across the square, giggling. And there it goes again. The same thing. In the same place.
+    ---
+    It comes by the fountain, slips, and gets up again. Every time. It's quite funny, the first four times.
+  look
+    I know its way now. Past the fountain, slip, round the lamp, off. I can see it coming from here.
+  use
+    I say "boo". It's heard that one.
+  take
+    I grab at it. It goes through my legs. Somebody up in a window laughs, and I don't think it's at the joke.
+    ---
+    One can't catch it with one's hands. It'd have to run into something.
+  with jar if !seen.joke
+    I put the jar where it is. It's somewhere else by then. I'd have to see it coming.
+    * set tried.joke
+  with jar
+    By the fountain, slip, round the lamp. I simply put the jar there and wait. One, two.
+    * anim me bend
+    * sound pop
+    * lose jar
+    * get joke
+    * set joke.caught
+    I've got it! I look into the jar. Oh. Oh, that's rather good. But one shouldn't look twice.
+    * note joke
+  any
+    It jumps over it and laughs.
+    ---
+    That slows it down as much as it'd slow down a rumour.
+
+thing fountain: the frozen fountain #ice
+  look
+    Three stone fish, spitting ice. They've been at the same drop for a while.
+  use
+    I press the lever. One of the fish coughs.
+  take
+    It comes with the plumbing.
+  with temper
+    It'd thaw for a second. Then it'd freeze again, and be offended.
+  with penny
+    One throws a coin in and wishes something. It bounces off and rolls away. That's also an answer.
+  with feet
+    They could go skating here on their own.
+  any
+    It'd only slide.
+    ---
+    The fish pass it on to each other with their eyes.
+
+thing kiosk: the newspaper kiosk #paper
+  look
+    YESTERDAY'S PAPERS. They're today's as well. The seller has gone home. There's a cup for the money, and nobody has touched it.
+  use
+    "SNOW EXPECTED TODAY." "MAYOR: IT WILL ALL BE DIFFERENT TOMORROW." They've printed that since the war.
+    ---
+    The horoscope: "You will meet somebody in uniform." I look down at myself.
+  take
+    I read it standing up, like everybody. That's free.
+  with crumbs
+    That's for reading, not for frying.
+  any
+    That isn't news.
+    ---
+    "CLERK HOLDS SOMETHING OUT TO KIOSK." I can see the headline.
+
+thing tree: the big fir tree #tree
+  look
+    A fir tree with candles, for the New Year. They've kept it standing. It's got no needles left, just goodwill.
+  use
+    I blow on a candle. It leans away, and comes back.
+  take
+    Then they'd notice that it's gone, and they'd notice how long it was here.
+  any
+    There's no room on the tree. Somebody's hung up all their good intentions.
+
+thing doorice: the hotel's revolving door #ice if !door
+  look
+    A revolving door in one single block of ice. Inside there's a page boy, waving. He seems to be all right. He's got a sandwich.
+  use
+    I push. It gives an ice-cold creak and stays where it is. One would have to break it, but nicely.
+  take
+    It's screwed to a hotel.
+  with temper
+    It would take a week. It's the thick, old sort of ice. It wants something sharper than heat.
+  with voice
+    THE DOOR NOW STANDING. It hums from top to bottom. It's the right idea, and four octaves too low.
+  with soprano
+    The high C knocks against the jar and against the ice, and both of them sing. But it's not mine to use up. It belongs in somebody.
+    * set x.highc
+  any
+    It would only stick to it. One can see a mitten from last year.
+    ---
+    It rings when I knock on it. High, like a wine glass.
+
+exit tohotel: the Grand Hotel Meanwhile -> lobby if door
+  look
+    THE GRAND HOTEL MEANWHILE. It turns slowly, and nobody comes out.
+  use if !witness
+    It's a big hotel. Whom would I ask for? Somebody must've seen who had the box. Somebody who looks this way all the time.
+  use if !act3
+    Room thirty-one, a small lady, a green suitcase. I straighten my cap, and go round twice before I dare to get out.
+    * set act3
+    * card act3
+    * go lobby
+    * note act3
+  any
+    I'll carry it through the door. It turns. It'll come round.
+
+exit tostation: the road to the station -> platform
+  look
+    The way back, through the tunnel with the toothmarks.
+  any
+    I'll simply carry it through.
+
+exit tobank: the bank -> bank
+  look
+    THE SAVINGS BANK OF LASTLY. The whole front leans a little to the left.
+  any
+    I'll take it in with me. One should be careful, in banks, about how that looks.
+
+exit totower: the clock tower -> tower
+  look if ida
+    Five to twelve. It's right. That was a long way.
+  look
+    The big clock says five to twelve. The shadow says three. The church says nothing, it's got its own trouble.
+  any
+    There are a hundred and twelve steps. I'll take it up with me and regret it.
+
+exit toopera: the opera -> opera
+  look
+    THE LASTLY OPERA. "TONIGHT: THE DROWNED KING." Somebody has stuck a strip over it: "TOMORROW."
+  any
+    I'll simply carry it in. It's an opera, people carry all sorts of things.

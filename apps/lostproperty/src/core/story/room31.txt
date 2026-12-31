@@ -1,0 +1,110 @@
+scene room31: Room Thirty-one
+  enter if !x.room31
+    ~ Miss Pell's room. The bed's made. The curtains are open. On every wall, in very small handwriting, it's the thirty-first.
+    * set x.room31
+
+thing walls: the notes on the wall #paper
+  look if !pellnotes
+    Hundreds of slips, pinned up in rows. All numbered. She's been thinking here, and she's done it tidily.
+  look
+    "One. It isn't his. Two. It isn't hers. Three. It isn't anybody's." The rest is numbers.
+  use if !pellnotes
+    I begin at the top left.
+    "One. Found today: a box, warm, under everybody. Two. Contents: tomorrow. Three. I've asked them all. Nobody misses it."
+    "Four. They all say: 'I'll do it tomorrow'. Five. So they all know that there is one. Six. But they've stopped going there."
+    "Seven. At Forgood, everything arrives that nobody has claimed. There must be a register. Somebody there will know whose it is."
+    "Eight. There's no train to Forgood that brings one back. Nine. But his train of thought goes everywhere."
+    "Ten. If he says it today, I'll stay. Eleven. He took off his cap. Twelve." And there's nothing after twelve.
+    * set pellnotes
+    * note pellnotes
+    So she took his train of thought. Right out of the sentence.
+  use
+    "Eleven. He took off his cap. Twelve." It's only a small bit of white paper. I pin it straight.
+  take
+    They're in order. I've got a respect for that.
+  any
+    I'd have to number it.
+
+thing sewing: a sewing box #cloth
+  look if !thread.taken
+    Needles by size, buttons by town. And in a compartment of its own a ball of thread, quite plain, that keeps on tugging.
+  look
+    Needles by size, buttons by town. An empty compartment. She's lined it with velvet.
+  use if thread.taken
+    I sew on a button that's been loose since this morning. One should use one's opportunities.
+    ---
+    All buttons are on. I feel ready for anything that can be buttoned.
+  use
+    * anim me reach
+    * get thread
+    * set thread.taken
+    There's a label on it. "THREAD, of a conversation. O. Halt's. He'll want it back." It's tugging in the direction of the station.
+    * note threadfound
+  take if !thread.taken
+    * anim me reach
+    * get thread
+    * set thread.taken
+    There's a label on it. "THREAD, of a conversation. O. Halt's. He'll want it back." It's tugging in the direction of the station.
+    * note threadfound
+  take
+    I've got the one thing out of it that isn't hers. The rest stays.
+  with feet
+    It'd take more than darning.
+  any
+    Nothing here has got a hole. It's a sewing box, it looks at things that way.
+
+thing bed: the bed #cloth
+  look
+    Made with a ruler. On the pillow there's a note: "If found, please don't return me before breakfast."
+  use
+    I sit on the very edge. It's a bed that has expected more of life.
+  take
+    It's got the hotel's name on it, and it's proud of that.
+  with key32
+    That's for the one next door.
+  any
+    I lay it on the pillow. It looks as if it was ill. I pick it up again.
+
+thing desk: the desk #wood
+  look
+    Blotting paper. If one holds it to the mirror, one can read: "Dear Mr Halt. One." And a blot in the shape of an egg.
+  use
+    The drawer's full of letters. They're all to him. They've all got the stamp on. None of them has got the end.
+    ---
+    I shut the drawer. That's his post. He ought to read it with her, or not at all.
+    * set x.letters
+  take
+    They aren't lost. They're only not sent. That's a different office.
+  with thread
+    It pulls towards the door. It knows who it belongs to.
+  any
+    She's got a place here for everything, and there's none left over.
+
+thing wardrobe: the wardrobe #wood
+  look
+    A coat, a hat, one shoe that's been polished to within an inch of its life. The suitcase is missing. There's a green square in the dust.
+  use
+    I look right to the back. One hears things about wardrobes. This one has a back.
+  take
+    It's lived in this room for longer than the wallpaper has.
+  any
+    That isn't hers. She'd know straight away that somebody had been here. She'll know anyhow.
+
+thing window31: the window #glass
+  look
+    One sees the station from here. The lamp, the platform. If somebody stood under the clock and practised a sentence, one'd see that, too.
+    ---
+    There's a chair by the window. The cushion's quite flat.
+  use
+    I open it a crack. One can hear a voice down there. "What I've always meant to say, Miss Pell, is" And a pause. "No."
+    * set x.practise
+  take
+    She'd miss the view.
+  any
+    If I throw it out it'll be on my own shelves by tonight.
+
+exit fromroom31: the door to the corridor -> corridor
+  look
+    Out again. That's a good deal easier than in.
+  any
+    I'll simply carry it through.

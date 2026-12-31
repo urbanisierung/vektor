@@ -1,0 +1,142 @@
+scene corridor: The Third Floor
+  enter if !x.corridor
+    ~ The third floor. The carpet's so thick that one can't hear oneself coming. The lamps get smaller towards the end.
+    * set x.corridor
+
+exit door31: the door of room thirty-one #wood -> room31
+  look
+    Thirty-one. The number's a bit crooked, as if it had been the thirty-first for too long. There's light under the door.
+  use if !nerve.lost
+    I stand in front of it. I lift my hand to knock. There's somebody's whole life behind it, and I've only been a clerk since this morning.
+    * wait 1
+    ~ Something small and springy slips out of my sleeve, looks at the door, and says "no thank you".
+    * sound pop
+    * set nerve.lost
+    ~ It's off down the corridor. The lift opens for it. The lift goes down.
+    I've lost my nerve. Actually. I heard it go "ding".
+    * note nervelost
+  use if !has:nerve !room31
+    I can't. My hand won't. I'd need my nerve for that, and it's gone downstairs.
+  use if !room31
+    Right. Nerve in the left hand, knuckles on the right.
+    * sound knock
+    ~ Nobody says "come in". But the door wasn't locked. It had only been waiting for somebody to dare.
+    * set room31
+    * go room31
+    * note room31
+  use
+    * go room31
+  take
+    One would only be standing in a doorway with a door.
+  with nerve
+    Right. Nerve in the left hand, knuckles on the right.
+    * sound knock
+    ~ Nobody says "come in". But the door wasn't locked. It had only been waiting for somebody to dare.
+    * set room31
+    * go room31
+    * note room31
+  with key32
+    It's one number out. In locks that's a great deal.
+  with argument
+    One doesn't persuade a door.
+  any
+    I'd still have to knock. That's the thing that I'm putting off.
+    ---
+    The door stays as it is, and so do I.
+
+thing door32: the door of room thirty-two #wood
+  look
+    Thirty-two. That's mine. It's strange to see "mine" on a door that one's never been through.
+  use if has:key32
+    I look in. A bed, a chair, a vacancy. It's all there. I shut the door again. I've got a town to sort out.
+    ---
+    I sit down on the bed for a moment, so that it knows whose it is.
+  use
+    It's shut.
+  take
+    I've already got the key. One mustn't overdo it.
+  with key32
+    It fits. I look in. A bed, a chair, a vacancy. It's all there. I shut the door again.
+  any
+    I could put it into my room. But then I'd be somebody who loses things in hotels.
+
+thing portrait: a portrait #paper
+  look if !swapped
+    "The First Guest." Oils, gold frame. He's painted down to the waist, and somebody has stuck a real face on top. With a moustache. It blinks.
+    The painter must've run out of time. And the portrait helped itself.
+  look
+    "The First Guest", with a clock face where his own should be. He looks punctual. It suits him better than one would've thought.
+  use if !swapped
+    I pull at the face. It holds on. He won't be left with nothing up there, and I can understand that.
+  use
+    I set the hands to half past two. He seems to be in a good mood.
+  take if !swapped
+    He won't let go of it. If I take a face away from him, I'll have to give him one.
+  take
+    It hangs very well here.
+  with spareface
+    Shall we swap? This one's enamel. It's never told a lie, because it hasn't got any hands.
+    * anim me give
+    ~ The portrait considers. It lifts its painted hands, takes off the moustache, and holds it out to me. It puts on the clock.
+    * lose spareface
+    * get countface
+    * set swapped
+    * sound tick
+    ~ It's ten past ten. He's smiling.
+    * note swap
+  with straight
+    That's no face for a first guest. It's one for a last guest.
+  with key32
+    He was the first. He's got a key.
+  with bun
+    Still life with bun. No.
+  any if !swapped
+    He holds on to his face with both hands. I'd have to offer him another one.
+  any
+    He looks at it. It's quarter past nine. Now he's doubtful.
+
+thing nervouslamp: a nervous lamp #glass
+  look
+    It flickers whenever somebody goes by. It'd like to be a night light, in a nursery, somewhere with a rabbit.
+  use
+    I pat it. It burns steadily, for one whole minute.
+    * set x.lamp
+  take
+    It'd be scared of the dark.
+  with nerve
+    It'd only need a very small one. This one's too big. It'd go off like a lighthouse.
+  any
+    It twitches. Nothing sudden, please.
+
+thing breakfast: a tray outside a door #food
+  look
+    Breakfast for one, outside thirty-one. The egg's boiled for four minutes and has been waiting since. Somebody's laid a second cup, and taken it away again.
+  use
+    I put the second cup back. I don't know why.
+    * set x.cup
+  take
+    It's not for me. It isn't really for anybody. That's the trouble with it.
+  with bun
+    I put the bun next to the egg. The egg moves away.
+  any
+    The tray's full. An egg, and a great deal of room for a second one.
+
+thing mousehole: a mouse hole #wood
+  look
+    A tiny door, number 31½. There's light under it. Somebody's humming.
+  use
+    I knock with one fingernail. The humming stops. A tiny voice says: "No vacancy."
+  take
+    One can't take a hole. One can only make it bigger.
+  with crumbs
+    It'd be a present. But I don't know their taste.
+  with penny
+    I roll it in. It comes back out. With a thought more on it.
+  any
+    It won't go through the door. And they'd have to dust it.
+
+exit fromcorridor: the lift down -> lobby
+  look
+    It's still humming. It goes down as well, but one can tell that it doesn't like to.
+  any
+    I'll take it down with me.

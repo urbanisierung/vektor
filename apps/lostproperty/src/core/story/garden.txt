@@ -1,0 +1,391 @@
+scene garden: The Winter Garden
+  enter if !x.garden
+    ~ A dome of glass, with palms under it and snow on top. Two people are being polite to each other. It's hard to watch.
+    * set x.garden
+
+person winifred: Winifred Quarrell
+  at garden "winifred"
+  look if !quarrell
+    She's pouring out tea for her husband. She asks whether it's too full. He says no. They both look away.
+  look
+    She's got red cheeks and her sleeves are rolled up, and she's just said "and another thing". She looks twenty.
+  talk if act5
+    winifred: We're arguing about whether it's nearly midnight. He says it is. I say, it's only what he'd say.
+  talk if !quarrell
+    winifred: Do sit down. Or stand, if you'd rather. We don't mind. We don't mind anything.
+    ---
+    winifred: Edgar's right. Edgar's always right. It's been like that for months. It's terrible.
+  talk
+    winifred: You tell him! No, don't, I want to.
+    ---
+    winifred: Sit here, clerk. You can be the audience.
+  topic how "How are you, Mrs Quarrell?" if !quarrell
+    winifred: We're very well, thank you. We agree about it.
+    ~ Edgar nods. A palm leaf falls into the sugar.
+    winifred: Forty years long we had an argument. It was about a gate. It was wonderful. And since the autumn it's gone.
+    * set x.wargument
+  topic where "Where did you lose the argument?" if !quarrell !ticket.given
+    winifred: Oh, Edgar will know that. Do ask Edgar. I wouldn't want to be ahead of him.
+    * set ask.w
+  topic said "Your husband says that you know." if ask.e !quarrell !ticket.given
+    winifred: That I know? Does he.
+    ~ Something moves in her face that hasn't moved for a while.
+    winifred: He put it down in the cloakroom, because it was so hot, and he has got the ticket in his hat. He always puts it in his hat. I'd NEVER say that to him.
+    * set ask.hat
+  topic gate "What about the gate?" if quarrell
+    winifred: Whether it opens inwards.
+    edgar: Outwards.
+    winifred: You see? You SEE?
+  topic borrow "May I borrow the argument for a moment?" if quarrell !jonty !has:argument
+    winifred: Take it, there's plenty. We'll go on from memory.
+    edgar: From YOUR memory!
+    * get argument
+  topic plan "What will you two do tomorrow?" if act5 quarrell !tm.quarrell
+    winifred: We'll go home and look at the gate.
+    edgar: And then we'll see that it opens outwards.
+    winifred: We'll take a flask. It may go on till the evening.
+    ~ They're holding hands under the table. They'd both deny it.
+    * set tm.quarrell
+  topic plannot "What will you two do tomorrow?" if act5 !quarrell
+    winifred: Whatever Edgar likes.
+    edgar: Whatever Winifred likes.
+    ~ That won't do. One can't describe a day with that.
+  topic planned "And if there's no gate any more?" if tm.quarrell
+    winifred: Then we'll argue about where it was.
+  with argument
+    Is this yours? It was in the cloakroom. It's been keeping the coats warm.
+    * lose argument
+    * anim me give
+    ~ They both reach for it at the same time. The lid springs open. It gets so warm that the snow on the dome begins to slide.
+    winifred: It opens INWARDS, Edgar!
+    edgar: It has never opened inwards in its LIFE!
+    winifred: Oh, Edgar.
+    edgar: Oh, Winnie. You've no IDEA about gates.
+    * set quarrell
+    * anim winifred stamp
+    * note quarrell
+  with patience
+    winifred: We've so much of it. That's what's wrong with us.
+  with bun
+    winifred: Edgar, you have it. No, you. No, please.
+  with straight
+    winifred: He's got one. He's been wearing it since October.
+  with form if act5 quarrell !tm.quarrell
+    winifred: He'll want to read the small print. Edgar! It's got small print!
+  any if !quarrell
+    winifred: If Edgar would like it.
+    ---
+    winifred: How nice. How very nice. Isn't that nice, Edgar?
+  any
+    winifred: I'd take that, but HE would say that I shouldn't. So give it to me. No. Now he's not saying anything. Take it back.
+    ---
+    winifred: What does one do with that? Don't ask Edgar, he'd know.
+  bye if quarrell
+    winifred: You can go now, we've got plenty to do!
+  bye
+    winifred: Only if it's no trouble.
+
+person edgar: Edgar Quarrell
+  at garden "edgar"
+  look if !quarrell
+    He's stirring his tea so quietly that it doesn't mix. His hat's on his knees. He's holding on to it.
+  look
+    He's banging on the table with one finger, and he's shining like a stove.
+  talk if act5
+    edgar: It's five to twelve. She says it's nearly twelve. I ask you.
+  talk if !quarrell
+    edgar: Good day. If that's all right.
+    ---
+    edgar: Winifred's right, of course. Whatever it was.
+  talk
+    edgar: You're an official. How does a gate open? THINK before you speak.
+    ---
+    edgar: She's wrong, clerk. She's gloriously wrong!
+  topic where "Where did you lose the argument?" if !quarrell !ticket.given
+    edgar: You'd have to ask Winifred that. She'll know. I wouldn't want to get in before her.
+    * set ask.e
+  topic hat "Your wife says that you put it in the cloakroom. And that the ticket's in your hat." if ask.hat !ticket.given
+    edgar: In my hat? It is NOT in my
+    ~ He looks in his hat. He goes red. It suits him.
+    edgar: She KNEW? She's known since October, and she let me look everywhere?
+    winifred: I didn't like to say, dear.
+    edgar: Take it. Take it, clerk, quickly. I believe I'm getting something. I believe I'm about to DISAGREE.
+    * get ticket
+    * set ticket.given
+    * note ticket
+  topic gate "So it opens outwards?" if quarrell
+    edgar: Thank you!
+    winifred: He didn't say so! He was ASKING!
+  topic hats "That's a good hat." if ticket.given
+    edgar: It's a dreadful hat. She gave it to me. I've never told her that. I'm going to tell her TODAY.
+  with argument
+    Is this yours? It was in the cloakroom. It's been keeping the coats warm.
+    * lose argument
+    * anim me give
+    ~ They both reach for it at the same time. The lid springs open. It gets so warm that the snow on the dome begins to slide.
+    edgar: It opens OUTWARDS, Winnie!
+    winifred: It has never opened outwards in its LIFE!
+    edgar: Oh, Winnie.
+    winifred: Oh, Edgar. You were always hopeless with gates.
+    * set quarrell
+    * anim edgar stamp
+    * note quarrell
+  with ticket
+    edgar: No, no, you go. If I go, I'll give in to the porter.
+  with bun
+    edgar: After Winifred.
+  with form if act5
+    edgar: What does it say about gates?
+  any if !quarrell
+    edgar: Ask Winifred whether I'd like that.
+    ---
+    edgar: Oh, I've no opinion. I used to have. They're all in there, somewhere.
+  any
+    edgar: I'm against it! What is it?
+    ---
+    edgar: Put it down. Not there. THERE. Oh, this is marvellous.
+  bye
+    edgar: As you like.
+
+person jonty: Jonty Marl
+  at garden "jonty" if !jonty
+  at garden "cake" if jonty
+  look if !jonty
+    A bridegroom under a palm. He's in tails, with his trousers rolled up, and his feet are in a tub of ice. The tub isn't the problem.
+  look
+    He's standing by the cake, in warm socks, and every now and then he hops, just because he can.
+  talk if !jonty
+    jonty: Have you got a blanket? Or a train? Something going the other way?
+    ---
+    jonty: It's a lovely wedding. It's at eleven. It's always tomorrow at eleven. I'm f-fine.
+  talk if act5
+    jonty: Clerk! Do you see the clock? I've never been so keen on a clock.
+  talk
+    jonty: I'm getting married! Have you met her? She's called Rosalind! She builds BRIDGES!
+    ---
+    jonty: Feel that. That's a warm foot. That's MY foot.
+  topic feet "What's the matter with your feet?" if !jonty
+    jonty: They've gone cold. Last night. She said, tomorrow at eleven then, and I said yes, and it started at the toes.
+    jonty: They're cold right through. I've tried the stove, and the soup. It needs something really heated.
+    * set x.feet
+  topic love "Do you love her?" if !jonty
+    jonty: That's just it! Terribly! It's only the feet that don't know about it!
+    * set x.love
+  topic spirits "You're in high spirits." if jonty
+    jonty: I've more of it than I can carry! That's why I gave you the bottle! It would've gone up without me!
+  topic plan "What will you do tomorrow, Jonty?" if act5 jonty !tm.jonty
+    jonty: Say yes. At eleven. And then every day after that, but not so loudly.
+    * set tm.jonty
+  topic plannot "What will you do tomorrow, Jonty?" if act5 !jonty
+    jonty: Th-think about it.
+  topic planned "What bridge is she building?" if tm.jonty
+    jonty: To the other side! She says there's always one!
+  with argument if !jonty
+    Put your feet up here for a moment. It's a heated argument.
+    * anim me give
+    ~ He holds his feet over the box. It says "as I have said" from the inside, and it's as hot as an oven.
+    jonty: Oh. Oh, that's Is it about a gate?
+    It's about everything, I believe.
+    jonty: She and I'll have one of those! Our own one! For forty years! Oh, that's WONDERFUL!
+    ~ The cold feet come off, one after the other, plop, like boots. Underneath there are two pink ones.
+    * sound pop
+    * get feet
+    * set jonty
+    jonty: You take those, I don't want to see them any more. And have this! It's the bottle for the toast! I'm so high-spirited, I don't need it!
+    * get spirits
+    * note jonty
+  with argument
+    jonty: Keep it moving! It's far too good for one person!
+  with feet
+    jonty: No! No, thank you! Off with them!
+  with nerve
+    jonty: I had one! It was just standing on cold feet!
+  with straight
+    jonty: At my wedding? I'm going to cry like a tap!
+  with temper
+    jonty: No, no, angry isn't warm! I've tried angry!
+  with bun
+    jonty: Is that from the bride's aunt? One has to keep those. For the building.
+  with form if act5 jonty !tm.jonty
+    jonty: Where do I sign? I'd sign ANYTHING!
+  any if !jonty
+    jonty: Is it w-warm? No? Pity.
+    ---
+    jonty: Can one put one's feet in it?
+  any
+    jonty: Oh, a present! You shouldn't have! Did she make a list? Is that on the list?
+    ---
+    jonty: Marvellous! What is it? Never mind! Marvellous!
+  bye
+    jonty: At eleven! Don't forget!
+
+person bassavel: Count Bassavel
+  at garden "count"
+  look if !count
+    A count at a card table. He's got a napkin over his face, with a corner tucked into his collar. He's playing with great dignity and seeing nothing.
+  look
+    He has his face again. It's a good one, with a moustache like a signature. He keeps touching it to see whether it's there.
+  talk if !count
+    bassavel: Forgive me if I do not get up. I should have to know in which direction.
+    ---
+    bassavel: Is somebody there? Say something. Not about faces.
+  talk if act5
+    bassavel: Five to twelve. For a year I have bet that it would not get any further. Tonight, for the first time, I should like to lose.
+  talk
+    bassavel: Clerk. Sit down. Cut. No? A pity. Your hand is shaking so nicely.
+    ---
+    bassavel: One always wins here. You cannot think how dull that is.
+  topic face "What happened to your face?" if !count
+    bassavel: I lost it. At cards. I had four queens. The other gentleman had five.
+    bassavel: He did not take it with him. He had tact. He left it on the stairs, and somebody upstairs is wearing it now.
+    * set x.countface
+  topic story "Would you like to tell me your story?" if count !count.open
+    bassavel: You are asking out of politeness. Nobody takes an interest in me any more. I have counted.
+    * set x.countinterest
+  topic whistle "I'm told that you won a whistle." if count.open !whistle.won
+    bassavel: From a railwayman. He put it on "tomorrow". I put on "today". I win every evening. It has become a habit.
+    I need it.
+    bassavel: Then win it. I do not give, clerk. It would be the end of me. Propose a bet.
+    * node bet
+  topic b1 "I bet it'll snow." in bet
+    bassavel: It snows. That is not a bet, that is a window.
+  topic b2 "I bet you that tomorrow will come." in bet
+    bassavel: Accepted. We shall settle it tomorrow.
+    ~ He smiles under his moustache. That's how he does it.
+  topic b3 "I bet you that you'll lose this bet." in bet
+    bassavel: You bet that I That I lose. This. This one here. If I lose it, then you have
+    bassavel: Then you have won, and I have lost, quite correctly. And if I win it, then I have not lost, and you were wrong, and so I
+    ~ He gets up. He sits down. He deals himself a card, and looks at it, and it's no help.
+    bassavel: But if I say no, I have lost my nerve, and if I say yes Oh, that is good. Oh, that is really VERY good.
+    * node bet2
+  topic b4 "Never mind. Another time." in bet
+    bassavel: There is no other time. That is my whole system.
+    * node top
+  topic b5 "Shall we call it lost?" in bet2
+    bassavel: I have lost. I have lost a bet!
+    ~ He takes out a big handkerchief. He uses it on both sides.
+    bassavel: You do not know what it is like, clerk. After a year. To have something go AWAY. Here. The whistle. Take it, before I win it back.
+    * anim bassavel give
+    * get whistle
+    * set whistle.won
+    * node top
+    * note bet
+  topic b6 "Take your time." in bet2
+    bassavel: If you lose, I lose. If I lose, you win. If I win Do not talk to me just now. I am having a wonderful evening.
+  topic plan "What will you do tomorrow, Count?" if act5 count !tm.count
+    bassavel: Lose. With my own face. A great deal, if possible, to nice people.
+    bassavel: And then walk home without a coat, and know that it was a DAY.
+    * set tm.count
+  topic plannot "What will you do tomorrow, Count?" if act5 !count
+    bassavel: With no face? One would not recognise me. One would not say good morning.
+  topic planned "What if you win?" if tm.count
+    bassavel: One must live with that possibility. I have done so before.
+  with countface
+    Would this be yours, Count?
+    * lose countface
+    * anim me give
+    ~ He turns away. There's a rustling, and a small click. The napkin falls on the queen of hearts.
+    bassavel: How do I look?
+    Like a count.
+    bassavel: Ah. There one is again. One had got so used to being only the hands.
+    * set count
+    * note face
+  with interest if count !count.open
+    I take an interest. Three per cent of one. It's certified.
+    * lose interest
+    * anim me give
+    ~ He reads the slip. He reads the stamp. He pulls out the chair for me.
+    bassavel: I was young. I had a horse and a system. I sold the horse.
+    ~ It's a long story. It's got a duchess in it, a goat, a lake steamer. At the end he looks up, and I'm still there.
+    bassavel: You stayed for the goat. They mostly go before the goat.
+    * set count.open
+    * note goat
+  with interest
+    bassavel: What does it say there? Read it to me. I am indisposed about the face.
+  with spareface
+    bassavel: I can feel numbers on it. No, thank you. I know what time it is. It is always the same.
+  with straight if !count
+    bassavel: That one is too straight for me. Mine had a past.
+  with straight
+    bassavel: At this table one has one's own.
+  with argument
+    bassavel: I never argue. I raise.
+  with bun
+    bassavel: Is that the stake? I pass.
+  with nerve
+    bassavel: Put it away. If I had two, I should play in the afternoons as well.
+  with penny
+    bassavel: A penny for my thoughts? You would be robbing yourself.
+  with form if act5 count !tm.count
+    bassavel: You are collecting tomorrows. What a hand. May I see? No. I should only bet against it.
+  any if !count
+    bassavel: What is it? Do not tell me. It is one of the last pleasures I have.
+    ---
+    bassavel: You are holding something out to me. I can hear it from the draught.
+  any
+    bassavel: I do not take presents. I win them.
+    ---
+    bassavel: For that I would put up my left cufflink. No? You are wise.
+    ---
+    bassavel: Interesting. Is it a trump?
+  bye
+    bassavel: The door is behind you. Six to one.
+
+thing cake: the wedding cake #food
+  look if act5
+    Seven tiers. The little sugar bridegroom has turned round, and is now looking the right way.
+  look
+    Seven tiers. On the top a sugar bride and a sugar bridegroom. The bridegroom's looking at the door.
+  use
+    I straighten the bridegroom a bit. He's cold, too.
+  take
+    One doesn't take a piece before it's cut. After that one doesn't get any.
+  with bun
+    It'd be the foundation stone.
+  with count
+    Seven. For that I don't need the beads.
+  any
+    It'd go in, but one'd see it.
+
+thing piano: the piano #wood
+  look
+    A grand piano, playing very softly by itself. It's something slow. It's got to the same bar for the ninth time.
+  use
+    I play a note. It waits, politely, until I've finished, and goes on.
+    ---
+    I play the note that it's always leaving out. It stops. It thinks. It goes on, one bar further.
+    * set x.piano
+  take
+    With whom?
+  with soprano
+    They know each other. It rushes into a waltz.
+  any
+    I put it on the lid. It hums along. I take it down before they form a trio.
+
+thing dome: the glass dome #glass
+  look
+    A thousand panes, with snow on them, and light falling through it as if through a sheet. Somebody has written on one from the inside: SOON.
+  use
+    I say it quietly. "Soon." The dome says it more quietly.
+  take
+    It's the weather that would come in, and it hasn't got a room.
+  with soprano
+    Not here. Really not here.
+  any
+    One's in a glass house. One throws nothing.
+
+thing orange: an orange tree #tree
+  look
+    One orange. It's been about to fall for quite a while. A lady has put a cushion under it.
+  use
+    I give the tree a nudge. The orange thinks about it.
+  take
+    It isn't ripe. It'll be ripe tomorrow, says a little sign.
+  any
+    I hang it beside the orange. Now it looks as if it was ripe.
+
+exit fromgarden: the way back to the lobby -> lobby
+  look
+    Back to the marble. Somebody's saying no there. One can hear it from here.
+  any
+    I'll simply carry it through.

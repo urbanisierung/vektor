@@ -1,0 +1,306 @@
+scene lobby: The Grand Hotel Meanwhile
+  enter if act5 !x.lobby5
+    ~ The lobby at five to midnight. The guests stand about in evening dress, and look at the clock, and then at each other.
+    * set x.lobby5
+  enter if !x.lobby
+    ~ The Grand Hotel Meanwhile. Marble, palms, a great deal of gold. It's very quiet, like a place that's holding its breath and its luggage.
+    * set x.lobby
+
+person nil: Mr Nil
+  at lobby "desk"
+  look if nerve.lost !nil.done
+    He's leaning on the bell with one elbow. He's got a flower in his buttonhole. I think he's winked at the palm.
+  look
+    The receptionist. Narrow, neat, and shut. His eyebrows are already saying no while the rest of him's still being polite.
+  talk if nerve.lost !nil.done
+    nil: There you are! I've put your room up. I've put everybody's room up! I've sent the soup back to the guests!
+    ---
+    nil: Ask me something. I'll say what I THINK.
+  talk if act5
+    nil: Good evening. Nothing would give me greater pleasure. I mean that. It's a new thing I'm trying.
+  talk if !guest
+    nil: No.
+    I haven't said anything yet.
+    nil: It saves time.
+    ---
+    nil: Not today, not at that price, and not with those shoes.
+  talk
+    nil: Your key's on the board. Your room's where it was. I trust that there's nothing else.
+    ---
+    nil: Nothing to complain of? Nothing? One does like to hear that word.
+  topic room "I'd like a room, please." if !vacancy.given
+    nil: No vacancy.
+    None at all?
+    nil: We had one. It blew out of the window in the autumn, when we were airing it. I heard that it went in the direction of the station.
+    nil: Since then we've been full. There's nobody in the rooms. But there's no vacancy in them either.
+    * set x.novacancy
+  topic reserve "So may I have the room now?" if vacancy.given !guest
+    nil: Have you a reservation?
+    Do I have a reservation?
+    * node reserve
+  topic r1 "I've several. About the wallpaper, to begin with." once in reserve
+    nil: The wallpaper. Noted. Many do.
+    * set res.1
+  topic r2 "I've my reservations about the price, too." once in reserve
+    nil: Very well founded. That's two.
+    * set res.2
+  topic r3 "And, if I'm honest, about you." once in reserve
+    ~ He writes it down word for word. He dots the i with a certain pride.
+    nil: I haven't been spoken to like that since my mother. That's three.
+    * set res.3
+  topic r4 "No, I just came in like this." in reserve if !res.1
+    nil: Without any reservation at all? One would have to be very trusting. No.
+    * node top
+  topic r5 "Is that enough?" in reserve if res.1 res.2 res.3
+    nil: With three reservations one is practically family. Room thirty-two. No view, no draught, no complaints.
+    ~ Next to thirty-one. He pushes the key across the desk with one finger.
+    * get key32
+    * set guest
+    * node top
+    * note guest
+  topic pell "Is there a Miss Pell in room thirty-one?" if guest !room31
+    nil: She took it for one night. New Year's Eve. She hasn't checked out. So it's still that night, as far as the bill's concerned.
+    nil: No, you can't go in. If the door opens, that's the door's affair.
+    * set x.pellroom
+  topic lift "How do I get upstairs?" if guest !lift
+    nil: By the lift. It's for high spirits only. It takes one look at you, and if you're not up to it, it doesn't go up.
+    And the stairs?
+    nil: They're ornamental.
+    * set x.spirits
+  topic nerve "You've got a nerve." if nerve.lost !nil.done
+    nil: Haven't I! It came down in the lift, all by itself, ran across the carpet, and jumped on me!
+    nil: I've never had one before. I've already written to my brother. I've asked for a RISE.
+    That's my nerve. I lost it upstairs, at the door.
+    nil: And I've found it. You'd need a pretty cold argument to talk me out of it. Hot ones only make me bolder.
+    * set x.nilnerve
+  topic calm "How are you now, Mr Nil?" if nil.done !act5
+    nil: Back to normal, thank you. I had a wonderful half hour. I've kept the flower.
+  topic plan "What will you do tomorrow, Mr Nil?" if act5 !tm.nil
+    nil: Nothing.
+    nil: That's to say, I'm taking the day off. I'll hang the vacancy in the window, and then I'll go and do nothing, all day, on purpose.
+    nil: I've been against things for so long. I've never been simply absent.
+    * set tm.nil
+  topic planned "Who's going to say no to people?" if tm.nil
+    nil: They'll have to do it themselves. It'll be good for them.
+  with vacancy
+    Is this yours? It's one vacancy. I've looked after it. There's still nothing in it.
+    * lose vacancy
+    * anim me give
+    ~ He opens the lid. One can hear the draught. Somewhere on the third floor a door falls open by itself.
+    nil: That's ours. That's number thirty-two. I'd know that nothing anywhere.
+    * set vacancy.given
+    * note vacancy
+  with key32
+    nil: Checking out? One can't check out before tomorrow. That's in the small print. It's all in the small print.
+  with feet if nerve.lost !nil.done
+    Would you hold these for a moment?
+    * lose feet
+    * anim me give
+    nil: What's that? Is that Oh. Oh, those are cold. Those are COLD feet.
+    ~ The flower droops. He takes his elbow off the bell. He looks at the letter to his brother, and slowly tears it into eight.
+    nil: What have I done? I sent back the SOUP.
+    ~ Something small and springy jumps out of his collar and straight into my hand.
+    * get nerve
+    * set nil.done
+    I've got my nerve back. It's shaking a bit. No, that's me.
+    * note nerve
+  with feet
+    nil: No, thank you. I've never needed cold feet. I don't go anywhere.
+  with argument
+    nil: You can't argue with me. I've already said no.
+  with nerve
+    I'm not giving it to him again. I've seen what he does with it.
+  with spirits
+    nil: Not on duty. Not off duty, either.
+  with sign
+    nil: Ah. We've got one that says LATER.
+  with bun
+    nil: The kitchen's been trying to make a no that one can eat. That comes very near to it.
+  with whistle
+    nil: The dog's not a guest. The dog IS a guest, but not under that name.
+  with form if act5 !tm.nil
+    nil: Is there a box for "none"? No? How modern.
+  any
+    nil: No.
+    ---
+    nil: Not without a trunk.
+    ---
+    nil: I couldn't possibly. I could, of course. But it isn't possible that I would.
+    ---
+    nil: We don't take that. We don't take most things.
+  bye
+    nil: Not at all.
+
+person grote: Grote
+  at lobby "cloaks"
+  look
+    The porter, behind the cloakroom counter. He's as wide as the cloakroom. He's got a ticket for everything, and one word for everything.
+  talk if act5
+    grote: Evening.
+    ---
+    grote: Late.
+  talk
+    grote: Ticket.
+    ---
+    grote: Hm.
+    ---
+    grote: Coat?
+  topic who "Have you been here long?"
+    grote: Yes.
+    ~ One can see that this took it out of him.
+  topic hot "What's that glowing on the bottom shelf?" if !argued
+    grote: Hot.
+    What is it?
+    grote: Left.
+    By whom?
+    grote: Ticket.
+    * set x.hot
+  topic pell "Did Miss Pell leave anything here?" if guest
+    grote: No.
+    ~ He thinks about it, for as long as other people need for a letter.
+    grote: Smile.
+    * set x.smile
+  topic plan "What will you do tomorrow, Grote?" if act5 !tm.grote
+    grote: Talk.
+    Talk?
+    grote: I've been saving them up, you see, all the words, because I thought that one ought to have enough for a proper conversation, and then nobody ever stayed for one.
+    ~ He gets his breath back.
+    grote: Tomorrow.
+    * set tm.grote
+  topic planned "What about?" if tm.grote
+    grote: Hats.
+  with ticket
+    * lose ticket
+    * anim me give
+    grote: Ah.
+    ~ He bends down with a pair of oven gloves. He sets a small wooden box on the counter. The varnish is blistering.
+    grote: Heated.
+    ~ On the lid it says ARGUMENT, and underneath, in two different hands: "as I have said" and "as I have ALSO said".
+    * get argument
+    * set argued
+    * note argument
+  with key32
+    grote: Room.
+  with argument
+    grote: Yours.
+  with bun
+    ~ He takes it, he weighs it, he stamps it. He gives me the ticket. Then he sees what it is, and wants the ticket back.
+  with spirits
+    grote: Later.
+  with feet
+    grote: Shoes?
+  with form if act5 !tm.grote
+    grote: Long.
+  any
+    grote: Ticket.
+    ---
+    grote: No.
+    ---
+    grote: Yours.
+    ---
+    grote: Why?
+  bye
+    grote: Bye.
+
+thing liftdoor: the lift #metal #machine if !lift
+  look
+    A golden cage. A brass plate: HIGH SPIRITS ONLY. The pointer's at "down in the dumps".
+  use
+    I get in. The lift sighs, and sinks two inches. I get out again. I didn't know that it showed.
+    ---
+    I think of something nice. It goes up an inch. I think of my rent. It comes down again.
+  take
+    It takes people. It's not taken.
+  with spirits
+    I put the bottle on the little velvet bench, and take out the cork. It smells of weddings.
+    * lose spirits
+    * set lift
+    * sound lift
+    ~ The cage begins to hum. The pointer goes past "fair" and "cheerful" and "singing", and stops at "third floor".
+    * note lift
+  with appetite
+    That's a different kind of lift.
+  with bun
+    That goes to the cellar.
+  any
+    That doesn't lift its spirits.
+    ---
+    The pointer trembles, and stays down in the dumps.
+
+exit tocorridor: the lift -> corridor if lift
+  look
+    It hums. It's bobbing a little, like a boat on a lake with a band on it.
+  any
+    I'll take it up with me.
+
+thing keyboard: the key board #wood
+  look if !guest
+    A hundred keys, and not one's missing. A hotel full of nobody.
+  look
+    A hundred keys. Thirty-one's missing. Next to the hook there's a little pencil line, for each night it hasn't come back.
+  use
+    nil: No.
+  take
+    nil: No.
+  any
+    nil: No.
+
+thing lobbypalm: a palm #tree
+  look
+    A palm in a tub. It's plastic. One of the leaves is real, and keeps very quiet about it.
+  use
+    I shake hands with it. It's how one greets a palm.
+  take
+    It's the only one that likes it here.
+  any
+    I lean it against the palm. It looks like a holiday straight away.
+
+thing guestbook: the guest book #paper
+  look
+    "We only wanted to stay for one night." "We only wanted to stay for one night." "We only wanted to stay for one night. Good breakfast."
+    ---
+    "E. Pell, room 31. The towels are excellent. One. I must go. Two. I'd rather be asked not to."
+  use
+    I write: "Nice palm."
+  take
+    nil: No.
+  any
+    That doesn't belong in there. It's for guests who've got something to say, and for those who'd have liked to.
+
+thing trolley: a luggage trolley #metal
+  look
+    Suitcases, packed and labelled. HOME, says one. HOME, says the other. They've been standing here ready to go.
+  use
+    I push it a bit. It wants to go to the left. It's got a wheel with ideas of its own.
+  take
+    I'd only have to hand it in at my own counter, and I know the clerk there.
+  any
+    I put it on top. It looks as if it was going away. I take it down before it believes it.
+
+thing goldfish: a goldfish #glass
+  look
+    A goldfish in a bowl. It's just now seen me for the first time.
+    ---
+    It's just now seen me for the first time. It's delighted.
+  use
+    I tap on the glass. It's just now heard that for the first time.
+  take
+    It doesn't miss anything. It's the only one in town. I'll leave it so.
+  with crumbs
+    It'd be its first meal. It's always its first meal. No, not with these.
+  any
+    It opens its mouth. It shuts its mouth. I believe that's all it has to say on the subject.
+
+exit togarden: the winter garden -> garden
+  look
+    THE WINTER GARDEN. RESIDENTS. Behind the glass it's green, and somebody's saying "after you".
+  use if !guest
+    nil: Residents only. You're not a resident. You're a draught.
+  any
+    I'll simply carry it through.
+
+exit tosquare: the revolving door -> square
+  look
+    It goes round and round. Now and then it brings in a bit of snow and shows it the lobby.
+  any
+    I'll carry it through. Round and round and out.

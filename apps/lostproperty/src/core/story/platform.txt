@@ -1,0 +1,417 @@
+scene platform: The Platform
+  enter if act5 !x.back
+    ~ Five minutes to midnight. The lamps are lit, all of them, for the first time in a year.
+    pell: One. It's snowing. Two. I'd forgotten that it does that here.
+    halt: Miss P
+    ~ That's as far as he gets.
+    sharpe: The goods train for Forgood leaves at midnight, clerk. The box is on the manifest. So is the office.
+    * set x.back
+  enter if !x.platform
+    ~ The platform. It snows upwards a little, near the lamp, and then remembers.
+    * set x.platform
+
+person strake: Augusta Strake
+  at platform "lamp" if !train !act5
+  at platform "lamp" if act5
+  look if !strake
+    An explorer in furs, with a sledge. She's walking round the lamp. There's a trench, by now, as deep as her knees.
+    ---
+    She plants a small flag, nods, walks on, and comes to a small flag.
+  look
+    She's standing still. She looks as if she had never tried it before and could get used to it.
+  talk if act5
+    strake: Clerk! Back from the white part of the map. Were there bears?
+    ---
+    strake: Midnight, or as near as makes no difference. I've stood in one place all evening. Splendid view.
+  talk if !strake
+    strake: Halt! A human being! At this latitude!
+    ---
+    strake: Day twenty-two. Morale is excellent. The lamp's still ahead of us.
+    ---
+    strake: Day twenty-two, evening. We've seen tracks. A large expedition. They're going our way.
+  talk
+    strake: The clerk! Straight ahead, second on the left, still the same platform. I find that marvellous.
+    ---
+    strake: I'm resting. One may, once one's arrived.
+  topic who "Who are you?" if !strake
+    strake: Augusta Strake. I've crossed the Greater Nothing on foot, and the Lesser Nothing on a goat.
+    strake: And now this. Twenty-two days, and every evening the same strange star, quite low, on a pole.
+  topic lamp "That's a lamp post." if !strake
+    strake: That's what the last man said. He went for tea. I've not seen him since.
+    strake: I had it all in my head, you know. North and so on. Then I changed trains here, and it was gone.
+    So you've lost your sense of direction.
+    strake: I've lost nothing. It's the directions that have gone.
+    * set x.strake
+  topic heights "Don't you ever get dizzy?" if !strake
+    strake: Dizzy? I've a head for heights, my dear. Brought it along. It's in the sledge, under the biscuits.
+    * set x.head
+  topic pole "Twenty-two days?" if strake
+    strake: Let's not put a number on it. The Society will only ask for receipts.
+  topic pell "Did you see anybody on the platform last New Year's Eve?" if knows
+    strake: A lady with a green suitcase. She stood there for forty minutes and looked at a door.
+    strake: Then a train came that wasn't in any timetable. Very quiet. I took it for weather.
+    * set x.suitcase
+  topic plan "What will you do tomorrow?" if act5 !tm.strake
+    strake: Go somewhere. Straight. And then I'll look at it, and go home, and tell nobody.
+    strake: No. I'll tell one. One's the right number for that sort of thing.
+    * set tm.strake
+  topic planned "Straight where?" if tm.strake
+    strake: That's the beauty of straight. It decides for one.
+  with direction if !strake
+    This was in a drawer. I think it's yours. It's been pointing at you since I came out of the door.
+    * lose direction
+    * anim me give
+    strake: What's that? A comp Oh.
+    ~ She turns round, once. It's a different sort of turning from the one before. This one stops.
+    * anim strake shrug
+    strake: This is a railway station.
+    It is.
+    strake: That's a lamp post.
+    I'm afraid so.
+    strake: Twenty-two days. Well. It was a very GOOD expedition. Nobody was lost but me.
+    * set strake
+    strake: Here. My head for heights. One doesn't need it at the bottom of a lamp.
+    * get head
+    * note strake
+  with bun
+    strake: Ship's biscuit! No? Harder. I'll have the anchor made from it.
+  with count
+    strake: Twenty-two. I don't want to know it any more exactly than that.
+  with rope
+    strake: Keep it. I've found that lamps don't move.
+  with form if act5
+    strake: Forms! I once filled one in with a frozen herring. Ask me out loud, clerk.
+  any if strake
+    strake: Very thoughtful. But I travel light now. I mean to not travel at all, for a bit.
+    ---
+    strake: Not for me, my dear. I've finally got everything where it belongs.
+  any
+    strake: Leave it at the depot. That's by the flag. The flag we haven't come to yet.
+    ---
+    strake: Is it edible? Does it burn? Then it's ballast.
+    ---
+    strake: I'll put it down in the log. "The natives brought gifts."
+  bye
+    strake: Onward!
+    ---
+    strake: Carry on. I shall.
+
+person sharpe: Inspector Sharpe
+  at waiting "sharpe" if !sharpe.office
+  at office "queue" if sharpe.office !patience.lost
+  at platform "sharpe" if patience.lost !act4
+  at platform "sharpe" if act5 !sharpe.doubt
+  at office "queue" if sharpe.doubt
+  look if !patience.lost
+    Grey coat, grey bag, straight back. She looks at things as if she were crossing them out.
+  look if act5
+    She has a pencil behind each ear. One of them is for people.
+  look
+    She walks up and down as if the platform had said something. There's a small gap in her where the patience was.
+  talk if act5 sharpe.doubt
+    sharpe: I'm listening, clerk. I have decided to. It is an odd feeling, like sitting on a warm chair.
+  talk if act5
+    sharpe: The papers are in order. I have never seen a town so much in order for being closed.
+  talk if sharpe.office !patience.lost sharpe.number
+    sharpe: I have thirty-two. I can wait. I am known for it.
+    ---
+    sharpe: I once waited for a signature until the man retired. I have all the time in the world. Do you?
+  talk if sharpe.office !patience.lost
+    sharpe: So. You are behind the counter. That is where clerks belong. I am in front of it. We may begin.
+  talk if patience.lost
+    sharpe: What! Yes! No! Next!
+    ---
+    sharpe: I am perfectly calm! I have only lost the thing that one is calm WITH!
+  talk
+    sharpe: You are in uniform and you are not at your counter. I note that.
+    ---
+    sharpe: Noted.
+  topic who "Can I help you?" if !sharpe.office
+    sharpe: Sharpe. Head office. I have come to inspect the Lost Property Office at Lastly, and to close it.
+    To close it?
+    sharpe: It takes in everything and gives back very little. On paper that is called a hole. At midnight we fill it in.
+    * set x.close
+  topic counter "I'll be at the counter, then." if !sharpe.office
+    sharpe: I should hope so. I shall come to it in the proper way, from the front.
+    * set sharpe.office
+    * note sharpe
+  topic wait "Have you been waiting long?" if !patience.lost
+    sharpe: I do not wait long. I wait well. In thirty years nobody has ever outwaited me.
+    sharpe: Patience is a possession, clerk. I look after mine. I have it on me now.
+    * set x.patience
+  topic number "Would you please take a number?" if sharpe.office !sharpe.number
+    sharpe: There is nobody here but me.
+    It's the regulation.
+    ~ Something like respect goes across her face, finds nothing to sit on, and leaves.
+    sharpe: Thirty-two. And you are serving?
+    Twenty-eight.
+    sharpe: Then I shall wait. Do take your time. It is what you will be closed for.
+    * sound clack
+    * set sharpe.number
+  topic line "What happens to the things when the office closes?" if x.close !act5
+    sharpe: The goods train takes them to Forgood. All of them. In one go. It is very economical.
+    And the people who come looking for them?
+    sharpe: They will learn to be more careful.
+  topic box "The box on the counter is tomorrow." if knows !act5
+    sharpe: Then it will be collected tomorrow.
+    It can't be tomorrow until somebody has collected it.
+    sharpe: That is not my department.
+  topic pellknow "Do you know Miss Pell?" if act5
+    sharpe: I know her handwriting. She sent head office a letter every week. "Four things given back. One of them laughed."
+    sharpe: I had them bound. For the files. One reads in them now and then. For the files.
+  topic plan "And you, Inspector? What will you do tomorrow?" if sharpe.doubt #tm.>=10 !tm.sharpe
+    sharpe: I? I shall write the report.
+    ~ She looks at her pencil. She takes the other pencil. She looks at that.
+    sharpe: No. I was going to learn to swim. I had bought the costume. It was a Thursday, and something came in.
+    sharpe: Tomorrow I shall get into a lake. In January. It will be dreadful. Put it down before I am sensible.
+    * set tm.sharpe
+    * note lake
+  topic plannot "And you, Inspector? What will you do tomorrow?" if sharpe.doubt !#tm.>=10
+    sharpe: The public first, clerk. Then the railway. Come back when your form has some people in it.
+  topic planned "Which lake?" if tm.sharpe
+    sharpe: The cold one. I have looked at the timetable. There is a 9.14, if there is a 9.14.
+  with patience if patience.lost
+    sharpe: Ha! Give that Keep it! I haven't the patience to put it back in!
+  with benefit if act5 !sharpe.doubt
+    Inspector, this is for you. It's the benefit of the doubt.
+    * lose benefit
+    * anim me give
+    ~ She opens the little velvet case. She reads what's inside. It seems to be very short.
+    sharpe: Nobody has given me that before. They usually think that I bring my own.
+    sharpe: Very well. It is possible. I do not say that it is likely. It is possible that you are right.
+    * set sharpe.doubt
+    sharpe: You have until midnight to find whoever can describe that box. I shall be at the counter, and I shall listen.
+    * note benefit
+  with sign if sharpe.office !patience.lost
+    I could show it to her. But it ought to be somewhere where she can see it and can't argue with it. On the bell, say.
+  with bun
+    sharpe: I do not eat evidence.
+  with temper
+    sharpe: I have one. It is folded. Nobody has seen it since school.
+  with form if act5 !sharpe.doubt
+    sharpe: A Form Thirty-one is a claim. You are not claiming. You are hoping. There is no form for that.
+  with form
+    sharpe: I see. And whose hand is that in the margin? Never mind. Go on collecting.
+  any if patience.lost !act5
+    sharpe: I have no time for that! I have no time for ANYTHING, and it is all still to come!
+    ---
+    sharpe: Is it on the list? There ought to be a LIST!
+  any
+    sharpe: Is there a receipt?
+    ---
+    sharpe: That is railway property. Or it is not. In both cases you should not be waving it about.
+    ---
+    sharpe: I accept nothing. It saves a great deal of washing-up.
+  bye
+    sharpe: Noted.
+
+thing lamp: the lamp post #metal
+  look if !strake
+    A lamp post. Round it there's a trench, and in the trench there's an explorer.
+  look
+    A lamp post. It has a small flag now, and a certain pride.
+  use
+    I lean on it. It's what they're for.
+    ---
+    I walk round it once, to know what that's like. I can see how one gets into it.
+  take
+    It's the only thing here that knows where it stands.
+  any
+    It gives light. It doesn't ask for anything. I can't think of a thing it needs.
+
+thing snowman: a snowman #snow
+  look
+    He's wearing a stationmaster's cap. He's the only one here who hasn't lost anything yet. It's early days.
+    ---
+    Somebody has given him a ticket, so that he can stay.
+  use
+    I say good morning. He's got a nice way of not answering.
+    ---
+    I straighten his carrot. We both feel better.
+  take
+    One arm's enough? No. Put it back. There.
+  with temper
+    That would be murder.
+  with bun
+    I hold the bun where his mouth is. He turns it down by means of having no mouth.
+  with voice
+    THE SNOWMAN NOW STANDING. No. He's better as a listener.
+  with feet
+    He looks at the cold feet as if they were his. They'd suit him. But he'd only go away.
+  with straight
+    He's got one. It's coal.
+  with patience
+    He's got more than she had.
+  any
+    I put it in the crook of his arm. He looks silly. I take it back, and he looks cold.
+    ---
+    He'd only drop it in March.
+
+thing plough: the snow plough #metal #machine
+  look if !road
+    A snow plough with a mouth painted on the blade. It looks at the drift like a child at spinach.
+    ---
+    There's an old nameplate. GOBBLER. That must've been in better days.
+  look
+    It lies in the siding, round and full, with a little snow in the corner of its mouth.
+  use if !road
+    I start it up. It coughs, nibbles at the snow, and pushes the rest to the edge of the plate.
+  use
+    It hiccups.
+  take
+    It takes four horses to move it, or one good smell.
+  with appetite
+    I hold the jar under the painted mouth, and turn the lid.
+    * lose appetite
+    * anim me give
+    * sound growl
+    ~ The plough lifts its blade and sniffs. A lamp goes on in its forehead. It has seen the drift. The drift has seen it.
+    * fx plough
+    * sound munch
+    * shake
+    ~ It doesn't take long. It isn't pretty. At the end there's a road, and a burp from the direction of the church.
+    * set road
+    * note road
+  with bun
+    It takes a small bite, out of politeness. The rest of the bun falls down and dents the rail.
+    It doesn't need food. It needs to WANT food.
+  with temper
+    It'd clear the snow. And the fence. And the town.
+  any if road
+    It couldn't manage another thing.
+  any
+    It turns its blade away. No appetite.
+    ---
+    It pushes that round on the rails for a while, so as not to hurt my feelings.
+
+thing drift: the snowdrift #snow if !road
+  look
+    There's a gate behind it. One can see the top bar, and on the bar a robin who's given up.
+  use
+    I dig with my hands. After a while I'm as far as my elbows, and then the snow falls into the hole and we start again.
+  take
+    I take some. Now I've got wet hands and there's as much snow as before.
+  with temper
+    A hot temper would melt a hole the size of a jar. And then it'd be gone, and the boiler's still cold.
+  with bun
+    I throw the bun at it. It goes clean through and I have to dig it out. The drift isn't impressed.
+  any
+    I'd only have to find it in spring.
+
+thing board: the departures board #paper
+  look if act5
+    "MIDNIGHT. Goods. Forgood. All stations, but nobody's told them."
+  look if train
+    "Now at platform two: THOUGHT, train of. Calling at: various."
+  look
+    "Next departure: 00.00. Goods. FORGOOD." Below that, all through the day tomorrow, there's nothing at all.
+    ---
+    Tomorrow's trains have been left out. It isn't that they're cancelled. There's just no tomorrow to put them in.
+  use
+    I push the little letters about. HALT. HAT. HA. T. It's a good way to pass the time, if time passed.
+  take
+    Then nothing would leave at all.
+  any
+    I'd only confuse the passengers. There aren't any. I'd confuse the board.
+
+thing post: the postbox #metal
+  look
+    NEXT COLLECTION: TOMORROW. It's so full that a corner of an envelope sticks out like a tongue.
+  use
+    I push the envelope in. Another comes out. "To my dear sister. I shall come and see you tomorrow."
+    ---
+    "Dear sirs. I shall pay you tomorrow." I push it back. That one isn't in a hurry.
+  take
+    It's the King's box. He'd notice.
+  with bun
+    It doesn't take parcels. It doesn't take that, either.
+  any
+    I haven't got an address for it.
+    ---
+    No stamp.
+
+thing track2: platform two #metal if !train
+  look if act5
+    Two rails that come back out of the dark, a little surprised at themselves.
+  look
+    Platform two. No train has stopped here since last New Year's Eve. The rails are shiny all the same.
+    ---
+    If I stand very still, the snow on the sleepers trembles. Something goes through here, and doesn't stop.
+  use if halt.thread
+    I call. It isn't loud enough. One would have to whistle.
+  use
+    I look left. I look right. It's a railway, it's one of the things one does.
+  take
+    One length of it would be enough to be arrested.
+  with whistle if halt.thread !act5
+    I put the whistle to my lips. It tastes of brass and other people's evenings.
+    * lose whistle
+    * sound whistle
+    * wait 1
+    ~ First nothing. Then the rails begin to hum, the way someone hums who's just about to remember.
+    * fx train
+    * sound train
+    * set train
+    ~ It comes out of the snow without touching it. A small engine, a sleeping car, warm windows. It looks like something one nearly said.
+    halt: That's it. That's mine. That's my train of
+    halt: Thought.
+    strake: Clerk! You're going into the white part. Take these. I've got it by heart now.
+    * get direction
+    * get rope
+    strake: My sense of direction, and forty feet of rope. Never go anywhere without something to hold on to.
+    halt: If you see Miss Pell on it. Would you tell her. That I
+    ~ He ran after it for a year, and now he doesn't dare to get in.
+    * note train
+  with whistle
+    I could whistle. But for what? Mr Halt ought to know first what I'd be calling back.
+  with thread
+    The thread leads out along the rails. But it isn't my conversation. He should hold his end himself.
+  with track
+    It fits exactly, and it goes nowhere near a clock. This piece belongs to somebody who has lost it.
+  any
+    Nobody should put things on the line.
+    ---
+    I'd be handing it in at my own counter ten minutes later.
+
+exit train: the train on platform two -> sleeper if train !act4
+  look
+    A sleeping car with lamps behind the curtains. On the door it says, in chalk: WHERE WAS I.
+  use
+    ~ One foot on the step. It gives a little, like a mattress.
+    Mr Halt, I'll be right back.
+    halt: That's what people always
+    * set act4
+    * card act4
+    * go sleeper
+    * sound train
+    * note act4
+  any
+    I'll carry it aboard. It's a train.
+
+exit office1: the Lost Property Office -> office
+  look
+    LOST PROPERTY. The lamp over the door is on, day and night. Somebody must've wanted it to be found.
+  any
+    I'll simply carry it through.
+
+exit waiting1: the waiting room -> waiting
+  look
+    WAITING ROOM. The handle has been worn thin by people who only wanted to have a look whether it was coming.
+  any
+    I'll simply carry it through.
+
+exit gate: the road to town -> square if road
+  look
+    A clean white tunnel through the drift, with toothmarks.
+  use if !act2 !knows
+    I could go to town. But I wouldn't know what to ask them there. There's a box on my counter that I know nothing about.
+    ---
+    First the box. Then the ledger. Mr Halt ought to know, too. Then the town.
+  use if !act2
+    I go and find whoever has lost tomorrow. It can't be far. It's a small town.
+    * set act2
+    * card act2
+    * go square
+    * note act2
+  any
+    I'll simply carry it through.

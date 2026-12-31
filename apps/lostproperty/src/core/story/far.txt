@@ -1,0 +1,183 @@
+scene far: The Far Office
+  enter if !x.far
+    ~ A desk, a lamp, a bell. Behind it filing cabinets, all the way into the haze. It's my office, only without walls.
+    * set x.far
+
+person pell: Miss Pell
+  at far "desk" if !act5
+  at platform "pell" if act5
+  look if !pell.heart
+    A small lady with sleeve protectors. She's writing. Next to her there's a green suitcase, which has never been unpacked.
+    She doesn't look unhappy. She looks like a lamp that somebody has turned down so as not to waste it.
+  look
+    A small lady with a green suitcase and quick eyes. She's looking at my cap. She straightens it by a quarter of an inch, without touching it.
+  talk if !pell.heart
+    pell: One moment. One. Name. Two. What have you lost. Three. It'll be here.
+    ---
+    pell: Drawer nine hundred and four. Hopes, N to P. One can sit there, if one likes.
+  talk if act5 tm.pell
+    pell: One. He said it. Two. He said ALL of it.
+  talk if act5
+    pell: One. I'll wait here. Two. I've had practice.
+  talk
+    pell: You're the new clerk. One. The basket with the gloves. Two. Is somebody talking to them?
+    ---
+    pell: One. Ask. Two. I'm all ears.
+  topic who "Miss Pell? I've got your post. The office at Lastly."
+    pell: Oh. One. I'm glad that somebody has. Two. Mind the third drawer. It bites. Three.
+    ~ She's forgotten three. I don't believe that this happens often.
+    * set x.met
+  topic box "It's about the box. Whose tomorrow is it?" if !pell.told
+    pell: One. I came here to look that up. It's a good register. Everything's in it.
+    pell: Two. It says: "Tomorrow. One. Loser:" And then it says every name in Lastly. Mine too.
+    pell: Three. It was never lost all at once. Each of them put down a little. "Not today." "I'll see." "One of these days."
+    pell: Four. It collected under the bench. Five. It was me who tidied it up.
+    So it belongs to everybody.
+    pell: And everybody would have to describe it. Six. But they've all forgotten what it looks like.
+    * set pell.told
+    * note whose
+  topic back "Come back with me." if !pell.heart
+    pell: One. I've lost heart. Two. I put it down somewhere on the shore, when I read that register. Three. It isn't in any drawer. I've looked.
+    pell: Four. Without it one can work very well. That's what's so awful.
+    * set x.lostheart
+  topic back2 "Come back with me." if pell.heart !pell.way
+    pell: Yes. One. Yes. Two. I don't know how.
+    pell: Three. I came on foot, from where it's straight. It was dark. I've quite lost my way. One doesn't come BACK from Forgood. It's in the name.
+    * set x.lostway
+  topic back3 "The train's waiting." if pell.heart pell.way !pell.come !youth
+    pell: One. I know the way now. Two. And I've got the heart. Three.
+    pell: Three. I stood there for forty minutes. He'd something to say to me, and he didn't say it. I shan't go back in order to not hear it again.
+    pell: Somebody would have to know what it was.
+    * set x.whatwasit
+  topic said "I know what he was going to say. His youth's told me." if pell.heart pell.way youth !pell.come
+    pell: Don't. One. Don't tell me. Two. Is it long?
+    It's about breakfast.
+    ~ She takes off her sleeve protectors, first the left one, then the right. She folds them. She lays them in the drawer.
+    pell: Three. I had that down as a possibility. Four. Under B.
+    pell: He'll have to say it himself, though.
+    * set pell.come
+    * note pellcome
+  topic twelve "What was twelve? On your wall there's nothing after twelve." if pellnotes
+    pell: Twelve was: "And then he'll say it."
+    pell: I didn't like to write it down before it happened. One. One mustn't count things that haven't come in yet.
+    * set x.twelve
+  topic egg "Why did you draw an egg in the ledger?" if pell.heart
+    pell: One. That's not an egg.
+    ~ A pause.
+    pell: Two. It's an egg.
+  topic inspector "The Inspector knows your letters." if act5
+    pell: They were reports. One. "Given back: a grandmother's laugh." Two. One should tell somebody that.
+  with heart
+    That was on the shore. Somebody's been keeping it warm. It's been standing up for something.
+    * lose heart
+    * anim me give
+    ~ She doesn't take it straight away. She takes off her glasses, breathes on them, and puts them back on.
+    ~ Then she puts it where it belongs, and shuts the third button.
+    * sound warm
+    pell: One.
+    pell: Oh. Two. Oh, there's such a lot of it. It's been to MEETINGS.
+    * set pell.heart
+    * anim pell nod
+    * note heart
+  with direction if !pell.heart
+    pell: That's a good one. One. Where should I go, though? File it under D.
+  with direction
+    It's Augusta Strake's. She crossed the Greater Nothing with it. She says that she's got it by heart now.
+    * lose direction
+    * anim me give
+    ~ The needle turns once all the way round, past the sea, the gloves, the horizon. Then it stops, and trembles, and points at the train.
+    pell: One. So THAT'S where back is. Two. It was behind me the whole time.
+    * set pell.way
+    * note way
+  with nerve
+    pell: Not me, clerk. I had mine. I stood there for forty minutes. Give it to somebody who'll be standing opposite me.
+  with benefit
+    pell: Oh, you've got one of those. One. Keep it. Two. There's a person with two pencils who's never had one.
+  with bun
+    pell: Ada's bun! One. That's the same one. Two. I dented it.
+  with sign
+    pell: That's my sign! One. I never used it for five minutes. Two. I used it so that people would come back.
+  with penny
+    pell: One. A penny. Two. Mine are all about him, I'm afraid. You'd want change.
+  with form if act5
+    pell: You're doing it right. One. Every name's a bit of it. Two. Ask the child. Three. Ask yourself.
+  any
+    pell: One. Where was it found? Two. By whom? Three. Give it here. No. Four. You've got it well in hand.
+    ---
+    pell: I had one of those in 'eighty-eight. It was called for by its mother.
+    ---
+    pell: One. Label. Two. Shelf. Three. Say something nice to it.
+  bye
+    pell: One. Goodbye. Two. Not for good.
+
+thing cabinets: the filing cabinets #metal
+  look
+    HOPES, A to C. HOURS, WASTED. HUMOUR, SENSE OF. They're standing in the sand up to the second drawer.
+    ---
+    There's an open one: HABITS, GOOD. Half of them are from the first week of January.
+  use
+    I open one drawer. "Ideas, that seemed good at the time." I shut it, before it begins again.
+    * set x.ideas
+    ---
+    "Intentions, best." It's packed so full that one could pave a road with them.
+  take
+    They go as far as the horizon. The horizon's drawer is stuck.
+  with form
+    She'd find it in there. I wouldn't. I'll hold on to it.
+  any
+    Whatever goes in there stays there. That's what the place is called.
+
+thing farbell: the bell on the desk #metal
+  look
+    The same bell as in my office. It's got a polished patch where one's supposed to press.
+  use
+    * sound bell
+    pell: Yes?
+    I only wanted to know whether it works.
+    pell: It does. It's just that nobody comes. One. You did.
+  take
+    I've got one at home. I'm calling it home, I notice.
+  any
+    Ding.
+
+thing register: the register of Forgood #paper
+  look if pell.told
+    "Tomorrow. One. Loser: Crumb, Dunn, Gnomon, Halt, Linger, Pell," It goes on over the page. Every name in Lastly.
+  look
+    A book as thick as a doorstep. Every line has got two columns. WHAT and WHOSE. The second one's mostly empty.
+  use
+    I look under C, for clerk. There's a line there, quite fresh. It says: "Not yet." That'll do me.
+    * set x.register
+  take
+    It isn't a book for taking away. It's rather the opposite.
+  any
+    I don't write anything in here. Whatever's in here is here for good.
+
+thing suitcase: the green suitcase #cloth
+  look
+    Green, with brass corners. A label: "E. Pell. If lost, please ask Mr Halt." She's crossed out "please ask Mr Halt", and then underlined it.
+  use if act5
+    It's hers.
+  use
+    pell: One. It's not locked. Two. There's nothing in it that would interest you. An egg cup. Three. Two egg cups.
+  take
+    She'll be carrying that herself. In which direction, that's the question.
+  any
+    It's packed. She did it a year ago, and there's no more room in it for anything but going.
+
+thing lamp2: the signal lamp #metal
+  look
+    A signal lamp. It's green. It's been green the whole time. Nobody seems to have told her.
+  use
+    I turn it a little, so that it shines on her desk. She says "thank you", without looking up.
+    * set x.lamp2
+  take
+    It's the only fixed point here.
+  any
+    It's got its light. That's enough for a lamp.
+
+exit fromfar: the shore -> forgood
+  look
+    Back to the sea, and the gloves, and the train.
+  any
+    I'll simply carry it over.

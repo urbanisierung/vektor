@@ -1,0 +1,25 @@
+// The last picture. Everybody does what they have said.
+scene tomorrow: Tomorrow
+  enter
+    ~ They all pull at the string. It's a good knot. It was meant to hold for a day, and it held for a great many.
+    ~ Then it's open.
+    * wait 1
+    * sound rooster
+    ~ It smells of bread. Somebody opens a shutter. Far off, over the fields, somebody has lit something large.
+    dot: It's the first.
+    * wait 1
+    dot: It's the FIRST! I'm TEN!
+    * anim dot jump
+    crumb: One, two, three, four, five, six, seven, eight, nine, ten candles, my love. And I've counted them out loud.
+    founder: THE SUN NOW RISING ON PLATFORM ONE IS EXACTLY ON TIME. I HAD NO IDEA. NOBODY TOLD ME THAT IT WAS PINK.
+    ida: Eight minutes past eight. I was here at two minutes to. It was the best ten minutes of my life.
+    strake: That way! Straight! ...after the cake.
+    sharpe: The 9.14 exists. I am going to a lake. The office is not closed. I seem to have lost the paper that says so.
+    second: On second thought, let's not look for it.
+    halt: Miss Pell. How would you like your eggs?
+    pell: One. Boiled. Two. Four minutes. Three. Today.
+    ~ On the counter there's an empty box with the lid open, and a bit of string.
+    ~ Then the bell rings. Somebody has lost something.
+    halt: Clerk? I believe that's for you.
+    * set tomorrow.home
+    * note after

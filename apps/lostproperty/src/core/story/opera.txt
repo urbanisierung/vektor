@@ -1,0 +1,266 @@
+scene opera: The Opera
+  enter if act5 serafina !x.opera5
+    ~ There's music. It's only the two of them, on a stage with one lamp. It would be enough for four towns.
+    * set x.opera5
+  enter if !x.opera
+    ~ The opera of Lastly. Red velvet, gold, a painted sea. A lamp's burning, and nobody dares to blow it out.
+    * set x.opera
+
+person serafina: Serafina Bell
+  at square "doorside" if serafina.out !act3
+  at opera "chaise"
+  look if !serafina
+    A great soprano in a green dress. She's got a slate round her neck, and she's written "NO." on it, to save time.
+  look
+    She sits there as others stand. She's humming, and the chandelier hums along.
+  talk if !serafina
+    ~ She writes on the slate, and it squeaks. GOOD EVENING. DO NOT ASK.
+    ---
+    ~ She writes: YOU HAVE KIND EARS. WHAT A WASTE.
+    ---
+    ~ She writes: I SHALL SING AGAIN TOMORROW. She underlines it. The chalk breaks.
+  talk if act5
+    serafina: My clerk! Come in, sit down, not there, that's the king's. Is it true? Is there going to be a morning?
+  talk
+    serafina: Darling! Did you hear me, just now? No? You'll have heard me in the next valley.
+    ---
+    serafina: I could talk all day. I've got a year of it saved up.
+  topic voice "What happened to your voice?" if !serafina
+    ~ She writes, quickly: ACT THREE. HIGH C. IT WAS THE BEST I EVER SANG.
+    ~ She wipes it with her sleeve. IT CARRIED. OUT OF THE WINDOW. UP. IT DID NOT COME BACK.
+    ~ And smaller: IT ALWAYS DID WANT TO GET ON.
+    * set x.carried
+  topic up "Up where?" if !serafina x.carried
+    ~ She points up, at the ceiling, and through it. Then she makes a big shape with both hands and swings it from side to side.
+    A cow?
+    ~ She closes her eyes. She writes: BELL.
+    * set x.bell
+  topic show "Will there be a performance?" if !serafina
+    ~ She writes: THE KING GIGGLES. THE QUEEN IS MUTE. She looks at it. She adds: SOLD OUT.
+  topic door "The hotel's door is frozen. Could you sing at it?" if serafina !door
+    serafina: You want me to sing for a DOOR?
+    It's a revolving door. Made of ice. It's the biggest door in town.
+    serafina: Is it an old door? Has it got a feeling for it?
+    I think it'll be shattered.
+    ~ She already has her fur on.
+    * wait 1
+    * set serafina.out
+    * go square
+    serafina: Stand behind the king. No, that one. The bronze one. And open your mouth, it's better for the ears.
+    * sound soprano
+    * wait 1
+    * fx door
+    * sound glass
+    * shake
+    ~ It rains splinters, for quite a while, all of them in tune. The door gives itself a little shake, and turns.
+    * set door
+    ~ A page boy comes out of it, with half a sandwich, and starts to clap.
+    serafina: It was a good house. Small, but it was moved.
+    * note door
+  topic pim "What do you think of the king?" if serafina
+    serafina: Pim? He's got a gift, the wretch. When he's sad the back row weeps. He just can't get there without falling over something.
+  topic plan "What will you do tomorrow, Miss Bell?" if act5 serafina !tm.serafina
+    serafina: Sing. With the window open.
+    You've lost it once that way.
+    serafina: Yes. And it came back with a clerk. One has to let it go, darling. What else would it be for?
+    * set tm.serafina
+  topic plannot "What will you do tomorrow, Miss Bell?" if act5 !serafina
+    ~ She turns the slate round. On the back it says TOMORROW, all the way down, in ever smaller letters.
+  topic planned "What will you sing?" if tm.serafina
+    serafina: The one about the baker's daughter. It's a very silly song. I've never been allowed to.
+  with soprano
+    It was in the bell. I think it's been practising.
+    * lose soprano
+    * anim me give
+    ~ She doesn't open the jar. She looks at it. Then she holds it to her ear, as one does with a shell.
+    ~ Then she drinks it, in one go, like a small brandy.
+    * sound soprano
+    * wait 1
+    serafina: Mi. Mi! Oh, there you are. Oh, you wicked thing. What have you been EATING?
+    * anim serafina jump
+    * set serafina
+    ~ She breaks the slate over her knee.
+    * note serafina
+  with voice
+    ~ She smells at the jar, takes a sip out of curiosity, and says: THE QUEEN NOW STANDING. She gives it back at once.
+    ~ She writes: SOMEBODY SHOULD HAVE THAT WHO IS MADE OF METAL.
+  with jar if !serafina
+    ~ She writes: IT WOULD HAVE TO BE FULL.
+  with bun if !serafina
+    ~ She writes: I AM MUTE. NOT DESPERATE.
+  with count
+    ~ She counts the seats, for fun. She gives it back at two hundred and eight, and seems to have been moved.
+  with form if act5 serafina !tm.serafina
+    serafina: A form? Darling, I don't read music and I don't read forms. Say it to me, and I'll come in.
+  any if !serafina
+    ~ She writes: IS IT A VOICE?
+    No.
+    ~ She writes: THEN.
+    ---
+    ~ She writes: PUT IT WITH THE FLOWERS.
+    ---
+    ~ She looks at it for a long time. She writes: MARVELLOUS. She turns the slate round. There it says: NO.
+  any
+    serafina: For me? You shouldn't have. No, really, darling, you shouldn't have.
+    ---
+    serafina: Give that to the king, he loses everything he's given.
+    ---
+    serafina: I only accept flowers and kingdoms.
+  bye if serafina
+    serafina: Go, go, go! With your chin up!
+  bye
+    ~ She waves with the slate. A small cloud of chalk remains.
+
+person pim: Pim Motley
+  at opera "rope"
+  look if !balance.given
+    He's walking along the edge of the stage on one foot, in a king's robe, with a pot on his head, eating an apple.
+  look
+    A king of forty sorrows. He's standing with both feet on the floor. One could weep just from seeing him hold the apple.
+  talk if !straight.given
+    pim: Welcome, stranger, to my trag Hihi. Sorry. To my tragic Hihihi. It's the word. Tragic. It's got a duck in it.
+    ---
+    pim: Woe! Woe is Pff. No. Again. Woe. It's the face, you see. I can't keep it on.
+  talk if act5
+    pim: It's late, clerk. It's so late. Isn't that sad? Isn't that WONDERFULLY sad?
+  talk
+    pim: Alas. Nice, isn't it? Listen: alas. I can do it all day.
+    ---
+    pim: I had an egg this morning. One. It stood there, alone, in its cup.
+  topic king "You're playing the king?" if !straight.given
+    pim: The Drowned King. He loses his crown, his queen and his kingdom, and he's got to say it all with a straight face.
+    pim: And I had one! Then the prompter sneezed, in the death scene, and there it went. I've been grinning since the autumn.
+    * set x.pimstraight
+  topic balance "How do you do that, on one foot?" if !balance.given
+    pim: That's not me. I found a balance, on the bank steps. A real one! Look: with a chair. Look: with two.
+    I think I know whose it is.
+    pim: I know. I should give it back. But look: with a soup. It's all I've got, clerk. If I had a straight face I'd not need it.
+    * set asked.balance
+  topic joke "What is that thing that runs through the square?" if !joke.caught
+    pim: That? That's a running joke. It got out in the second act. It's a good one, but nobody can catch it.
+    pim: They all grab where it is. You've got to see it coming. That's the whole of the comic art, and I tell you that for nothing.
+    pim: From up on the tower, say. Hihi. Up on the tower. Sorry.
+    * set x.runningjoke
+  topic joke2 "How do I hold on to it, when I've got it?" if !joke.caught
+    pim: In something with a lid. Out in the open, it's over after once.
+  topic goose "What's the one about the goose?" if straight.lost
+    pim: You'd have to tell it from the beginning. It takes forty minutes and it's got a stationmaster in it. It isn't funny if one explains it.
+  topic sad "Are you happy now?" if straight.given
+    pim: I'm inconsolable. I've never been so happy.
+  topic plan "What will you do tomorrow, Pim?" if act5 straight.given !tm.pim
+    pim: Make them weep. The whole house. And then, in the last row, one child will laugh, because the king's got his robe on back to front.
+    pim: And I'll hear it. And I won't move a muscle. That'll be the best thing there is.
+    * set tm.pim
+  topic plannot "What will you do tomorrow, Pim?" if act5 !straight.given
+    pim: Tomor Hihi. Tomorrow. Who thinks of such words?
+  topic planned "Why don't you turn the robe round?" if tm.pim
+    pim: Clerk. A tragedy needs a way out.
+  with straight
+    Try this one. It's bronze. It has been worn in all weathers.
+    * lose straight
+    * anim me give
+    ~ He puts it on. He turns to the empty seats. The lamp gets a little lower by itself.
+    pim: Woe.
+    ~ Somewhere in the third row an old ticket rolls up at the edges.
+    pim: Woe is me. Oh, that's Oh, that is dreadful. Oh, thank you!
+    * set straight.given
+    pim: Here. The balance. It's the bank's. I'm going to stand on both my feet now, and suffer.
+    * get balance
+    * set balance.given
+    * note straight
+  with joke
+    pim: Not in here! If that gets loose, I'll never be sad again. Take it to somebody who needs it. Somebody of stone.
+  with patience
+    pim: That's no good. I need something for the outside.
+  with countface
+    pim: That one's had a moustache. I could never do him justice.
+  with bun
+    pim: May I? Watch: I'll balance it on my Oh. It went through the stage.
+  with nerve
+    pim: I've got nerve. I've appeared in tights in Dunkley Marsh.
+  with form if act5 straight.given !tm.pim
+    pim: "Description of the item." Only an official could've written that. It's heartbreaking. Ask me.
+  any if !straight.given
+    pim: Can I balance that? I can! Look! Here. Have it back.
+    ---
+    pim: Hihihi. What IS that? No, don't tell me, it's better so.
+    ---
+    pim: A prop! Which scene? There isn't one? There should be one!
+  any
+    pim: Take it away. It reminds me of everything.
+    ---
+    pim: For a king who has nothing, that would be too much. Beautiful. No.
+  bye
+    pim: Exit clerk, left!
+    ---
+    pim: Go. They all do.
+
+thing sea: the painted sea #wood
+  look
+    Three rows of waves, plywood. They're on a crank. Somebody has painted a very small ship right at the back, just for himself.
+  use
+    I turn the crank. The sea comes in, and squeaks, and goes out again. The king loses his kingdom a little.
+    ---
+    Again. One could do that for hours. That's the thing about the sea.
+  take
+    One wave would do nicely in the office. No.
+  with rope
+    One could tie the ship up. But it looks as if it was going somewhere.
+  any
+    It'd drown. In the play. In fact it'd fall behind the scenery.
+
+thing throne: a cardboard throne #paper
+  look
+    A throne of cardboard and gold paper. On the back it says THIS WAY UP and SOAP.
+  use
+    I sit on it. It gives way, slowly, like a real one.
+  take
+    The king's losing enough tonight.
+  with countface
+    It'd look down on us from there.
+  any
+    I put it on the throne. It looks like a king for a moment. It goes to its head. I take it down.
+
+thing prompt: the prompter's box #wood
+  look
+    A little hood at the front of the stage. Two eyes are shining in it. A cat. It knows the whole text, it just doesn't help.
+  use
+    Psst!
+    ~ psst, says the cat, more or less.
+  take
+    It scratches the word NO into the boards.
+  with bun
+    The cat pushes the bun out again, one bit at a time, so that I see it doing it.
+  with crumbs
+    It isn't that kind of animal, and it'd like me to know that.
+  any
+    It has a sniff, and gives me the next line: none.
+
+thing curtain: the curtain #cloth
+  look
+    Red velvet. It's been mended so often that there's more thread in it than curtain. It still falls beautifully.
+  use
+    I pull the cord. It falls. The end. I pull it again. It wasn't the end after all.
+    * set x.curtain
+  take
+    I'd need somebody for the other side of it.
+  any
+    I hide it behind the curtain. There's already a shoe there. I take mine back out.
+
+thing chandelier: the chandelier #glass
+  look if serafina
+    Two hundred drops of glass. A few of them have got a crack, and they're the ones that sparkle.
+  look
+    Two hundred drops of glass, all of them whole. That's a bad sign for an opera.
+  use
+    I clap my hands. It rings, very faintly, out of politeness.
+  take
+    I'd be able to reach it from the ladder. And then I'd have a chandelier in my hand, and a career behind me.
+  any
+    One doesn't throw things in an opera. Not before the interval.
+
+exit fromopera: the way out -> square
+  look
+    EXIT. In an opera that's the only sign that isn't meant tragically.
+  any
+    I'll simply carry it out.

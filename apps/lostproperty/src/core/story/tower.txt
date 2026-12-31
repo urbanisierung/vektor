@@ -1,0 +1,226 @@
+scene tower: The Clock Tower
+  enter if !x.tower
+    ~ A hundred and twelve steps. At the top there's a wheel, and behind the wheel a bigger one, and behind that the sky with numbers on it.
+    * set x.tower
+
+person ida: Ida Gnomon
+  at tower "bench"
+  look if !ida
+    The keeper of the clock. One stocking for the morning, one for the evening. She's having breakfast and lighting the lamp.
+  look
+    She stands there with her hands on her hips, at ten to four, like a hand on a dial. She knows exactly when she is.
+  talk if !ida
+    ida: Good morning! Good night! You're early for last week.
+    ---
+    ida: You were just about to come in, weren't you? No? Then you've been here. How was it?
+    ---
+    ida: I'll have a cup of tea with you, I had it just before. Do you take milk later?
+  talk if act5
+    ida: Eleven fifty-five and ten seconds. Eleven. Twelve. I can't tell you how good that feels. Thirteen.
+  talk
+    ida: You're exactly on time. For what, that's your own affair.
+    ---
+    ida: It's now. I checked.
+  topic when "Do you know what time it is?" if !ida
+    ida: I know all of them! It's just that I can't say which one is on.
+    ida: I used to keep it on a piece of track. Straight on, one after the other. And then I put it down somewhen.
+    So you've lost track of time.
+    ida: That's it! You're going to say that to me one day.
+    * set x.track
+  topic bank "Where did you last have the track?" if !ida
+    ida: Somebody will have tidied it. There's a man who buys up old time, down in the bank. He won't be able to help it.
+    * set x.trackbank
+  topic telescope "May I look through your telescope?"
+    ida: You did, and it was no trouble. Turn it down, not up. The interesting things don't happen on the moon.
+  topic bell "What's that sound in the bell?" if !soprano.taken
+    ida: That moved in last winter. Came up from the opera, very high, and got stuck. It carried too far.
+    ida: It sits inside, right at the top. When the clock strikes it would have to come out. But the clock doesn't strike.
+    * set x.bellvoice
+  topic face "Would you have a spare face?" if ida !face.given
+    ida: For a clock? I've got one in the corner. Nobody's looked at it since the summer. Take it with you, it'll be glad.
+    * set x.face
+  topic midnight "Can one stop the clock before midnight?" if act5 !pause
+    ida: Stop it? I've only just got it going! And one can't stop it. One has to be honest with a clock.
+    ida: But if it was told, politely, in writing, that there'll be a short break. It respects a notice.
+    * set x.pausehint
+  topic five "How long will the sign hold?" if pause
+    ida: Five minutes. It says so. But when they start, clerk, that depends on when one's back.
+  topic plan "What will you do tomorrow, Ida?" if act5 ida !tm.ida
+    ida: Be on time. I've been looking forward to it since next week.
+    ida: No. I'll tell you what. I'll be early. Ten minutes. Just to sit there and see what it's like, before everybody comes.
+    * set tm.ida
+  topic plannot "What will you do tomorrow, Ida?" if act5 !ida
+    ida: What I did tomorrow, I should think.
+  topic planned "And if it's late?" if tm.ida
+    ida: Then I'll wait for it. Now that I know where to stand.
+  with track
+    Is this your track of time? It was in the bank, under the summer holidays.
+    * lose track
+    * anim me give
+    ida: Did you No. DO you No.
+    ~ She lays the piece on the bench, looks along it with one eye, and walks a finger down the rails.
+    ida: Now. And now. And now. Oh! They come one after the other!
+    * anim ida jump
+    * set ida
+    * sound clock
+    * fx clock
+    ~ Behind her a wheel as big as a barn takes a breath, and turns by one tooth.
+    ida: Eleven, by the way. In the morning. You'll want to know that the bell's in order again. Go on, strike it.
+    * note ida
+  with spareface
+    ida: Keep it! It never did suit the tower. It's got such a ground-floor look.
+  with alarm
+    ida: Ooh, that's a nervous one. No, no. If it goes off in here they'll all want to.
+  with sign if !act5
+    ida: That's a good sign. It's right every five minutes.
+  with sign
+    ida: Not on me. On the clock. It can read, it's got nothing else to do.
+  with bun
+    ida: I've already had that. It'll disagree with me on Friday.
+  with countface
+    ida: That's not one of mine. Mine have got numbers on.
+  with form if act5 ida !tm.ida
+    ida: Form Thirty-one. You'll be needing me for line seven. Ask away, it's just the moment.
+  any if !ida
+    ida: Thank you, that was very useful. Will be. I'll give it back to you yesterday.
+    ---
+    ida: Oh, have you brought that already? Then I needn't have lost it.
+  any
+    ida: Not now. I can say that at last. Not NOW.
+    ---
+    ida: That's got no teeth. I only work with things that have teeth.
+  bye
+    ida: See you before!
+    ---
+    ida: Mind the first step. And the hundred and eleven others.
+
+thing bigface: the face of the clock #glass #clock
+  look if act5 pause
+    BACK IN FIVE MINUTES. The big hand stands in front of the sign, and reads it, and waits.
+  look
+    The big clock from the inside. All the numbers are the wrong way round, and so's the town behind them.
+    ---
+    One minute's as wide as my arm.
+  use if act5 !pause
+    I push against the big hand. It pushes back, very courteously. One can't stop it by force. It ought to be told.
+  use
+    I look through the four. There's a bench down there with a cat on it. That'd be four o'clock, then.
+  take
+    It would leave a hole in the day.
+  with sign if act5
+    I climb out along the minute, and hang the sign on the point of the big hand.
+    * anim me reach
+    * lose sign
+    * sound clock
+    ~ BACK IN FIVE MINUTES. The clock reads it. It reads it again. Then it folds its hands, one before the other, and waits.
+    * set pause
+    ida: Well I never. Fifty years I've been shouting at it.
+    * note pause
+  with sign
+    It's five to twelve in the morning. There's nobody here yet who'd need five minutes more. But I'll remember the idea.
+  with spareface
+    It's got one.
+  any
+    If that gets between the hands it'll be stuck at quarter to for ever.
+    ---
+    I'd rather not put anything in the way of time. It's only just begun to go.
+
+thing wheels: the works #metal #machine
+  look if !ida
+    Wheels, and wheels on the wheels. They're quite still. A spider has built between two minutes.
+  look
+    It goes. Tick, it says, and after some thought: tock. Every wheel does it at its own speed, and it comes out as one.
+  use if !ida
+    I push. Nothing. It's waiting for somebody who knows where it was.
+  use
+    I put my hand on the big wheel. It takes me along for a second and puts me down again.
+  take
+    I'd have one second left over, and nobody would know which.
+  any
+    Not between the teeth. I've been told about that, and I'm not even from here.
+
+thing towerbell: the bell #metal
+  look if !soprano.taken
+    A bell the size of a kitchen. Something's humming in it, very high up, like a gnat with an education.
+  look
+    A bell the size of a kitchen. It's quite empty now, and seems to be a little sorry about it.
+  use if !ida
+    I pull the rope. It swings, and doesn't strike. The works have to be running for that.
+  use if soprano.taken
+    * sound boom
+    * shake
+    One o'clock, or thereabouts. My ears stay on until three.
+  use
+    * sound boom
+    * shake
+    ~ It strikes. Something high and silver falls out of it, flutters twice round the room, and slips back in.
+    That's a voice! It has no edges. One'd have to hold something underneath to catch it.
+    * set x.flutter
+  take
+    I could wear it. I'd be very hard to talk to.
+  with jar if !ida
+    I hold up the jar and wait. The bell doesn't strike. The works stand still.
+  with jar if !soprano.taken
+    I hold the jar under the bell with one hand, and pull the rope with the other.
+    * anim me reach
+    * sound boom
+    * shake
+    ~ It strikes. Something high and silver falls out of it, straight into the jar, and goes on singing there.
+    * lose jar
+    * get soprano
+    * set soprano.taken
+    One soprano. It's got a poster of itself, in tiny. I put the lid on, and all the glass in the room relaxes.
+    * note soprano
+  with voice
+    Two octaves meet in the bell, bow to each other and get out again. He belongs outside. He needs a square.
+  any
+    It'd ring for that, but only once, and I'd be underneath.
+
+thing telescope: the telescope #metal #machine
+  look
+    Brass, on a stand, pointed down at the square.
+  use if !seen.joke
+    I look. The square, from above. There's something small running, and there's its track in the snow. It's always the same one!
+    By the fountain, slip, round the lamp, off by the bank, and in again by the opera. So one can see it coming.
+    * set seen.joke
+    * note running
+  use
+    The statue has a snow cap. Mr Dunn's window is lit. And there it runs, by the fountain, slip.
+    ---
+    I turn it up after all. The moon has a lamp on. It's probably waiting for somebody.
+  take
+    It sees more from here than it would from my pocket.
+  any
+    It's too near. I can only see that it's large and blurred.
+
+thing facespare: a spare clock face #clock if !face.given
+  look
+    A small clock face, enamel, no hands. It leans in the corner with its face to the wall, as if it was in disgrace.
+  use
+    I turn it round. It's a nice face. Round, open. A bit blank.
+  take if ida
+    ida: Take it. It'll be glad to see something.
+    * get spareface
+    * set face.given
+    One face, spare. It smiles at ten past ten, if one imagines the hands.
+  take
+    ida: You can have that. I'm going to give it to you. Not yet, I think. Or have I?
+    She doesn't know if it's before or after. I'd better come back when she does.
+  any
+    It hasn't got any hands. It can't take anything.
+
+thing hammock: a hammock #cloth
+  look
+    A hammock between two and three. She sleeps there, or she's going to.
+  use
+    I lie down in it, just for a second. It's exactly one second. It throws me out again.
+  take
+    It's holding two and three apart. Who knows what they'd do.
+  any
+    I tuck it in. I take it out again. It wasn't tired.
+
+exit fromtower: the stairs down -> square
+  look
+    A hundred and twelve steps, only the other way round.
+  any
+    I'll simply carry it down.

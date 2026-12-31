@@ -1,0 +1,55 @@
+// What is said when nobody has thought of anything better. Many, so that one hardly hears the same twice.
+pool look.thing
+  I take a good look at it. It takes a good look at me.
+  ---
+  It's all there. That's saying something, in this town.
+pool look.person
+  They're all there. As far as I can see.
+pool look.item
+  It's mine to look after, for now.
+pool use.thing
+  I press it here and there. It's not that sort of thing.
+  ---
+  It does what it's always done. I don't want to interfere.
+  ---
+  I'm sure that it does something. Just not for me.
+pool use.person
+  One doesn't use people. One asks them.
+  ---
+  I tap them on the shoulder. They look round. "Sorry," I say. "I thought you were a lever."
+pool use.item
+  On its own it doesn't do much. It wants somebody.
+  ---
+  I turn it over. I turn it back. It's the right way up.
+  ---
+  It isn't for me. It's for somebody who's missing it.
+pool take.thing
+  I only take what's been lost. That hasn't. It knows just where it is.
+  ---
+  It'd be missed. And then it'd be handed in, and I'd be the one who has to write it down.
+  ---
+  My pockets are good, but they've got principles.
+  ---
+  If I took everything along that I liked, this would be a different sort of office.
+pool take.person
+  One can't take people along. They have to come by themselves.
+  ---
+  They'd need a label.
+pool take.item
+  I've got it already.
+pool talk
+  Nothing comes back. It's a pause, but a friendly one.
+pool talk.thing
+  I say good day to it. One does.
+pool with
+  I hold the one next to the other. They've got nothing to say to each other.
+  ---
+  It doesn't go together. I've seen marriages like that.
+  ---
+  No. But I like that I tried.
+  ---
+  That'd have to be somebody else's idea.
+pool self
+  It's already with itself. It seems to be happy there.
+  ---
+  I hold it against itself. Philosophers have gone mad over less.

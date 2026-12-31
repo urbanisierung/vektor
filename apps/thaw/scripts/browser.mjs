@@ -12,7 +12,7 @@ export const launch = () =>
     ],
   });
 
-/** For `addInitScript`: draws only while `window.drawing` is true, everything else runs. */
+/** For `addInitScript`: skips the baking of the sky, too, so it may be black in pictures. Draws only while `window.drawing` is true, everything else runs. */
 export const mute = () => {
   window.drawing = false;
   // What is dispatched before the first draw paints the surfaces, and is let through.

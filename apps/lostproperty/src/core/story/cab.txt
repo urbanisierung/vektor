@@ -1,0 +1,144 @@
+scene cab: The Engine
+  enter if !x.cab
+    ~ The engine. There's a fire, there are levers, and in front there's one rail on the left and one on the right.
+    * set x.cab
+
+person driver: the One-Track Mind
+  at cab "driver"
+  look if !branch
+    The driver. He's got goggles on, and a neck that only turns as far as straight on. He's got one idea, and we're driving on it.
+  look
+    He's looking to the left. Then to the right. It's done something to his whole face.
+  talk if !branch
+    driver: Track.
+    Good evening. I'm
+    driver: Four foot eight and a half.
+    ---
+    driver: Lovely bit of track, this. Straight. The next one's straight, too.
+  talk
+    driver: There are FIELDS. On BOTH sides. Did you know that?
+  topic far "Do you go to Forgood?" if !branch
+    driver: This track goes straight on.
+    But there's a turning, isn't there?
+    driver: There's straight on. And there's nothing.
+    * set x.turning
+  topic track "Do you ever think of anything else?" if !branch
+    driver: Sleepers.
+    I'm sorry?
+    driver: The wooden ones. Under the track.
+    * set x.onetrack
+  topic lady "Did a lady with a green suitcase come with you?" if !branch
+    driver: She had to get off where it's straight, and walk. I didn't go round the corner. I don't do corners.
+    * set x.walked
+  topic new "What do you think about, now?" if branch
+    driver: Trams.
+    ~ He blushes.
+  topic wait "Will you wait for us?" if far
+    driver: I'll wait. I'll look at that cloud. Has that got a name?
+  topic plan "What will you do when all this is over?" if far
+    driver: Go round a corner. On purpose. Then we'll see.
+  with openmind
+    I've got something here for you. It's open.
+    * lose openmind
+    * anim me give
+    ~ He looks into it. Something falls out of his head, something falls in. For the first time in years he blinks.
+    driver: There's a LEVER there.
+    That's the points.
+    driver: So one could go LEFT.
+    * set branch
+    * sound clack
+    * fx points
+    * shake
+    ~ He pulls it. The whole night leans to the left. In front something gets light that isn't the morning.
+    driver: Ooooh.
+    * note branch
+  with track
+    driver: Now that's what I call a present. But one needs both ends.
+  with direction
+    driver: It's got one needle. I like that. But mine's always been longer.
+  with alarm
+    driver: That's not a signal. I only stop for signals.
+  with tired
+    driver: Is there track in it?
+  with bun
+    driver: Ballast.
+  with spirits
+    driver: Not at the regulator.
+  with nerve
+    driver: I need none. It goes straight on.
+  any if !branch
+    driver: Is it a sleeper?
+    ---
+    driver: Has that got a gauge?
+    ---
+    driver: Off the track, please.
+  any
+    driver: Oh! And what's THAT?
+    ---
+    driver: That's got sides! Everything's got sides!
+  bye
+    driver: Straight on, then the door.
+
+thing lever: the points lever #metal #machine
+  look if !branch
+    A lever, thick with rust. LEFT: FORGOOD. RIGHT: SEE LEFT. Nobody's touched it since it was built.
+  look
+    It's bent to the left, and gleams where he had his hand.
+  use if !branch
+    driver: Hands off! That leads AWAY from the track!
+    He's stronger than I am, and there's only room in his head for one thing. One would have to make more room.
+  use
+    driver: Me! Let me do it!
+  take
+    Then we'd only have straight on.
+  any
+    It isn't a coat hook.
+
+thing firebox: the firebox #metal #machine
+  look
+    It isn't coal that burns there. He's shovelling in old newspapers, letters, a whole diary. It's burning evenly, and smells of 1890.
+  use
+    I put on a shovelful. "Dear diary, today again nothing". It burns very well.
+  take
+    It's warm, but it's his.
+  with bun
+    It goes out for a moment. Then it goes on, and doesn't mention it.
+  with form
+    No!
+  with feet
+    They'd like to. But where there's coal dust, one doesn't put feet.
+  any
+    There's nothing here that I'd like to see go up in smoke.
+
+thing food: a crate in the tender #wood #food
+  look
+    FOOD FOR THOUGHT. Sandwiches. Every one's got a question written on it. "Why do we wave to trains?" "Whose is the moon?"
+  use
+    I eat one. "What did you mean to become?" It's got cheese on it. I chew for a long time.
+    * set x.food
+    ---
+    Another. "Where does the light go?" Egg and cress.
+  take
+    One sandwich. I'm not taking any for later. Those are the ones that keep you awake.
+  with bun
+    I put it with them. It hasn't got a question. It's more of a statement.
+  any
+    That isn't food, and it doesn't make one think. Well. A little.
+
+thing ahead: the view ahead #glass
+  look if !branch
+    Track. Track. Track. Then, on the left, for a second, a signal arm with a lantern, and a track that nobody takes.
+  look
+    We're going round a bend. One can see one's own last carriage. It's like meeting oneself on the stairs.
+  use
+    I lean out. The wind takes off my cap and gives it back to me. It has manners.
+  take
+    It's all going to go past anyway.
+  any
+    I'd rather keep it in here. Out there it'd be lost, and we're the ones who'd know what that means.
+
+exit fromcab: the way back to the carriage -> sleeper
+  look
+    Back to the berths, along the coal.
+  any
+    I'll take it to the back.

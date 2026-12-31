@@ -1,0 +1,141 @@
+// The journal, in the clerk's hand.
+note first: The first day
+  Lastly, end of the line. I'm the new clerk at the Lost Property Office. Everything that's lost arrives here.
+  Mr Halt, the stationmaster, doesn't finish his sentences. I'm to look into the box on the counter, and I must never. He didn't say what.
+note boiler: Hephzibah
+  The boiler has her temper back. The ink in the ledger has thawed, and so have the drawers in the shelves.
+note sharpe: The Inspector
+  Inspector Sharpe from head office wants to close the office at midnight. She says that she's never lost her patience. She's coming to the counter.
+note patience: Patience lost
+  The Inspector has lost her patience. It rolled under the table. I'm not proud. I'm a little proud.
+note count: The count
+  Mrs Crumb has her count back. Two thousand, nine hundred and four cups. She let them off all but eight.
+note bun: The bun
+  One bun, on the house. They say that everybody loses their appetite over it. I should have something with a lid to hand.
+note appetite: My appetite
+  I've lost my appetite and put it in a jar. Who, in this place, isn't eating properly? I've got crumbs left over, too.
+note strake: Augusta Strake
+  The explorer has her sense of direction back. She'd been going round the lamp for twenty-two days. I've got her head for heights.
+note tomorrow: What's in the box
+  It is tomorrow. Really. It has been the thirty-first here for quite some time, and nobody noticed, because everybody was busy today.
+  Rule Two: it goes to whoever can describe it. Rule Three: if nobody does by midnight, it goes to Forgood.
+note road: The road to town
+  The plough has eaten the drift. The road's open.
+note act2: In town
+  Lastly has a bank, an opera, a clock tower and a hotel. The finder of the box was E. Pell, my predecessor. Who saw her?
+note founder: The founder
+  Sir Basil has got the announcer's voice. The windows are still holding. He sees everything between the hotel and the station.
+note witness: A witness
+  Miss Pell came out of the hotel with a green suitcase. Room thirty-one. She carried the box to the office, waited on the platform for forty minutes, and left on a train that nobody announced.
+note running: Seen coming
+  The running joke always takes the same way: by the fountain, slip, round the lamp. All it takes is a jar with a lid, in the right place.
+note joke: The joke
+  I've got the running joke. It's really good. Who in this town has never laughed?
+note laugh: A straight face, lost
+  Sir Basil has laughed. A straight face is lying at the foot of the plinth.
+note straight: The king
+  Pim Motley can keep a straight face again, and suffers beautifully. He's given me the bank's balance.
+note balance: The balance
+  Mr Dunn is upright. The vault opens for anybody who shows an interest. He'd be so pleased.
+note interest: Three per cent
+  I've shown interest. I've got it in writing. The vault's open. Time is kept there.
+note track: A track of time
+  It was lying in the vault, across the summer holidays. I think I know who doesn't know when it is.
+note ida: The clock goes
+  Ida Gnomon is back on track. The bell can strike again, and there's something sitting in it that sings.
+note soprano: The voice in the bell
+  One soprano, in a jar. It came from the opera in the first place.
+note serafina: Serafina Bell
+  She's got her voice back. She says that they'll have heard it in the next valley. The hotel's door is made of ice.
+note door: The door
+  The high C has shattered the ice. The hotel's open.
+note act3: The Grand Hotel Meanwhile
+  Room thirty-one. The gentleman at the desk says no before one's asked. I need a room of my own, or I'm a draught.
+note vacancy: The vacancy
+  The hotel has its vacancy back. Now Mr Nil would like to know if I have a reservation.
+note guest: A guest
+  I've got room thirty-two, thanks to three reservations. The lift only takes high spirits. The winter garden's open to me now.
+note ticket: Number 7
+  The Quarrells' argument is in the cloakroom, with Grote. I've got the ticket.
+note argument: The argument
+  It's heated. It might be good for something else before it goes back.
+note jonty: Warm feet
+  Jonty Marl has got warm feet. I've got the cold ones. And a bottle of high spirits.
+note quarrell: The gate
+  Edgar and Winifred have their argument back. They're so happy. One can hear it from the street.
+note lift: Going up
+  The lift is in high spirits. It goes to the third floor.
+note nervelost: My nerve
+  In front of room thirty-one I lost my nerve. It went down in the lift. I ought to look who's got such a nerve all of a sudden.
+note nerve: Got it back
+  Cold feet are good for something after all. My nerve's back. I ought to knock before it changes its mind.
+note swap: A swap
+  The portrait on the third floor has a clock for a face now, and I've got a face with a moustache.
+note face: The Count
+  He's got his face back. He's a good count. He says that nobody takes an interest in him any more.
+note goat: The part with the goat
+  The Count has told me his story. He's got a whistle there that he won from a railwayman. He doesn't give, he only loses. And he never loses.
+note bet: The bet
+  I bet him that he'd lose the bet. I still don't know who won. I've got the whistle.
+note room31: Room thirty-one
+  She isn't there. But she's thought all over the walls.
+note pellnotes: What Miss Pell knew
+  Nobody misses tomorrow. She went to Forgood to look up whose it is, and got there in Mr Halt's train of thought.
+  "Ten. If he says it today, I'll stay. Eleven. He took off his cap. Twelve." After that there's nothing.
+note threadfound: The thread
+  In Miss Pell's sewing box there was the thread of a conversation. It belongs to Mr Halt.
+note thread: Picked up
+  Mr Halt has picked up the thread. His train of thought will come if somebody blows a driver's whistle on platform two. That whistle's at the hotel, with the Count.
+note train: The train of thought
+  It's standing on platform two. I've got Augusta Strake's sense of direction with me, and forty feet of rope. It could leave.
+note act4: Under way
+  I'm in Mr Halt's train of thought. It goes everywhere. But the driver only goes straight on, and Forgood is round a corner.
+note doubt: The doubt
+  I answered the Nagging Doubt honestly. She's given me the benefit of the doubt. I know somebody who's never had it.
+note alarm: A cause for alarm
+  Red, two bells. It would wake the dead, or somebody who weighs as much as a piano.
+note dark: Dark
+  The heavy sleeper's awake. So is the light one, and now it's dark in here. We need somebody bright.
+note tired: An old joke
+  The running joke has run itself tired, and got on the train with us. For somebody who's quite young it'd be new.
+note lit: Light
+  The Bright Idea is lit. I can see the trunk.
+note openmind: An open mind
+  It was in the trunk. I know somebody at the front with hardly any room in his head.
+note branch: Left
+  The driver has pulled the lever. We're going to Forgood.
+note afterth: The Afterthought
+  He'd been running behind the train for a year. He's the end of Mr Halt's sentence. He comes with us.
+note forgood: Forgood
+  Everything that nobody came for. It's very tidy here. At the far end somebody's sitting at a desk, with a green suitcase beside her.
+note whose: Whose tomorrow is
+  Everybody's. Each of them put down a little of it and thought: not today. Miss Pell only tidied it up.
+note placard: The placard
+  I read it to the end. That's all it said. Mr Stubb has won, and I've got the heart.
+note heart: The heart
+  Miss Pell has her heart back. It's been to meetings.
+note penny: A penny
+  For a thought. Mr Yore's roundabout costs a penny. Somebody here has never had the time of his life.
+note youth: The Lost Youth
+  Mr Halt's youth has had the time of his life. On the roundabout he saw how it was that evening. It's about breakfast.
+note way: The way back
+  Miss Pell knows where back is. It was behind her.
+note pellcome: She's coming
+  She's coming with us. He'll have to say it himself.
+note act5: Five minutes to midnight
+  Form Thirty-one: tomorrow has to be described, by everybody who's lost a piece of it. I need twelve lines. One of them ought to be the child's, one Mr Halt's.
+  The Inspector doesn't believe a word. And five minutes aren't enough for a whole town.
+note benefit: Until midnight
+  The Inspector has given us until midnight. She's listening at the counter.
+note pause: Back in five minutes
+  The clock is holding still. It's got a notice.
+note breakfast: The sentence
+  He said it. All of it. Two eggs.
+note dot: Ten
+  Dot is first in the queue. Tomorrow she's ten.
+note lake: The Inspector's line
+  She's going to get into a lake. In January. I've written it down before she's sensible.
+note end: The knot
+  Everybody has their hands on the string.
+note after: Tomorrow
+  It's the first of January. The bell's ringing. Somebody has lost something.

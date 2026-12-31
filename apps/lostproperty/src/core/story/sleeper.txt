@@ -1,0 +1,422 @@
+scene sleeper: The Train of Thought
+  enter if after !x.after
+    ~ In the corridor there's now somebody who's out of breath, and apologising to the lamps.
+    * set x.after
+  enter if !x.sleeper
+    ~ A sleeping car. Outside the night goes by, and one or two childhood summers. It's very comfortable, like a sentence with commas in it.
+    second: On second thought, this is where I come from. Not here. One carriage further back.
+    * set x.sleeper
+
+person doubt: the Nagging Doubt
+  at sleeper "doubt" if !act5
+  at waiting "doubt" if act5
+  look if act5 !calmed
+    She came on the train as well. She's sitting by the timetable, asking it whether it's sure.
+  look if act5
+    She's knitting next to Mrs Tarry. "Is it a scarf?" asks Mrs Tarry. "Is it?" says the Doubt, and they both laugh.
+  look if !calmed
+    A tiny old lady with an enormous handbag, bolt upright in the lower berth. She isn't asleep. She'll never be asleep.
+  look
+    She's knitting. She drops a stitch, looks at it, and lets it lie there. That's progress.
+  talk if !calmed
+    doubt: Is this the right train?
+    ---
+    doubt: Did you hear that? Was that the engine? Should it do that?
+    ---
+    doubt: You do know that you're wearing odd socks? You aren't. But now you've looked.
+  talk
+    doubt: Isn't it a nice evening? Is it? I'm only asking.
+    ---
+    doubt: Would you like a biscuit? Or is it too late for one?
+  topic who "Who are you?"
+    doubt: Don't you know me? I'm the Doubt. I was with Mr Halt for years. I said: what if she says no?
+    doubt: Was that wrong of me?
+    * set x.doubtwho
+  topic door "Is there something that you'd like to ask me?" if !calmed
+    doubt: Did you lock the office?
+    * node nag1
+  topic n1 "Yes. Quite sure." in nag1
+    doubt: QUITE sure? And who says that? People who aren't. Did you turn the key twice? Did you HAVE a key?
+    ~ She's grown a little. The berth creaks.
+    * node top
+  topic n2 "I don't know." in nag1
+    doubt: Oh. You don't?
+    ~ Her handbag clicks shut. She seems to get a little smaller, and more comfortable.
+    doubt: And the boiler, will she behave?
+    * node nag2
+  topic n3 "Of course she will." in nag2
+    doubt: Of COURSE? Has she promised? Have you got it in writing? Is that smoke?
+    * node top
+  topic n4 "Hardly. She's got a temper." in nag2
+    doubt: No, she won't, will she? No.
+    ~ She moves over. There's room on the edge of the berth now.
+    doubt: And what if you don't find Miss Pell? And what if it's all been for nothing?
+    * node nag3
+  topic n5 "It'll be all right." in nag3
+    doubt: They always say that. And who gets the blame, when it isn't?
+    * node top
+  topic n6 "Then I'll have looked." in nag3
+    ~ The Doubt looks at me for a long time. She takes off her glasses. Without them her eyes are quite blue.
+    doubt: Nobody's ever answered me before. They always tell me to go away. May I give you something?
+    doubt: I have got my good sides, you know. That's one of them. I'd been keeping it for somebody.
+    * get benefit
+    * set calmed
+    * node top
+    * note doubt
+  topic alarm "Is there any cause for alarm?" if !alarm.given
+    doubt: ALWAYS! I've got it here. I never go anywhere without it. Do you want to hold it?
+    ~ She rummages. She hands me an alarm clock, red, with two bells. It's humming with impatience.
+    * get alarm
+    * set alarm.given
+    doubt: If you press on the top, they'll ALL wake up. Oughtn't they all to be awake?
+    * note alarm
+  topic after "Are you coming back with us?" if calmed
+    doubt: Do you need me there?
+    A little. In the evenings. For the key.
+    doubt: Do you mean that?
+  with alarm if !calmed
+    doubt: Don't you want it? Isn't it loud enough?
+  with nerve
+    doubt: Is that sterile?
+  with bun
+    doubt: What's in it?
+    I don't know.
+    doubt: Now that's an honest bun.
+  with direction
+    doubt: And what if the needle's wrong?
+  with key32
+    doubt: Is that the right key? Is that ANY key?
+  with benefit
+    doubt: Don't you want it? Did you look inside? Isn't it any good?
+  any if !calmed
+    doubt: Has that been washed?
+    ---
+    doubt: Is that yours? Are you sure?
+    ---
+    doubt: And if I take it, will you want it back? And if I don't, will you be offended?
+  any
+    doubt: Is it for me? Really? No, you keep it. Or not?
+    ---
+    doubt: Isn't that nice? It is, isn't it?
+  bye
+    doubt: Are you going? Now? Like that?
+
+person light: the light sleeper
+  at sleeper "light"
+  look if !dark|lit
+    A light sleeper. He's asleep, and gives a warm, yellow light, up to the end of the carriage.
+  look
+    He's awake. And he's out. He's sitting in the upper berth in the dark, and he's embarrassed about it.
+  talk if dark
+    light: It was so bright just now. I was dreaming that I was a window.
+    ---
+    light: I can't do it on purpose. One can only glow when one isn't there.
+  talk
+    ~ He's sleeping. One can see it from the shadows on the wall: they breathe.
+  topic sorry "I'm sorry that I woke you." if dark
+    light: I'm used to it. A leaf falls, and I'm out. There ought to be another light in here. A bright one, that's awake.
+    * set x.brightone
+  topic dream "What do you dream of?" if dark
+    light: Of railway stations, mostly, from above. All those little lamps, each with somebody under it.
+  with alarm if !dark
+    I'd rather not. He's the lamp here.
+  with bun
+    I put it on his blanket. He gets one shade darker.
+  any if dark
+    light: I can't see it. That's my own fault.
+    ---
+    light: Is it soft? Then put it under my head.
+  any
+    Shh. If he wakes up, we'll all be sitting in the dark.
+    ---
+    I put it next to him. It's nicely lit there. I take it away again, very quietly.
+
+person heavy: the heavy sleeper
+  at sleeper "heavy" if !dark
+  at sleeper "heavyup" if dark
+  look if !dark
+    A heavy sleeper. The carriage leans towards him. He's lying across a trunk, and the trunk's given up.
+  look
+    He's sitting up. It takes him about as long as other people need to move house.
+  talk if !dark
+    heavy: Hrrrrm.
+    ---
+    heavy: Hrrrrm. Mrrh. No. Eleven sacks. Hrrrrm.
+  talk
+    heavy: Did somebody knock?
+    ---
+    heavy: Is it spring?
+  topic trunk "Would you get up off the trunk?" if !dark
+    heavy: Hrrrrm.
+    I'll take that for a no.
+  topic trunk2 "Is that your trunk?" if dark
+    heavy: That? I only lay down on it. Seventeen years ago. It had such an open look about it.
+    * set x.trunk
+  topic dream "What was it with the eleven sacks?" if dark
+    heavy: That was a dream. I was carrying them. Now I'm awake, and I'm tired, and that isn't fair.
+  with alarm if !dark
+    I put it next to his ear, look at everybody one last time, and press on the top.
+    * anim me give
+    * lose alarm
+    * sound alarm
+    * shake
+    * wait 1
+    ~ It's a very good cause for alarm.
+    heavy: HWAH! Wha I'm UP! I'm up! Who's carrying the sacks?
+    * set dark
+    ~ He rolls off the trunk. The whole carriage stands up straight. Above him the light sleeper opens his eyes, and it's dark.
+    light: Oh. That's me gone, then.
+    second: On second thought.
+    * note dark
+  with rope if !dark
+    I tie the rope round him and pull. I arrive at his side. He hasn't moved at all.
+  with bun
+    Weight against weight. I don't want to know how that ends.
+  with nerve
+    That needs more than nerve. It needs a crane, or some noise.
+  with voice
+    THE SLEEPER NOW LYING.
+  any if !dark
+    heavy: Hrrrrm.
+    ---
+    I put it on him. It goes up, it goes down. I take it off again, at the top.
+    ---
+    He doesn't notice. He wouldn't notice a cow.
+  any
+    heavy: Put it down here. I'll carry it later. I always do.
+    ---
+    heavy: Is that heavy? No? Then I can't help you.
+
+person idea: the Bright Idea
+  at sleeper "idea"
+  look if !lit
+    A small person with a glass head and a wire in it. There's only a faint glow. It's sitting in the corner, with nobody looking at it.
+  look
+    It's blazing. The whole carriage has got a second set of shadows, and they're sharper than the first.
+  talk if !lit
+    idea: Oh! Do you want to hear me? No? They never do. I came to him in the bath. He forgot me on the towel.
+    ---
+    idea: I'm really quite good. One would only have to entertain me for a moment.
+  talk
+    idea: And ANOTHER thing! What if platforms had cushions!
+    ---
+    idea: What if one said things on the day one thinks them! No? Too much? I'm only putting it out there!
+  topic what "What sort of idea are you?" if !lit
+    idea: A bright one. I was. One has to entertain an idea, you know. Otherwise it goes out.
+    * set x.entertain
+  topic try "I'm entertaining you now." if !lit
+    ~ I hum something. I make a rabbit with my hands.
+    idea: That's very kind. But I've seen the rabbit.
+    ~ It wants something better. An old joke would do. For an idea, they're all new.
+    * set x.rabbit
+  topic full "And what are you, now that you're lit?" if lit
+    idea: I'm "one could buy the eggs already". He had me on New Year's Eve, at ten in the morning! And I was RIGHT!
+    * set x.eggs
+  with tired if !lit
+    This one's a bit worn. It's about a goose and a stationmaster.
+    * lose tired
+    * anim me give
+    ~ I whisper it into its ear. It's an old joke. But the idea's young, and has never heard it.
+    idea: The goose WAS the stationmaster?
+    * set lit
+    * sound magic
+    * anim idea jump
+    ~ It flares up. The wire sings. One could read a timetable in the last corner of the luggage rack.
+    * note lit
+  with alarm
+    idea: I'm not alarmed. I'm underused.
+  with bun
+    idea: One could use it for building a harbour!
+  with thread
+    idea: One could pull something through something!
+  with form
+    idea: What if forms were songs?
+  any if !lit
+    idea: That's useful, isn't it? I wish I was.
+    ---
+    idea: Is it funny? No. Then it isn't for me.
+  any
+    idea: One could make a hat of that! With a lamp on it! For moles!
+    ---
+    idea: What if there were two of them! Tied together!
+    ---
+    idea: Turn it upside down! No? Then turn YOURSELF upside down!
+  bye
+    idea: Think of me!
+
+person after: the Afterthought
+  at sleeper "after" if after !far
+  at forgood "afterwait" if far !after
+  at forgood "afterwait" if far after !act5
+  at platform "after" if act5
+  look
+    A thin young man with his coat buttoned up wrong and one shoe in his hand. He's always just got here.
+  talk if !after
+    after: Wait! Wait. Hoo. Is this. Am I. Has it already.
+    You ran the whole way?
+    after: I always run. I come after the rest. I'm the end of something, I just don't know of
+    ~ He gets his breath back.
+    after: Yes, thank you, I did run.
+    * set after
+    * note afterth
+  talk
+    after: Good evening!
+    ~ That was for when I came in.
+    ---
+    after: Yes, it was, wasn't it? What did you say?
+  topic who "Who are you?"
+    after: With two sugars, please.
+    ...did somebody offer you tea?
+    after: The Afterthought. I'm sorry. I'm always one behind.
+    * set x.afterwho
+  topic end "What are you the end of?"
+    after: The Afterthought!
+    You've said that already.
+    after: "Would you have breakfast with me. Tomorrow. And that is why I should like it very much." That's all I know. I don't know what comes before.
+    I think I do.
+    * set x.afterend
+  topic help "Will you come to Mr Halt with me?"
+    after: I don't know what comes before.
+    No, but he does.
+    after: Yes! Yes, please!
+  topic plan "And what do you do, once he's said you?" if act5
+    after: On the platform, by the lamp.
+    What?
+    after: Then I'm where I belong. For the first time I won't be late. I'll be the END.
+  with rope
+    after: Thank you, that was close! Are you going to throw me a rope?
+  with bun
+    after: No thank you, I'm full. Is that a bun?
+  with nerve
+    after: It's him that needs that, not me. Oh, is it for me? No.
+  any
+    after: Good, and you?
+    ---
+    after: Thank you! What for?
+    ---
+    after: Oh, that. That's what you meant, just now.
+  bye
+    after: Hello!
+
+thing trunk: the trunk under the seat #wood if !openmind.taken
+  look if !dark
+    A big trunk. There's a big sleeper on it. That's how it goes with luggage.
+  look if !lit
+    I can feel leather, and a lid that isn't shut. I can't see my hand. I can't see what my hand's doing.
+  look
+    A trunk without a lock. It looks like something that would listen to one.
+  use if !dark
+    I pull. There are nineteen stone on it, and all of them are dreaming.
+  use if !lit
+    I reach into something. It's soft, and it's got an opinion. I pull my hand out again. I need light for this.
+  use
+    * anim me bend
+    * get openmind
+    * set openmind.taken
+    There's a box in it, without a lid. MIND, OPEN, one. Things fall out of it now and then, and others fall in. That's what it's for.
+    * note openmind
+  take if !dark|!lit
+    Not like this. First somebody has to get up, and then somebody has to give us some light.
+  take
+    * anim me bend
+    * get openmind
+    * set openmind.taken
+    There's a box in it, without a lid. MIND, OPEN, one. Things fall out of it now and then, and others fall in. That's what it's for.
+    * note openmind
+  with alarm if !dark
+    It's not the trunk that's asleep.
+  any
+    It'd go in. I'm not sure that it'd still be the same afterwards.
+
+thing tiredjoke: something asleep in the luggage net #joke if !tired.taken
+  look
+    A small thing with six legs, on its back, in the luggage net. It's the running joke! It must've jumped on. It's quite worn out.
+  use
+    I tickle it. It mumbles the end first. It really is tired.
+  take
+    * anim me reach
+    * get tired
+    * set tired.taken
+    I take it in my arm. An old joke, tired. It'll need somebody who's never heard it.
+    * note tired
+  any
+    Let it sleep. It's been running since the second act.
+
+thing reardoor: the window at the back #glass if !far
+  look if !after
+    One sees the rails run away. And on the rails there's somebody running after us, with one shoe in his hand, waving.
+    He's been running for a year. He never gets any further away.
+    * set x.runner
+  look
+    The rails, the snow. There's nobody on them any more. One footprint, and then one shoe-print, and then none.
+  use if !after
+    I open the window and shout: Faster! He shouts: YES, THANK YOU, WITH MILK!
+    One would have to throw him something.
+  use
+    I lean out. The night smells of coal, and of having been meant well.
+  with rope if !after
+    I tie one end to the seat, and throw the other as far as I can.
+    * anim me give
+    * sound whoosh
+    after: Got it! No! Now! Now I've got it!
+    ~ He comes in over the buffers, over the sill, over me.
+    * set after
+    after: Good evening! May I get in?
+    You're in.
+    after: Thank you, I will.
+    * note afterth
+    I leave the rope tied to the seat. One never knows who else comes after.
+    * lose rope
+  with bun if !after
+    I don't want to kill him.
+  with nerve
+    He's got enough of that. What he needs is something to hold on to.
+  any
+    I'd be throwing it out of a train. Then it's lost, and guess who'd get it on the counter.
+
+thing cord: the emergency cord #metal
+  look
+    PENALTY FOR IMPROPER USE: ONE EMBARRASSING MEMORY.
+  use
+    I pull, just slightly.
+    ~ School. The big hall. The word "organism".
+    I let go. I'm not doing that again.
+    * set x.cord
+    ---
+    No. I know now what it's got.
+  take
+    I'd need it then, and it wouldn't be there.
+  any
+    I'd be hanging something on it, and then it'd be pulled, and then I'd be back in the big hall.
+
+thing nightwindow: the window with the night in it #glass
+  look
+    A kitchen goes by, with a radio on. A garden with a ladder. A small boy with a whistle. These must be Mr Halt's.
+    ---
+    A lady with a green suitcase, from behind. Again. And again. She comes by rather often.
+  use
+    I wipe it. It's his window, but my sleeve's clean.
+    * set x.window
+  take
+    They're somebody else's.
+  any
+    It'd be somewhere in his head then. I'd never explain it to him.
+
+exit tocab: the way to the engine -> cab
+  look
+    A narrow door. Behind it somebody's shovelling, and talking to the rails.
+  use if dark !lit
+    I'd have to go through the dark, past two people who don't like me at the moment. I need light first.
+  any
+    I'll take it to the front.
+
+exit offtrain: the door of the carriage -> forgood if branch
+  look
+    The door. Outside it's light, but one couldn't say from what.
+  use if !far
+    ~ The train stops. It doesn't do it like a train. It does it like somebody who's come to the point.
+    * set far
+    * go forgood
+    * note forgood
+  any
+    I'll simply carry it out.
