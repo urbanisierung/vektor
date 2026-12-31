@@ -109,3 +109,16 @@ test("the page chooses the aircraft and moves it", async () => {
   sim.view(1);
   expect(sim.words[World.aircraft]).toBe(contract.Aircraft.sea);
 });
+
+test("every landing says where it is, also that of a place that is not loaded", async () => {
+  const sim = await load();
+  for (const [index, { id, kind }] of contract.TASKS.entries()) {
+    const site = contract.siteOf(sim, index);
+    if (kind === "landing") expect(site, id).not.toBeNull();
+    if (site) expect(site.radius, id).toBeGreaterThan(20);
+  }
+  const jfk = contract.siteOf(sim, 1)!;
+  expect([jfk.x, jfk.z, jfk.heading, jfk.from.y]).toEqual([16_464, 11_174, 301, 170]);
+  expect(contract.siteOf(sim, 0)).toBeNull();
+  expect(contract.siteOf(sim, 9999)).toBeNull();
+});

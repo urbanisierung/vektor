@@ -45,6 +45,17 @@ pub extern "C" fn top(x: f32, z: f32) -> f32 {
         city.roof(x, z).unwrap_or(f32::MIN).max(city.ground(x, z))
     })
 }
+/// What covers the ground, as `AREA` in packages/newyork/tool/build.py.
+#[unsafe(no_mangle)]
+pub extern "C" fn cover(x: f32, z: f32) -> u32 {
+    with(|s| u32::from(s.client.level.cover_at(x, z)))
+}
+/// Where a task of `TASKS` lands: x, y, z, radius, heading in degrees (-1: any); then where it begins: x, y, z, heading. Any place's,
+/// also without its land. NaN if it does not end with a landing.
+#[unsafe(no_mangle)]
+pub extern "C" fn site(index: usize, field: usize) -> f32 {
+    hudson::tasks::site(index).map_or(f32::NAN, |s| s.get(field).copied().unwrap_or(f32::NAN))
+}
 /// See `Command::from_raw`. Unknown ones do nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn command(kind: u32, a: f32, b: f32, c: f32, d: f32) {

@@ -193,6 +193,8 @@ export interface Pilot {
   flaps(share: number): void;
   /** After `put`: as if it had flown at this speed (m/s) for long, the flaps where their lever is. */
   settle(speed: number): void;
+  /** Where the low clouds begin and end, metres above the sea, and the share of the sky that they cover. */
+  clouds(base: number, top: number, cover: number): void;
 }
 export function openPilot(sim: Sim): Pilot {
   const { command } = sim.exports as unknown as Exports;
@@ -209,6 +211,7 @@ export function openPilot(sim: Sim): Pilot {
     engine: (on) => command(9, Number(on), 0, 0, 0),
     flaps: (share) => command(10, share, 0, 0, 0),
     settle: (speed) => command(11, speed, 0, 0, 0),
+    clouds: (base, top, cover) => command(20, base, top, cover, 0),
   };
 }
 
@@ -246,6 +249,8 @@ interface Exports {
   take_tile(column: number, row: number, len: number): number;
   ground(x: number, z: number): number;
   top(x: number, z: number): number;
+  cover(x: number, z: number): number;
+  site(index: number, field: number): number;
   memory: WebAssembly.Memory;
 }
 export interface City {
@@ -259,6 +264,28 @@ export interface City {
   ground(x: number, z: number): number;
   /** Of the highest roof, or the ground. */
   top(x: number, z: number): number;
+  /** What covers the ground, see `Area` in packages/newyork. */
+  cover(x: number, z: number): number;
+}
+/** Where a task of `TASKS` lands, and where it begins: in the air before it, with a clear way down. */
+export interface Site {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  /** Degrees clockwise from north, -1: any. */
+  heading: number;
+  from: { x: number; y: number; z: number; heading: number };
+}
+/** Of any place, also while another one is flown over; null if the task does not end with a landing. */
+export function siteOf(sim: Sim, task: number): Site | null {
+  const { site } = sim.exports as unknown as Exports;
+  const [x, y, z, radius, heading, a, b, c, d] = Array.from({ length: 9 }, (_, i) =>
+    site(task, i),
+  ) as [number, number, number, number, number, number, number, number, number];
+  return Number.isNaN(x)
+    ? null
+    : { x, y, z, radius, heading, from: { x: a, y: b, z: c, heading: d } };
 }
 /** `place`: 0 New York, 1 Karlsruhe, as `Place` in crates/hudson/src/place.rs. */
 export function openCity(sim: Sim, place = 0): City {
@@ -279,5 +306,6 @@ export function openCity(sim: Sim, place = 0): City {
     },
     ground: x.ground,
     top: x.top,
+    cover: x.cover,
   };
 }
