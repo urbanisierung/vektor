@@ -348,6 +348,8 @@ export function createVolume(
       capturing?.destroy();
       capturing = undefined;
       made?.destroy();
+      // The next grid comes with its first frame, if there is one at all.
+      if (made) daylight.set("volume", null);
       made = undefined;
       grid = box ? gridFor(box.min, box.max, SPACING[ctx.quality.tier]) : undefined;
       smallest = box?.smallest ?? 0;
