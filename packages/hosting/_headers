@@ -38,6 +38,21 @@
 /secondhand/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/tidewright/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/knell/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/fairshare/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/tubthumpers/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/slowacre/play/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /kettlerun/play/assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

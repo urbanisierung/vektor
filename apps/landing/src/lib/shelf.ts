@@ -2,6 +2,7 @@ import type { ImageMetadata } from "astro";
 import type { Game } from "./game";
 import crashloop from "../stills/crashloop-hero.webp";
 import deck9 from "../stills/hero.webp";
+import fairshare from "../stills/fairshare-hero.webp";
 import football from "../stills/football-hero.webp";
 import formula from "../stills/formula-hero.webp";
 import gallery from "../stills/gallery-hero.webp";
@@ -11,11 +12,15 @@ import heist from "../stills/heist-drone.webp";
 import hudson from "../stills/hudson-hero.webp";
 import keeplight from "../stills/keeplight-hero.webp";
 import kettlerun from "../stills/kettlerun-hero.webp";
+import knell from "../stills/knell-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
 import plumb from "../stills/plumb-hero.webp";
 import rugrailway from "../stills/rugrailway-hero.webp";
 import secondhand from "../stills/secondhand-hero.webp";
+import slowacre from "../stills/slowacre-hero.webp";
 import tag from "../stills/tag-runner.webp";
+import tidewright from "../stills/tidewright-hero.webp";
+import tubthumpers from "../stills/tubthumpers-hero.webp";
 import wayleave from "../stills/wayleave-hero.webp";
 
 /** What the front page and the list of games show of a game. */
@@ -118,6 +123,46 @@ export const SHELF: readonly Card[] = [
     still: kettlerun,
     alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back",
     stripe: "#e8894a",
+  },
+  {
+    game: "tidewright",
+    kind: "Island building",
+    text: "Islands of six-sided columns. Every night the sea comes higher, and what your dikes keep dry is yours.",
+    still: tidewright,
+    alt: "An old bell tower on a cliff of six-sided columns above the sea",
+    stripe: "#1f6f7c",
+  },
+  {
+    game: "knell",
+    kind: "Third-person duels",
+    text: "Duels in a drowned cathedral city. Every foe counts its blow in with a bell. Listen, and you can still it.",
+    still: knell,
+    alt: "A bell-founder with a long hammer faces a blindfolded giant who swings a church bell, under a ceiling of sea",
+    stripe: "#d08a34",
+  },
+  {
+    game: "fairshare",
+    kind: "First-person puzzle",
+    text: "A glove takes size from one thing and gives it to another. The sum never changes. 34 rooms.",
+    still: fairshare,
+    alt: "A large yellow ruler over a deep brick shaft, a string of blue light from a parcel to the glove, a sunny corridor behind",
+    stripe: "#c8553d",
+  },
+  {
+    game: "tubthumpers",
+    kind: "Toy boat sport",
+    text: "Wind up a boat, make waves, and send the big ball down their pipe. Alone, or two at one screen.",
+    still: tubthumpers,
+    alt: "Toy boats chase a big striped ball across a sunlit bathtub",
+    stripe: "#d5341f",
+  },
+  {
+    game: "slowacre",
+    kind: "A farm that walks",
+    text: "A small farm on the back of a very old tortoise who is on her way somewhere.",
+    still: slowacre,
+    alt: "Evening on a lake: a giant tortoise wades through it with lit houses on her shell, and lanterns float on the water",
+    stripe: "#b0482a",
   },
   {
     game: "secondhand",

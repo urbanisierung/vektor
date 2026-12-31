@@ -71,6 +71,11 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   kettlerun: { loading: "Filling the kettle" },
   plumb: { loading: "Hanging up the islands" },
   secondhand: { loading: "Winding the clock" },
+  tidewright: { loading: "Raising the islands" },
+  knell: { loading: "Heating the bronze" },
+  fairshare: { loading: "Opening the counters" },
+  tubthumpers: { loading: "Running the bath" },
+  slowacre: { loading: "Waking the tortoise" },
   gallery: { loading: "Unlocking the doors" },
 };
 

@@ -25,6 +25,11 @@
 - Kettle Run, a jump-and-run with Tilly, an otter who carries a kettle on her back: eight levels from the garden over the roofs to a night train, steam as second jump and burst, for keys, gamepad and thumbs.
 - Plumb, a first test with five islands: a dormouse on a giant hanging mobile, where every step, pumpkin and sack of acorns tips the balance. The first game whose whole world is moved by the physics package.
 - Second Hand, a defence in a time loop: thirty seconds on a giant clock come again and again, and all your earlier selves fight beside you. Ten weapons, twenty-two gears, twelve hours of difficulty, the same night for everybody each day, and links that bring a friend's self along.
+- Tidewright, building against the sea: seeded islands of six-sided columns, water that flows wherever a dike has a gap, a tide that comes higher every night, eight chapters, a quiet mode and a tide of the day.
+- Knell, duels to the toll of bells: a drowned city of five districts, ten kinds of foe, five great bells, three endings, and softer bells for whoever wants them.
+- Fair Share, a puzzle about size: 34 rooms, six harder appeals and a room of the day in which a glove takes from one thing what it gives to another.
+- Tub Thumpers, a sport for toy boats: water that carries ball and boats, five tubs, eight boats, leagues, cups, ten drills, and two players at one screen.
+- Slowacre, a farm on a walking tortoise: seven roads through six countries, ten neighbours whose stories end, and nothing that withers while you are away.
 - Smaller downloads: a game fetches only those parts of the engine that it uses, about 165 kB less (compressed) for the small games. Rust games are built with SIMD and are smaller, too.
 - Damaged or hostile glTF files are refused with a clear message instead of exhausting memory or hanging the page.
 - The site and the server send security headers, with a content policy that allows only the scripts of the page itself.

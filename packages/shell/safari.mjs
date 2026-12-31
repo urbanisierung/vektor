@@ -29,7 +29,14 @@ const GAMES = {
   kettlerun: "/kettlerun/play/",
   plumb: "/plumb/play/",
   secondhand: "/secondhand/play/",
+  tidewright: "/tidewright/play/",
+  knell: "/knell/play/",
+  fairshare: "/fairshare/play/",
+  tubthumpers: "/tubthumpers/play/",
+  slowacre: "/slowacre/play/",
 };
+/** `PART=2/3`: every third game, beginning with the second, so that several Macs can share the work. */
+const [turn, turns] = (process.env.PART ?? "1/1").split("/").map(Number);
 /** Pretends that fingers play, so that the games choose what a phone gets. */
 const fingers = process.env.PHONE !== "0";
 /** The simpler graphics that a phone gets after it took them away. */
@@ -388,7 +395,8 @@ function kinds() {
 mkdirSync(out, { recursive: true });
 const browser = await { mac, webkit, iphone }[where]();
 let bad = 0;
-for (const [game, path] of Object.entries(GAMES)) {
+for (const [i, [game, path]] of Object.entries(GAMES).entries()) {
+  if (i % turns !== turn - 1) continue;
   if (only && !only.split(",").includes(game)) continue;
   log = [];
   console.log(`\n===== ${game}`);

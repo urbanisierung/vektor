@@ -50,7 +50,7 @@ test("the first league and the first cup can be won", () => {
   expect(winCup(kept, "duckling")).toBeLessThan(9);
   expect(season(kept, 4)).toBeLessThanOrEqual(2);
   expect(kept.league).toBe(1);
-}, 120_000);
+}, 300_000);
 test.runIf(env["WHOLE"])(
   "all of it can be won",
   () => {

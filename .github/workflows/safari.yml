@@ -65,7 +65,9 @@ jobs:
       fail-fast: false
       matrix:
         on: ${{ fromJSON(inputs.phone && '["phone","phone with less"]' || '["phone","computer"]') }}
-    name: look (${{ matrix.on }})
+        # All games in one go would take longer than the limit.
+        part: ["1/2", "2/2"]
+    name: look (${{ matrix.on }}, ${{ matrix.part }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,11 +85,12 @@ jobs:
           PHONE: ${{ matrix.on == 'computer' && '0' || '1' }}
           LESS: ${{ matrix.on == 'phone with less' && '1' || '0' }}
           PLAYWRIGHT: ../tools/node_modules/playwright/index.js
+          PART: ${{ matrix.part }}
           SECONDS_EACH: "45"
         run: node packages/shell/safari.mjs webkit site out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: safari-${{ matrix.on }}
+          name: safari-${{ matrix.on }}-${{ strategy.job-index }}
           path: out
           retention-days: 7

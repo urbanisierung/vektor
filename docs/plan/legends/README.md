@@ -3,13 +3,13 @@
 Asked for by the owner: the most legendary games of the last twenty years, built "in a similar way, no copy". Each of ours keeps what made its
 ancestor great, as a feeling, and has an idea at its centre that the ancestor does not have.
 
-| Game         | Folder             | The feeling comes from                                   | The idea that is ours                                                     | Doc              |
-| ------------ | ------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------- |
-| Tidewright   | `apps/tidewright`  | digging, building, surviving the night (Minecraft)       | six-sided columns; the sea rises every night, and what stays dry is yours | `tidewright.md`  |
-| Knell        | `apps/knell`       | hard, fair duels and places that loop back (Dark Souls)  | bells: every foe strikes to a toll that one hears first                   | `knell.md`       |
-| Fair Share   | `apps/fairshare`   | rooms that teach one trick after another (Portal)        | a glove takes size from one thing and gives it to another; the sum stays  | `fairshare.md`   |
+| Game         | Folder             | The feeling comes from                                   | The idea that is ours                                                        | Doc              |
+| ------------ | ------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------- |
+| Tidewright   | `apps/tidewright`  | digging, building, surviving the night (Minecraft)       | six-sided columns; the sea rises every night, and what stays dry is yours    | `tidewright.md`  |
+| Knell        | `apps/knell`       | hard, fair duels and places that loop back (Dark Souls)  | bells: every foe strikes to a toll that one hears first                      | `knell.md`       |
+| Fair Share   | `apps/fairshare`   | rooms that teach one trick after another (Portal)        | a glove takes size from one thing and gives it to another; the sum stays     | `fairshare.md`   |
 | Tub Thumpers | `apps/tubthumpers` | easy to drive, endless to master, a ball (Rocket League) | toy boats in a giant bathtub, water on the walls, waves that everybody makes | `tubthumpers.md` |
-| Slowacre     | `apps/slowacre`    | a small farm, neighbours, one more day (Stardew Valley)  | the farm is on a tortoise that walks: places instead of seasons           | `slowacre.md`    |
+| Slowacre     | `apps/slowacre`    | a small farm, neighbours, one more day (Stardew Valley)  | the farm is on a tortoise that walks: places instead of seasons              | `slowacre.md`    |
 
 ## No copy
 

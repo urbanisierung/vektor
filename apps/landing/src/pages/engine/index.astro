@@ -12,6 +12,7 @@ import { NAME, PUBLISHED, REPOSITORY, SITE } from "../../lib/engine";
 import { type Game, GAMES, pageUrl, root } from "../../lib/game";
 import { pictures } from "../../lib/pictures";
 import { source } from "../../lib/scene-source";
+import { SHELF } from "../../lib/shelf";
 import crashloop from "../../stills/crashloop-hero.webp";
 import deck9 from "../../stills/hero.webp";
 import football from "../../stills/football-hero.webp";
@@ -256,7 +257,7 @@ const shelf: readonly [Game, ImageMetadata][] = [
     <section class="part">
       <div class="copy">
         <h2>Made with it</h2>
-        <p>Twelve games and a museum run on {NAME}. All of them open in the browser.</p>
+        <p>{SHELF.length - 1} games and a museum run on {NAME}. All of them open in the browser. Some of them:</p>
       </div>
       <ul class="shelf">
         {
