@@ -127,7 +127,10 @@ export interface Town {
     | "barcelona"
     | "como"
     | "cinqueterre"
-    | "latium";
+    | "latium"
+    | "jungfrau"
+    | "matterhorn"
+    | "riviera";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

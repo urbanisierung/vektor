@@ -30,6 +30,9 @@ const BARCELONA = 7;
 const COMO = 8;
 const CINQUE_TERRE = 9;
 const LATIUM = 10;
+const JUNGFRAU = 11;
+const MATTERHORN = 12;
+const RIVIERA = 13;
 
 export const TASKS: readonly Task[] = [
   /** Under the bridges of the East River, against the clock. */
@@ -117,4 +120,21 @@ export const TASKS: readonly Task[] = [
   task("land-fiumicino", "landing", K, LATIUM),
   task("land-ostia", "landing", H, LATIUM),
   task("land-vatican", "landing", W, LATIUM),
+  /** From Karlsruhe past the Jungfrau and the Matterhorn to the Riviera. */
+  task("riviera-1", "route", K | H | W, KARLSRUHE),
+  task("riviera-2", "route", K | H | W, JUNGFRAU),
+  task("riviera-3", "route", K | H | W, MATTERHORN),
+  task("riviera-4", "route", K | W, RIVIERA),
+  task("riviera-4-water", "route", H, RIVIERA),
+  /** One landing each on this way. */
+  task("land-reichenbach", "landing", K, JUNGFRAU),
+  task("land-brienz", "landing", H, JUNGFRAU),
+  /** Between the cliffs. */
+  task("land-lauterbrunnen", "landing", W, JUNGFRAU),
+  task("land-mattmark", "landing", H, MATTERHORN),
+  /** Snow. */
+  task("land-theodul", "landing", W, MATTERHORN),
+  task("land-nice", "landing", K, RIVIERA),
+  task("land-villefranche", "landing", H, RIVIERA),
+  task("land-monaco", "landing", W, RIVIERA),
 ];

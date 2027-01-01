@@ -108,9 +108,12 @@ const BARCELONA: Place = Place::Barcelona;
 const COMO: Place = Place::Como;
 const CINQUE_TERRE: Place = Place::CinqueTerre;
 const LATIUM: Place = Place::Latium;
+const JUNGFRAU: Place = Place::Jungfrau;
+const MATTERHORN: Place = Place::Matterhorn;
+const RIVIERA: Place = Place::Riviera;
 
 /// New ones go to the end: saves know them by their id, the page by their index.
-pub static TASKS: [Task; 63] = [
+pub static TASKS: [Task; 76] = [
     task(
         NEW_YORK,
         "bridge-run",
@@ -872,6 +875,190 @@ pub static TASKS: [Task; 63] = [
         W,
         (3700.0, 330.0, -8200.0, 125.0),
         &[land(5465.0, 60.0, -6907.0, 40.0, -1.0)],
+    ),
+    // --- From Karlsruhe to the Riviera ---
+    // Over the palace and Ettlingen, up the valley of the Alb.
+    task(
+        KARLSRUHE,
+        "riviera-1",
+        Kind::Route,
+        K | H | W,
+        (9100.0, 400.0, -13_600.0, 180.0),
+        &[
+            by(9100.0, 420.0, -9300.0, 400.0),
+            by(9250.0, 480.0, -2500.0, 500.0),
+            by(10_900.0, 700.0, 5000.0, 500.0),
+            by(13_000.0, 850.0, 8000.0, 500.0),
+            by(11_700.0, 950.0, 14_000.0, 500.0),
+            by(10_300.0, 1050.0, 18_300.0, 900.0),
+        ],
+    ),
+    // High over Lake Brienz to Grindelwald, along the wall of the Eiger, across the Jungfraujoch to the middle of the Aletsch glacier,
+    // back over two saddles and down between the cliffs of Lauterbrunnen. In this order because up there nobody climbs much.
+    task(
+        JUNGFRAU,
+        "riviera-2",
+        Kind::Route,
+        K | H | W,
+        (10_200.0, 3430.0, -13_200.0, 174.0),
+        &[
+            by(10_800.0, 3450.0, -7500.0, 500.0),
+            by(10_200.0, 3480.0, -2800.0, 500.0),
+            by(7200.0, 3520.0, -400.0, 400.0),
+            by(4300.0, 3600.0, 1000.0, 400.0),
+            by(4300.0, 3660.0, 2700.0, 400.0),
+            by(5900.0, 3740.0, 5300.0, 350.0),
+            by(9300.0, 3650.0, 9300.0, 400.0),
+            by(9300.0, 3620.0, 11_300.0, 400.0),
+            by(5200.0, 3580.0, 13_650.0, 300.0),
+            by(2700.0, 3540.0, 13_700.0, 300.0),
+            by(300.0, 3500.0, 13_500.0, 250.0),
+            by(-700.0, 3430.0, 12_700.0, 250.0),
+            by(-1300.0, 3000.0, 10_600.0, 400.0),
+            by(-700.0, 2650.0, 8700.0, 400.0),
+            by(100.0, 2350.0, 6800.0, 400.0),
+            by(200.0, 2050.0, 4700.0, 300.0),
+            by(750.0, 1800.0, 2600.0, 300.0),
+            by(750.0, 1540.0, 500.0, 300.0),
+            by(-300.0, 1360.0, -3000.0, 300.0),
+            by(-2000.0, 1300.0, -6500.0, 400.0),
+            by(-2800.0, 1250.0, -9300.0, 600.0),
+        ],
+    ),
+    // Zermatt, the Gornergrat, the glacier before Monte Rosa, round the Matterhorn and away to the south.
+    task(
+        MATTERHORN,
+        "riviera-3",
+        Kind::Route,
+        K | H | W,
+        (2500.0, 3100.0, -16_500.0, 188.0),
+        &[
+            by(1500.0, 3150.0, -9500.0, 400.0),
+            by(-600.0, 3300.0, -2800.0, 400.0),
+            by(1500.0, 3500.0, 900.0, 400.0),
+            by(4000.0, 3650.0, 2800.0, 400.0),
+            by(2500.0, 3700.0, 4200.0, 500.0),
+            by(-1500.0, 3700.0, 4200.0, 400.0),
+            by(-4300.0, 3650.0, 1500.0, 400.0),
+            by(-7000.0, 3750.0, -300.0, 400.0),
+            by(-10_300.0, 3950.0, 1200.0, 400.0),
+            by(-9900.0, 4000.0, 3500.0, 400.0),
+            by(-8300.0, 3950.0, 6300.0, 500.0),
+            by(-9500.0, 3800.0, 13_000.0, 900.0),
+        ],
+    ),
+    // Down from the mountains over Menton, Monte Carlo, Eze, round Cap Ferrat, the promenade, the runway by the sea.
+    task(
+        RIVIERA,
+        "riviera-4",
+        Kind::Route,
+        K | W,
+        (15_000.0, 1300.0, -18_500.0, 162.0),
+        &[
+            by(16_300.0, 1000.0, -14_500.0, 500.0),
+            by(16_900.0, 600.0, -11_000.0, 500.0),
+            by(14_700.0, 380.0, -7600.0, 400.0),
+            by(11_600.0, 320.0, -6100.0, 350.0),
+            by(10_400.0, 320.0, -5300.0, 300.0),
+            by(8300.0, 420.0, -4300.0, 350.0),
+            by(5700.0, 430.0, -4500.0, 350.0),
+            by(3500.0, 360.0, -2600.0, 350.0),
+            by(2900.0, 320.0, 300.0, 300.0),
+            by(900.0, 320.0, 700.0, 350.0),
+            by(-1500.0, 300.0, -900.0, 300.0),
+            by(-3400.0, 250.0, -950.0, 300.0),
+            land(-6806.0, 2.0, 2646.0, 1400.0, 225.1),
+        ],
+    ),
+    task(
+        RIVIERA,
+        "riviera-4-water",
+        Kind::Route,
+        H,
+        (15_000.0, 1300.0, -18_500.0, 162.0),
+        &[
+            by(16_300.0, 1000.0, -14_500.0, 500.0),
+            by(16_900.0, 600.0, -11_000.0, 500.0),
+            by(14_700.0, 380.0, -7600.0, 400.0),
+            by(11_600.0, 320.0, -6100.0, 350.0),
+            by(10_400.0, 320.0, -5300.0, 300.0),
+            by(8300.0, 420.0, -4300.0, 350.0),
+            by(5700.0, 430.0, -4500.0, 350.0),
+            by(3500.0, 360.0, -2600.0, 350.0),
+            by(2900.0, 320.0, 300.0, 300.0),
+            by(900.0, 320.0, 700.0, 350.0),
+            by(-1500.0, 300.0, -900.0, 300.0),
+            land(-3600.0, 0.0, 700.0, 800.0, -1.0),
+        ],
+    ),
+    // --- One landing each on this way ---
+    task(
+        JUNGFRAU,
+        "land-reichenbach",
+        Kind::Landing,
+        K,
+        (-18_900.0, 900.0, 800.0, 38.7),
+        &[land(-16_990.0, 722.0, -1529.0, 450.0, 38.7)],
+    ),
+    task(
+        JUNGFRAU,
+        "land-brienz",
+        Kind::Landing,
+        H,
+        (11_200.0, 760.0, -16_700.0, 250.0),
+        &[land(7000.0, 560.0, -15_200.0, 700.0, -1.0)],
+    ),
+    // Between the cliffs, the falls beside it.
+    task(
+        JUNGFRAU,
+        "land-lauterbrunnen",
+        Kind::Landing,
+        W,
+        (-300.0, 1150.0, -3700.0, 162.0),
+        &[land(1030.0, 795.0, 1616.0, 50.0, -1.0)],
+    ),
+    task(
+        MATTERHORN,
+        "land-mattmark",
+        Kind::Landing,
+        H,
+        (15_400.0, 2420.0, -9500.0, 179.0),
+        // Along the lake: the walls stand close on both sides.
+        &[land(15_500.0, 2158.0, -4500.0, 600.0, 179.0)],
+    ),
+    // Snow, the Matterhorn behind it.
+    task(
+        MATTERHORN,
+        "land-theodul",
+        Kind::Landing,
+        W,
+        (-1200.0, 3480.0, 3200.0, 226.0),
+        &[land(-3500.0, 3157.0, 5400.0, 60.0, -1.0)],
+    ),
+    task(
+        RIVIERA,
+        "land-nice",
+        Kind::Landing,
+        K,
+        (-10_500.0, 240.0, 6350.0, 44.9),
+        &[land(-6806.0, 2.0, 2646.0, 1500.0, 44.9)],
+    ),
+    task(
+        RIVIERA,
+        "land-villefranche",
+        Kind::Landing,
+        H,
+        (1700.0, 200.0, 2500.0, 350.0),
+        &[land(1100.0, 0.0, -1000.0, 500.0, -1.0)],
+    ),
+    // By the harbour of Fontvieille.
+    task(
+        RIVIERA,
+        "land-monaco",
+        Kind::Landing,
+        W,
+        (10_900.0, 200.0, -3600.0, 220.0),
+        &[land(9640.0, 4.0, -5095.0, 45.0, -1.0)],
     ),
 ];
 

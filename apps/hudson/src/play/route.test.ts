@@ -7,7 +7,8 @@ import { TASKS } from "@vektor/hudson-wasm";
 import { projection } from "./crossing-map";
 import { hourAfter, routeOf, ROUTES, stageAddress, stageIn, stageOf, stageTask } from "./route";
 
-const [VENICE, BARCELONA, ROME] = ROUTES as [
+const [VENICE, BARCELONA, ROME, RIVIERA] = ROUTES as [
+  (typeof ROUTES)[0],
   (typeof ROUTES)[0],
   (typeof ROUTES)[0],
   (typeof ROUTES)[0],
@@ -25,6 +26,7 @@ test("every aircraft can fly every stage of every way", () => {
         expect(routeOf(index)).toBe(way);
       }
     expect(way.onTheWay).toHaveLength(way.stages.length);
+    expect(way.hours).toHaveLength(way.stages.length);
   }
   expect(routeOf(0)).toBeUndefined();
 });
@@ -33,17 +35,21 @@ test("how far it is", () => {
   expect(VENICE.kilometres).toEqual([0, 250, 400, 520]);
   expect(BARCELONA.kilometres.at(-1)).toBeGreaterThan(850);
   expect(ROME.kilometres.at(-1)).toBeGreaterThan(750);
+  expect(RIVIERA.kilometres.at(-1)).toBeGreaterThan(550);
 });
 
 test("a stage takes aircraft, hour and sky along", () => {
-  const load = { aircraft: 1, hour: hourAfter(11), sky: "scattered" };
+  const load = { aircraft: 1, hour: hourAfter(ROME, 1, 11), sky: "scattered" };
   const there = stageAddress(ROME, 1, load, "https://x.dev/play/?city=karlsruhe&start=3&tier=low");
   const url = new URL(there);
   expect(url.search).toBe(
     "?city=como&tier=low&route=rome&stage=2&aircraft=1&hour=12.5&sky=scattered",
   );
   expect(stageIn(url.search, ROME.stages[1])).toEqual({ way: ROME, stage: 1, aircraft: 1 });
-  expect(hourAfter(23.5)).toBe(1);
+  expect(hourAfter(ROME, 1, 23.5)).toBe(1);
+  // Over night to the Matterhorn.
+  expect(hourAfter(RIVIERA, 2, 12.25)).toBe(9.25);
+  expect(hourAfter(RIVIERA, 2, 1)).toBe(22);
   // Another place chosen from the menu begins there as always.
   expect(addressOf(KARLSRUHE, there)).toBe("https://x.dev/play/?city=karlsruhe&tier=low");
 });

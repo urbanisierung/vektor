@@ -1,0 +1,16 @@
+{"origin": [7.3, 43.68], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "landmarks": [
+{"id": 1, "name": "prince-palace", "buildings": [[9670, -5701, 10]]},
+{"id": 2, "name": "monaco-cathedral", "buildings": [[9876, -5591, 8]]},
+{"id": 3, "name": "oceanographic-museum", "buildings": [[10105, -5628, 8]]},
+{"id": 4, "name": "trophy-of-the-alps", "buildings": [[8192, -7195, 8]]},
+{"id": 5, "name": "cap-ferrat-light", "buildings": [[2163, 534, 5]]},
+{"id": 6, "name": "villa-ephrussi", "buildings": [[2290, -1844, 8]]},
+{"id": 7, "name": "pink-dome", "buildings": [[-3380, -1634, 30]]},
+{"id": 8, "name": "russian-cathedral", "buildings": [[-3712, -2647, 12]]},
+{"id": 9, "name": "marina-pyramids", "buildings": [[-13150, 5030, 330]]},
+{"id": 10, "name": "fort-carre", "buildings": [[-13905, 9958, 30]]},
+{"id": 11, "name": "garoupe-light", "buildings": [[-13468, 12844, 5]]},
+{"id": 12, "name": "nice-light", "buildings": [[-950, -1176, 5]]},
+{"id": 13, "name": "tour-odeon", "buildings": [[10485, -7545, 30]]},
+{"id": 14, "name": "casino", "buildings": [[10350, -6589, 10]]}
+], "mountains": true, "weirs": 3, "lakes": 6000}

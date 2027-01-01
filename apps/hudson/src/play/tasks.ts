@@ -5,7 +5,7 @@ import { heavens, type Weather } from "../weather";
 import type { Units } from "./api";
 import { distanceText } from "./display";
 import type { createProgress, Medal } from "./progress";
-import { hourAfter } from "./route";
+import { routeOf } from "./route";
 
 export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }>> = {
   "bridge-run": {
@@ -198,6 +198,63 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     about:
       "In from the sea at the mouth of the Tiber, up to the Colosseum and St Peter's, then down on the sea. It flies by itself; touch the stick to fly yourself.",
   },
+  "riviera-1": {
+    name: "To the Riviera, stage 1: Karlsruhe",
+    about:
+      "Over the palace, then up the valley of the Alb into the Black Forest. It flies by itself; touch the stick to fly yourself.",
+  },
+  "riviera-2": {
+    name: "To the Riviera, stage 2: Jungfrau",
+    about:
+      "Along the wall of the Eiger, over the pass to the great glacier, then down into the valley of the waterfalls. It flies by itself; touch the stick to fly yourself.",
+  },
+  "riviera-3": {
+    name: "To the Riviera, stage 3: Matterhorn",
+    about:
+      "Over the roofs of Zermatt and the ice before Monte Rosa, then once around the Matterhorn. It flies by itself; touch the stick to fly yourself.",
+  },
+  "riviera-4": {
+    name: "To the Riviera, stage 4: Riviera",
+    about:
+      "Down from the mountains to Monte Carlo, round Cap Ferrat and along the bay to a runway by the sea. It flies by itself; touch the stick to fly yourself.",
+  },
+  "riviera-4-water": {
+    name: "To the Riviera, stage 4: on the water",
+    about:
+      "Down from the mountains to Monte Carlo, round Cap Ferrat and down on the bay before Nice. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-reichenbach": {
+    name: "Landing at Reichenbach",
+    about: "A short runway in a green valley. The mountains stand close, so come in low and slow.",
+  },
+  "land-brienz": {
+    name: "Brienz landing",
+    about: "Down on the lake that the glaciers colour. Keep clear of the steamer.",
+  },
+  "land-lauterbrunnen": {
+    name: "Between the waterfalls",
+    about: "Down into the valley with walls on both sides, to the pad on its floor.",
+  },
+  "land-mattmark": {
+    name: "Mattmark landing",
+    about: "A narrow lake over two thousand metres up. The air is thin, and the dam comes first.",
+  },
+  "land-theodul": {
+    name: "On the snow",
+    about: "Set down on the glacier above Zermatt, the Matterhorn across from you.",
+  },
+  "land-nice": {
+    name: "Landing at Nice",
+    about: "A long runway by the sea, in over the water with the coast on your left.",
+  },
+  "land-villefranche": {
+    name: "Villefranche landing",
+    about: "A deep bay between two capes. Mind the yachts and the hills behind.",
+  },
+  "land-monaco": {
+    name: "Landing at Monaco",
+    about: "To the pads on the water's edge, below the rock with the palace.",
+  },
   "land-emosson": {
     name: "Emosson landing",
     about: "A lake behind a dam, almost two thousand metres up, with Mont Blanc across the valley.",
@@ -315,9 +372,8 @@ const BEFORE_SUNSET: Readonly<Record<string, number>> = {
 
 /** The hour to set when the task is chosen, or null to leave the clock as it is. */
 export function hourFor(id: string, weather: Weather): number | null {
-  // The stages of a long way: the first at eleven, the others as the day goes on.
-  const stage = /^(?:venice|barcelona|rome)-(\d)/.exec(id);
-  if (stage) return hourAfter(11, Number(stage[1]) - 1);
+  const way = routeOf(TASKS.findIndex((t) => t.id === id));
+  if (way) return way.hours[Number(id.slice(way.id.length + 1, way.id.length + 2)) - 1]!;
   const before = BEFORE_SUNSET[id];
   if (before === undefined) return null;
   const probe: Weather = { ...weather, sun: [0, 1, 0], moon: [0, -1, 0] };

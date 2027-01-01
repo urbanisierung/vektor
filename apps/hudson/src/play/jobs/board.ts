@@ -44,15 +44,20 @@ export function offers(
   return [first, second, third].map((o) => codeOf(o.place, o.kind, o.aircraft, o.level, o.number));
 }
 
+const coprime = (a: number, b: number): boolean => (b === 0 ? a === 1 : coprime(b, a % b));
+
 /** The same for everybody on a day of UTC: all kinds and places take turns. */
 export function dailyCode(day: number): string {
   const chance = chanceOf(`flight of the day ${day}`);
-  const place = PLACES[(day * 7) % PLACES.length]!;
+  // Steps that come to every place before any comes again.
+  const step = [7, 9, 11, 13].find((n) => coprime(n, PLACES.length))!;
+  const place = PLACES[(day * step) % PLACES.length]!;
   // Whoever has only one of a kind there still gets one that lands, if there is any.
   const able = [0, 1, 2].filter((a) => kindsFor(place, a).length > 2);
   const aircraft = pick(chance, able.length > 0 ? able : [2]);
   const kinds = kindsFor(place, aircraft);
-  const kind = KINDS[day % KINDS.length]!;
+  // Each round one further, or a place would always have the same kind.
+  const kind = KINDS[(day + Math.floor(day / PLACES.length)) % KINDS.length]!;
   const level = 2 + Math.floor(chance() * 2);
   return codeOf(place, kinds.includes(kind) ? kind : pick(chance, kinds), aircraft, level, day);
 }

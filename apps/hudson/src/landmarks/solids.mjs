@@ -16,6 +16,9 @@ const places = [
   "como",
   "cinqueterre",
   "latium",
+  "jungfrau",
+  "matterhorn",
+  "riviera",
 ];
 for (const [models, data] of [
   ["models.ts", "newyork/data"],

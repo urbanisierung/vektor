@@ -1,8 +1,8 @@
 /** By `Place.sim`; none for New York. */
-import { ALLGAEU, DOLOMITES, MONTBLANC } from "./alps";
+import { ALLGAEU, DOLOMITES, JUNGFRAU, MATTERHORN, MONTBLANC } from "./alps";
 import { KARLSRUHE } from "./karlsruhe";
 import type { Life } from "./life";
-import { BARCELONA, CINQUETERRE, COMO, COSTABRAVA, LATIUM } from "./south";
+import { BARCELONA, CINQUETERRE, COMO, COSTABRAVA, LATIUM, RIVIERA } from "./south";
 import { VENICE } from "./venice";
 
 const LIVES: readonly (Life | undefined)[] = [
@@ -17,5 +17,8 @@ const LIVES: readonly (Life | undefined)[] = [
   COMO,
   CINQUETERRE,
   LATIUM,
+  JUNGFRAU,
+  MATTERHORN,
+  RIVIERA,
 ];
 export const lifeOf = (sim: number): Life | undefined => LIVES[sim];

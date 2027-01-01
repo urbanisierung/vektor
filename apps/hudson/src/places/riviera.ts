@@ -1,0 +1,45 @@
+import { SIGHTS } from "../landmarks/riviera/list";
+import { land, type Place, water } from "./place";
+
+export const RIVIERA: Place = {
+  id: "riviera",
+  name: "Riviera",
+  sim: 13,
+  base: "cities/riviera/",
+  town: { front: "riviera", white: true },
+  clock: { latitude: 43.68, longitude: 7.3, behind: -1, summer: [88, 297] },
+  peaks: { snow: 2500, trees: 2100 },
+  starts: [
+    { index: 33, name: "Along the shore to Monte Carlo" },
+    { index: 34, name: "Round Cap Ferrat, past its light" },
+    { index: 35, name: "Over the Bay of Angels to Nice" },
+  ],
+  outline:
+    "M0 70Q40 52 84 60T160 40T250 52T330 34T430 50T520 38M0 150H60V120H96V150M60 120L78 108L96 120M96 150V112H140V150M110 150V128M126 150V128M140 150V126H170V104H176V92Q190 76 204 92V104H210V126H240V150M170 104H210M184 150V126M196 150V126M240 150V96L252 84L264 96V150M246 108H258M264 150H300M300 150L306 86H314L320 150M303 86H317V78H303ZM310 78V70M330 150Q360 138 390 150M352 144V112L376 140H352M400 150Q430 138 460 150M424 144V116L446 140H424M20 164H176M196 170H350M392 162H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog on the sea",
+  labels: [
+    land("Nice", -2500, -2300),
+    land("Old Nice", -1900, -1950),
+    land("Antibes", -13800, 10900),
+    land("Cagnes-sur-Mer", -12157, 1700),
+    land("Saint-Paul-de-Vence", -14331, -1888),
+    land("Vence", -14982, -4740),
+    land("Villefranche-sur-Mer", 900, -2550),
+    land("Beaulieu-sur-Mer", 2650, -2950),
+    land("Cap Ferrat", 2350, -500),
+    land("Èze", 4990, -5415),
+    land("La Turbie", 8300, -7200),
+    land("Monaco", 9800, -5620),
+    land("Monte Carlo", 10300, -6650),
+    land("Cap Martin", 14500, -8000),
+    land("Menton", 16400, -10700),
+    water("Bay of Garavan", 17800, -10400),
+    water("Bay of Angels", -4300, 2200),
+    water("Villefranche Bay", 1200, -1000),
+    water("Mediterranean Sea", 4500, 9000),
+    water("Var", -8700, -2600),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

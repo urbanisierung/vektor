@@ -21,10 +21,14 @@ pub enum Place {
     Como,
     CinqueTerre,
     Latium,
+    /// The next three are the way from Karlsruhe over the highest Alps to the Riviera.
+    Jungfrau,
+    Matterhorn,
+    Riviera,
 }
 
 /// Where flights begin: place, heading in degrees clockwise from north. Each says in which city it lies.
-pub const STARTS: [(Place, Vec3, f32); 28] = [
+pub const STARTS: [(Place, Vec3, f32); 36] = [
     // Over the Upper Bay, the Statue of Liberty ahead on the left, Lower Manhattan behind it.
     (Place::NewYork, Vec3::new(-6000.0, 320.0, 8800.0), 12.0),
     // Down the Hudson, abeam the George Washington Bridge.
@@ -101,6 +105,22 @@ pub const STARTS: [(Place, Vec3, f32); 28] = [
     (Place::Latium, Vec3::new(-14_800.0, 450.0, 11_600.0), 75.0),
     // Towards the dome of St Peter's.
     (Place::Latium, Vec3::new(1800.0, 420.0, -8600.0), 112.0),
+    // Over Lake Brienz, Interlaken ahead between its two lakes.
+    (Place::Jungfrau, Vec3::new(8500.0, 1350.0, -15_600.0), 242.0),
+    // Up the valley of Lauterbrunnen, between its cliffs.
+    (Place::Jungfrau, Vec3::new(-300.0, 1420.0, -3700.0), 162.0),
+    // Along the north walls: Eiger, Monk, Virgin.
+    (Place::Jungfrau, Vec3::new(9500.0, 3000.0, -1500.0), 240.0),
+    // Over the roofs of Zermatt, the Matterhorn ahead.
+    (Place::Matterhorn, Vec3::new(-600.0, 3300.0, -2800.0), 233.0),
+    // Over the ice of the Gorner glacier.
+    (Place::Matterhorn, Vec3::new(5000.0, 3750.0, 3600.0), 272.0),
+    // Along the shore, Monte Carlo ahead.
+    (Place::Riviera, Vec3::new(14_700.0, 380.0, -7600.0), 292.0),
+    // Past the light on Cap Ferrat.
+    (Place::Riviera, Vec3::new(3500.0, 360.0, -2600.0), 196.0),
+    // Over the Bay of Angels, along the promenade.
+    (Place::Riviera, Vec3::new(300.0, 320.0, 400.0), 300.0),
 ];
 
 /// Karlsruhe/Baden-Baden 21/03. The grass of the glider fields is no runway.
@@ -132,9 +152,16 @@ const LATIUM: [Runway; 5] = [
     ((17_323.0, 3554.0), (18_326.0, 5501.0)),
     ((9954.0, -12_989.0), (10_319.0, -11_974.0)),
 ];
+/// Reichenbach 04/22, in the valley of the Kander.
+const JUNGFRAU: [Runway; 1] = [((-17_270.0, -1179.0), (-16_709.0, -1879.0))];
+/// Nice 04R/22L and 04L/22R.
+const RIVIERA: [Runway; 2] = [
+    ((-7849.0, 3693.0), (-5762.0, 1600.0)),
+    ((-7662.0, 3068.0), (-5915.0, 1314.0)),
+];
 
 impl Place {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::NewYork,
         Self::Karlsruhe,
         Self::Allgaeu,
@@ -146,6 +173,9 @@ impl Place {
         Self::Como,
         Self::CinqueTerre,
         Self::Latium,
+        Self::Jungfrau,
+        Self::Matterhorn,
+        Self::Riviera,
     ];
     /// Anything unknown is New York.
     pub fn from_raw(place: u32) -> Self {
@@ -156,12 +186,16 @@ impl Place {
             Self::NewYork => &surface::NEW_YORK,
             Self::Karlsruhe => &KARLSRUHE,
             // Fields of grass alone, or none.
-            Self::Allgaeu | Self::Dolomites | Self::MontBlanc | Self::Como => &[],
+            Self::Allgaeu | Self::Dolomites | Self::MontBlanc | Self::Como | Self::Matterhorn => {
+                &[]
+            }
             Self::Venice => &VENICE,
             Self::CostaBrava => &COSTA_BRAVA,
             Self::Barcelona => &BARCELONA,
             Self::CinqueTerre => &CINQUE_TERRE,
             Self::Latium => &LATIUM,
+            Self::Jungfrau => &JUNGFRAU,
+            Self::Riviera => &RIVIERA,
         }
     }
     /// No sea all around it: beyond the map the land goes on, and lakes lie as high as their shores.

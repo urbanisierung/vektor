@@ -60,7 +60,9 @@ fn water(city: &City, step: &Step) -> Vec3 {
             best = (free, at);
         }
     }
-    best.1
+    // Lakes lie high up in the mountains.
+    let at = best.1;
+    at.with_y(city.ground(at.x, at.z))
 }
 
 /// Lifts or lowers the nose for a height over the sea.

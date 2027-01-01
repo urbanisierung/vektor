@@ -1,4 +1,4 @@
-/** The life of the places by the lake and the sea on the ways to Barcelona and Rome. */
+/** The life of the places by the lake and the sea on the ways to Barcelona, Rome and the Riviera. */
 import type { Rgb } from "@vektor/engine";
 import { Area } from "@vektor/newyork";
 import type { Flock } from "./birds";
@@ -286,5 +286,66 @@ export const LATIUM = south({
     [6500, 60, -6900, 60, 60, Thing.pigeon],
     [-12_900, 25, 8800, 40, 120, Thing.gull],
     [-11_000, 25, 11_600, 40, 120, Thing.gull],
+  ],
+});
+export const RIVIERA = south({
+  town: [
+    [-1900, -1950, 420],
+    [9850, -5680, 300],
+    [4990, -5415, 110],
+    [16_600, -10_800, 240],
+  ],
+  strips: [
+    [-7849, 3693, -5762, 1600, 260],
+    [-7662, 3068, -5915, 1314, 260],
+  ],
+  green: 0.72,
+  bare: 0.66,
+  boats: [
+    {
+      lane: Lane.ferry,
+      line: [
+        [-900, -1000],
+        [200, 600],
+        [3000, 5000],
+        [9000, 18_000],
+      ],
+    },
+    {
+      lane: Lane.ship,
+      line: [
+        [10_800, -5700],
+        [12_500, -4500],
+        [16_000, 2000],
+        [19_000, 12_000],
+      ],
+    },
+    {
+      lane: Lane.smallFerry,
+      apart: 40,
+      line: [
+        [10_600, -6050],
+        [11_100, -5300],
+        [9800, -4300],
+        [6000, -2800],
+        [3300, -900],
+        [2600, 1200],
+        [600, 900],
+        [-700, -700],
+      ],
+    },
+    round(1150, -1000, 420),
+    round(-3500, 700, 1000),
+    round(-9500, 6500, 1400),
+    round(5200, -2800, 900),
+    round(12_600, -4900, 1000),
+    round(16_500, -8200, 900),
+  ],
+  flocks: [
+    [10_000, 40, -5900, 40, 110, Thing.gull],
+    [-900, 30, -1300, 30, 90, Thing.gull],
+    [2100, 60, 700, 40, 110, Thing.gull],
+    [-1950, 60, -1900, 60, 60, Thing.pigeon],
+    [-4200, 25, -900, 40, 150, Thing.gull],
   ],
 });

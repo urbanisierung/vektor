@@ -1,23 +1,34 @@
-/** The long ways from Karlsruhe over the Alps: four stages each, every one on the map of its own place, one place a page. */
+/** The long ways from Karlsruhe: four stages each, every one on the map of its own place, one place a page. */
 import { TASKS } from "@vektor/hudson-wasm";
 import { addressOf, HERE, type Place, PLACES } from "../places";
 
 export interface Route {
   /** The stages are the tasks `<id>-1` to `<id>-4`. */
   id: string;
-  /** Where it goes to. */
+  /** Where it goes to: "to Rome", "to the Riviera". */
   name: string;
+  /** In a word or two, for the menu. */
+  character: string;
   /** In the order they are flown. */
   stages: readonly Place[];
   /** Kilometres from Karlsruhe, by stage, rounded to ten. */
   kilometres: readonly number[];
-  /** For the menu: how long, over what. */
+  /** For the menu: over what. */
   about: string;
+  /** Minutes in the air, all stages, by the light aircraft. */
+  minutes: number;
+  /** The hour at which each stage is most beautiful. */
+  hours: readonly number[];
   /** What one reads between the places, by the stage that comes. */
   onTheWay: readonly string[];
   /** What one reads at the end, after the kilometres. */
   arrived: string;
+  /** The title there. */
+  title: string;
 }
+
+/** As the day goes on: the first at eleven. */
+const DAY = [11, 12.5, 14, 15.5];
 
 const EARTH = 6371;
 /** Kilometres from one stage to the next, as the crow flies. */
@@ -29,7 +40,8 @@ const between = ({ clock: a }: Place, { clock: b }: Place): number => {
 const route = (
   id: string,
   places: readonly string[],
-  { about, onTheWay, arrived }: Pick<Route, "about" | "onTheWay" | "arrived">,
+  words: Pick<Route, "character" | "about" | "minutes" | "onTheWay" | "arrived"> &
+    Partial<Pick<Route, "hours" | "title">>,
 ): Route => {
   const stages = places.map((p) => PLACES.find((place) => place.id === p)!);
   let far = 0;
@@ -37,11 +49,26 @@ const route = (
     if (i > 0) far += between(stages[i - 1]!, p);
     return Math.round(far / 10) * 10;
   });
-  return { id, name: stages.at(-1)!.name, stages, kilometres, about, onTheWay, arrived };
+  const name = called(stages.at(-1)!);
+  return { hours: DAY, title: `Arrived in ${name}`, ...words, id, name, stages, kilometres };
 };
+/** Names that want an article: "on to the Dolomites". */
+const REGIONS = new Set([
+  "allgaeu",
+  "dolomites",
+  "costabrava",
+  "cinqueterre",
+  "jungfrau",
+  "matterhorn",
+  "riviera",
+]);
+export const called = ({ id, name }: Place): string => (REGIONS.has(id) ? `the ${name}` : name);
+
 export const ROUTES: readonly Route[] = [
   route("venice", ["karlsruhe", "allgaeu", "dolomites", "venice"], {
-    about: "over the Alps in four stages, about fifty minutes in all",
+    character: "Castles and pale rock",
+    about: "Fairy-tale castles, the towers of the Dolomites, and a city in the water.",
+    minutes: 50,
     onTheWay: [
       "",
       "Over the Swabian Jura and past Ulm to the edge of the Alps, where a king had his castles built.",
@@ -51,8 +78,9 @@ export const ROUTES: readonly Route[] = [
     arrived: "over the Alps, in a small aircraft. The whole lagoon is yours now.",
   }),
   route("barcelona", ["karlsruhe", "montblanc", "costabrava", "barcelona"], {
-    about:
-      "past the highest mountain of the Alps and down to the Mediterranean in four stages, a good hour in all",
+    character: "Ice and a wild coast",
+    about: "Past the highest mountain of the Alps, then down to capes, coves and beaches.",
+    minutes: 70,
     onTheWay: [
       "",
       "Up the Rhine to Basel, over the Jura and Lake Geneva, and ahead stands the highest mountain of the Alps.",
@@ -63,8 +91,9 @@ export const ROUTES: readonly Route[] = [
       "past Mont Blanc and along the Mediterranean, in a small aircraft. The city is yours now, and so is the beach.",
   }),
   route("rome", ["karlsruhe", "como", "cinqueterre", "latium"], {
-    about:
-      "over the Alps to Lake Como and down the west coast of Italy in four stages, a good hour in all",
+    character: "Lakes and old Italy",
+    about: "Lake Como between its mountains, five villages on cliffs, and the Colosseum.",
+    minutes: 60,
     onTheWay: [
       "",
       "Over the Black Forest and Lake Constance, up the young Rhine and across the Splügen Pass to the south side.",
@@ -73,6 +102,22 @@ export const ROUTES: readonly Route[] = [
     ],
     arrived:
       "over the Alps and along the sea, in a small aircraft. All of Rome is yours now, and the coast with it.",
+  }),
+  route("riviera", ["karlsruhe", "jungfrau", "matterhorn", "riviera"], {
+    character: "Great peaks, then palms",
+    about: "The wall of the Eiger, the Matterhorn in the early sun, and the sea at Monte Carlo.",
+    minutes: 60,
+    // Noon, when the sun reaches into the valley of the waterfalls; a night; the first light on the Matterhorn.
+    hours: [10.5, 12, 9, 15.5],
+    onTheWay: [
+      "",
+      "Over the Black Forest and the Swiss plain, past Bern, to two lakes at the foot of the white wall.",
+      "A night in the mountains, an early start, and across the Rhône to Zermatt while the light is still low.",
+      "A long rest in Zermatt, then south over the Maritime Alps until the land ends and the palms begin.",
+    ],
+    arrived:
+      "past the Eiger and round the Matterhorn, in a small aircraft. The whole blue coast is yours now.",
+    title: "Arrived on the Riviera",
   }),
 ];
 /** Which stage of a way a place is, or -1. */
@@ -88,13 +133,6 @@ export const stageTask = (way: Route, stage: number, aircraft: number): number =
   TASKS.findIndex(
     (t) => t.id.startsWith(`${way.id}-${stage + 1}`) && (t.machines & (1 << aircraft)) !== 0,
   );
-
-/** Names that want an article: "on to the Dolomites". */
-const REGIONS = new Set(["allgaeu", "dolomites", "costabrava", "cinqueterre"]);
-export const called = ({ id, name }: Place): string => (REGIONS.has(id) ? `the ${name}` : name);
-
-/** What the way over takes of the day. */
-const HOURS = 1.5;
 
 /** What goes along to the next place. */
 export interface Load {
@@ -112,7 +150,9 @@ export function stageAddress(way: Route, stage: number, load: Load, address: str
   url.searchParams.set("sky", load.sky);
   return url.href;
 }
-export const hourAfter = (hour: number, stages = 1): number => (hour + HOURS * stages) % 24;
+/** The hour at which a stage begins after one has flown there: as much later than planned as one is. */
+export const hourAfter = ({ hours }: Route, stage: number, hour: number): number =>
+  (hour + hours[stage]! - hours[stage - 1]! + 24) % 24;
 
 /** Of this page: the stage it begins with and in what, or null. Without `route` it is the way to Venice. */
 export function stageIn(

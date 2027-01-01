@@ -1,0 +1,9 @@
+{"origin": [7.9, 46.6], "reach": 20480, "smooth": 0, "heights": [[4639, 1181, 10]], "towers": [], "notBuilt": [], "country": true, "landmarks": [
+{"id": 1, "name": "piz-gloria", "buildings": [[-4972, 4739, 8]]},
+{"id": 2, "name": "harder-kulm", "buildings": [[-3678, -10830, 8], [-3699, -10820, 4]]},
+{"id": 3, "name": "spiez", "buildings": [[-16254, -9925, 8]]},
+{"id": 4, "name": "oberhofen", "buildings": [[-17706, -14403, 8]]},
+{"id": 5, "name": "giessbach", "buildings": [[9440, -15033, 10]]},
+{"id": 6, "name": "jungfraujoch", "buildings": [[6504, 5831, 5], [6307, 5865, 10], [6400, 5898, 8], [6247, 5824, 8]]},
+{"id": 7, "name": "scheidegg-hotel", "buildings": [[4749, 1644, 8]]}
+], "mountains": true, "ice": true, "lakes": 20000, "paved": [[-16990, -1529]], "strips": [[-17270, -1179, -16709, -1879, 40]]}
