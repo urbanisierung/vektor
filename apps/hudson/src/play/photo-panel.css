@@ -1,3 +1,7 @@
+/* The instructor's marks belong to the flight, not to a picture. */
+.photo .sa {
+  display: none;
+}
 .hd-photo {
   position: fixed;
   left: 50%;
