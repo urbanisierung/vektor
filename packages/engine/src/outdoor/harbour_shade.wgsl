@@ -134,7 +134,8 @@ fn surface(in: Varying) -> Surface {
     let bank = near_land * (1.0 - near_land) * 4.0;
     // A low sun lights it from the side, far below the surface.
     let low = 1.0 - smoothstep(0.08, 0.45, day.sun_direction.y);
-    base = base * (1.65 + 1.3 * low - 0.45 * paw) + vec3f(0.006, 0.017, 0.016) * (0.45 + bank);
+    base = base * (1.65 + 1.3 * low - 0.45 * paw) + vec3f(0.006, 0.017, 0.016) * (0.45 + bank)
+      + vec3f(0.012, 0.026, 0.034) * low;
   }
   var rough = sqrt(sqrt(left + 0.0009));
   // Foam where waves run against a wall or a pile, and crests that break in a strong wind.

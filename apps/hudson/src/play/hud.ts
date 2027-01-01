@@ -281,6 +281,10 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
     toggle(): void {
       hud.hidden = !hud.hidden;
     },
+    /** Takes away what was said last. */
+    quiet(): void {
+      note.hidden = true;
+    },
     note(text: string): void {
       note.textContent = text;
       note.hidden = false;

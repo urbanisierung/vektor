@@ -23,25 +23,27 @@ The bridges that were said to be too white are not, at noon from Brooklyn.
 
 ## The second round: what one sees
 
-`Air.vista` in the engine (`packages/engine/src/api.ts`) is the one switch for water, horizon, clouds and night. Only Hudson sets it; without it every shader computes what it did before.
+`Air.vista` in the engine (`packages/engine/src/api.ts`) is the one switch for water, horizon, clouds and night. Only Hudson sets it (`createSky(..., true)`): Green Wave drives under the same `sky.ts` without. Without it every shader computes what it did before.
 
-- **Clouds.** The steps at their edges were neither the screen's grid nor the short history: they halved when the noise was made twice as fine, and their width at 10 km was that of a texel of the
-  _weather_, the map that says where clouds stand: 17 km over 64 texels, 265 m each, read out of the 3D noise and then put through a steep threshold. It has a picture of its own now, 256 by 256, computed once from
-  the same function (`weather` in `renderer/sky.wgsl`, 0.5 MB, and a 2D look-up instead of a 3D one). The noise itself is twice as fine for what is near: 9.1 MB instead of 1.1. Not on `phone` and `low`, which have
-  no clouds in space. Their undersides hang at different heights, and are light where a cloud is thin.
+- **Clouds.** They had steps at their edges, a pattern of dots, and ended in a line above the horizon. Three causes, found by marching the same clouds on the CPU, where a guess takes seconds: every cloud was cut off below at one
+  height, along which one sees from far away, so that each outline became level lines and steps (they hang at different heights now); a march in strides of 400 m with a dither put an edge anywhere within a stride (wide
+  strides through the open now, a sixth of them from where a cloud begins); and the fade at the march's end, 25 to 42 km, was six rows of pixels (from 7 km now). The noise is twice as fine, and the _weather_, the map that
+  says where clouds stand, has a picture of its own. Costs: 8.8 MB of 517, about 1.7 times the look-ups of the march, which runs at a quarter of the resolution. Nothing on `phone` and `low`, which have no clouds in space.
 - **Horizon.** The sea ended in haze and the sky never had any, so that they met in a line. The sky's pixels now go through the haze that lies before them (`haze_before_sky`), and both take their colour from
   `haze_light`; the far end of the map is gone before one can see it end.
 - **Water** (`outdoor/harbour_shade.wgsl`). More light from its depth, most under a low sun; shallows; cat's paws in the wind; the long waves pushed about, so that their picture does not repeat; single lamps that draw
   streaks; by night the city's sky.
+- **Who flies by night** is lit by the bright horizon around them (`high_light`), from 90 m up: white paint was darker than the sea.
 - **Night.** Windows far away are lit in groups: an office by floors, a home by rooms (`lamps_grouped`). Streets light the feet of their houses (`street_glow`) instead of whole walls, and the brown over all of it is gone.
 
 ## The menu
 
 `play/menu.ts`, `menu.css`: a chart table. Its first page, "Fly", has four tickets: Place, Aircraft, Sky, Journeys; then Learn, Tasks, Jobs, Logbook, Settings. "Fly on" is always at the same place.
 
-- A new place gets its card from `PLACES`: its `outline`, or where its `labels` lie. A new way gets a line, a colour and its stages from `ROUTES`. A new award must have a sign in `BADGES` of `drawings.ts`, or it does
+- A new place gets its card from `PLACES`: its `outline`, or where its `labels` lie. A new way gets a line, a colour and its stages from `ROUTES` (`ways.ts`, on the page "Journeys"). A new award must have a sign in `BADGES` of `drawings.ts`, or it does
   not compile.
 - All pictures are SVG drawn by `play/drawings.ts`. Arrow keys go to what lies there (`focus.ts`), Tab and the pad go through everything in turn.
+- In the photo mode the gamepad's A saves and B leads back; its cross, the instructor's in flight, does nothing there.
 - "Graphics" and "Stop the game" of the page lie at the lower right: the menu's foot and the map's leave that corner free.
 - In scripts: `ticket("Place")` in `scripts/play.mjs` opens what a ticket stands for.
 

@@ -244,6 +244,8 @@ export function createPlay({
     changed() {
       // Help to land somewhere takes no job away.
       if (coach.lesson && !coach.lesson.free) dropJob();
+      // What a job said last has no place beside the instructor.
+      if (coach.lesson && !root.classList.contains("learning")) hud.quiet();
       root.classList.toggle("learning", !!coach.lesson);
       if (coach.lesson) hud.box.hidden = false;
       air.say();
