@@ -70,8 +70,7 @@ const hohenzollern: Model = {
       const high = (i: number): number => 7.4 + (rise - 7.4) * archOf(i / n);
       const at = (i: number, y: number, z: number): V3 => [a + 1 + ((long - 2) * i) / n, y, z];
       for (const z of [-21.6, -8.6, -6.4, 6.4, 8.6, 21.6]) {
-        const outer = Math.abs(z) > 20;
-        const s = outer ? kit.both(STEEL) : kit.near(STEEL);
+        const s = kit.near(STEEL);
         for (let i = 0; i < n; i++) {
           s.bar(at(i, low(i), z), at(i + 1, low(i + 1), z), 0.8, 1.1);
           s.bar(at(i, high(i), z), at(i + 1, high(i + 1), z), 0.8, 0.9);
@@ -83,6 +82,12 @@ const hohenzollern: Model = {
         }
         s.bar(at(0, -0.5, z), at(0, high(0), z), 0.9);
         s.bar(at(n, -0.5, z), at(n, high(n), z), 0.9);
+        if (Math.abs(z) > 20)
+          for (const f of [low, high])
+            for (let i = 0; i < n; i += 3)
+              kit
+                .far(STEEL)
+                .bar(at(i, f(i), z), at(Math.min(n, i + 3), f(Math.min(n, i + 3)), z), 1, 1.1);
         // Girder at the height of the tracks.
         s.bar(at(0, 0, z), at(n, 0, z), 0.7, 1.4);
         for (let i = 0; i < n; i += 4)

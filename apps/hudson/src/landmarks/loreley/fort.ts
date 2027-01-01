@@ -12,6 +12,8 @@ import type { StuffName } from "../kit/stuffs";
 export const DEEP = -34;
 
 export interface Hall {
+  /** Where its walls begin, unless on the castle's hill. */
+  from?: number;
   /** Four corners; the ridge runs from the middle of the first side to that of the third. */
   plan: readonly [P2, P2, P2, P2];
   eaves: number;
@@ -51,9 +53,9 @@ const middle = (p: readonly P2[]): P2 => [
 ];
 
 export function hall(kit: Kit, h: Hall, wall: StuffName, roof: StuffName): void {
-  const { plan, eaves, rise, floors = 2 } = h;
+  const { plan, eaves, rise, floors = 2, from = DEEP } = h;
   gabled(kit, plan, {
-    from: DEEP,
+    from,
     eaves,
     rise,
     wall: h.wall ?? wall,
@@ -75,10 +77,10 @@ export function hall(kit: Kit, h: Hall, wall: StuffName, roof: StuffName): void 
   const [a, b, c, d] = plan;
   const ends: [P2, P2] = [middle([a, b]), middle([c, d])];
   kit.solid(
-    [ends[0][0], eaves / 2 - 6, ends[0][1]],
-    [ends[1][0], eaves / 2 - 6, ends[1][1]],
+    [ends[0][0], (eaves + from) / 2, ends[0][1]],
+    [ends[1][0], (eaves + from) / 2, ends[1][1]],
     Math.hypot(b[0] - a[0], b[1] - a[1]),
-    eaves + 12 + rise,
+    eaves - from + rise,
     ERASE | STAND,
   );
 }

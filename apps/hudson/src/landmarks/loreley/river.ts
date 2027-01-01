@@ -365,6 +365,7 @@ const cable: Model = {
             [x - CAR[0] + 8, z - CAR[2] + 6],
             [x - CAR[0] + 8, z - CAR[2] - 6],
           ],
+          from: y - CAR[1] - 10,
           eaves: y - CAR[1] + 4,
           rise: 4,
           floors: 1,

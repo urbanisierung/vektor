@@ -1124,7 +1124,7 @@ pub static TASKS: [Task; 90] = [
             by(-9700.0, 330.0, -18_300.0, 800.0),
         ],
     ),
-    // Bonn, the garden of Brühl, under no bridge but over six of them, and once around the cathedral.
+    // Bonn, the garden of Brühl, over the bridges, and once around the cathedral.
     task(
         COLOGNE,
         "amsterdam-3",
@@ -1219,8 +1219,8 @@ pub static TASKS: [Task; 90] = [
         "land-nannhausen",
         Kind::Landing,
         K,
-        (-15_600.0, 560.0, 15_856.0, 237.7),
-        &[land(-18_660.0, 378.0, 17_763.0, 330.0, 237.7)],
+        (-15_600.0, 480.0, 15_856.0, 237.7),
+        &[land(-18_660.0, 297.4, 17_763.0, 330.0, 237.7)],
     ),
     // On the river, downstream past the Marksburg.
     task(
@@ -1228,8 +1228,8 @@ pub static TASKS: [Task; 90] = [
         "land-braubach",
         Kind::Landing,
         H,
-        (-7050.0, 260.0, -15_550.0, 223.0),
-        &[land(-9100.0, 0.0, -17_750.0, 500.0, 223.0)],
+        (-7050.0, 260.0, -15_550.0, 317.0),
+        &[land(-9100.0, 0.0, -17_750.0, 500.0, 317.0)],
     ),
     // On top of the rock.
     task(

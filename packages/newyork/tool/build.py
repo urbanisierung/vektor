@@ -302,7 +302,7 @@ def roads():
     keep = shapely.length(g) > 1
     if "detail" in PLACE:
         long = shapely.length(g)
-        far = ~in_detail(shapely.get_coordinates(shapely.line_interpolate_point(g, 0.5, normalized=True))) & (bridge == 0)
+        far = ~in_detail(middles(g)) & (bridge == 0)
         keep &= ~(far & ((kinds[i] == 9) | ((kinds[i] == 7) & (long < 150))))
     g, i, bridge = g[keep], i[keep], bridge[keep]
     decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)
@@ -474,9 +474,15 @@ def buildings():
     if "detail" in PLACE:
         g, cols = as_rows(shapely.make_valid(g), cols, cols[6])
     ok = shapely.get_dimensions(g) == 2
-    s = shapely.simplify(shapely.make_valid(g), np.where(in_detail(shapely.get_coordinates(shapely.centroid(g))), 0.35, 0.9))
+    s = shapely.simplify(shapely.make_valid(g), np.where(in_detail(middles(g)), 0.35, 0.9))
     ok &= (shapely.get_type_id(s) == 3) & ~shapely.is_empty(s) & (cols[0] > cols[1] + 0.3)
     return shapely.orient_polygons(s[ok]), [c[ok] for c in cols], marks
+
+
+def middles(g):
+    """The middle of each shape's box; an empty one's lies nowhere."""
+    box = shapely.bounds(g)
+    return np.nan_to_num((box[:, :2] + box[:, 2:]) / 2, nan=1e9)
 
 
 def in_detail(middle):
@@ -489,7 +495,7 @@ def in_detail(middle):
 def as_rows(g, cols, mark):
     """Cities of half a million small houses: outside `detail` sheds and garages are left out, and the houses of a row, wall to wall, are one."""
     area = shapely.area(g)
-    free = ~in_detail(shapely.get_coordinates(shapely.centroid(g))) & (mark == 0)
+    free = ~in_detail(middles(g)) & (mark == 0)
     keep = ~free | (area > PLACE.get("least", 45))
     small = np.flatnonzero(free & keep & (area < 160) & (cols[0] < 16) & (cols[1] == 0))
     a, b = shapely.STRtree(g[small]).query(g[small], predicate="dwithin", distance=0.25)
