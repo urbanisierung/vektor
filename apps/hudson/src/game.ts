@@ -58,7 +58,7 @@ export async function create(
   );
   const landmarks = await inTurn(() => createLandmarks(engine, params, landmarksOf(HERE)));
   const life = params.has("hangar") ? null : await inTurn(() => createLife(engine, weather, still));
-  const parts: Part[] = [createSky(engine, weather, params), landmarks];
+  const parts: Part[] = [createSky(engine, weather, params, true), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
   let cameraKeys: ((dt: number) => void) | null = null;
   let play: ReturnType<typeof createPlay> | undefined;
