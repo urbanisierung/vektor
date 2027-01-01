@@ -136,7 +136,7 @@ async function open(dry = false) {
   const page = dry
     ? await phonePage(browser, { dry })
     : await browser.newPage({ viewport: { width, height } });
-  page.setDefaultTimeout(60_000);
+  page.setDefaultTimeout(60_000 * Number(process.env.PATIENCE ?? 1));
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   // LIVE=1: everything is drawn, about a frame a second: right light, wrong pace.
