@@ -8,6 +8,9 @@ import { MODELS as BARCELONA } from "./barcelona/models";
 import { MODELS as COMO } from "./como/models";
 import { MODELS as CINQUETERRE } from "./cinqueterre/models";
 import { MODELS as LATIUM } from "./latium/models";
+import { MODELS as JUNGFRAU } from "./jungfrau/models";
+import { MODELS as MATTERHORN } from "./matterhorn/models";
+import { MODELS as RIVIERA } from "./riviera/models";
 import type { LandmarkSet } from "./index";
 import { MODELS as KARLSRUHE } from "./karlsruhe/models";
 import { NEW_YORK_LANDMARKS } from "./new-york";
@@ -56,6 +59,19 @@ const SETS: Readonly<Record<string, LandmarkSet>> = {
   latium: {
     models: LATIUM,
     worker: () => new Worker(new URL("./latium/worker.ts", import.meta.url), { type: "module" }),
+  },
+  jungfrau: {
+    models: JUNGFRAU,
+    worker: () => new Worker(new URL("./jungfrau/worker.ts", import.meta.url), { type: "module" }),
+  },
+  matterhorn: {
+    models: MATTERHORN,
+    worker: () =>
+      new Worker(new URL("./matterhorn/worker.ts", import.meta.url), { type: "module" }),
+  },
+  riviera: {
+    models: RIVIERA,
+    worker: () => new Worker(new URL("./riviera/worker.ts", import.meta.url), { type: "module" }),
   },
 };
 export const landmarksOf = (place: Place): LandmarkSet => SETS[place.id] ?? NEW_YORK_LANDMARKS;

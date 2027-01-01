@@ -242,7 +242,7 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
 .hd-ticket > :is(small, b) {
   z-index: 1;
 }
-.hd-ticket .hd-ways {
+.hd-ticket .hd-ways-small {
   height: 78%;
 }
 .hd-ticket .hd-outline,
@@ -309,68 +309,6 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
   width: 100%;
   height: 7em;
   border-radius: 4px;
-}
-
-/* The map of the long ways. */
-.hd-ways {
-  background: #2c3c40;
-}
-.hd-desk section > .hd-ways {
-  width: 100%;
-  height: min(22em, 62vw);
-  border-radius: 4px;
-}
-.hd-ways .sea {
-  fill: #1d5578;
-}
-.hd-ways .island {
-  fill: #2c3c40;
-}
-.hd-ways .peak {
-  fill: #4b5d60;
-}
-.hd-ways .way {
-  fill: none;
-  stroke-width: 2;
-  stroke-opacity: 0.5;
-  stroke-linejoin: round;
-}
-.hd-ways .way.on {
-  stroke-width: 4;
-  stroke-opacity: 1;
-}
-.hd-ways .grip {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 22;
-  cursor: pointer;
-}
-.hd-ways circle {
-  fill: #dfe6e8;
-  pointer-events: none;
-}
-.hd-ways .on:is(circle) {
-  fill: #fff;
-  stroke: #0e151d;
-  stroke-width: 1.5;
-}
-.hd-ways text {
-  fill: #fff;
-  font-size: 13px;
-  paint-order: stroke;
-  stroke: #0e151dcc;
-  stroke-width: 3.5;
-  pointer-events: none;
-}
-.hd-way-button::before {
-  content: "";
-  display: inline-block;
-  width: 1.5em;
-  height: 4px;
-  margin-right: 0.6em;
-  border-radius: 2px;
-  background: var(--way);
-  vertical-align: middle;
 }
 
 /* Tasks: a strip each, with its button at the end. */
@@ -514,9 +452,6 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
 }
 
 @media (max-width: 620px) {
-  .hd-ways text {
-    font-size: 19px;
-  }
   .hd-book {
     grid-template-columns: 1fr;
     background: #efe7d6;
@@ -636,4 +571,14 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
 .in-menu .touchpad,
 .in-menu .hd-hud {
   visibility: hidden;
+}
+/* The school's page has the same frame and the same colour for what comes next. */
+.hd-desk .hd-panel section:has(.lp-tree) {
+  height: auto;
+}
+.hd-desk :is(.lp-next, .lp-licence, .lp-go) {
+  border-color: #f3b765 !important;
+}
+.hd-desk :is(.lp-next > small, .lp-skill h4) {
+  color: #f3b765;
 }

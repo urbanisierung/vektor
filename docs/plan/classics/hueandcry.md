@@ -29,16 +29,16 @@ seen. After the feeling of the first city games seen from above; what must not b
 | `src/play/` | camera (`eye.ts`), hands, display (`hud.ts`), the police's handwriting (`pen.ts`), map, menu, lesson, sound and four radio stations |
 | `src/`      | `game.ts` joins everything, `still.ts` pictures without a player, `views.ts` cameras                                                |
 
-| In `src/core/`                     | What                                                                                                      |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `tuning.ts`                        | all numbers: vehicles, colours, coats, deeds, how far one sees, how fast a slip fades, prices             |
+| In `src/core/`                     | What                                                                                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tuning.ts`                        | all numbers: vehicles, colours, coats, deeds, how far one sees, how fast a slip fades, prices                                                                                                                   |
 | `map.ts`, `city.ts`                | the drawn map (streets, places, hills), and what is built from it; a grid of a metre for walls and roofs; `life()` puts benches, café tables, kiosks, stops, bikes and planters, and `spots`, where people stay |
-| `car.ts`, `way.ts`, `traffic.ts`   | driving, ways along lanes, drivers at lights; `tram.ts` three lines on rails                              |
-| `folk.ts`                          | walkers, sixteen with a name who remember, and who stays at a spot                                                                |
-| `sight.ts`, `slip.ts`, `police.ts` | what can be seen, what is written down, who acts on it: patrol, chase, road blocks, helicopter, inspector |
-| `job.ts`, `story.ts`               | kinds of steps, and the 25 jobs made of them; `side.ts` taxi, milk, ices, bus and the list of the docks   |
-| `day.ts`, `keep.ts`, `shop.ts`     | errand of the day, saves (read as a stranger's text), six things to buy                                   |
-| `bot.ts`                           | the computer player; it reads the slip and nothing else that a person cannot see                          |
+| `car.ts`, `way.ts`, `traffic.ts`   | driving, ways along lanes, drivers at lights; `tram.ts` three lines on rails                                                                                                                                    |
+| `folk.ts`                          | walkers, sixteen with a name who remember, and who stays at a spot                                                                                                                                              |
+| `sight.ts`, `slip.ts`, `police.ts` | what can be seen, what is written down, who acts on it: patrol, chase, road blocks, helicopter, inspector                                                                                                       |
+| `job.ts`, `story.ts`               | kinds of steps, and the 25 jobs made of them; `side.ts` taxi, milk, ices, bus and the list of the docks                                                                                                         |
+| `day.ts`, `keep.ts`, `shop.ts`     | errand of the day, saves (read as a stranger's text), six things to buy                                                                                                                                         |
+| `bot.ts`                           | the computer player; it reads the slip and nothing else that a person cannot see                                                                                                                                |
 
 A new job: an entry in the list of its giver in `story.ts`, made of `ride`, `bring`, `lose`, `tail`, `course`, `lead` and the others from `job.ts`; then play it:
 `STORY=1`. A new place: a row in `PLACES` in `map.ts`, its look in `places.ts`. A new vehicle: a row in `KINDS`, a shape in `cars.ts`.
@@ -68,4 +68,35 @@ Stills: `at=x,z`, `yaw`, `hour`, `rain`, `car`, `paint`, `coat`, `heat=60` for p
 The computer player, each job alone in 12 towns, with all earlier jobs done. Aim: at most about three tries in most towns, and the first one works in at least a third of them.
 Ease a job by better information, a better way or more time, not by making the police blind.
 
-TABLEHERE
+| Job                                   | At once | Within three | Most tries | Time  |
+| ------------------------------------- | ------- | ------------ | ---------- | ----- |
+| A Small Errand (`errand`)             | 11 / 12 | 12 / 12      | 2          | 42 s  |
+| The Flat Seven (`piano`)              | 10 / 12 | 11 / 12      | 4          | 84 s  |
+| The Parade (`parade`)                 | 9 / 12  | 12 / 12      | 2          | 247 s |
+| Opening Night (`opening`)             | 9 / 12  | 12 / 12      | 3          | 140 s |
+| High Tide (`tide`)                    | 6 / 12  | 11 / 12      | 4          | 152 s |
+| A Question of Time (`hand`)           | 12 / 12 | 12 / 12      | 1          | 152 s |
+| Dress Rehearsal (`rehearsal`)         | 12 / 12 | 12 / 12      | 1          | 70 s  |
+| Portrait of an Inspector (`portrait`) | 9 / 12  | 12 / 12      | 3          | 128 s |
+| Wet Paint (`wet`)                     | 9 / 12  | 12 / 12      | 2          | 92 s  |
+| Milk Before Seven (`milk`)            | 10 / 12 | 12 / 12      | 2          | 139 s |
+| Round and Round (`round`)             | 5 / 12  | 12 / 12      | 3          | 135 s |
+| The Mayor's New Colour (`mayor`)      | 11 / 12 | 12 / 12      | 2          | 205 s |
+| Quick Brushes (`quick`)               | 11 / 12 | 12 / 12      | 2          | 129 s |
+| Herring Red (`herring`)               | 8 / 12  | 12 / 12      | 3          | 179 s |
+| Nobody's Bus (`bus`)                  | 8 / 12  | 12 / 12      | 3          | 180 s |
+| Air Mail (`airmail`)                  | 10 / 12 | 12 / 12      | 2          | 93 s  |
+| What Did He Look Like? (`look`)       | 10 / 12 | 12 / 12      | 2          | 43 s  |
+| Not Followed (`followed`)             | 10 / 12 | 12 / 12      | 2          | 181 s |
+| Three Telephones (`phones`)           | 12 / 12 | 12 / 12      | 1          | 77 s  |
+| Taxi, Please (`taxi`)                 | 10 / 12 | 12 / 12      | 2          | 117 s |
+| Rain Check (`rain`)                   | 9 / 12  | 12 / 12      | 3          | 115 s |
+| Vane's Dog (`dog`)                    | 7 / 12  | 12 / 12      | 3          | 156 s |
+| Grey Area (`grey`)                    | 11 / 12 | 12 / 12      | 2          | 104 s |
+| Night Flight (`night`)                | 10 / 12 | 11 / 12      | 5          | 88 s  |
+| Hue and Cry (`finale`)                | 12 / 12 | 12 / 12      | 1          | 517 s |
+
+The finale alone in 24 towns: every time at once, about 500 s. Its time is that of one try; for the others it is the average of the try that worked.
+
+The errand of the day, played from 1 to 24 January 2027: 21 at once, all within three tries. Buses and lorries are not among its cars: the computer player could not bring one through three stops
+with the police behind. Everybody has the same errand in the same town; only from the second try on the passers-by are others.

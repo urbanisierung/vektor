@@ -53,6 +53,14 @@ const NAMES: Readonly<Record<string, string>> = {
   "land-fiumicino": "Fiumicino",
   "land-ostia": "the sea at Ostia",
   "land-vatican": "the Vatican gardens",
+  "land-reichenbach": "Reichenbach",
+  "land-brienz": "Lake Brienz",
+  "land-lauterbrunnen": "Lauterbrunnen",
+  "land-mattmark": "the lake of Mattmark",
+  "land-theodul": "the Theodul Glacier",
+  "land-nice": "Nice",
+  "land-villefranche": "the bay of Villefranche",
+  "land-monaco": "the heliport of Monaco",
 };
 const nameOf = (id: string): string =>
   NAMES[id] ?? (TASK_TEXTS[id]?.name ?? id).replace(/^Landing (?:at|on|in) /, "");

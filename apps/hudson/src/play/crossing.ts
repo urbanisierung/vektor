@@ -94,7 +94,7 @@ export function createCrossing(root: HTMLElement, host: CrossingHost) {
     const { stages, kilometres } = way;
     const next = done + 1;
     const there = stages[next];
-    const title = there ? `On to ${called(there)}` : `Arrived in ${way.name}`;
+    const title = there ? `On to ${called(there)}` : way.title;
     box.setAttribute("aria-label", title);
     const panel = document.createElement("div");
     panel.className = "hd-panel";

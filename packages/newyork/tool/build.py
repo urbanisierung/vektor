@@ -403,6 +403,12 @@ def buildings():
     h = np.where(np.isfinite(h), h, floors * 3.3 + 1)
     known = np.isfinite(h)
     h = np.where(known, h, neighbours(shapely.get_coordinates(shapely.centroid(g)), area, h))
+    # What stands on a beach is a bar or a hut, however high the hotels behind it are.
+    land, kinds_of_land = load("land", ["class"])
+    sand = land[np.array(kinds_of_land["class"]) == "beach"]
+    if len(sand):
+        near = shapely.STRtree(sand).query(shapely.centroid(g), predicate="dwithin", distance=12)[0]
+        h[near] = np.where(known[near], h[near], np.minimum(h[near], 4.5))
     keep = np.array([i not in with_parts and not u and n not in NOT_BUILT for i, u, n in zip(a["id"], a["is_underground"], names)])
     keep &= (area > 24) & ~((area < 45) & (h < 4))
     base = np.nan_to_num(floats(a["min_height"]))
@@ -464,7 +470,11 @@ def buildings():
 def level_lakes(high, at, water):
     """Lakes are flat: the measurement has waves of a metre. What reaches the river is left to it, which lies at 0 anyway."""
     x, z = np.meshgrid(at, at)
-    for lake in shapely.get_parts(shapely.union_all(water)):
+    water = shapely.union_all(water)
+    if "lakes" in PLACE:
+        # Where long lakes are level, too, the rivers between them must not be: only what is wider than those.
+        water = water.buffer(-45).buffer(45)
+    for lake in shapely.get_parts(water):
         if lake.area < 8000:
             continue
         x0, z0, x1, z1 = lake.bounds

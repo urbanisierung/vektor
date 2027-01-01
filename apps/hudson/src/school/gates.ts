@@ -11,6 +11,9 @@ const AHEAD = 9;
 /** Half width and half height of a frame, metres, for wings and for a rotor. */
 const WINGS = [24, 17] as const;
 const ROTOR = [10, 7] as const;
+/** In a hover taxi, whose frames stand close together just over the grass. */
+const TAXI = [4.5, 2.6] as const;
+const CLOSE = 20;
 
 export interface Ways {
   /** What is flown now, or null. */
@@ -50,11 +53,14 @@ export function createGates(engine: Engine, ways: Ways): Part {
   let at = -1;
   /** Places in the city: x, y, z and the direction per frame. Made anew only with a new way. */
   let places = new Float32Array(0);
+  let close = false;
 
   const lay = (follow: Follow): void => {
     const field = ways.field();
     const { points } = follow;
     places = new Float32Array(points.length * 4);
+    const [first, second] = points;
+    close = !!second && Math.hypot(second[0] - first![0], second[1] - first![1]) < CLOSE;
     points.forEach(([along, off, up], i) => {
       const [x, z] = placeOn(field, along, off);
       const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
@@ -85,7 +91,7 @@ export function createGates(engine: Engine, ways: Ways): Part {
       if (follow && follow !== shown) lay(follow);
       shown = follow;
       at = follow ? follow.next : -1;
-      const half = ways.rotor() ? ROTOR : WINGS;
+      const half = close ? TAXI : ways.rotor() ? ROTOR : WINGS;
       const from = follow ? at : places.length;
       write(next.matrices, 0, from, half);
       for (let k = 1; k < AHEAD; k++) write(rest.matrices, k - 1, from + k, half);

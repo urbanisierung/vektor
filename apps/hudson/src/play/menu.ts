@@ -18,16 +18,17 @@ import type { Settings, Volumes } from "./api";
 import { ACTION_NAMES, ACTIONS, bind, canBind, keyFor, keyName } from "./bindings";
 import { button, check, type Child, clock, el, pressed, select, SKY_NAMES, slider } from "./forms";
 import { wrap } from "./display";
-import { aircraftPicture, badge, colourOf, placePicture, skyPicture, waysMap } from "./drawings";
+import { aircraftPicture, badge, placePicture, skyPicture } from "./drawings";
 import { nextBox } from "./focus";
 import { type Route, routeOf, ROUTES, stageOf } from "./route";
 import { tierChoices } from "./settings";
-import { SCHOOLS } from "../school/fields";
-import { lessonsFor } from "../school/lessons";
+import { schoolIn } from "../school/fields";
+import { learnPage, type LearnHost } from "../school/page";
 import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
 import { touch } from "./touch";
+import { createWays, waysPicture } from "./ways";
 
 export interface MenuHost {
   /** Changed in place, then `changed` is called. */
@@ -49,15 +50,8 @@ export interface MenuHost {
   /** The autopilot flies on. */
   handOver(): void;
   best(id: string): { medal?: number; time?: number; mark?: number };
-  /** The lesson that is flown, or "". */
-  lesson(): string;
-  learned(lesson: string): boolean;
-  /** A lesson by its id; "" ends the one that is flown. */
-  learn(lesson: string): void;
-  /** On the ground with the engine off, without an instructor. */
-  stand(): void;
-  /** Where that is, for the aircraft chosen. */
-  field(): string;
+  /** For the page of the school, see `school/page.ts`. */
+  learn: Omit<LearnHost, "school" | "renew">;
   openMap(): void;
   resume(): void;
   book: Book;
@@ -76,7 +70,7 @@ const TICKETS = ["Place", "Aircraft", "Sky", "Journeys"] as const;
 type Tab = (typeof TABS)[number] | (typeof TICKETS)[number];
 const isTicket = (tab: Tab): boolean => (TICKETS as readonly string[]).includes(tab);
 /** Lessons need an airfield that is prepared for them. */
-const SHOWN = TABS.filter((name) => name !== "Learn" || HERE.id in SCHOOLS);
+const SHOWN = TABS.filter((name) => name !== "Learn" || schoolIn(HERE.id));
 
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 const ABOUT = [
@@ -133,11 +127,6 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   root.append(box);
 
   let tab: Tab = "Fly";
-  /** The long way that the map shows. */
-  let way = Math.max(
-    0,
-    ROUTES.findIndex((r) => stageOf(r, HERE) > 0),
-  );
   /** How often other jobs were asked for. */
   let turn = 0;
   /** Takes the next key for an action; false: another one, please. */
@@ -171,6 +160,10 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       (v) => save("cockpit", v === "inside"),
     );
 
+  const ways = createWays((way, stage) => {
+    host.stage(way, stage);
+    host.resume();
+  });
   /** Which key does what, each one to be changed. */
   const keys = (): Child[] => [
     el("h3", {}, "Keys"),
@@ -235,7 +228,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           `${clock(host.weather.hour)}, ${SKY_NAMES[host.weather.sky].toLowerCase()}`,
           skyPicture(host.weather.sky, host.weather.hour),
         ),
-        ticket("Journeys", ROUTES.map((r) => r.name).join(", "), waysMap(ROUTES, -1)),
+        ticket("Journeys", ROUTES.map((r) => r.name).join(", "), waysPicture()),
       ),
     ],
     Aircraft: () => [
@@ -256,43 +249,24 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       seat(),
     ],
     Learn: () => {
-      const flown = host.lesson();
-      const go = (id: string) => (): void => {
-        host.learn(id);
-        host.resume();
-      };
-      const count = MACHINES.reduce((n, _, i) => n + lessonsFor(i).length, 0);
-      const done = MACHINES.reduce(
-        (n, _, i) => n + lessonsFor(i).filter((l) => host.learned(l.id)).length,
-        0,
-      );
-      return [
-        el(
-          "p",
-          {},
-          `Learn to fly from the pilot's seat, from turning the key to the landing. Nothing can go wrong for good: a mistake repeats only the last part. ${done} of ${count} done.`,
-        ),
-        ...(flown ? [button("End this lesson", go(""))] : []),
-        check("Hear the instructor", s.voice, (v) => save("voice", v)),
-        ...MACHINES.flatMap((machine, i) => [
-          el("h3", {}, machine),
-          ...lessonsFor(i).map((lesson) => {
-            const b = button("", go(lesson.id));
-            b.className = "hd-lesson";
-            b.append(
-              el("b", {}, lesson.name),
-              el("small", {}, host.learned(lesson.id) ? "Done" : ""),
-              el("span", {}, lesson.about),
-            );
-            return pressed(b, flown === lesson.id);
-          }),
-        ]),
-        el("h3", {}, "On your own"),
-        el("p", {}, `${host.field()}, engine off. Nobody helps, nobody marks.`),
-        button("Stand there", () => {
-          host.stand();
+      const then =
+        <A extends unknown[]>(run: (...of: A) => void) =>
+        (...of: A): void => {
+          run(...of);
           host.resume();
+        };
+      const { learn, end, train, stand } = host.learn;
+      return [
+        ...learnPage({
+          ...host.learn,
+          school: schoolIn(HERE.id)!,
+          learn: then(learn),
+          end: then(end),
+          train: then(train),
+          stand: then(stand),
+          renew: () => show("Learn", true),
         }),
+        check("Hear the instructor", s.voice, (v) => save("voice", v)),
       ];
     },
     Place: () => [
@@ -328,52 +302,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         ),
       ),
     ],
-    Journeys: () => {
-      const route = ROUTES[way]!;
-      const go = (stage: number) => (): void => {
-        host.stage(route, stage);
-        host.resume();
-      };
-      const pick = (next: number): void => {
-        way = next;
-        show("Journeys", true);
-      };
-      return [
-        head("Journeys"),
-        el(
-          "div",
-          { className: "hd-row" },
-          ...ROUTES.map((r, i) => {
-            const b = pressed(
-              button(r.name, () => pick(i)),
-              i === way,
-            );
-            b.setAttribute("aria-label", `Journey to ${r.name}`);
-            b.style.setProperty("--way", colourOf(i));
-            b.classList.add("hd-way-button");
-            return b;
-          }),
-        ),
-        waysMap(ROUTES, way, pick),
-        el(
-          "p",
-          {},
-          `${route.kilometres.at(-1)} km ${route.about}. The aircraft flies by itself until you touch the stick.`,
-        ),
-        button(`Fly from Karlsruhe to ${route.name}`, go(0)),
-        el("h3", {}, "Or begin with a stage"),
-        el(
-          "div",
-          { className: "hd-row" },
-          ...route.stages.map((place, i) => {
-            const b = button(`${i + 1}. ${place.name}`, go(i));
-            // Karlsruhe stands in every list.
-            b.setAttribute("aria-label", `To ${route.name}, stage ${i + 1}: ${place.name}`);
-            return b;
-          }),
-        ),
-      ];
-    },
+    Journeys: () => [head("Journeys"), ways()],
     Jobs: () => {
       const { data } = host.book;
       const today = dayOf(Date.now());

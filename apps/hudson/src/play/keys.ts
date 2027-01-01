@@ -12,13 +12,13 @@ export const keysFor = (keys: Keys): readonly KeyGroup[] => [
         what: "Nose down and up",
         keys: of(keys, "down", "up"),
         pad: "Left stick",
-        touch: "Left thumb",
+        touch: "Right thumb",
       },
       {
         what: "Bank left and right",
         keys: of(keys, "left", "right"),
         pad: "Left stick",
-        touch: "Left thumb",
+        touch: "Right thumb",
       },
       {
         what: "Rudder left and right",
@@ -41,7 +41,7 @@ export const keysFor = (keys: Keys): readonly KeyGroup[] => [
       { what: "Hide the display", keys: "H" },
       { what: "Photograph a sight", keys: keyFor(keys, "picture"), pad: "Y" },
       { what: "Photo mode, and back", keys: "X", pad: "View", touch: ["More", "Camera"] },
-      { what: "In photo mode: save it", keys: "Enter" },
+      { what: "In photo mode: save it", keys: "Enter", pad: "A" },
     ],
   },
   {
@@ -56,8 +56,11 @@ export const keysFor = (keys: Keys): readonly KeyGroup[] => [
   {
     title: "Always",
     rows: [
-      { what: "In a lesson: go on", keys: "Enter" },
-      { what: "In a lesson: show me", keys: "T" },
+      { what: "Ask the instructor: what now?", keys: "G", pad: "D-pad up", touch: "More, Ask" },
+      { what: "In a lesson: go on", keys: "Enter", pad: "D-pad right" },
+      { what: "In a lesson: show me", keys: "T", pad: "D-pad left" },
+      { what: "In a lesson: take a control, give it back", keys: "J", pad: "D-pad down" },
+      { what: "In a lesson: marks in the picture", keys: "O" },
       { what: "Menu, a break", keys: ["Esc", "P"], pad: "Start", touch: "Menu" },
       { what: "These keys", keys: ["?", "F1"] },
     ],

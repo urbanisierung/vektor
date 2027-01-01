@@ -583,6 +583,13 @@ const table = {
     baseColor: [0.4, 0.31, 0.255],
   },
   alpSnow: { baseColor: [0.79, 0.82, 0.87], roughness: 0.7 },
+  /** The Matterhorn's rock, brown and grey. */
+  gneiss: {
+    surface: "lm-dolomite",
+    repeat: [180, 300],
+    roughness: 1,
+    baseColor: [0.33, 0.285, 0.245],
+  },
   foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
   ligRed: { ...plain("lm-limestone", 4), baseColor: [0.46, 0.09, 0.055] },
   ligRose: { ...plain("lm-limestone", 4), baseColor: [0.62, 0.26, 0.2] },

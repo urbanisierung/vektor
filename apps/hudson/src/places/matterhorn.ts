@@ -1,0 +1,46 @@
+import { SIGHTS } from "../landmarks/matterhorn/list";
+import { land, type Place, water } from "./place";
+
+export const MATTERHORN: Place = {
+  id: "matterhorn",
+  name: "Matterhorn",
+  sim: 12,
+  base: "cities/matterhorn/",
+  town: { front: "matterhorn", white: true },
+  clock: { latitude: 46.0, longitude: 7.76, behind: -1, summer: [88, 297] },
+  peaks: { snow: 2750, trees: 2250, rock: [0.62, 0.6, 0.58] },
+  lift: 3300,
+  valleys: 1900,
+  starts: [
+    { index: 31, name: "Over the roofs of Zermatt to the mountain" },
+    { index: 32, name: "Over the ice of the Gorner Glacier" },
+  ],
+  outline:
+    "M0 132L34 120L60 126L96 100L124 108L160 92L186 98L206 78L222 60L236 30L244 14L252 12L262 26L276 58L290 74L312 82L340 74L362 84L388 66L404 60L420 68L440 50L458 42L474 48L496 62L520 58M246 14L250 44L244 70L254 100M250 44L262 72M0 150H60V136L72 126L84 136V150M100 150V132L114 122L128 132V150M128 150H200M150 150V108L156 92L162 108V150M20 164H160M196 170H350M392 162H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the valleys",
+  labels: [
+    land("Zermatt", -950, -2250),
+    land("Täsch", 1183, -7655),
+    land("Randa", 1700, -11050),
+    land("Saas-Fee", 12990, -11994),
+    land("Breuil-Cervinia", -10000, 7000),
+    land("Macugnaga", 16085, 3440),
+    land("Matterhorn", -7841, 2618),
+    land("Gornergrat", 1823, 1838),
+    land("Klein Matterhorn", -2360, 6850),
+    land("Breithorn", -949, 6551),
+    land("Castor and Pollux", 2300, 8300),
+    land("Monte Rosa", 8230, 7000),
+    land("Weisshorn", -3397, -11244),
+    land("Zinalrothorn", -5403, -7199),
+    land("Dent Blanche", -11468, -3820),
+    land("Dom", 7655, -10439),
+    land("Strahlhorn", 10980, -1444),
+    water("Gorner Glacier", 3600, 3700),
+    water("Theodul Glacier", -3700, 5000),
+    water("Lake Mattmark", 15500, -4200),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

@@ -249,7 +249,9 @@ interface Exports {
   take_tile(column: number, row: number, len: number): number;
   ground(x: number, z: number): number;
   top(x: number, z: number): number;
+  solid(x: number, z: number): number;
   cover(x: number, z: number): number;
+  runway(index: number, part: number): number;
   site(index: number, field: number): number;
   memory: WebAssembly.Memory;
 }
@@ -264,8 +266,12 @@ export interface City {
   ground(x: number, z: number): number;
   /** Of the highest roof, or the ground. */
   top(x: number, z: number): number;
-  /** What covers the ground, see `Area` in packages/newyork. */
+  /** The highest thing there, bridges and towers too, which `top` leaves out. A ray: not for every frame. */
+  solid(x: number, z: number): number;
+  /** What covers the ground, `Area` in packages/newyork: exact near the aircraft, coarse far away. */
   cover(x: number, z: number): number;
+  /** Of the place, each from end to end: x and z of both. Needs `land`. */
+  runways(): Runway[];
 }
 /** Where a task of `TASKS` lands, and where it begins: in the air before it, with a clear way down. */
 export interface Site {
@@ -287,6 +293,7 @@ export function siteOf(sim: Sim, task: number): Site | null {
     ? null
     : { x, y, z, radius, heading, from: { x: a, y: b, z: c, heading: d } };
 }
+export type Runway = readonly [x: number, z: number, toX: number, toZ: number];
 /** `place`: 0 New York, 1 Karlsruhe, as `Place` in crates/hudson/src/place.rs. */
 export function openCity(sim: Sim, place = 0): City {
   const x = sim.exports as unknown as Exports;
@@ -306,6 +313,13 @@ export function openCity(sim: Sim, place = 0): City {
     },
     ground: x.ground,
     top: x.top,
+    solid: x.solid,
     cover: x.cover,
+    runways() {
+      const all: Runway[] = [];
+      for (let i = 0; !Number.isNaN(x.runway(i, 0)); i++)
+        all.push([x.runway(i, 0), x.runway(i, 1), x.runway(i, 2), x.runway(i, 3)]);
+      return all;
+    },
   };
 }

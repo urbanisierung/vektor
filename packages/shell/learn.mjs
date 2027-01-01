@@ -1,6 +1,6 @@
 // A game's lesson in the real page, headless, in about a minute: does it open, does the first step end when the player does it, can one
 // get to its end and into the game, and does the page of keys work. From a built app's directory:
-//   node ../../packages/shell/learn.mjs [out/] [phone]
+//   node ../../packages/shell/learn.mjs [out/] [phone|upright]
 // FIRST="KeyW+KeyD" is held until the first step is over (nothing: it is skipped); QUERY more for the address;
 // STEPS=1 a picture of every step instead of the first one. Pictures only with a folder; else nothing is drawn.
 import { mkdirSync } from "node:fs";
@@ -10,8 +10,9 @@ import { preview } from "vite-plus";
 import { phonePage } from "./phone.mjs";
 
 const args = process.argv.slice(2);
-const phone = args.includes("phone");
-const folder = args.find((a) => a !== "phone");
+const upright = args.includes("upright");
+const phone = upright || args.includes("phone");
+const folder = args.find((a) => a !== "phone" && a !== "upright");
 const out = folder && resolve(process.env.INIT_CWD ?? ".", folder);
 if (out) mkdirSync(out, { recursive: true });
 const { FIRST = "", QUERY = "", STEPS } = process.env;
@@ -48,7 +49,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = phone
-    ? await phonePage(browser)
+    ? await phonePage(browser, { landscape: !upright })
     : await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.setDefaultTimeout(60_000);
   page.on("pageerror", (e) => failures.push(String(e)));
@@ -60,7 +61,11 @@ try {
       window.drawing = true;
       for (let k = 0; k < 2; k++) await new Promise(requestAnimationFrame);
     });
-    await page.screenshot({ path: `${out}/${name}${phone ? "-phone" : ""}.png` });
+    // In software a full town takes seconds a frame, and the picture waits for some of them.
+    await page.screenshot({
+      path: `${out}/${name}${upright ? "-upright" : phone ? "-phone" : ""}.png`,
+      timeout: 240_000,
+    });
     await page.evaluate(() => (window.drawing = false));
   };
   await page.goto(
@@ -73,6 +78,10 @@ try {
     null,
     { polling: 200 },
   );
+  if (upright) {
+    const anyway = page.getByRole("button", { name: "Play upright anyway" });
+    await anyway.tap({ timeout: 5000 }).catch(() => undefined); // not every game asks
+  }
   await coach.waitFor();
   const count = coach.locator("header small");
   const title = () => coach.locator("header b").innerText();

@@ -17,7 +17,25 @@ const BACK = -1900;
 /** Height of the way down at a place along the field. */
 export const glide = (along: number): number => Math.max(0, (AIM - along) * SLOPE);
 
-export type WayName = "final" | "circuit" | "spot";
+export type WayName = "final" | "circuit" | "spot" | "steep" | "taxi";
+/** Metres between two frames. */
+export const APART: Readonly<Record<WayName, number>> = {
+  final: 260,
+  circuit: 330,
+  spot: 90,
+  steep: 60,
+  taxi: 13,
+};
+/** Corners of the hover taxi over the lawn, metres along and to the right. */
+export const SQUARE = [
+  [0, 0],
+  [40, 0],
+  [40, -40],
+  [0, -40],
+  [0, 0],
+] as const;
+/** Fall of a way down between houses. */
+export const STEEP = 0.24;
 
 const final = (from: number): Point[] => [
   [from, 0, glide(from)],
@@ -42,7 +60,32 @@ export const WAYS: Readonly<Record<WayName, (field: Field) => readonly Point[]>>
     [-300, 0, 45],
     [-40, 0, 12],
   ],
+  steep: () => [
+    [-420, 0, 420 * STEEP],
+    [-20, 0, 20 * STEEP],
+  ],
+  taxi: () => SQUARE.map(([a, o]) => [a, o, 3.4] as const),
 };
+
+/**
+ * From anywhere to the start of the last part: beside the runway back to where one turns in, or straight there when
+ * one comes from behind. `up`: metres above the field where one is.
+ */
+export function arrival(along: number, off: number, up: number, field: Field): Point[] {
+  const side = Math.abs(off) > 300 ? Math.sign(off) : field.side;
+  const start: Point = [along, off, Math.max(up, 60)];
+  const last = final(BACK);
+  // Far enough behind, and not too far aside: a slanting way in.
+  if (along < BACK - 900 - Math.abs(off) * 0.8)
+    return [start, [BACK - 500, 0, HIGH * 0.55], ...last];
+  const beside = side * Math.max(ASIDE, Math.min(Math.abs(off), 2200));
+  const way: Point[] = [start];
+  if (Math.abs(off) < 900)
+    way.push([along + 700, off, Math.max(up, 200)], [along + 700, beside, HIGH]);
+  else if (along > 1500) way.push([Math.min(along - 800, 2500), beside, HIGH]);
+  way.push([Math.min(AIM, along - 600), beside, HIGH * 0.95], [BACK, beside, 205], ...last);
+  return way;
+}
 
 /** Points evenly along a way, its corners cut round. */
 export function frames(way: readonly Point[], apart: number, round = 420): Point[] {
@@ -82,6 +125,14 @@ export function createFollow(points: readonly Point[]) {
     points,
     get next(): number {
       return next;
+    },
+    /** One has been put somewhere: goes on with the frame that is nearest. */
+    join(along: number, off: number): void {
+      let least = Infinity;
+      points.forEach(([a, o], i) => {
+        const far = Math.hypot(a - along, o - off);
+        if (far < least) [least, next] = [far, i];
+      });
     },
     /** To where the flight is now, at the latest `ahead` frames on. */
     update(along: number, off: number): void {

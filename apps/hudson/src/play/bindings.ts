@@ -21,7 +21,7 @@ export type Keys = Partial<Record<Action, string>>;
 const FREE =
   /^(?:Key[A-Z]|Digit[04-9]|Numpad\w{1,9}|Arrow(?:Up|Down|Left|Right)|(?:Shift|Control)(?:Left|Right)|Space|Comma|Period|Semicolon|Quote|Bracket(?:Left|Right)|Minus|Equal|Backquote|Backslash)$/;
 /** These do something else in the page: `flow.ts`, `bind.ts`, the school. */
-const TAKEN = new Set("BHILMNPTVX".split("").map((k) => `Key${k}`));
+const TAKEN = new Set("BGHIJLMNOPTVX".split("").map((k) => `Key${k}`));
 
 /** Whether a key may be chosen for flying. */
 export const canBind = (code: string): boolean => FREE.test(code) && !TAKEN.has(code);

@@ -1,24 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { PLACES } from "../places";
-import { colourOf, northUp, plotted, skyColours } from "./drawings";
+import { colourOf, plotted, skyColours } from "./drawings";
 import { ROUTES } from "./route";
-
-test("north is up, east is right, and all of it is on the picture", () => {
-  const stops = ROUTES.flatMap((way) => way.stages).map(
-    ({ clock }) => [clock.latitude, clock.longitude] as const,
-  );
-  const point = northUp(stops, 480, 270, 30);
-  for (const stop of stops) {
-    const [x, y] = point(stop);
-    expect(x).toBeGreaterThan(29.9);
-    expect(x).toBeLessThan(450.1);
-    expect(y).toBeGreaterThan(29.9);
-    expect(y).toBeLessThan(240.1);
-  }
-  const [a, b] = [point([49, 8]), point([45, 12])];
-  expect(a[0]).toBeLessThan(b[0]);
-  expect(a[1]).toBeLessThan(b[1]);
-});
 
 test("every place has something to draw", () => {
   for (const place of PLACES) {

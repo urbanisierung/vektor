@@ -1,0 +1,48 @@
+import { SIGHTS } from "../landmarks/jungfrau/list";
+import { land, type Place, water } from "./place";
+
+export const JUNGFRAU: Place = {
+  id: "jungfrau",
+  name: "Jungfrau",
+  sim: 11,
+  base: "cities/jungfrau/",
+  town: { front: "jungfrau", white: true },
+  clock: { latitude: 46.6, longitude: 7.9, behind: -1, summer: [88, 297] },
+  peaks: { snow: 2550, trees: 1900 },
+  lift: 2900,
+  valleys: 1000,
+  starts: [
+    { index: 28, name: "Over Lake Brienz to Interlaken" },
+    { index: 29, name: "Up the valley of the waterfalls" },
+    { index: 30, name: "Along the north walls, the Eiger beside you" },
+  ],
+  outline:
+    "M0 122L30 112L52 118L84 92L104 100L128 78L150 96L176 88L196 66L214 74L236 40L246 34L256 48L268 82L288 90L304 62L322 48L338 58L352 74L372 60L392 34L408 22L424 36L440 58L462 66L486 92L520 104M246 34L240 62L252 78L244 104M322 48L318 72L330 88M408 22L402 48L414 66L406 88M0 140Q40 132 70 138T140 134M150 152V118M150 118H232V152M160 118V152M206 122V152M20 164H176M196 170H350M392 162H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the valleys",
+  labels: [
+    land("Interlaken", -2830, -9550),
+    land("Lauterbrunnen", 535, 333),
+    land("Wengen", 1560, -666),
+    land("Mürren", -574, 4553),
+    land("Grindelwald", 10249, -2665),
+    land("Brienz", 10740, -17100),
+    land("Spiez", -16300, -9800),
+    land("Kandersteg", -17200, 11660),
+    land("Kleine Scheidegg", 4690, 1638),
+    land("Eiger", 8031, 2499),
+    land("Mönch", 7440, 4608),
+    land("Jungfrau", 4787, 7021),
+    land("Schilthorn", -4957, 4746),
+    land("Schreckhorn", 16680, 1120),
+    land("Finsteraarhorn", 17285, 6996),
+    land("Wetterhorn", 16500, -4330),
+    land("Blüemlisalp", -9790, 12327),
+    land("Aletschhorn", 7160, 14960),
+    water("Lake Thun", -12000, -13200),
+    water("Lake Brienz", 5000, -14200),
+    water("Aletsch Glacier", 11600, 14500),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

@@ -1,11 +1,13 @@
 name: hudson
 
-# Hudson's tests: the flight in Rust, every task and the bridge run in 32 winds included, and the same flight in Wasm.
+# Hudson's tests: the flight in Rust, every task and the bridge run in 32 winds included, the same flight in Wasm, and every
+# lesson of the flying school.
 # A workflow of its own, because they take longer than ci.yml may.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - apps/hudson/**
       - crates/hudson/**
       - crates/hudson-wasm/**
       - packages/hudson-wasm/**
@@ -13,10 +15,7 @@ on:
       - crates/solid/**
       - crates/netplay/**
       - packages/newyork/data/**
-      - packages/cities/data/karlsruhe/**
-      - packages/cities/data/allgaeu/**
-      - packages/cities/data/dolomites/**
-      - packages/cities/data/venice/**
+      - packages/cities/data/**
       - Cargo.lock
       - rust-toolchain.toml
       - .github/workflows/hudson.yml
@@ -50,9 +49,9 @@ jobs:
           cache: pnpm
       - name: Test the flight
         run: cargo test --release --locked -p hudson
-      - name: Test the flight in Wasm
+      - name: Test the flight in Wasm, the school and the jobs
         env:
           HUDSON: all
         run: |
           pnpm install --frozen-lockfile --prefer-offline
-          pnpm turbo run test --filter=@vektor/hudson-wasm
+          pnpm turbo run test --filter=@vektor/hudson-wasm --filter=@vektor/hudson

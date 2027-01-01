@@ -1,0 +1,8 @@
+{"origin": [7.76, 46.0], "reach": 20480, "smooth": 0, "heights": [], "towers": [], "notBuilt": [], "country": true, "landmarks": [
+{"id": 1, "name": "gornergrat", "buildings": [[1825, 1846, 10], [1816, 1828, 4], [1815, 1860, 4]]},
+{"id": 2, "name": "hoernli-hut", "buildings": [[-6419, 1980, 8]]},
+{"id": 3, "name": "margherita-hut", "buildings": [[9049, 8099, 8]]},
+{"id": 4, "name": "zermatt-church", "buildings": [[-1041, -2164, 8]]},
+{"id": 5, "name": "klein-matterhorn", "buildings": [[-2380, 6942, 8], [-2356, 6941, 8], [-2331, 6873, 8], [-2384, 6828, 8], [-2388, 6861, 8], [-2355, 6763, 8]]},
+{"id": 6, "name": "solvay-hut", "buildings": [[-7503, 2367, 5]]}
+], "mountains": true, "ice": true, "lakes": 20000}

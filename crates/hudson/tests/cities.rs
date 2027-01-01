@@ -25,6 +25,9 @@ fn file(place: Place, path: &str) -> Vec<u8> {
         Place::Como => "cities/data/como/",
         Place::CinqueTerre => "cities/data/cinqueterre/",
         Place::Latium => "cities/data/latium/",
+        Place::Jungfrau => "cities/data/jungfrau/",
+        Place::Matterhorn => "cities/data/matterhorn/",
+        Place::Riviera => "cities/data/riviera/",
     };
     let out = Run::new("gzip")
         .arg("-dc")
@@ -343,13 +346,15 @@ fn nothing_that_a_player_does_breaks_it() {
     });
 }
 
-/// Every task with every aircraft that may do it, by the autopilot.
+/// Every task with every aircraft that may do it, by the autopilot. `ONLY=<task>` flies one and tells when it gets where.
 #[test]
 fn every_task_can_be_done() {
     let list: Vec<(usize, u8)> = (0..TASKS.len())
         .flat_map(|i| (0..3).map(move |a| (i, a)))
         .filter(|(i, a)| TASKS[*i].machines & 1 << a != 0)
+        .filter(|(i, _)| std::env::var("ONLY").map_or(true, |id| TASKS[*i].id == id))
         .collect();
+    let trace = std::env::var("ONLY").is_ok();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -364,12 +369,17 @@ fn every_task_can_be_done() {
                     f.world.command(&f.city, Command::Task(Some(index as u32)));
                     f.world.command(&f.city, Command::Autopilot(true));
                     let mut low = f32::MAX;
+                    let mut step = 0;
                     while f.world.run.state == State::Running && f.tick < 60 * 1500 {
                         if task.steps[0].what == What::Look && f.tick.is_multiple_of(60) {
                             f.world.command(&f.city, Command::Picture);
                         }
                         f.fly(0.25, 0.0, 0.0, 0.5, 0);
                         let p = f.world.plane.pos;
+                        if trace && f.world.run.step != step {
+                            step = f.world.run.step;
+                            println!("  {aircraft} step {step} at {:.0} s, {p:.0}", f.world.run.time);
+                        }
                         low = low.min(p.with_y(0.0).distance(Vec3::new(-3660.0, 0.0, 1890.0)));
                     }
                     let run = &f.world.run;
@@ -505,7 +515,11 @@ fn nobody_flies_into_the_hills() {
                 // Down on runway, pad and water only.
                 let down = matches!(
                     place,
-                    Place::Karlsruhe | Place::Venice | Place::Barcelona | Place::Latium
+                    Place::Karlsruhe
+                        | Place::Venice
+                        | Place::Barcelona
+                        | Place::Latium
+                        | Place::Riviera
                 ) && o.pos.y < 210.0;
                 let least = if down { 0.0 } else { 150.0 };
                 assert!(

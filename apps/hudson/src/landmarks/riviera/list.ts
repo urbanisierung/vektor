@@ -1,0 +1,223 @@
+/** What the Riviera is known for: for the map, the sights to find and the models. As `list.ts` of New York. */
+import type { Sight } from "../list";
+
+export const SIGHTS: readonly Sight[] = [
+  // https://en.wikipedia.org/wiki/Monte_Carlo_Casino
+  {
+    id: "monte-carlo",
+    name: "Monte Carlo Casino",
+    kind: "place",
+    x: 10309,
+    z: -6571,
+    height: 90,
+    view: [10700, 170, -6150],
+    text: "Charles Garnier, who built the Paris Opera, added the small opera house on the side of the sea in 1879. The people of Monaco themselves are not allowed to play here.",
+  },
+  // https://en.wikipedia.org/wiki/Port_Hercules
+  {
+    id: "port-hercule",
+    name: "Port Hercule",
+    kind: "place",
+    x: 10050,
+    z: -6180,
+    height: 20,
+    view: [10700, 200, -5700],
+    text: "The long pier at the mouth floats. It was built in Spain as one piece of concrete 352 metres long, towed here across the sea and hung on a giant hinge.",
+  },
+  // https://en.wikipedia.org/wiki/Prince%27s_Palace_of_Monaco
+  {
+    id: "prince-palace",
+    name: "Prince's Palace",
+    kind: "tower",
+    x: 9670,
+    z: -5701,
+    height: 85,
+    view: [10000, 180, -5200],
+    text: "The Genoese began a fortress on this rock in 1215. The story goes that a Grimaldi came to its gate in 1297 dressed as a monk, and his family still lives here.",
+  },
+  // https://en.wikipedia.org/wiki/Oceanographic_Museum
+  {
+    id: "monaco-cathedral",
+    name: "Cathedral of Monaco",
+    kind: "tower",
+    x: 9877,
+    z: -5596,
+    height: 90,
+    view: [9500, 150, -5250],
+    text: "White stone from La Turbie, begun in 1875. The princes of Monaco are buried here, and with them Princess Grace.",
+  },
+  {
+    id: "oceanographic-museum",
+    name: "Oceanographic Museum",
+    kind: "tower",
+    x: 10105,
+    z: -5628,
+    height: 75,
+    view: [10400, 110, -5150],
+    text: "Prince Albert the First went to sea to study it and opened this house for his finds in 1910. Its front rises straight out of the cliff, eighty-five metres above the water.",
+  },
+  // https://en.wikipedia.org/wiki/Tropaeum_Alpium
+  {
+    id: "trophy-of-the-alps",
+    name: "Trophy of the Alps",
+    kind: "tower",
+    x: 8192,
+    z: -7195,
+    height: 521,
+    view: [8700, 620, -6500],
+    text: "The Romans put it up for Augustus some two thousand years ago, with the names of the peoples of the Alps he had beaten. It once was about fifty metres high, and what still stands is part ruin, part repair.",
+  },
+  // https://en.wikipedia.org/wiki/%C3%88ze
+  {
+    id: "tour-odeon",
+    name: "Odeon Tower",
+    kind: "tower",
+    x: 10485,
+    z: -7545,
+    height: 264,
+    view: [11100, 240, -7100],
+    text: "Monaco has no room left to grow but upwards. This tower of 2015 is 170 metres high, the tallest house of the principality.",
+  },
+  {
+    id: "eze",
+    name: "Èze",
+    kind: "place",
+    x: 4990,
+    z: -5415,
+    height: 429,
+    view: [5500, 500, -4700],
+    text: "The village sits on its rock more than four hundred metres above the sea, almost straight down. Where its castle stood there is now a garden of cactuses.",
+  },
+  // https://en.wikipedia.org/wiki/Saint-Jean-Cap-Ferrat
+  {
+    id: "cap-ferrat-light",
+    name: "Lighthouse of Cap Ferrat",
+    kind: "tower",
+    x: 2163,
+    z: 534,
+    height: 69,
+    view: [2700, 110, 900],
+    text: "The old light was blown up at the end of the war in 1944. This white tower with eight sides took its place a few years later.",
+  },
+  // https://en.wikipedia.org/wiki/Villa_Ephrussi_de_Rothschild
+  {
+    id: "villa-ephrussi",
+    name: "Villa Ephrussi",
+    kind: "place",
+    x: 2290,
+    z: -1844,
+    height: 72,
+    view: [2700, 150, -1300],
+    text: "The pink house stands on the ridge with water on both sides. Béatrice de Rothschild thought of her garden as the deck of a ship and had the gardeners wear sailors' caps.",
+  },
+  // https://en.wikipedia.org/wiki/Villefranche-sur-Mer
+  {
+    id: "villefranche",
+    name: "Villefranche Bay",
+    kind: "place",
+    x: 1150,
+    z: -1500,
+    height: 5,
+    view: [1500, 220, 300],
+    text: "The bay is so deep that the largest ships anchor in the middle of it. Navies knew that long before the cruise ships did.",
+  },
+  // https://en.wikipedia.org/wiki/Castle_of_Nice
+  {
+    id: "castle-hill",
+    name: "Castle Hill",
+    kind: "place",
+    x: -1450,
+    z: -1750,
+    height: 92,
+    view: [-1000, 190, -900],
+    text: "The hill has no castle: Louis XIV had it taken down in 1706. A cannon still goes off here every day at noon.",
+  },
+  // https://en.wikipedia.org/wiki/Promenade_des_Anglais
+  {
+    id: "promenade",
+    name: "Promenade des Anglais",
+    kind: "place",
+    x: -3300,
+    z: -1500,
+    height: 10,
+    view: [-2500, 160, -800],
+    text: "English winter guests paid for the first path along the beach in the 1820s, and so it bears their name. Now it runs for seven kilometres round the bay.",
+  },
+  // https://en.wikipedia.org/wiki/Hotel_Negresco
+  {
+    id: "pink-dome",
+    name: "The Pink Dome",
+    kind: "tower",
+    x: -3380,
+    z: -1634,
+    height: 45,
+    view: [-3100, 110, -1150],
+    text: "The grand hotel with the pink dome opened on the promenade in 1913. A year later the war came, and it became a hospital.",
+  },
+  // https://en.wikipedia.org/wiki/St_Nicholas_Orthodox_Cathedral,_Nice
+  {
+    id: "russian-cathedral",
+    name: "Russian Cathedral",
+    kind: "tower",
+    x: -3712,
+    z: -2647,
+    height: 72,
+    view: [-3300, 160, -2100],
+    text: "So many Russians spent the winter in Nice that they built a church with six domes in 1912, the largest of its kind in Western Europe. The last Tsar paid for much of it.",
+  },
+  // https://en.wikipedia.org/wiki/Nice_C%C3%B4te_d%27Azur_Airport
+  {
+    id: "nice-airport",
+    name: "Nice Airport",
+    kind: "airport",
+    x: -6806,
+    z: 2646,
+    height: 20,
+    view: [-5000, 250, 900],
+    text: "The runways lie on land that was won from the sea, with water on three sides. Whoever lands here has the whole bay in the window first.",
+  },
+  // https://en.wikipedia.org/wiki/Marina_Baie_des_Anges
+  {
+    id: "marina-pyramids",
+    name: "The Pyramids of the Bay",
+    kind: "tower",
+    x: -13150,
+    z: 5030,
+    height: 75,
+    view: [-12500, 150, 5700],
+    text: "Four waves of concrete with terraces like steps, begun in the 1960s. For years people quarrelled over them, and now they are a protected monument of their time.",
+  },
+  // https://en.wikipedia.org/wiki/Fort_Carr%C3%A9
+  {
+    id: "fort-carre",
+    name: "Fort Carré",
+    kind: "tower",
+    x: -13905,
+    z: 9958,
+    height: 43,
+    view: [-13500, 130, 9500],
+    text: "A star with four points from the sixteenth century, on a rock above the harbour of Antibes. The young general Bonaparte was locked up here for some days in 1794.",
+  },
+  // https://en.wikipedia.org/wiki/Cap_d%27Antibes
+  {
+    id: "garoupe-light",
+    name: "Lighthouse of La Garoupe",
+    kind: "tower",
+    x: -13468,
+    z: 12844,
+    height: 104,
+    view: [-13000, 160, 13300],
+    text: "The hill has carried a light for sailors for centuries. The tower of today is from 1948, and its beam reaches more than fifty kilometres out.",
+  },
+  // https://en.wikipedia.org/wiki/Menton
+  {
+    id: "menton",
+    name: "Menton",
+    kind: "place",
+    x: 16674,
+    z: -10762,
+    height: 60,
+    view: [16500, 220, -9900],
+    text: "The last town before Italy is so mild that lemons ripen here. They have a festival of their own every February.",
+  },
+];

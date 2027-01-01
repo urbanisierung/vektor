@@ -5,7 +5,7 @@
 // `out/ http://host/hudson/play` plays on a running build instead.
 // `PART=city` plays only the part with the other city, chosen in the menu, and back again.
 // `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
-// `PART=barcelona` and `PART=rome`: those ways, straight through.
+// `PART=barcelona`, `PART=rome` and `PART=riviera`: those ways, straight through.
 // `PART=photo`: the photo mode's row.
 // `PART=jobs`: a job from the board, the flight of the day, and a search flown to its card and into the logbook.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
@@ -182,9 +182,13 @@ try {
     const straight = {
       barcelona: ["Barcelona", "Mont Blanc", "montblanc", "costabrava", "barcelona"],
       rome: ["Rome", "Lake Como", "como", "cinqueterre", "latium"],
+      riviera: ["the Riviera", "Jungfrau", "jungfrau", "matterhorn", "riviera"],
     }[to];
-    await press(`Journey to ${straight?.[0] ?? "Venice"}`);
-    await press(`Fly from Karlsruhe to ${straight?.[0] ?? "Venice"}`);
+    const end = straight?.[0] ?? "Venice";
+    // Its card first, then the flight.
+    await menu.locator(".hd-way", { hasText: end.replace(/^the /, "The ") }).click();
+    await picture(`route-menu-${to}`);
+    await press(`Fly from Karlsruhe to ${end}`);
     await arrive("karlsruhe", 1);
     if (straight) {
       const [name, second, ...cities] = straight;
@@ -198,7 +202,7 @@ try {
         await page.screenshot({ path: join(out, `route-after-${city}.png`) });
       }
       check(new URL(page.url()).searchParams.get("route") === to, "route: still the same one");
-      check(await crossing.getByText(`Arrived in ${name}`).isVisible(), `route: ${name} reached`);
+      check(await crossing.getByText(/^Arrived /).isVisible(), `route: ${name} reached`);
       await press("Look around");
       return;
     }
@@ -217,6 +221,7 @@ try {
     check(page.url().includes("allgaeu"), "route: and then nothing goes on by itself");
     await page.keyboard.press("Escape");
     await ticket("Journeys");
+    await menu.locator(".hd-way", { hasText: "Venice" }).click();
     await press("To Venice, stage 3: Dolomites");
     await arrive("dolomites", 3);
     await endStage();
@@ -230,7 +235,7 @@ try {
     await press("Look around");
     check(await crossing.isHidden(), "route: arrived, and free to fly");
   };
-  if (["route", "barcelona", "rome"].includes(process.env.PART)) {
+  if (["route", "barcelona", "rome", "riviera"].includes(process.env.PART)) {
     await route(process.env.PART === "route" ? "venice" : process.env.PART);
     throw null;
   }

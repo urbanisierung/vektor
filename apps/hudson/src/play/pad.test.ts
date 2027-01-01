@@ -16,9 +16,35 @@ test("in the air X changes the view once a press, View opens the photo mode", ()
   expect(press.mock.calls).toEqual([["KeyV"]]);
   held = pad();
   update(0.1);
-  held = pad(8, 12);
+  held = pad(8);
   for (let i = 0; i < 20; i++) update(0.1);
   expect(press.mock.calls).toEqual([["KeyV"], ["KeyX"]]);
+});
+
+test("in the air the cross talks to the instructor, once a press", () => {
+  let held: Gamepad | null = null;
+  const press = vi.fn<(code: string) => void>();
+  const { update } = createPad(() => held, { open: () => false, press });
+  for (const button of [12, 13, 14, 15]) {
+    held = pad(button);
+    for (let i = 0; i < 20; i++) update(0.1);
+    held = pad();
+    update(0.1);
+  }
+  expect(press.mock.calls).toEqual([["KeyG"], ["KeyJ"], ["KeyT"], ["Enter"]]);
+});
+
+test("in the photo mode the cross saves no picture: A does, B leads back", () => {
+  let held: Gamepad | null = null;
+  const press = vi.fn<(code: string) => void>();
+  const { update } = createPad(() => held, { open: () => false, photo: () => true, press });
+  for (const button of [12, 13, 14, 15, 2, 0, 1]) {
+    held = pad(button);
+    update(0.1);
+    held = pad();
+    update(0.1);
+  }
+  expect(press.mock.calls).toEqual([["Enter"], ["KeyX"]]);
 });
 
 test("in a dialog A presses what has the focus, and the cross moves on while it is held", () => {

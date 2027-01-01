@@ -229,6 +229,9 @@ fn fleet(place: Place) -> &'static Fleet {
         Place::Como => COMO,
         Place::CinqueTerre => CINQUE_TERRE,
         Place::Latium => LATIUM,
+        Place::Jungfrau => JUNGFRAU,
+        Place::Matterhorn => MATTERHORN,
+        Place::Riviera => RIVIERA,
     }
 }
 
@@ -636,6 +639,119 @@ const FIUMICINO_34: Runway = Runway {
     z: 6439.0,
     out: [0.2988, 0.9543],
 };
+/// Light aircraft: past the three walls and over the high ice.
+const THREE_WALLS: &[Point] = &[
+    [2500.0, 4350.0, 2000.0, 50.0],
+    [6500.0, 4350.0, -500.0, 50.0],
+    [11_000.0, 4400.0, -500.0, 50.0],
+    [13_500.0, 4500.0, 4500.0, 50.0],
+    [11_500.0, 4500.0, 9500.0, 50.0],
+    [7000.0, 4500.0, 9000.0, 50.0],
+    [2500.0, 4400.0, 6000.0, 50.0],
+];
+/// Helicopters: up and down the valley of Lauterbrunnen.
+const FALLS: &[Point] = &[
+    [-1900.0, 1550.0, -7300.0, 40.0],
+    [-900.0, 1650.0, -4700.0, 42.0],
+    [500.0, 1700.0, -1200.0, 42.0],
+    [900.0, 1750.0, 2200.0, 40.0],
+    [600.0, 1850.0, 4200.0, 34.0],
+    [100.0, 1900.0, 4500.0, 32.0],
+    [-100.0, 1900.0, 3700.0, 34.0],
+    [100.0, 1800.0, 1200.0, 40.0],
+    [-400.0, 1750.0, -2300.0, 42.0],
+    [-1500.0, 1650.0, -5100.0, 42.0],
+    [-2600.0, 1550.0, -7300.0, 38.0],
+    [-2400.0, 1550.0, -8100.0, 36.0],
+];
+/// Light aircraft: a wide round between the Matterhorn and Monte Rosa.
+const ZERMATT: &[Point] = &[
+    [-6200.0, 4300.0, -1500.0, 50.0],
+    [-1500.0, 4200.0, -3000.0, 50.0],
+    [3500.0, 4250.0, -500.0, 50.0],
+    [5500.0, 4400.0, 3000.0, 50.0],
+    [2500.0, 4450.0, 5000.0, 50.0],
+    [-2500.0, 4350.0, 4000.0, 50.0],
+];
+/// Helicopters: from above Zermatt up to the glaciers.
+const RESCUE: &[Point] = &[
+    [600.0, 2980.0, -4500.0, 40.0],
+    [450.0, 2980.0, -5300.0, 36.0],
+    [0.0, 2980.0, -5700.0, 36.0],
+    [-450.0, 2980.0, -5300.0, 36.0],
+    [-700.0, 2980.0, -4500.0, 40.0],
+    [-1100.0, 3020.0, -2000.0, 40.0],
+    [-1700.0, 3150.0, 1200.0, 40.0],
+    [-1500.0, 3400.0, 3000.0, 34.0],
+    [-500.0, 3450.0, 3200.0, 34.0],
+    [100.0, 3300.0, 1500.0, 38.0],
+    [300.0, 3080.0, -1800.0, 42.0],
+];
+/// Light aircraft: along the shore from Cap d'Ail to Menton and back over the sea.
+const AZURE: &[Point] = &[
+    [5000.0, 620.0, -3300.0, 52.0],
+    [9000.0, 620.0, -4200.0, 52.0],
+    [12_500.0, 620.0, -5900.0, 52.0],
+    [16_500.0, 620.0, -8200.0, 52.0],
+    [18_500.0, 620.0, -7200.0, 52.0],
+    [17_000.0, 620.0, -4500.0, 52.0],
+    [11_000.0, 620.0, -1500.0, 52.0],
+    [5500.0, 620.0, -500.0, 52.0],
+];
+/// Helicopters: between the airport and Monaco, a few hundred metres off the shore.
+const SHUTTLE: &[Point] = &[
+    [-4450.0, 160.0, 2250.0, 36.0],
+    [-1500.0, 200.0, 1800.0, 50.0],
+    [2300.0, 220.0, 2200.0, 50.0],
+    [5500.0, 220.0, -1500.0, 50.0],
+    [8500.0, 200.0, -3500.0, 45.0],
+    [9900.0, 170.0, -4300.0, 30.0],
+    [10_300.0, 180.0, -3900.0, 32.0],
+    [9000.0, 220.0, -2500.0, 48.0],
+    [6000.0, 240.0, -300.0, 50.0],
+    [2600.0, 240.0, 3000.0, 50.0],
+    [-1500.0, 220.0, 2800.0, 50.0],
+    [-4250.0, 170.0, 3000.0, 36.0],
+];
+/// Nice 04L, in from the sea.
+const NICE_04: Runway = Runway {
+    x: -7662.0,
+    elevation: 3.0,
+    z: 3068.0,
+    out: [-0.7057, 0.7085],
+};
+static JUNGFRAU: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, THREE_WALLS), 0.0),
+        (Round(LIGHT, THREE_WALLS), 0.35),
+        (Round(LIGHT, THREE_WALLS), 0.7),
+        (Round(HELI, FALLS), 0.1),
+        (Round(HELI, FALLS), 0.6),
+    ]
+};
+static MATTERHORN: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, ZERMATT), 0.0),
+        (Round(LIGHT, ZERMATT), 0.5),
+        (Round(HELI, RESCUE), 0.1),
+        (Round(HELI, RESCUE), 0.6),
+    ]
+};
+static RIVIERA: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, SHUTTLE), 0.0),
+        (Round(HELI, SHUTTLE), 0.35),
+        (Round(HELI, SHUTTLE), 0.7),
+        (Round(LIGHT, AZURE), 0.1),
+        (Round(LIGHT, AZURE), 0.45),
+        (Round(LIGHT, AZURE), 0.8),
+        (Land(NICE_04), 0.1),
+        (Land(NICE_04), 0.6),
+    ]
+};
 static MONT_BLANC: &Fleet = {
     use Way::Round;
     &[
@@ -1014,6 +1130,9 @@ mod tests {
             (Place::Como, [0, 3, 0, 0, 2]),
             (Place::CinqueTerre, [2, 3, 0, 0, 0]),
             (Place::Latium, [3, 3, 2, 0, 0]),
+            (Place::Jungfrau, [2, 3, 0, 0, 0]),
+            (Place::Matterhorn, [2, 2, 0, 0, 0]),
+            (Place::Riviera, [3, 3, 2, 0, 0]),
         ] {
             assert!(fleet(place).len() <= COUNT);
             let mut seen = [None; COUNT];

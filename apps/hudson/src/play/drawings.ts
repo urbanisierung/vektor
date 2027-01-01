@@ -1,9 +1,7 @@
-/** What the menu and the crossing draw: places, aircraft, the sky, awards, and the map of the long ways. All of it is SVG by hand. */
-import { type Place, PLACES } from "../places";
+/** What the menu and the crossing draw: places, aircraft, the sky, awards. The map of the long ways is in `ways.ts`. All of it is SVG by hand. */
+import type { Place } from "../places";
 import type { SkyKind } from "../weather";
-import { type Degrees, ISLANDS, PEAKS, SEAS } from "./crossing-map";
 import type { Award } from "./jobs/logbook";
-import type { Route } from "./route";
 
 const SVG = "http://www.w3.org/2000/svg";
 export const draw = (
@@ -182,77 +180,3 @@ export function badge(award: Award): SVGSVGElement {
 /** By the order of the ways. */
 export const WAY_COLOURS = ["#f3b765", "#8fc7de", "#ec9a86", "#a8d79f", "#c9b2ea"] as const;
 export const colourOf = (way: number): string => WAY_COLOURS[way % WAY_COLOURS.length]!;
-
-/** Degrees to a picture with north up that holds all of `points`, with `edge` around them. */
-export function northUp(
-  points: readonly Degrees[],
-  width: number,
-  height: number,
-  edge: number,
-): (at: Degrees) => [number, number] {
-  const lats = points.map(([lat]) => lat);
-  const lons = points.map(([, lon]) => lon);
-  const [lat, lon] = [
-    (Math.min(...lats) + Math.max(...lats)) / 2,
-    (Math.min(...lons) + Math.max(...lons)) / 2,
-  ];
-  const narrow = Math.cos((lat * Math.PI) / 180);
-  const wide = (Math.max(...lons) - Math.min(...lons)) * narrow;
-  const tall = Math.max(...lats) - Math.min(...lats);
-  const scale = Math.min(
-    (width - 2 * edge) / Math.max(wide, 0.1),
-    (height - 2 * edge) / Math.max(tall, 0.1),
-  );
-  return ([a, b]) => [width / 2 + (b - lon) * narrow * scale, height / 2 - (a - lat) * scale];
-}
-const degrees = ({ clock }: Place): Degrees => [clock.latitude, clock.longitude];
-
-/** The long ways on one map, `picked` in full colour. `pick` is called when a line is pressed; without it there are no names. */
-export function waysMap(
-  ways: readonly Route[],
-  picked: number,
-  pick?: (way: number) => void,
-): SVGSVGElement {
-  const [width, height] = pick ? [480, 270] : [160, 84];
-  const svg = sheet(width, height, "hd-ways");
-  const stops = new Set(ways.flatMap((way) => way.stages));
-  const point = northUp([...stops].map(degrees), width, height, pick ? 34 : 12);
-  const outline = (line: readonly Degrees[]): string =>
-    `M${line.map((p) => point(p).map(Math.round).join(" ")).join("L")}Z`;
-  for (const sea of SEAS) draw(svg, "path", { class: "sea", d: outline(sea) });
-  for (const island of ISLANDS) draw(svg, "path", { class: "island", d: outline(island) });
-  const size = pick ? 0.62 : 0.3;
-  for (const [latitude, longitude, tall] of PEAKS) {
-    const [x, y] = point([latitude, longitude]);
-    const s = tall * size;
-    draw(svg, "path", { class: "peak", d: `M${x - s} ${y}L${x} ${y - s * 1.25}L${x + s} ${y}Z` });
-  }
-  const order = ways.map((_, i) => i).filter((i) => i !== picked);
-  if (ways[picked]) order.push(picked);
-  for (const i of order) {
-    const d = `M${ways[i]!.stages.map((p) => point(degrees(p)).map(Math.round).join(" ")).join("L")}`;
-    draw(svg, "path", { class: i === picked ? "way on" : "way", d, stroke: colourOf(i) });
-    if (pick)
-      draw(svg, "path", { class: "grip", d }).addEventListener("click", () => {
-        pick(i);
-      });
-  }
-  if (!pick) return svg;
-  const shown = ways[picked]?.stages ?? [];
-  // Other places of the menu are on it, too, as far as it reaches.
-  for (const place of PLACES) {
-    const [x, y] = point(degrees(place));
-    if (x < 0 || y < 0 || x > width || y > height) continue;
-    const at = shown.indexOf(place);
-    draw(svg, "circle", { class: at < 0 ? "stop" : "stop on", cx: x, cy: y, r: at < 0 ? 3 : 5 });
-    if (at < 0) continue;
-    const left = x > width * 0.6;
-    draw(
-      svg,
-      "text",
-      { x: x + (left ? -10 : 10), y: y + 5, "text-anchor": left ? "end" : "start" },
-      place.name,
-    );
-  }
-  return svg;
-}
