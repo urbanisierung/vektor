@@ -166,6 +166,9 @@ const PLACES = [
   "jungfrau",
   "matterhorn",
   "riviera",
+  "loreley",
+  "cologne",
+  "amsterdam",
 ];
 const place = city ? PLACES.indexOf(city) : 0;
 const errors = [];

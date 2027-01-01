@@ -1,12 +1,15 @@
 import { ALLGAEU } from "./allgaeu";
+import { AMSTERDAM } from "./amsterdam";
 import { BARCELONA } from "./barcelona";
 import { CINQUETERRE } from "./cinqueterre";
+import { COLOGNE } from "./cologne";
 import { COMO } from "./como";
 import { COSTABRAVA } from "./costabrava";
 import { DOLOMITES } from "./dolomites";
 import { JUNGFRAU } from "./jungfrau";
 import { KARLSRUHE } from "./karlsruhe";
 import { LATIUM } from "./latium";
+import { LORELEY } from "./loreley";
 import { MATTERHORN } from "./matterhorn";
 import { MONTBLANC } from "./montblanc";
 import { NEW_YORK } from "./new-york";
@@ -32,6 +35,9 @@ export const PLACES: readonly Place[] = [
   JUNGFRAU,
   MATTERHORN,
   RIVIERA,
+  LORELEY,
+  COLOGNE,
+  AMSTERDAM,
 ];
 
 export const placeOf = (search: string): Place => {

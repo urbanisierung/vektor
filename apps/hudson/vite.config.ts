@@ -20,6 +20,9 @@ const PLACES = [
   "jungfrau",
   "matterhorn",
   "riviera",
+  "loreley",
+  "cologne",
+  "amsterdam",
 ];
 const from = (id: string) =>
   fileURLToPath(new URL(`../../packages/cities/data/${id}`, import.meta.url));

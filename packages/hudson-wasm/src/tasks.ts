@@ -33,6 +33,9 @@ const LATIUM = 10;
 const JUNGFRAU = 11;
 const MATTERHORN = 12;
 const RIVIERA = 13;
+const LORELEY = 14;
+const COLOGNE = 15;
+const AMSTERDAM = 16;
 
 export const TASKS: readonly Task[] = [
   /** Under the bridges of the East River, against the clock. */
@@ -137,4 +140,20 @@ export const TASKS: readonly Task[] = [
   task("land-nice", "landing", K, RIVIERA),
   task("land-villefranche", "landing", H, RIVIERA),
   task("land-monaco", "landing", W, RIVIERA),
+  /** From Karlsruhe down the Rhine to Amsterdam. */
+  task("amsterdam-1", "route", K | H | W, KARLSRUHE),
+  task("amsterdam-2", "route", K | H | W, LORELEY),
+  task("amsterdam-3", "route", K | H | W, COLOGNE),
+  task("amsterdam-4", "route", K | W, AMSTERDAM),
+  task("amsterdam-4-water", "route", H, AMSTERDAM),
+  /** One landing each on this way. */
+  task("land-nannhausen", "landing", K, LORELEY),
+  task("land-braubach", "landing", H, LORELEY),
+  task("land-loreley", "landing", W, LORELEY),
+  task("land-cologne-bonn", "landing", K, COLOGNE),
+  task("land-wesseling", "landing", H, COLOGNE),
+  task("land-poll", "landing", W, COLOGNE),
+  task("land-schiphol", "landing", K, AMSTERDAM),
+  task("land-ijmeer", "landing", H, AMSTERDAM),
+  task("land-museumplein", "landing", W, AMSTERDAM),
 ];

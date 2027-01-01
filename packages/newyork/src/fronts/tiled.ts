@@ -56,6 +56,8 @@ export interface Look {
   clay?: boolean;
   /** Share of the houses in closed rows that carry a terrace instead of a pitched roof, and what it is laid with. */
   terraces?: { share: number; colours: readonly number[] };
+  /** Share of the houses built of bare brick, and its colours. */
+  brick?: { share: number; colours: readonly number[] };
   /** Where every small house has a strong colour of its own. */
   bright?: { quarters: readonly Quarter[]; colours: readonly number[] };
 }
@@ -70,7 +72,7 @@ const within = (list: readonly Quarter[], x: number, z: number) =>
  */
 export const tiled = (look: Look): Dress => {
   const { plaster: PLASTER, tiles: TILES, stone: STONE, rows: ROWS, old: OLD } = look;
-  const { steep: tilt = 1, boards, bright, clay = false, terraces } = look;
+  const { steep: tilt = 1, boards, brick, bright, clay = false, terraces } = look;
   return (tile, column, row) => {
     const b = tile.buildings;
     const near = streets(tile.roads);
@@ -190,6 +192,10 @@ export const tiled = (look: Look): Dress => {
       const strong =
         bright !== undefined && high < 13 && area < 260 && within(bright.quarters, cx, cz);
       if (strong) b.colour[i] = pickOf(bright.colours, own(2));
+      else if (brick && own(12) < brick.share) {
+        b.material[i] = Wall.brick;
+        paint(pickOf(brick.colours, own(2)));
+      }
       paint(pickOf(PLASTER, own(2)));
       if (high < 14 && area < 260 && within(OLD, cx, cz) && own(6) < 0.55) {
         b.kind[i] = Kind.terrace;

@@ -25,10 +25,14 @@ pub enum Place {
     Jungfrau,
     Matterhorn,
     Riviera,
+    /// The next three are the way from Karlsruhe down the Rhine to Amsterdam.
+    Loreley,
+    Cologne,
+    Amsterdam,
 }
 
 /// Where flights begin: place, heading in degrees clockwise from north. Each says in which city it lies.
-pub const STARTS: [(Place, Vec3, f32); 36] = [
+pub const STARTS: [(Place, Vec3, f32); 45] = [
     // Over the Upper Bay, the Statue of Liberty ahead on the left, Lower Manhattan behind it.
     (Place::NewYork, Vec3::new(-6000.0, 320.0, 8800.0), 12.0),
     // Down the Hudson, abeam the George Washington Bridge.
@@ -121,6 +125,21 @@ pub const STARTS: [(Place, Vec3, f32); 36] = [
     (Place::Riviera, Vec3::new(3500.0, 360.0, -2600.0), 196.0),
     // Over the Bay of Angels, along the promenade.
     (Place::Riviera, Vec3::new(300.0, 320.0, 400.0), 300.0),
+    // Bingen on the left, the narrows ahead.
+    (Place::Loreley, Vec3::new(15_500.0, 400.0, 16_500.0), 258.0),
+    // Over Bacharach, the castle in the river ahead.
+    (Place::Loreley, Vec3::new(2400.0, 280.0, 7600.0), 355.0),
+    // Before the loop.
+    (Place::Loreley, Vec3::new(-8200.0, 330.0, -9200.0), 318.0),
+    // Down the river between the bridges.
+    (Place::Cologne, Vec3::new(1700.0, 260.0, 1600.0), 332.0),
+    (Place::Cologne, Vec3::new(2300.0, 340.0, -5600.0), 216.0),
+    (Place::Cologne, Vec3::new(-2000.0, 320.0, 13_400.0), 332.0),
+    // The IJ from the east.
+    (Place::Amsterdam, Vec3::new(10_200.0, 270.0, 1000.0), 277.0),
+    (Place::Amsterdam, Vec3::new(2400.0, 260.0, -6900.0), 330.0),
+    // The beach of Zandvoort.
+    (Place::Amsterdam, Vec3::new(-19_200.0, 300.0, 1500.0), 92.0),
 ];
 
 /// Karlsruhe/Baden-Baden 21/03. The grass of the glider fields is no runway.
@@ -159,9 +178,27 @@ const RIVIERA: [Runway; 2] = [
     ((-7849.0, 3693.0), (-5762.0, 1600.0)),
     ((-7662.0, 3068.0), (-5915.0, 1314.0)),
 ];
+/// Nannhausen 06/24 on the Hunsrück.
+const LORELEY: [Runway; 1] = [((-18_925.0, 17_931.0), (-18_394.0, 17_596.0))];
+/// Cologne Bonn 14L/32R, 14R/32L, 06/24, and Hangelar 11/29.
+const COLOGNE: [Runway; 4] = [
+    ((11_866.0, 4389.0), (14_435.0, 7196.0)),
+    ((11_288.0, 5458.0), (12_544.0, 6831.0)),
+    ((11_493.0, 6648.0), (13_706.0, 5588.0)),
+    ((13_826.0, 16_505.0), (14_786.0, 16_828.0)),
+];
+/// Schiphol: Polderbaan, Zwanenburgbaan, Kaagbaan, Buitenveldertbaan, Aalsmeerbaan, Oostbaan.
+const AMSTERDAM: [Runway; 6] = [
+    ((-6193.0, 6821.0), (-5982.0, 3035.0)),
+    ((-4258.0, 9797.0), (-4074.0, 6508.0)),
+    ((-4469.0, 11_332.0), (-1564.0, 9509.0)),
+    ((-3654.0, 8146.0), (-210.0, 7955.0)),
+    ((-1539.0, 11_007.0), (-1348.0, 7626.0)),
+    ((-1116.0, 9947.0), (205.0, 8438.0)),
+];
 
 impl Place {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 17] = [
         Self::NewYork,
         Self::Karlsruhe,
         Self::Allgaeu,
@@ -176,6 +213,9 @@ impl Place {
         Self::Jungfrau,
         Self::Matterhorn,
         Self::Riviera,
+        Self::Loreley,
+        Self::Cologne,
+        Self::Amsterdam,
     ];
     /// Anything unknown is New York.
     pub fn from_raw(place: u32) -> Self {
@@ -196,6 +236,9 @@ impl Place {
             Self::Latium => &LATIUM,
             Self::Jungfrau => &JUNGFRAU,
             Self::Riviera => &RIVIERA,
+            Self::Loreley => &LORELEY,
+            Self::Cologne => &COLOGNE,
+            Self::Amsterdam => &AMSTERDAM,
         }
     }
     /// No sea all around it: beyond the map the land goes on, and lakes lie as high as their shores.

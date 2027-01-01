@@ -61,6 +61,7 @@ const REGIONS = new Set([
   "jungfrau",
   "matterhorn",
   "riviera",
+  "loreley",
 ]);
 export const called = ({ id, name }: Place): string => (REGIONS.has(id) ? `the ${name}` : name);
 
@@ -118,6 +119,21 @@ export const ROUTES: readonly Route[] = [
     arrived:
       "past the Eiger and round the Matterhorn, in a small aircraft. The whole blue coast is yours now.",
     title: "Arrived on the Riviera",
+  }),
+  route("amsterdam", ["karlsruhe", "loreley", "cologne", "amsterdam"], {
+    character: "One river to the sea",
+    about: "Castles over the Rhine, the cathedral of Cologne, then canals, windmills and the sea.",
+    minutes: 75,
+    // The gorge with the sun high enough to reach the water, and the last light over the canals and the sea.
+    hours: [10, 12, 15, 17.5],
+    onTheWay: [
+      "",
+      "Down the river past Speyer, Worms and Mainz, to where it turns into the hills and the vineyards grow steep.",
+      "Past Koblenz, where the Moselle comes in, and the seven hills behind Bonn. Ahead the land lies flat.",
+      "Over the Ruhr and the wide fields of Gelderland, until there is as much water below as land.",
+    ],
+    arrived:
+      "down the Rhine, in a small aircraft. The canals are yours now, and so are the mills and the sea.",
   }),
 ];
 /** Which stage of a way a place is, or -1. */

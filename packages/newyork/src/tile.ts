@@ -130,7 +130,10 @@ export interface Town {
     | "latium"
     | "jungfrau"
     | "matterhorn"
-    | "riviera";
+    | "riviera"
+    | "loreley"
+    | "cologne"
+    | "amsterdam";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

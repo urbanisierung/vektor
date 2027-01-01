@@ -85,6 +85,50 @@ export const SEAS: readonly (readonly Degrees[])[] = [
     ] as const),
     [45.2, 13.6],
   ],
+  // The North Sea from Normandy to Jutland, and back along England.
+  [
+    ...([
+      [49.7, 0.2],
+      [50.2, 1.55],
+      [50.9, 1.7],
+      [51.05, 2.4],
+      [51.35, 3.25],
+      [51.5, 3.6],
+    ] as const),
+    ...([
+      [51.98, 4.1],
+      [52.46, 4.55],
+      [52.95, 4.75],
+      [53.35, 5.3],
+      [53.5, 6.3],
+      [53.65, 7.2],
+    ] as const),
+    ...([
+      [53.85, 8.3],
+      [54.5, 8.6],
+      [57, 8],
+      [57, -2],
+      [54.5, -1],
+      [52.95, 0.4],
+    ] as const),
+    ...([
+      [52.5, 1.75],
+      [51.5, 1],
+      [51.3, 1.4],
+      [50.85, 0.6],
+      [50.6, -1],
+      [49.7, -1],
+    ] as const),
+  ],
+  // What is left of the Zuiderzee.
+  [
+    [52.37, 5.02],
+    [52.65, 5.05],
+    [52.95, 5.05],
+    [53.05, 5.35],
+    [52.7, 5.65],
+    [52.4, 5.45],
+  ],
 ];
 /** Corsica and Sardinia. */
 export const ISLANDS: readonly (readonly Degrees[])[] = [
@@ -117,7 +161,7 @@ export const ISLANDS: readonly (readonly Degrees[])[] = [
     ] as const),
   ],
 ];
-/** Latitude, longitude, size on the picture: the Alps, the Pyrenees, the Apennines. */
+/** Latitude, longitude, size on the picture: the Alps, the Pyrenees, the Apennines, the hills by the Rhine. */
 export const PEAKS: readonly (readonly [number, number, number])[] = [
   ...([
     [47.42, 10.98, 13],
@@ -166,6 +210,13 @@ export const PEAKS: readonly (readonly [number, number, number])[] = [
     [43.95, 11.1, 9],
     [43.2, 12.7, 9],
     [42.45, 13.55, 12],
+  ] as const),
+  // The low hills on both sides of the Rhine.
+  ...([
+    [50.2, 8.25, 8],
+    [49.85, 7.1, 8],
+    [50.4, 6.9, 8],
+    [50.68, 7.3, 6],
   ] as const),
 ];
 

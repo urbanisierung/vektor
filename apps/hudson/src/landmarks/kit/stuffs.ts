@@ -607,6 +607,24 @@ const table = {
   gaudiOld: stucco([0.4, 0.31, 0.215], 0.5, 0.38, 0.25),
   gaudi: stucco([0.57, 0.46, 0.33], 0.5, 0.4, 0.28),
   gaudiNew: stucco([0.67, 0.6, 0.49], 0.52, 0.45, 0.35),
+  /** Cologne Cathedral: sandstone gone dark, in cool light at night. */
+  domStone: stucco([0.3, 0.285, 0.26], 0.4, 0.42, 0.36),
+  musicalBlue: { baseColor: [0.03, 0.1, 0.42], roughness: 0.45 },
+  /** Holland: dark brick, green boards on the Zaan, thatch, sails, the crown of the Westerkerk, old copper, a white museum. */
+  brickOld: { ...plain("lm-granite", 3), baseColor: [0.2, 0.085, 0.055] },
+  zaanGreen: { baseColor: [0.03, 0.1, 0.065], roughness: 0.7 },
+  thatch: { ...plain("lm-granite", 2), baseColor: [0.16, 0.125, 0.085] },
+  sailCloth: { baseColor: [0.5, 0.42, 0.32], roughness: 0.9 },
+  crownBlue: { baseColor: [0.03, 0.1, 0.36], roughness: 0.45 },
+  nemoGreen: { ...plain("lm-copper", 6), baseColor: [0.13, 0.36, 0.3] },
+  eyeWhite: { baseColor: [0.74, 0.75, 0.75], roughness: 0.4 },
+  /** Old painted glass from outside: nearly black by day. */
+  domGlass: {
+    baseColor: [0.035, 0.04, 0.05],
+    roughness: 0.3,
+    atNight: true,
+    emissive: [0.9, 0.75, 0.5],
+  },
   conglomerate: {
     surface: "lm-dolomite",
     repeat: [260, 320],

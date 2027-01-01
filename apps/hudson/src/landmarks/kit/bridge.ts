@@ -25,7 +25,11 @@ export interface Deck {
 export function deckOf(name: string, middle?: number): Deck {
   const found = table.find((l) => l.name === name);
   if (!found?.deck) throw new Error(`no deck ${name}`);
-  const deck = found.deck as unknown as V3[];
+  return deckAlong(found.id, found.deck as unknown as V3[], middle);
+}
+
+/** The same of a bridge on another map: its places as in `packages/cities/places`, [x, z, height]. */
+export function deckAlong(mark: number, deck: readonly V3[], middle?: number): Deck {
   const m = middle ?? (deck.length - 1) / 2;
   const [a, b] = [deck[Math.floor(m)]!, deck[Math.ceil(m)]!];
   const at: V3 = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2];
@@ -36,7 +40,7 @@ export function deckOf(name: string, middle?: number): Deck {
   const heights = deck.map((p) => p[2]);
   const y = monotone(stations, heights);
   return {
-    mark: found.id,
+    mark,
     at,
     bearing: (Math.atan2(t[0], -t[1]) * 180) / Math.PI,
     stations,

@@ -232,6 +232,9 @@ fn fleet(place: Place) -> &'static Fleet {
         Place::Jungfrau => JUNGFRAU,
         Place::Matterhorn => MATTERHORN,
         Place::Riviera => RIVIERA,
+        Place::Loreley => LORELEY,
+        Place::Cologne => COLOGNE,
+        Place::Amsterdam => AMSTERDAM,
     }
 }
 
@@ -752,6 +755,118 @@ static RIVIERA: &Fleet = {
         (Land(NICE_04), 0.6),
     ]
 };
+/// Light aircraft: high along the gorge, from Bingen to the Loreley and back.
+const GORGE: &[Point] = &[
+    [9500.0, 680.0, 15_500.0, 50.0],
+    [5500.0, 680.0, 11_500.0, 50.0],
+    [2200.0, 680.0, 7000.0, 50.0],
+    [-500.0, 680.0, 2000.0, 50.0],
+    [-2600.0, 680.0, -2600.0, 50.0],
+    [-1500.0, 680.0, -4600.0, 50.0],
+    [800.0, 680.0, -3000.0, 50.0],
+    [3200.0, 680.0, 4000.0, 50.0],
+    [7000.0, 680.0, 9500.0, 50.0],
+    [11_500.0, 680.0, 13_500.0, 50.0],
+];
+/// Helicopters: over the loop of Boppard and the two castles of the brothers.
+const LOOP: &[Point] = &[
+    [-7200.0, 620.0, -8000.0, 42.0],
+    [-9000.0, 620.0, -9500.0, 42.0],
+    [-10_900.0, 620.0, -10_900.0, 42.0],
+    [-11_600.0, 620.0, -12_500.0, 40.0],
+    [-10_300.0, 620.0, -13_700.0, 40.0],
+    [-8300.0, 620.0, -12_900.0, 42.0],
+    [-6600.0, 620.0, -11_000.0, 42.0],
+];
+/// Light aircraft: a wide round over Cologne.
+const DOM: &[Point] = &[
+    [2600.0, 560.0, -6500.0, 50.0],
+    [-2500.0, 560.0, -6000.0, 50.0],
+    [-4800.0, 560.0, -2000.0, 50.0],
+    [-3000.0, 560.0, 2500.0, 50.0],
+    [1500.0, 560.0, 4500.0, 50.0],
+    [4800.0, 560.0, 1500.0, 50.0],
+    [5000.0, 560.0, -3500.0, 50.0],
+];
+/// Helicopters: along the right bank and back.
+const DEUTZ: &[Point] = &[
+    [1900.0, 430.0, 600.0, 42.0],
+    [1500.0, 430.0, -1200.0, 42.0],
+    [1300.0, 430.0, -2900.0, 42.0],
+    [2000.0, 430.0, -4700.0, 42.0],
+    [2900.0, 430.0, -4400.0, 40.0],
+    [2700.0, 430.0, -2500.0, 42.0],
+    [2600.0, 430.0, -500.0, 42.0],
+    [2700.0, 430.0, 800.0, 40.0],
+];
+/// Cologne Bonn 14R, in over the heath.
+const COLOGNE_14: Runway = Runway {
+    x: 11_288.0,
+    elevation: 31.0,
+    z: 5458.0,
+    out: [-0.675, -0.738],
+};
+/// Light aircraft: over the beaches from IJmuiden to Zandvoort and back behind the dunes.
+const DUNES: &[Point] = &[
+    [-16_500.0, 480.0, -7000.0, 50.0],
+    [-17_600.0, 480.0, -2500.0, 50.0],
+    [-18_200.0, 480.0, 2500.0, 50.0],
+    [-16_500.0, 480.0, 4500.0, 50.0],
+    [-14_000.0, 480.0, 2500.0, 50.0],
+    [-13_000.0, 480.0, -3000.0, 50.0],
+    [-13_800.0, 480.0, -7500.0, 50.0],
+];
+/// Helicopters: around the rings of canals and along the IJ.
+const CANALS: &[Point] = &[
+    [9000.0, 430.0, -300.0, 42.0],
+    [6500.0, 430.0, -200.0, 42.0],
+    [4300.0, 430.0, 1000.0, 42.0],
+    [4000.0, 430.0, 3000.0, 42.0],
+    [5600.0, 430.0, 4600.0, 42.0],
+    [7800.0, 430.0, 4200.0, 42.0],
+    [9300.0, 430.0, 2400.0, 42.0],
+];
+/// Schiphol: the Kaagbaan, in from the south-west.
+const KAAGBAAN: Runway = Runway {
+    x: -4469.0,
+    elevation: 1.3,
+    z: 11_332.0,
+    out: [-0.847, 0.532],
+};
+static LORELEY: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, GORGE), 0.0),
+        (Round(LIGHT, GORGE), 0.35),
+        (Round(LIGHT, GORGE), 0.7),
+        (Round(HELI, LOOP), 0.1),
+        (Round(HELI, LOOP), 0.6),
+    ]
+};
+static COLOGNE: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, DEUTZ), 0.1),
+        (Round(HELI, DEUTZ), 0.6),
+        (Round(LIGHT, DOM), 0.0),
+        (Round(LIGHT, DOM), 0.35),
+        (Round(LIGHT, DOM), 0.7),
+        (Land(COLOGNE_14), 0.1),
+        (Land(COLOGNE_14), 0.6),
+    ]
+};
+static AMSTERDAM: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, CANALS), 0.0),
+        (Round(HELI, CANALS), 0.5),
+        (Round(LIGHT, DUNES), 0.1),
+        (Round(LIGHT, DUNES), 0.45),
+        (Round(LIGHT, DUNES), 0.8),
+        (Land(KAAGBAAN), 0.1),
+        (Land(KAAGBAAN), 0.6),
+    ]
+};
 static MONT_BLANC: &Fleet = {
     use Way::Round;
     &[
@@ -1133,6 +1248,9 @@ mod tests {
             (Place::Jungfrau, [2, 3, 0, 0, 0]),
             (Place::Matterhorn, [2, 2, 0, 0, 0]),
             (Place::Riviera, [3, 3, 2, 0, 0]),
+            (Place::Loreley, [2, 3, 0, 0, 0]),
+            (Place::Cologne, [2, 3, 2, 0, 0]),
+            (Place::Amsterdam, [2, 3, 2, 0, 0]),
         ] {
             assert!(fleet(place).len() <= COUNT);
             let mut seen = [None; COUNT];

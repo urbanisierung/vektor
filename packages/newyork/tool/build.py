@@ -21,6 +21,8 @@ import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
 from scipy.ndimage import binary_dilation, gaussian_filter, grey_opening, map_coordinates
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from decks import cut_at_bridges, raise_decks
@@ -138,6 +140,10 @@ def heights():
     # A valley that slopes: its river's height by z, taken off everywhere, so that the river lies at 0 as the sea does.
     if fall := PLACE.get("river"):
         sample = level_strips(lambda x, z, raw=sample: raw(x, z) - np.interp(z, *zip(*fall)))
+
+    # Land behind dikes lies below the sea, which the game has at 0 everywhere: it is lifted to this height.
+    if "floor" in PLACE:
+        sample = lambda x, z, raw=sample: np.maximum(raw(x, z), PLACE["floor"])
 
     known = np.array(PLACE.get("ground", []), float)
     if len(known) == 0:
@@ -294,6 +300,10 @@ def roads():
     g, kinds, levels, ways = pieces(np.array(lines), kinds, levels, ways)
     g, i, bridge = cut_at_bridges(g, levels, kinds)
     keep = shapely.length(g) > 1
+    if "detail" in PLACE:
+        long = shapely.length(g)
+        far = ~in_detail(shapely.get_coordinates(shapely.line_interpolate_point(g, 0.5, normalized=True))) & (bridge == 0)
+        keep &= ~(far & ((kinds[i] == 9) | ((kinds[i] == 7) & (long < 150))))
     g, i, bridge = g[keep], i[keep], bridge[keep]
     decks = raise_decks(g, kinds[i], levels[i], bridge, height_at)
     return shapely.linestrings(np.concatenate([p for p, _ in decks]), indices=np.repeat(np.arange(len(g)), [len(p) for p, _ in decks])), kinds[i], levels[i], ways[i], bridge, [h for _, h in decks]
@@ -461,10 +471,50 @@ def buildings():
     for x, z, w, d, turn, high in TOWERS:
         g = np.append(g, shapely.affinity.rotate(shapely.box(x - w / 2, z - d / 2, x + w / 2, z + d / 2), turn))
         cols = [np.append(c, v) for c, v in zip(cols, [high, 0, KIND["glass"], *[0] * 9])]
+    if "detail" in PLACE:
+        g, cols = as_rows(shapely.make_valid(g), cols, cols[6])
     ok = shapely.get_dimensions(g) == 2
-    s = shapely.simplify(shapely.make_valid(g), 0.35)
+    s = shapely.simplify(shapely.make_valid(g), np.where(in_detail(shapely.get_coordinates(shapely.centroid(g))), 0.35, 0.9))
     ok &= (shapely.get_type_id(s) == 3) & ~shapely.is_empty(s) & (cols[0] > cols[1] + 0.3)
     return shapely.orient_polygons(s[ok]), [c[ok] for c in cols], marks
+
+
+def in_detail(middle):
+    """Whether each of these points lies in one of the place's circles `detail` (x, z, radius), where every house and path is kept. Everywhere without them."""
+    if "detail" not in PLACE:
+        return np.ones(len(middle), bool)
+    return np.any([np.hypot(middle[:, 0] - x, middle[:, 1] - z) < r for x, z, r in PLACE["detail"]], axis=0)
+
+
+def as_rows(g, cols, mark):
+    """Cities of half a million small houses: outside `detail` sheds and garages are left out, and the houses of a row, wall to wall, are one."""
+    area = shapely.area(g)
+    free = ~in_detail(shapely.get_coordinates(shapely.centroid(g))) & (mark == 0)
+    keep = ~free | (area > PLACE.get("least", 45))
+    small = np.flatnonzero(free & keep & (area < 160) & (cols[0] < 16) & (cols[1] == 0))
+    a, b = shapely.STRtree(g[small]).query(g[small], predicate="dwithin", distance=0.25)
+    touch = coo_matrix((np.ones(len(a), bool), (a, b)), (len(small), len(small)))
+    _, of = connected_components(touch, directed=False)
+    order = np.argsort(of, kind="stable")
+    made, like, high = [], [], []
+    middle = shapely.get_coordinates(shapely.centroid(g))
+    for group in np.split(small[order], np.flatnonzero(np.diff(of[order])) + 1):
+        if len(group) < 2:
+            continue
+        # Along its longest direction, some eight houses at a time.
+        off = middle[group] - middle[group].mean(0)
+        along = off @ np.linalg.svd(off, full_matrices=False)[2][0]
+        for part in np.array_split(group[np.argsort(along)], math.ceil(len(group) / 8)):
+            if len(part) < 2:
+                continue
+            one = shapely.union_all(shapely.buffer(g[part], 0.2, join_style="mitre")).buffer(-0.2, join_style="mitre").simplify(1)
+            if one.geom_type != "Polygon" or one.area < 0.78 * shapely.minimum_rotated_rectangle(one).area:
+                continue
+            keep[part] = False
+            made.append(shapely.Polygon(one.exterior)), like.append(part[0]), high.append(np.median(cols[0][part]))
+    g, cols = np.concatenate([g[keep], np.array(made, object)]), [np.concatenate([c[keep], c[like]]) for c in cols]
+    cols[0][len(g) - len(made) :] = high
+    return g, cols
 
 
 def level_lakes(high, at, water):
