@@ -16,6 +16,7 @@ struct CloudParams {
   side: f32, // texels a side of the shade, which starts at (side, 0)
   cell: f32, // which of four pixels is marched in this frame
   vista: f32, // `Air.vista`: 0 or 1
+  cut: f32, // 1: the history shows another picture
 }
 @group(1) @binding(0) var<uniform> clouds: CloudParams;
 @group(1) @binding(1) var shape_noise: texture_3d<f32>; // sky.wgsl: Perlin-Worley, three octaves of Worley

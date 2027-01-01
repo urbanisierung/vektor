@@ -14,6 +14,7 @@ import { createDrift } from "./play/jobs/drift";
 import { loadSettings } from "./play/settings";
 import { createGates } from "./school/gates";
 import { createLamps } from "./school/lamps";
+import { createCuts } from "./cuts";
 import { createSky } from "./sky";
 import { HERE } from "./places";
 import { loadSurfaces } from "./surfaces";
@@ -60,6 +61,7 @@ export async function create(
   const life = params.has("hangar") ? null : await inTurn(() => createLife(engine, weather, still));
   const parts: Part[] = [createSky(engine, weather, params, true), landmarks];
   if (life) parts.push(life, createAir(engine, sim));
+  const cuts = createCuts(engine, weather);
   let cameraKeys: ((dt: number) => void) | null = null;
   let play: ReturnType<typeof createPlay> | undefined;
   const bench = params.has("bench") ? (await import("./bench")).createBench(engine) : undefined;
@@ -139,6 +141,7 @@ export async function create(
       if (!still) stream?.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
       play?.update(dt, drawn, cues);
+      cuts.update();
     },
   };
 }

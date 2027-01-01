@@ -36,6 +36,7 @@ export function createClouds(
   sky: Pick<Sky, "noise" | "blankNoise">,
   camera: { position: ArrayLike<number> },
   city: () => SunCity | undefined,
+  lens?: { cut: boolean },
 ) {
   const { device, environment } = ctx;
   const { tier } = ctx.quality;
@@ -244,6 +245,8 @@ export function createClouds(
     values[14] = side;
     values[15] = [0, 3, 1, 2][frame.index & 3]!;
     values[16] = air.vista ? 1 : 0;
+    // Another picture: in a vista its clouds owe nothing to those before.
+    values[17] = air.vista && lens?.cut ? 1 : 0;
     shaded[0] = x;
     shaded[1] = z;
     shaded[2] = air.cover;

@@ -230,7 +230,7 @@ export async function createEngine({
   const panes = parts.panes?.createPanes(context, stats);
   const nets = parts.pitch?.createNets(context, stats);
   const outdoor = createOutdoor(parts, context, scene, camera, particles.effects, stats, bend);
-  const clouds = parts.clouds?.createClouds(context, daylight, sky, camera, () => sun.city);
+  const clouds = parts.clouds?.createClouds(context, daylight, sky, camera, () => sun.city, lens);
   const [stadiumAir, glare] = createFloodAir(context, floodLight) as [Feature, Feature];
   const overlay = parts.overlay?.createOverlay(context);
   // In this order within a slot: the shadow maps need this frame's geometry, the grid needs them.

@@ -305,7 +305,7 @@ fn gather(@builtin(global_invocation_id) id: vec3u) {
     let kept = textureLoad(last_place, vec2u(uv * vec2f(size)), 0);
     let was = kept.y;
     // 0: never written.
-    if was > 0.0 && abs(was - ray.far) < 0.15 * ray.far + 30.0 {
+    if clouds.cut == 0.0 && was > 0.0 && abs(was - ray.far) < 0.15 * ray.far + 30.0 {
       let room = 0.25 * (high - low) + 0.02 * high;
       let last = clamp(textureSampleLevel(last_light, linear_clamp, uv, 0.0), low - room, high + room);
       seen = kept.z;
