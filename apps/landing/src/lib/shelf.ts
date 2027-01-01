@@ -134,7 +134,7 @@ export const SHELF: readonly Card[] = [
     kind: "City caper from above",
     text: "The police only know what somebody saw. Paint the car, change your coat, and it was somebody else.",
     still: hueandcry,
-    alt: "A red sports car squeezed between two police cars beside a sprayer's with a colour wheel on its roof, seen from above",
+    alt: "A red open sports car passes the market square, and the people on the pavement, in bright coats and large hats, point at it",
     stripe: "#d8412f",
   },
   {

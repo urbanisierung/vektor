@@ -310,7 +310,7 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
       const [cl, sl] = [Math.cos(lift), Math.sin(lift)];
       const to = pointing && side > 0 ? points : yaw;
       const [ac, as] = [Math.cos(to), Math.sin(to)];
-      kit.pose(a, x + ox, y + bob + (seated ? 0.85 : 1.36) * k, z + oz, ac * cl, sl, as * cl, -ac * sl, cl, -as * sl, pointing && side > 0 ? k * 1.25 : k); // prettier-ignore
+      kit.pose(a, x + ox, y + bob + (seated ? 0.85 : 1.36) * k, z + oz, ac * cl, sl, as * cl, -ac * sl, cl, -as * sl, pointing && side > 0 ? k * 1.5 : k); // prettier-ignore
       if (seated) continue;
       const l = legs.take();
       if (l < 0) continue;

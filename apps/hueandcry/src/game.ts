@@ -99,6 +99,8 @@ export async function create(
     coach?.destroy();
     coach = null;
   };
+  /** How often the errand of the day has begun again. */
+  let repeats = 0;
   /** Lets go of a job, whatever its state. */
   const drop = (w: World, more = false): void => {
     if (!more) w.mercy = 0;
@@ -174,6 +176,8 @@ export async function create(
     if (mode === "day") {
       const { mercy } = sim.world;
       enter(new World(seedOf(date)));
+      // The same errand in the same town, but the passers-by are others: what went wrong need not go wrong again in just the same way.
+      for (let i = ++repeats; i > 0; i--) sim.world.chance.next();
       start(job, sim.world);
       sim.world.mercy = mercy;
     } else start(job, sim.world);

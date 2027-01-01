@@ -5,6 +5,7 @@
 import type { Engine } from "@vektor/engine";
 import type { GameParts } from "@vektor/shell";
 import { Bot } from "./core/bot";
+import { Mood } from "./core/folk";
 import { Run } from "./core/job";
 import type { CitySim } from "./core/sim";
 import { jobOf } from "./core/story";
@@ -55,6 +56,10 @@ export async function createStill(engine: Engine, sim: CitySim): Promise<GamePar
   if (params.has("seen")) {
     for (let i = 0; i < n("seen", 2); i++) world.deed("job");
     for (let i = 0; i < 30; i++) world.step(input);
+    for (const f of world.folk) {
+      if (Math.hypot(f.x - me.x, f.z - me.z) > 24 || !city.clear(f.x, f.z, me.x, me.z)) continue;
+      [f.telling, f.left, f.mood, f.yaw] = [99, 99, Mood.look, Math.atan2(me.z - f.z, me.x - f.x)];
+    }
   }
   if (params.has("coat")) me.coat = coat(params.get("coat") as (typeof COATS)[number]["id"]);
   if (params.has("heat")) world.heat = n("heat", 60);

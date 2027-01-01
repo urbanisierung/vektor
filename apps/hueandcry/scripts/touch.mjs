@@ -63,6 +63,11 @@ try {
         const r = b.getBoundingClientRect();
         if (r.width && r.left < plate.right && r.right > plate.left && r.top < plate.bottom && r.bottom > plate.top) bad.push(`${b.textContent} lies on the card`); // prettier-ignore
       }
+      // Its first line: a card that is too long must begin at its beginning.
+      const first = document.querySelector(".menu:not([hidden]) .plate").firstElementChild;
+      if (first.getBoundingClientRect().top < plate.top - 1) bad.push("its beginning is cut off");
+      const text = document.querySelector(".menu:not([hidden]) .plate :is(h2, .spoken)");
+      if (text && text.getBoundingClientRect().top < plate.top) bad.push("its first words are cut off"); // prettier-ignore
       const main = document.querySelector(".menu:not([hidden]) .plate .main");
       const m = main.getBoundingClientRect();
       const top = document.elementFromPoint((m.left + m.right) / 2, (m.top + m.bottom) / 2);
@@ -89,6 +94,8 @@ try {
   await picture("title");
   await press(button("Play"));
   await page.waitForFunction(() => window.tour.sim.world.open && !window.tour.session.paused);
+  // The sticks come a frame after the town.
+  if (!wide) await page.locator(".sticks:not([hidden]) .pad-hold").first().waitFor();
   const near = async () => {
     await page.waitForFunction(() => window.tour.sim.world.vehicles.some((o) => !o.kept && o.driver === 0)); // prettier-ignore
     await page.evaluate(() => {
@@ -117,6 +124,7 @@ try {
     const [x, z] = await world("[w.me.x, w.me.z]");
     const low = height * (kind === "phone" ? 0.86 : 0.7);
     await touch("touchStart", width * 0.2, low);
+    await page.waitForTimeout(300);
     await touch("touchMove", width * 0.2, low + 45);
     await page.waitForFunction(([a, b]) => Math.hypot(window.tour.sim.world.me.x - a, window.tour.sim.world.me.z - b) > 0.8, [x, z]); // prettier-ignore
     await touch("touchEnd");
@@ -166,10 +174,21 @@ try {
     w.rain = w.rainTo = w.wet = 1;
     w.holdRain = true;
     w.deed("job");
-    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "here", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << (w.me.car.over < 0 ? w.me.car.base : w.me.car.over), kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
+    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "Lantern Street", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << (w.me.car.over < 0 ? w.me.car.base : w.me.car.over), kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
   });
   await page.locator(".slip:not([hidden])").waitFor();
   check(true, "the slip shows what they look for");
+  const under = await page.evaluate(() => {
+    const slip = document.querySelector(".slip");
+    // Where it comes to rest.
+    for (const move of slip.getAnimations()) move.finish();
+    const a = slip.getBoundingClientRect();
+    return [...document.querySelectorAll(".pad-tap, .pad-hold")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; // prettier-ignore
+    }).map((b) => b.textContent).join(", "); // prettier-ignore
+  });
+  check(under === "", `no button lies on the slip ${under}`);
   await picture("slip");
   await press(page.getByRole("button", { name: "Pause", exact: true }));
   await button("Go on").waitFor();
