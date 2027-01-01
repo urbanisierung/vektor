@@ -75,10 +75,13 @@
   .hd-photo {
     left: calc(12px + env(safe-area-inset-left));
     right: calc(12px + env(safe-area-inset-right));
-    /* Over "Stop the game". */
-    bottom: calc(68px + env(safe-area-inset-bottom));
+    /* Over "Stop the game" and the credit. */
+    bottom: calc(88px + env(safe-area-inset-bottom));
     translate: none;
     width: auto;
+  }
+  .photo .hd-credit {
+    bottom: calc(66px + env(safe-area-inset-bottom));
   }
   .hd-photo label {
     min-height: 44px;

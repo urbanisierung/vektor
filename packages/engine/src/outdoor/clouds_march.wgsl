@@ -153,7 +153,8 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
     out.distance = distance / weight;
     // What is far takes the sky's colour, and none stands out where the march ends.
     let air = air_before(g.camera + ray.dir * out.distance, 0.0);
-    let kept = 1.0 - smoothstep(0.6, 1.0, out.distance / FARTHEST);
+    // From far off the last kilometres are a few rows of pixels: in a vista they go slowly, or a line is seen.
+    let kept = 1.0 - smoothstep(select(0.6, 0.16, VISTA), 1.0, out.distance / FARTHEST);
     out.light = (out.light * air.through + air.light * (1.0 - out.through)) * kept;
     out.through = mix(1.0, out.through, kept);
   }

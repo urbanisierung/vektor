@@ -572,6 +572,12 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
 .in-menu .hd-hud {
   visibility: hidden;
 }
+@media (max-width: 760px) {
+  .hd-book {
+    grid-template-columns: 1fr;
+    background: #efe7d6;
+  }
+}
 /* The school's page has the same frame and the same colour for what comes next. */
 .hd-desk .hd-panel section:has(.lp-tree) {
   height: auto;

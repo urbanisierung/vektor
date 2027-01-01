@@ -152,7 +152,7 @@ body:has(.touchpad.framing) #view {
   translate: -50%;
   bottom: calc(28px + env(safe-area-inset-bottom));
 }
-.touchpad .offer:not([hidden]) {
+.touchpad:not(.framing) .offer:not([hidden]) {
   display: flex;
   gap: 8px;
   padding: 8px;
