@@ -1,0 +1,92 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/shortcut-1.webp";
+import hero from "../../stills/shortcut-hero.webp";
+import second from "../../stills/shortcut-2.webp";
+import third from "../../stills/shortcut-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Ride", ["W", "A", "S", "D"], "Left stick"],
+  ["Hold: blades up, vanish in long grass", ["Space"], "A"],
+  ["The second player rides", ["↑", "←", "↓", "→"], "Second pad"],
+  ["The second player’s blades", ["Enter"], "A"],
+  ["A break", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "How long is a night?",
+    "From a quarter of a minute to a few minutes. Three catches end it, and you begin it again at once.",
+  ],
+  [
+    "Can two people play?",
+    "Yes, at one screen: together on two mowers, or one of you as the fox. There is no play over the internet.",
+  ],
+  [
+    "What is the garden of the day?",
+    "A new maze each day, the same for everybody. It is only shown once a program has finished it.",
+  ],
+  [
+    "Do I need the parts from the shed?",
+    "No. Every night can be done without them, and you get back everything you paid when you take one off.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. Parts cost rosettes, and those you win by mowing. No accounts either.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="shortcut"
+  title="Shortcut: mow the maze before the party, in your browser"
+  description="A garden gnome on a small mower, a hedge maze by night, and topiary animals that hunt whoever cuts it. Long grass hides you, short grass is quick. Forty nights, free, no account."
+  color="#09160f"
+  hero={{ src: hero, alt: "A gnome with a white beard and a tall red hat rides a small red mower through high grass by moonlight, a fox clipped from rust-red hedge close beside" }}
+  name={["Short", "cut"]}
+  joined
+  lead="The gardener has given notice, the grass stands as high as a gnome, and on Saturday two hundred guests arrive. You have a very small mower and the nights until then. The hedges have other plans."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, the left thumb rides, and one button lifts the blades. Two players need a keyboard or gamepads."
+  questionsTitle="Before you start the engine"
+  questions={questions}
+>
+  <Deck level={2} id="maze" title="Every path you mow changes the maze">
+    <div class="modes">
+      <p><b>Every path you mow changes the maze.</b> Short grass is quick, for you and for everybody who is after you. Long grass is slow, but hold the blades up in it and you vanish: the lamp goes out, and nobody sees, hears or smells you. So what you leave standing for last is up to you.</p>
+      <p><b>Five animals, five ways to find you.</b> The fox follows your fresh track by its smell. The heron looks down long straight paths. The boar paws the ground, then comes through the hedge. The goose hears your engine and calls the others. The mole comes up where the grass is long, and finds you there, too. You can see what each of them knows, and when it has lost you.</p>
+      <p><b>Then you turn around.</b> Ride over a whetstone, and for nine seconds the hunt goes the other way: whoever you reach is clipped to a neat ball of box, until it has grown out again.</p>
+      <p><b>Forty nights in five gardens.</b> A parterre by moonlight, a kitchen garden with sprinklers, terraces where one only rides down, a glasshouse where the grass grows back, and the great lawn with fireworks. Find croquet balls, bring a lost hedgehog home, mow a picture around the daisies, and at the end a dragon that is itself a hedge.</p>
+      <p><b>One more round.</b> Every day a new garden grows, the same for everybody, and it is only shown once the computer has proved that it can be done. There is an endless night for points, and two can play at one screen, together or one of them as the fox.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="Under coloured lanterns the gnome has vanished in a patch of long grass, a pale ring around the mower, and the hedge fox stands right before it and looks around" {...wide} />
+        <figcaption>Gone. The fox can smell a track, but not one that has ended.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="Hidden in the long grass of a walled kitchen garden in warm evening light, while the hedge fox walks past behind" {...wide} />
+        <figcaption>The kitchen garden in the evening. Let it walk past.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="The mower beside a long hedge dragon with red thorns on its back, light and dark stripes mown into the great lawn" {...wide} />
+        <figcaption>The great lawn. One of these hedges is not a hedge.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Shortcut runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

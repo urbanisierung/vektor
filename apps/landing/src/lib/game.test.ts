@@ -157,11 +157,19 @@ test("Kettle Run is played alone, from its own folder", () => {
   expect(soloOnly("kettlerun")).toBe(true);
 });
 
-test.each(["tidewright", "knell", "fairshare", "tubthumpers", "slowacre"] as const)(
-  "%s is played alone, from its own folder",
-  (game) => {
-    expect(pageUrl("/", game)).toBe(`/${game}/`);
-    expect(gameUrl("/", "solo", "", "", game)).toBe(`/${game}/play/index.html?offline=`);
-    expect(soloOnly(game)).toBe(true);
-  },
-);
+test.each([
+  "tidewright",
+  "knell",
+  "fairshare",
+  "tubthumpers",
+  "slowacre",
+  "hueandcry",
+  "thaw",
+  "nightcap",
+  "lostproperty",
+  "shortcut",
+] as const)("%s is played alone, from its own folder", (game) => {
+  expect(pageUrl("/", game)).toBe(`/${game}/`);
+  expect(gameUrl("/", "solo", "", "", game)).toBe(`/${game}/play/index.html?offline=`);
+  expect(soloOnly(game)).toBe(true);
+});

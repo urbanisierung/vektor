@@ -12,6 +12,9 @@ seen. After the feeling of the first city games seen from above; what must not b
 - What others know, they know by telephone: a witness needs some seconds, and the ring over their head shows how long.
 - Nobody is hurt. Walkers always leap aside, scold and remember the coat. No weapons but paint, no stars, no gangsters.
 - Being caught costs at most 50 florins and brings one to the back door of the station. A job begins again at once. The finale goes on from there.
+- Witnesses can be seen: every walker, sitter and stallkeeper on the screen is one that the rules know (`folk.ts`), and nobody is only scenery.
+- Where a ring is drawn, standing anywhere in it is enough. Who waits for a car comes to it or climbs in from there (`fetch.test.ts`: every job with a passenger, from every side).
+- Who telephones already, telephones once: the same small misdeed again within 20 s adds little, and under a siren nobody minds how one drives.
 - Nobody gets stuck for good: a car wedged in with the pedal down for seconds is carried to the street (`heave`), a job that stands still goes on (`unstick`), and every time a
   job is lost the next try is a little kinder (`World.mercy`, 0 to 5).
 - Same seed and same input, same town (`Chance`, no `Math.random` in `src/core`). The errand of the day rests on it.
@@ -29,9 +32,9 @@ seen. After the feeling of the first city games seen from above; what must not b
 | In `src/core/`                     | What                                                                                                      |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `tuning.ts`                        | all numbers: vehicles, colours, coats, deeds, how far one sees, how fast a slip fades, prices             |
-| `map.ts`, `city.ts`                | the drawn map (streets, places, hills), and what is built from it; a grid of a metre for walls and roofs  |
+| `map.ts`, `city.ts`                | the drawn map (streets, places, hills), and what is built from it; a grid of a metre for walls and roofs; `life()` puts benches, café tables, kiosks, stops, bikes and planters, and `spots`, where people stay |
 | `car.ts`, `way.ts`, `traffic.ts`   | driving, ways along lanes, drivers at lights; `tram.ts` three lines on rails                              |
-| `folk.ts`                          | walkers, sixteen with a name who remember                                                                 |
+| `folk.ts`                          | walkers, sixteen with a name who remember, and who stays at a spot                                                                |
 | `sight.ts`, `slip.ts`, `police.ts` | what can be seen, what is written down, who acts on it: patrol, chase, road blocks, helicopter, inspector |
 | `job.ts`, `story.ts`               | kinds of steps, and the 25 jobs made of them; `side.ts` taxi, milk, ices, bus and the list of the docks   |
 | `day.ts`, `keep.ts`, `shop.ts`     | errand of the day, saves (read as a stranger's text), six things to buy                                   |
@@ -45,6 +48,7 @@ A new job: an entry in the list of its giver in `story.ts`, made of `ride`, `bri
 ```bash
 pnpm --filter @vektor/hueandcry test
 STORY=1 SEED=4 npx vp test run --silent=false src/core/story.test.ts   # in apps/hueandcry: the whole story by the computer player
+TABLE=12 ONLY=mayor,piano npx vp test run --silent=false src/core/story.test.ts   # how many tries each job takes, in 12 towns; all 25 take a quarter of an hour or more
 pnpm --filter @vektor/hueandcry build
 pnpm --filter @vektor/hueandcry play                  # by keys, then the whole story in the page; SHORT=1 without it, with a folder it takes pictures
 FROM=7 TO=13 pnpm --filter @vektor/hueandcry play     # only these jobs, about two minutes a part: 1 7, 7 13, 13 19, 19 25
@@ -52,7 +56,16 @@ pnpm --filter @vektor/hueandcry touch out/            # by thumbs on the emulate
 cd apps/hueandcry && node ../../packages/shell/shot.mjs out.png "shot=play&at=30,-46&car=sports&paint=yellow&hour=21&rain=1&texels=128&hud=0" 960x540
 ```
 
+`touch` also looks at every card: no button of the shell lies on it, its main button can be reached, and on phones no telephone at the edge lies on a button.
+
 The lesson in the page: `FIRST=KeyS+KeyD node ../../packages/shell/learn.mjs [out/] [phone]`. It has a town of its own; `learn.test.ts` does what it says by the real rules.
 
 Stills: `at=x,z`, `yaw`, `hour`, `rain`, `car`, `paint`, `coat`, `heat=60` for police, `ticks` of the town by itself, `job=piano&play=900` played by the computer, `high`, `lean`,
-`from=x,y,z&to=x,y,z` beside the player; other cameras by name in `views.ts` (`shot=square`).
+`seen=2` for witnesses who point, `from=x,y,z&to=x,y,z` beside the player; other cameras by name in `views.ts` (`shot=square`).
+
+## How hard the jobs are
+
+The computer player, each job alone in 12 towns, with all earlier jobs done. Aim: at most about three tries in most towns, and the first one works in at least a third of them.
+Ease a job by better information, a better way or more time, not by making the police blind.
+
+TABLEHERE

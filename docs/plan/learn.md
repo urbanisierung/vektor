@@ -42,4 +42,5 @@ Everybody works on their own branch from `claude/project-thread-77s6h3`, changes
 | small  | Kettle Run, Keeplight, Happy Path, Rug Railway, After Hours | Kettle Run: run, jump, puff, burst, slam, water, in a small level of its own. Keeplight: fly, rings, a question of each form, what brightness means. Happy Path: walk a flow, a gate, a thing carried, the map, redrawing one line, ink. After Hours: a tour of closer look, guide, hunt, hour, torch, lift. Rug Railway is for children who cannot read: no card, but a ghost hand that shows drawing a line and tapping the train until the child does it; words only in the grown-ups' page |
 
 Plumb joined last, after its own pull request (`apps/plumb/src/play/learn.ts`), then Second Hand (`apps/secondhand/src/play/learn.ts`), then the five of
-`docs/plan/legends/`: Tidewright, Knell, Fair Share, Tub Thumpers and Slowacre, each with `src/play/learn.ts`.
+`docs/plan/legends/`: Tidewright, Knell, Fair Share, Tub Thumpers and Slowacre, and the five of `docs/plan/classics/`: Hue and Cry,
+Thaw, Nightcap, Lost Property and Shortcut, each with `src/play/learn.ts`.
