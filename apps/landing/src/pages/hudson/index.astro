@@ -5,12 +5,15 @@ import Deck from "../../components/Deck.astro";
 import type { Question } from "../../components/questions";
 import GamePage from "../../layouts/GamePage.astro";
 import { wide } from "../../lib/pictures";
+import amsterdam from "../../stills/hudson-amsterdam.webp";
 import barcelona from "../../stills/hudson-barcelona.webp";
 import bridges from "../../stills/hudson-bridges.webp";
 import castle from "../../stills/hudson-neuschwanstein.webp";
+import cologne from "../../stills/hudson-cologne.webp";
 import como from "../../stills/hudson-como.webp";
 import karlsruhe from "../../stills/hudson-karlsruhe.webp";
 import matterhorn from "../../stills/hudson-matterhorn.webp";
+import pfalz from "../../stills/hudson-pfalz.webp";
 import riviera from "../../stills/hudson-riviera.webp";
 import rome from "../../stills/hudson-rome.webp";
 import venice from "../../stills/hudson-venice.webp";
@@ -59,11 +62,11 @@ const questions: Question[] = [
 <GamePage
   game="hudson"
   title="Hudson: fly over New York and the Alps in your browser"
-  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to Venice, Rome, Barcelona or the Riviera, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
+  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to the sea or down the Rhine to Amsterdam, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
   color="#0b1016"
   hero={{ src: hero, alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds" }}
   name={["", "Hudson"]}
-  lead="New York from a small aircraft, street by street, or from Karlsruhe over the Alps to Venice, Rome, Barcelona or the Riviera. Built from open map data. You start in the air over the harbour. For one player."
+  lead="New York from a small aircraft, street by street, or from Karlsruhe to Venice, Rome, Barcelona, the Riviera or Amsterdam. Built from open map data. You start in the air over the harbour. For one player."
   level={5}
   controls={[
     { title: "Flying", rows: flying },
@@ -92,6 +95,7 @@ const questions: Question[] = [
       <p><b>Karlsruhe to Barcelona.</b> Up the Mer de Glace and past Mont Blanc, round Cap de Creus, along Montserrat to the Sagrada Família.</p>
       <p><b>Karlsruhe to Rome.</b> Down Lake Como, low along the Cinque Terre, then in from the sea and up the Tiber to the Colosseum.</p>
       <p><b>Karlsruhe to the Riviera.</b> Along the wall of the Eiger, down a valley of waterfalls, once round the Matterhorn, and then the sea at Monte Carlo and Nice.</p>
+      <p><b>Karlsruhe to Amsterdam.</b> Follow one river to the sea: castles and the Loreley, Cologne's cathedral, canals and windmills. About an hour, and it flies by itself until you touch the stick.</p>
       <p><b>Sights.</b> Come near one and learn two things about it.</p>
       <p><b>Bridge run.</b> Under the East River bridges, against the clock.</p>
       <p><b>Landings.</b> From JFK to a heliport on the East River, each with a mark.</p>
@@ -141,6 +145,18 @@ const questions: Question[] = [
       <figure>
         <Picture src={riviera} alt="Monaco's harbour full of yachts, the towers of Monte Carlo and green hills behind it" {...wide} />
         <figcaption>Monte Carlo, shortly before the runway of Nice.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={pfalz} alt="A small white castle on an island in the Rhine, wooded hills on both banks and a ferry" {...wide} />
+        <figcaption>Pfalzgrafenstein, in the middle of the Rhine.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={cologne} alt="Cologne Cathedral above the roofs of the old town, the Rhine and its green railway bridge behind it" {...wide} />
+        <figcaption>Cologne, with its cathedral beside the Rhine.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={amsterdam} alt="The rings of canals and the red roofs of Amsterdam in evening light" {...wide} />
+        <figcaption>Amsterdam, where the river ends.</figcaption>
       </figure>
       <figure>
         <Picture src={night} alt="Midtown Manhattan by night, lit windows as far as you can see" {...wide} />

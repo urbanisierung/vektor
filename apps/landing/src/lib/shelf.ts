@@ -68,7 +68,7 @@ export const SHELF: readonly Card[] = [
   {
     game: "hudson",
     kind: "Flight simulator",
-    text: "Fly a light aircraft, a seaplane or a helicopter over New York, and from Karlsruhe over the Alps.",
+    text: "Fly a small aircraft over New York, or from Karlsruhe over the Alps to Rome and down the Rhine to Amsterdam.",
     still: hudson,
     alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds",
     stripe: "#8fc7de",
