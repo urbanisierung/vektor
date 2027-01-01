@@ -61,7 +61,7 @@
   background: #0006;
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 .touchpad button.down {
   background: #fff5;
@@ -76,7 +76,7 @@
   align-items: center;
   gap: 4px;
   color: #fff;
-  font: 12px system-ui;
+  font: 14px system-ui;
   text-shadow: 0 1px 3px #000;
 }
 .lever i {

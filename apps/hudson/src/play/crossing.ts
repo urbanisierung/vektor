@@ -1,30 +1,15 @@
 /** The picture between two stages of a long way: a map, what lies in between, and a moment to stop it. */
 import { type Degrees, ISLANDS, PEAKS, projection, SEAS } from "./crossing-map";
+import { draw, sheet } from "./drawings";
 import { called, type Route } from "./route";
 import "./crossing.css";
 
-const SVG = "http://www.w3.org/2000/svg";
 /** Seconds until it goes on by itself. */
 const WAIT = 10;
 
-const draw = (
-  parent: Element,
-  tag: string,
-  of: Readonly<Record<string, string | number>>,
-  text = "",
-): SVGElement => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(of)) node.setAttribute(k, String(v));
-  node.textContent = text;
-  parent.append(node);
-  return node;
-};
-
 function picture({ stages, kilometres }: Route, next: number): SVGSVGElement {
-  const map = document.createElementNS(SVG, "svg");
-  map.setAttribute("viewBox", "0 0 480 260");
+  const map = sheet(480, 260, "hd-way");
   map.setAttribute("preserveAspectRatio", "xMidYMid slice");
-  map.setAttribute("aria-hidden", "true");
   const point = projection(stages.map(({ clock }) => [clock.latitude, clock.longitude]));
   const outline = (line: readonly Degrees[]): string =>
     `M${line.map((p) => point(p).map(Math.round).join(" ")).join("L")}Z`;

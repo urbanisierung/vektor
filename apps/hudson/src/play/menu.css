@@ -1,3 +1,4 @@
+/* Shared with the map and the crossing. */
 .hd-menu {
   position: fixed;
   inset: 0;
@@ -7,8 +8,8 @@
   padding: 12px;
   box-sizing: border-box;
   pointer-events: auto;
-  background: rgb(14 18 26 / 45%);
-  color: #f2eee4;
+  background: rgb(8 14 22 / 45%);
+  color: #e8eef4;
   font:
     calc(16px * var(--text, 1)) / 1.45 system-ui,
     sans-serif;
@@ -25,50 +26,41 @@
   box-sizing: border-box;
   padding: 16px;
   border-radius: 6px;
-  background: rgb(14 18 26 / 90%);
+  background: rgb(11 16 22 / 92%);
 }
-.hd-panel nav,
 .hd-panel footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
 }
-.hd-panel section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 0;
-  height: 18em;
-  overflow-y: auto;
-  padding: 3px;
-}
-.hd-panel section > * {
-  flex-shrink: 0;
-  margin: 0;
-}
-.hd-menu button,
-.hd-menu select {
-  min-height: 2.4em;
-  padding: 0.2em 0.8em;
-  border: 1px solid rgb(242 238 228 / 35%);
+.hd-menu :is(button, select) {
+  min-height: 2.5em;
+  padding: 0.2em 0.9em;
+  border: 1px solid #36506a;
   border-radius: 4px;
-  background: rgb(14 18 26 / 80%);
+  background: #1b2634;
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+.hd-menu button:hover:not(:disabled) {
+  border-color: #8fc7de;
 }
 .hd-menu button:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.hd-menu [aria-selected="true"],
 .hd-menu [aria-pressed="true"] {
-  border-color: #f2eee4;
-  background: rgb(242 238 228 / 18%);
+  border-color: #f3b765;
+  box-shadow: inset 0 0 0 1px #f3b765;
 }
 .hd-menu :focus-visible {
-  outline: 2px solid #e3b46a;
-  outline-offset: 1px;
+  outline: 2px solid #f3b765;
+  outline-offset: 2px;
+}
+.hd-menu:focus {
+  outline: none;
 }
 .hd-menu label {
   display: flex;
@@ -83,16 +75,475 @@
   text-align: right;
 }
 .hd-menu input {
-  accent-color: #e3b46a;
+  accent-color: #f3b765;
 }
 .hd-menu a {
   color: inherit;
-  font-size: 0.75em;
+  font-size: 14px;
 }
-.hd-menu:focus {
-  outline: none;
+
+/* The menu itself: a chart table. Navy with the chart's fine squares, paper where something is written by hand. */
+.hd-desk .hd-panel {
+  --line: rgb(143 199 222 / 7%);
+  width: min(62em, 100%);
+  height: min(44em, 100%);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #26394b;
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 32px 32px,
+    rgb(14 21 29 / 96%);
 }
-/* By thumb: the panel takes the height there is, and only the tab's content scrolls. */
+/* Tabs like those at the edge of a folder of charts. */
+.hd-desk nav {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 8px 12px 0;
+  background: #0b1016;
+  border-bottom: 2px solid #f3b765;
+}
+.hd-desk nav button {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: #1b2634;
+  color: #abb8c6;
+}
+.hd-desk nav [aria-selected="true"] {
+  background: #f3b765;
+  color: #1c1000;
+  font-weight: 600;
+}
+.hd-desk nav :focus-visible {
+  outline-color: #fff;
+  outline-offset: -3px;
+}
+.hd-desk section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+.hd-desk section > * {
+  flex-shrink: 0;
+  margin: 0;
+}
+/* "Graphics" and "Stop the game" of the page lie at the lower right: nothing of the menu does. */
+.hd-desk footer {
+  flex-shrink: 0;
+  min-height: 52px;
+  padding: 8px 270px 8px 12px;
+  background: #0b1016;
+}
+.hd-desk footer a {
+  flex: 1;
+  min-width: 12em;
+  color: #abb8c6;
+  line-height: 1.25;
+}
+.hd-desk .hd-go {
+  min-width: 9em;
+  min-height: 44px;
+  border-color: #f3b765;
+  background: #f3b765;
+  color: #1c1000;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+body:has(.hd-desk:not([hidden])) .hd-credit {
+  visibility: hidden;
+}
+.hd-desk h2,
+.hd-desk h3,
+.hd-desk p {
+  margin: 0;
+}
+.hd-desk h2 {
+  font-size: 1.3em;
+  font-weight: 600;
+}
+.hd-desk h3 {
+  font-size: 1.05em;
+}
+.hd-desk section > h3 {
+  margin-top: 8px;
+  color: #f3b765;
+}
+.hd-desk section > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hd-desk section > header button::before {
+  content: "‹ ";
+}
+.hd-desk section small {
+  font-size: max(14px, 0.875em);
+}
+.hd-desk section > small {
+  margin-top: -6px;
+  color: #abb8c6;
+}
+.hd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Fly: four tickets, two by two, and the one large button under them. */
+.hd-tickets {
+  display: grid;
+  flex: 1 !important;
+  grid-template: repeat(2, minmax(7.5em, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hd-desk .hd-ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 10px 14px;
+  border-color: #26394b;
+  background: #16283a;
+  text-align: left;
+}
+.hd-ticket svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hd-ticket > :is(small, b) {
+  position: relative;
+}
+.hd-ticket small {
+  color: #f3b765;
+  letter-spacing: 0.06em;
+}
+.hd-ticket b {
+  font-size: 1.15em;
+  line-height: 1.25;
+}
+/* The words stand on the dark foot of the picture. */
+.hd-ticket::after {
+  content: "";
+  position: absolute;
+  inset: 30% 0 0;
+  background: linear-gradient(transparent, rgb(8 14 22 / 92%) 62%);
+}
+.hd-ticket > :is(small, b) {
+  z-index: 1;
+}
+.hd-ticket .hd-ways {
+  height: 78%;
+}
+.hd-ticket .hd-outline,
+.hd-ticket .hd-machine {
+  inset: 6% 0 auto;
+  height: 66%;
+}
+
+/* Cards for places and aircraft. */
+.hd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13em, 100%), 1fr));
+  gap: 10px;
+}
+.hd-desk .hd-card-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0 12px 10px;
+  border-color: #26394b;
+  background: #16222f;
+  text-align: left;
+}
+.hd-card-button svg {
+  align-self: stretch;
+  height: 5.6em;
+  margin: 0 -12px 6px;
+  border-radius: 3px 3px 0 0;
+  background: #1d3f58;
+}
+.hd-card-button span {
+  color: #abb8c6;
+  font-size: max(14px, 0.9em);
+}
+.hd-outline {
+  fill: none;
+  stroke: #cfe4ee;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.hd-outline circle {
+  fill: #f3b765;
+  stroke: none;
+}
+.hd-outline .water {
+  fill: #8fc7de66;
+}
+.hd-machine path {
+  fill: #e9e2d2;
+  stroke: #0e151d;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.hd-machine path[d*="H73"]:last-child,
+.hd-machine path[d*="V46"],
+.hd-machine path[d^="M17"] {
+  fill: none;
+  stroke: #f3b765;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.hd-desk section > .hd-sky {
+  width: 100%;
+  height: 7em;
+  border-radius: 4px;
+}
+
+/* The map of the long ways. */
+.hd-ways {
+  background: #2c3c40;
+}
+.hd-desk section > .hd-ways {
+  width: 100%;
+  height: min(22em, 62vw);
+  border-radius: 4px;
+}
+.hd-ways .sea {
+  fill: #1d5578;
+}
+.hd-ways .island {
+  fill: #2c3c40;
+}
+.hd-ways .peak {
+  fill: #4b5d60;
+}
+.hd-ways .way {
+  fill: none;
+  stroke-width: 2;
+  stroke-opacity: 0.5;
+  stroke-linejoin: round;
+}
+.hd-ways .way.on {
+  stroke-width: 4;
+  stroke-opacity: 1;
+}
+.hd-ways .grip {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 22;
+  cursor: pointer;
+}
+.hd-ways circle {
+  fill: #dfe6e8;
+  pointer-events: none;
+}
+.hd-ways .on:is(circle) {
+  fill: #fff;
+  stroke: #0e151d;
+  stroke-width: 1.5;
+}
+.hd-ways text {
+  fill: #fff;
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: #0e151dcc;
+  stroke-width: 3.5;
+  pointer-events: none;
+}
+.hd-way-button::before {
+  content: "";
+  display: inline-block;
+  width: 1.5em;
+  height: 4px;
+  margin-right: 0.6em;
+  border-radius: 2px;
+  background: var(--way);
+  vertical-align: middle;
+}
+
+/* Tasks: a strip each, with its button at the end. */
+.hd-desk article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border-left: 3px solid #36506a;
+  background: #16222f;
+}
+.hd-desk article.on {
+  border-color: #f3b765;
+}
+.hd-desk article > div {
+  flex: 1 1 14em;
+}
+.hd-desk article p {
+  color: #c4cfda;
+}
+.hd-desk article .hd-best {
+  color: #f3b765;
+}
+
+/* Lessons in a list, and jobs as slips of paper. */
+.hd-desk .hd-lesson {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1em;
+  padding: 0.5em 0.9em;
+  text-align: left;
+}
+.hd-lesson span {
+  grid-column: 1 / -1;
+  color: #c4cfda;
+}
+.hd-lesson small {
+  color: #9fd3a5;
+}
+.hd-slips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15em, 100%), 1fr));
+  gap: 12px;
+}
+.hd-desk .hd-slip {
+  align-content: start;
+  padding: 0.8em 1em 0.9em;
+  border: 0;
+  border-top: 5px dotted #0e151d;
+  border-radius: 0 0 3px 3px;
+  background: #efe7d6;
+  color: #1f2a33;
+}
+.hd-desk .hd-slip:hover {
+  background: #f8f2e5;
+}
+.hd-slip span {
+  color: #43505a;
+}
+.hd-slip small {
+  align-self: start;
+  padding: 0 0.45em;
+  border: 1.5px solid #9c4a1f;
+  border-radius: 3px;
+  color: #8a3f18;
+  white-space: nowrap;
+}
+
+/* The logbook: two ruled pages, and the badges under them. */
+.hd-book {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: #1f2a33;
+  background: linear-gradient(90deg, transparent 49%, #0002 50%, transparent 51%), #efe7d6;
+  border-radius: 3px;
+}
+.hd-book > div {
+  padding: 12px 18px;
+}
+.hd-book > .hd-awards {
+  grid-column: 1 / -1;
+  border-top: 2px solid #c9bda4;
+  background: #efe7d6;
+}
+.hd-book :is(dt, dd, div:not(.hd-awards) > p) {
+  padding: 3px 0;
+  border-bottom: 1px solid #b9cbd4;
+}
+.hd-book dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+.hd-book dl dt {
+  padding-right: 1em;
+  color: #56636d;
+}
+.hd-book dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.hd-award {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-content: start;
+  column-gap: 10px;
+}
+.hd-award svg {
+  grid-row: 1 / 4;
+  width: 40px;
+}
+.hd-award span {
+  color: #43505a;
+  font-size: max(14px, 0.9em);
+  line-height: 1.3;
+}
+.hd-award small {
+  color: #8a3f18;
+  font-weight: 600;
+}
+/* What is still to be won is only drawn in outline. */
+.hd-badge > * {
+  fill: none;
+  stroke: #8d8672;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.won .hd-badge circle {
+  fill: #f3b765;
+  stroke: #8a5a14;
+}
+.won .hd-badge .ribbon {
+  fill: #1d5578;
+  stroke: #143b54;
+}
+.won .hd-badge .sign {
+  stroke: #1c1000;
+  stroke-width: 1.7;
+}
+
+@media (max-width: 620px) {
+  .hd-ways text {
+    font-size: 19px;
+  }
+  .hd-book {
+    grid-template-columns: 1fr;
+    background: #efe7d6;
+  }
+  .hd-desk nav {
+    gap: 1px;
+    padding: 4px 4px 0;
+  }
+  .hd-desk nav button {
+    flex: 1 1 auto;
+    padding: 0 0.2em;
+    font-size: max(14px, 0.9em);
+  }
+  .hd-desk section {
+    padding: 10px;
+  }
+  .hd-desk .hd-go {
+    min-width: 6em;
+  }
+}
+/* A narrow window with a mouse has both of the page's buttons: the menu's stand above them. */
+@media (max-width: 559px) and (pointer: fine) {
+  .hd-desk footer {
+    padding: 8px 12px 68px;
+  }
+}
+/* By thumb: all the height there is, and only the page scrolls. */
 @media (pointer: coarse) and (hover: none) {
   .hd-menu {
     padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
@@ -100,39 +551,10 @@
     overscroll-behavior: contain;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   }
-  .hd-panel {
-    height: 100%;
-    gap: 8px;
-    padding: 8px;
+  .hd-menu :is(button, select) {
+    min-height: max(44px, 2.5em);
   }
-  .hd-panel nav,
-  .hd-panel footer {
-    gap: 8px;
-  }
-  .hd-panel nav {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  .hd-panel nav button {
-    flex-shrink: 0;
-  }
-  .hd-panel section {
-    flex: 1;
-    height: auto;
-    gap: 8px;
-    overscroll-behavior: contain;
-  }
-  .hd-panel footer button {
-    flex: 1;
-  }
-  .hd-menu button,
-  .hd-menu select {
-    min-height: max(44px, 2.4em);
-  }
-  .hd-menu select,
-  .hd-menu input {
+  .hd-menu :is(select, input) {
     font-size: max(16px, 1em);
   }
   .hd-menu label {
@@ -153,73 +575,65 @@
     height: 28px;
     margin: 8px;
   }
-  .hd-menu a {
-    font-size: 12px;
+  /* A phone has only "Stop the game" there. */
+  .hd-desk footer {
+    padding: 8px 150px 8px 8px;
   }
-  /* Menu and map have their own. */
+  .hd-desk footer a {
+    flex-basis: 100%;
+  }
   .in-menu .hd-credit {
     visibility: hidden;
   }
 }
-/* A phone on its side: the tabs stand beside the panel, two in a row for all eight to fit, so that the panel has the height. */
-@media (pointer: coarse) and (hover: none) and (max-height: 500px) {
-  .hd-panel {
-    display: grid;
-    grid-template: minmax(0, 1fr) auto auto / auto minmax(0, 1fr);
-    width: min(44em, 100%);
+/* A phone on its side, or any low window: the tabs stand beside the page, which then has the height. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .hd-desk {
+    padding: 0;
   }
-  .hd-panel nav {
-    grid-area: 1 / 1 / 4 / 2;
+  .hd-desk .hd-panel {
     display: grid;
-    grid-template-columns: auto auto;
-    align-content: start;
+    grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr);
+    height: 100%;
+    border: 0;
   }
-  .hd-panel > :not(nav) {
-    grid-column: 2;
+  .hd-desk nav {
+    grid-row: 1 / 3;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0 6px max(6px, env(safe-area-inset-left));
+    overflow-y: auto;
+    border: 0;
+    border-right: 2px solid #f3b765;
+  }
+  .hd-desk nav button {
+    flex: 0 0 auto;
+    border-radius: 6px 0 0 6px;
+  }
+  .hd-desk section {
+    padding: 10px 12px;
+  }
+  .hd-tickets {
+    grid-template-rows: repeat(2, minmax(6em, 1fr));
+    gap: 8px;
+  }
+  .hd-desk footer {
+    gap: 8px;
+    padding-block: 4px 8px;
+  }
+  .hd-desk .hd-go {
+    min-width: 6em;
+  }
+  /* A line of its own over the buttons, as wide as the page. */
+  .hd-desk footer a {
+    flex: none;
+    order: -1;
+    width: 100%;
+    white-space: nowrap;
   }
 }
 /* The thumbs' controls are not there while the menu or the map is. */
 .in-menu .touchpad,
 .in-menu .hd-hud {
   visibility: hidden;
-}
-.hd-lesson {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 1em;
-  padding: 0.5em 0.8em !important;
-  text-align: left;
-}
-.hd-lesson span {
-  grid-column: 1 / -1;
-  opacity: 0.75;
-}
-.hd-lesson small {
-  color: #9fd3a5;
-}
-.hd-panel section > small {
-  margin-top: -4px;
-  opacity: 0.75;
-}
-.hd-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.hd-panel dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 1.2em;
-}
-.hd-panel dt {
-  opacity: 0.75;
-}
-.hd-panel dd {
-  margin: 0;
-}
-.hd-award:not(.won) {
-  opacity: 0.65;
-}
-.hd-award small {
-  color: #f0cd7a;
 }

@@ -1,63 +1,90 @@
-/* Quiet: white with a soft shadow, nothing blinks, nothing is red. */
+/* Each thing has its place and a dark ground, so that it reads on snow, on clouds and by night. Nothing blinks, nothing is red. */
 .hd-hud {
+  --plate: rgb(11 16 22 / 68%);
   color: #fff;
   font:
-    calc(16px * var(--text, 1)) / 1.4 system-ui,
+    calc(16px * var(--text, 1)) / 1.35 system-ui,
     sans-serif;
-  text-shadow: 0 1px 3px #000c;
+  font-variant-numeric: tabular-nums;
 }
+/* Lower left: the instruments in one row, the goal of the map under them. */
 .hd-numbers {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
-  bottom: max(22px, env(safe-area-inset-bottom));
-  font-variant-numeric: tabular-nums;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  max-width: 24em;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--plate);
 }
-.hd-value {
-  transition: opacity 1.2s;
+.hd-goal {
+  flex-basis: 100%;
+  color: #ffd28a;
 }
-.hd-value.faded {
-  opacity: 0.2;
-}
-.hd-signs,
-.hd-hints {
+/* Upper left: what is to be done, and what was just said about it. */
+.hd-brief {
   position: fixed;
-  left: 50%;
-  translate: -50%;
-  text-align: center;
-  white-space: nowrap;
-}
-.hd-signs {
+  left: max(16px, env(safe-area-inset-left));
   top: max(16px, env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: min(22em, 34vw);
 }
-.hd-signs > div {
-  border-bottom: 1px solid #ffd9a0aa;
-}
-.hd-task,
-.hd-note {
-  position: fixed;
-  left: 50%;
-  translate: -50%;
-  text-align: center;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+:is(.hd-task, .hd-note) {
+  padding: 6px 14px 7px;
+  border-radius: 6px;
+  background: var(--plate);
 }
 .hd-task {
-  top: calc(max(16px, env(safe-area-inset-top)) + 5em);
+  border-left: 3px solid #f3b765;
+}
+.hd-task > :first-child {
+  font-weight: 600;
+}
+.hd-task > :empty {
+  display: none;
 }
 .hd-note {
-  top: 30%;
-  color: #f0cd7a;
+  color: #ffd28a;
 }
+/* At the top in the middle: signs, only while they are true. */
+.hd-signs {
+  position: fixed;
+  left: 50%;
+  top: max(16px, env(safe-area-inset-top));
+  translate: -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hd-signs > div {
+  padding: 4px 14px;
+  border-bottom: 2px solid #ffb765;
+  border-radius: 6px 6px 0 0;
+  background: var(--plate);
+}
+.hd-signs > [hidden] {
+  display: none;
+}
+/* Lower right: hints, until a sight's card takes the place. */
 .hd-hints {
-  bottom: 18%;
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: var(--plate);
 }
-.hd-hints > div {
-  transition: opacity 1s;
+.hd-hints > .done,
+.hd-hints:not(:has(> :not(.done))) {
+  display: none;
 }
-.hd-hints > .done {
-  opacity: 0;
-}
-/* A sight's card and the hints would lie on each other. */
 .hd-hud:has(.hd-card:not([hidden])) .hd-hints {
   visibility: hidden;
 }
@@ -65,10 +92,10 @@
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(28px, env(safe-area-inset-bottom));
-  max-width: min(24em, 60vw);
+  max-width: min(24em, 50vw);
   padding: 10px 14px;
-  background: rgb(14 18 26 / 60%);
-  border-radius: 4px;
+  background: rgb(11 16 22 / 76%);
+  border-radius: 6px;
 }
 .hd-card h2 {
   margin: 0;
@@ -81,6 +108,29 @@
 }
 .hd-card small {
   color: #f0cd7a;
+}
+/* A narrow window: one thing above the other. */
+@media (max-width: 620px) {
+  .hd-brief {
+    max-width: calc(100vw - 32px);
+  }
+  .hd-signs {
+    top: auto;
+    bottom: 40%;
+    width: max-content;
+  }
+  .hd-hints {
+    right: auto;
+    left: 16px;
+    bottom: 88px;
+  }
+  .hd-numbers {
+    bottom: 28px;
+  }
+  .hd-card {
+    bottom: 88px;
+    max-width: calc(100vw - 32px);
+  }
 }
 .hd-credit {
   position: fixed;
@@ -106,10 +156,6 @@
 }
 .hd-over.on {
   opacity: 1;
-}
-.calm .hd-value,
-.calm .hd-hints > div {
-  transition: none;
 }
 .hd-climb {
   display: none;
@@ -155,9 +201,15 @@
 .touching .hd-climb {
   display: block;
 }
-.touching .hd-task,
-.touching .hd-note {
+.touching .hd-numbers {
+  padding-block: 3px;
+}
+.touching .hd-brief {
   flex-shrink: 0;
+  align-items: center;
+}
+.touching :is(.hd-task, .hd-note) {
+  padding-block: 3px 4px;
 }
 /* The hints and the sight's card sit low and give way first. */
 .touching .hd-hints {

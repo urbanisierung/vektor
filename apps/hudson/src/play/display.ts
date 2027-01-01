@@ -42,23 +42,10 @@ export function warnings(attack: number, wind: number, clearance: number, climb:
   );
 }
 
-/** True while the value has moved by `step` or more within the last `seconds`. */
-export function createFader(step: number, seconds: number) {
-  let at = NaN;
-  let left = 0;
-  return (value: number, dt: number): boolean => {
-    if (!(Math.abs(value - at) < step)) {
-      at = value;
-      left = seconds;
-    } else left -= dt;
-    return left > 0;
-  };
-}
-
 export const HINTS = {
   keys: [
-    "Arrows or WASD steer",
-    "Shift and Ctrl: more and less power",
+    "{stick} steer",
+    "{more} and {less}: more and less power",
     "Escape: menu and lessons. M: map",
   ],
   touch: [

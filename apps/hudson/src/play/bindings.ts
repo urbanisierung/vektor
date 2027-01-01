@@ -81,3 +81,17 @@ export const keyFor = (keys: Keys, action: Action): string => {
   const code = codesOf(keys)[action][0];
   return code ? keyName(code) : "none";
 };
+
+const STICK = ["down", "up", "left", "right"] as const;
+/**
+ * A text in the player's own keys: `{more}`, `{flapsOut}` and every other action stand for the key that does it now,
+ * `{stick}` for "Arrows" or for the four keys that took their place. What is no action stays as it is written.
+ */
+export const inOwnKeys = (text: string, keys: Keys): string =>
+  text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    if (name === "stick")
+      return STICK.some((action) => !codesOf(keys)[action][0]?.startsWith("Arrow"))
+        ? STICK.map((action) => keyFor(keys, action)).join(" ")
+        : "Arrows";
+    return Object.hasOwn(ACTIONS, name) ? keyFor(keys, name as Action) : whole;
+  });

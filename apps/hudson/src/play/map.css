@@ -32,6 +32,22 @@
   justify-content: center;
   gap: 8px;
 }
+/* "Graphics" and "Stop the game" of the page lie at the lower right. */
+@media (pointer: fine) {
+  .hd-map :is(nav, a) {
+    align-self: flex-start;
+    justify-content: flex-start;
+    margin-right: 270px;
+  }
+}
+@media (pointer: fine) and (max-width: 760px) {
+  .hd-map {
+    padding-bottom: 68px;
+  }
+  .hd-map :is(nav, a) {
+    margin-right: 0;
+  }
+}
 .hd-map button {
   min-width: 2.6em;
   min-height: 2.6em;
@@ -52,7 +68,7 @@
 }
 .hd-map a {
   color: inherit;
-  font-size: 0.75em;
+  font-size: 14px;
 }
 .hd-map:focus {
   outline: none;
@@ -68,7 +84,7 @@
     min-height: max(44px, 2.6em);
   }
   .hd-map a {
-    font-size: max(12px, 0.75em);
+    font-size: 14px;
   }
 }
 /* A phone on its side: the buttons beside the map, not below it. */
