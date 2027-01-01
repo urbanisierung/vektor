@@ -80,7 +80,7 @@
     translate: none;
     width: auto;
   }
-  .photo .hd-credit {
+  .photo.touching .hd-credit {
     bottom: calc(66px + env(safe-area-inset-bottom));
   }
   .hd-photo label {
