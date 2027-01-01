@@ -344,5 +344,22 @@ fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
     sum += textureLoad(last_light, texel, 0) * weight;
     total += weight;
   }
-  return sum / total;
+  var value = sum / total;
+  if VISTA && ray.far >= FARTHEST {
+    // Far clouds are finer than a texel, and every texel has rays of its own: neighbours differ by turns, which is seen as
+    // a grid. The mean of points half a texel apart knows no such turns. Beside a roof the picture stays as it is.
+    var open = 1.0;
+    var place = 0.0;
+    var mean = vec4f(0.0);
+    for (var i = 0; i < 4; i++) {
+      let side = vec2f(f32(i & 1), f32(i >> 1)) - 0.5;
+      let there = textureLoad(last_place, clamp(base + vec2i(i & 1, i >> 1) * 3 - 1, vec2i(0), size), 0);
+      // As a half float it is a little less.
+      open = min(open, step(FARTHEST - 100.0, there.y));
+      place += 0.25 * there.x;
+      mean += 0.25 * textureSampleLevel(last_light, linear_clamp, (at + side + 0.5) / vec2f(size + 1), 0.0);
+    }
+    value = mix(value, mean, open * smoothstep(3000.0, 9000.0, place));
+  }
+  return value;
 }

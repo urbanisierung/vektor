@@ -517,7 +517,8 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
   .hd-desk footer a {
     flex-basis: 100%;
   }
-  .in-menu .hd-credit {
+  /* The map has its own, as the menu. */
+  body:has(.hd-map:not([hidden])) .hd-credit {
     visibility: hidden;
   }
 }
