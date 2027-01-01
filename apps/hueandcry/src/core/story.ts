@@ -377,7 +377,7 @@ const BRUNO: readonly Job[] = [
     },
     steps: [
       ride("bus", "Take the bus at the Tram Depot"),
-      rounds("bus", ["studio", "townhall", "hotel", "theatre", "school"], "The number nine: stop everywhere", {
+      rounds("bus", ["studio", "townhall", "hotel"], "The number nine: stop everywhere", {
         on: (r, w) => r.alarm(w, "keeper", 10), meter: (r) => ["The grandmothers", r.whole],
         lines: [["bruno", "They look for a GREEN bus. So let it be another colour! Nonna has always wanted a yellow one."]] }),
       bring("bus", "theatre", "And now to the Theatre. The curtain waits", { meter: (r) => ["The grandmothers", r.whole] }),
