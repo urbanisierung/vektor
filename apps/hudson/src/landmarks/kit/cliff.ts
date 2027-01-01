@@ -18,6 +18,8 @@ export interface Cliff {
   meadow: StuffName;
   seed: number;
   rough?: number;
+  /** Share of its ledges, 0..1, on which bushes hold on. */
+  shrubs?: number;
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -78,6 +80,25 @@ function draw(kit: Kit, at: V3, c: Cliff, level: Level, cut: number, beds: numbe
       const stuff = j === beds ? grass : rock;
       stuff.facing([a, b, d], out);
       stuff.facing([a, d, e], out);
+    }
+  if (level === "far" || !c.shrubs) return;
+  const green = kit.near("foliageDark");
+  for (let i = 1; i < n; i++)
+    for (let j = 1; j <= beds; j++) {
+      const chance = noise(i * 7.3, j * 5.9, seed + 11);
+      if (chance * 0.5 + 0.5 > c.shrubs) continue;
+      const [x, y, z] = columns[i]![j]!;
+      const r = 4 + 5 * Math.abs(noise(i * 3.1, j * 4.7, seed + 12));
+      green.lathe(
+        [x, y - r * 0.6, z],
+        [
+          [0, r * 0.9],
+          [r * 0.7, r],
+          [r * 1.25, r * 0.55],
+          [r * 1.45, 0.05],
+        ],
+        6,
+      );
     }
 }
 

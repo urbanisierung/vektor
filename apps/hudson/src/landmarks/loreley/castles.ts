@@ -40,7 +40,7 @@ const pfalz: Model = {
       [15.6, 5.2],
     ];
     const rock = inset(hull, -7);
-    kit.both("rockSchist").walls(inset(rock, -5), { from: -8, to: 1.2, into: rock });
+    kit.both("rockSlate").walls(inset(rock, -5), { from: -8, to: 1.2, into: rock });
     // The bow that splits the ice looks up the river.
     kit.both("dryStone").walls(inset(hull, -1.4), { from: -6, to: 4, into: hull, top: false });
     kit.both("marble").walls(hull, { from: 2, to: 12.4, top: false });
@@ -460,7 +460,7 @@ const mouse: Model = {
   far: 1800,
   build(kit) {
     const yellow = "ligOchre" as const;
-    kit.both("rockSchist").walls(
+    kit.both("rockSlate").walls(
       [
         [-16, -8],
         [-4, -12],

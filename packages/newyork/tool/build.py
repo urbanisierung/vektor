@@ -226,7 +226,12 @@ def areas():
     guessed = np.zeros(len(k), int)
     guessed[known : known + len(out[4][1]) if len(out) > 4 else known] = -1
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
-    g, k, guessed = shapely.simplify(g[keep], 0.6), k[keep], guessed[keep]
+    fine = in_detail(middles(g))
+    if "detail" in PLACE:
+        # Outside its circles no scraps, and no ditches narrower than a small road: a polder has tens of thousands.
+        slim = 2 * shapely.area(g) / np.maximum(shapely.length(g), 1)
+        keep &= fine | (shapely.area(g) > 150) & ((k != AREA["water"]) | (slim > 3.5))
+    g, k, guessed = shapely.simplify(g[keep], np.where(fine[keep], 0.6, 1.5)), k[keep], guessed[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
     rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
     if PLACE.get("country"):
@@ -422,7 +427,7 @@ def buildings():
     keep = np.array([i not in with_parts and not u and n not in NOT_BUILT for i, u, n in zip(a["id"], a["is_underground"], names)])
     keep &= (area > 24) & ~((area < 45) & (h < 4))
     base = np.nan_to_num(floats(a["min_height"]))
-    middle = shapely.get_coordinates(shapely.centroid(g))
+    middle = middles(g)
     mark = marked(middle)
     most = np.full(len(g), np.inf)
     for x, z, high in HEIGHTS:
@@ -503,7 +508,7 @@ def as_rows(g, cols, mark):
     _, of = connected_components(touch, directed=False)
     order = np.argsort(of, kind="stable")
     made, like, high = [], [], []
-    middle = shapely.get_coordinates(shapely.centroid(g))
+    middle = middles(g)
     for group in np.split(small[order], np.flatnonzero(np.diff(of[order])) + 1):
         if len(group) < 2:
             continue

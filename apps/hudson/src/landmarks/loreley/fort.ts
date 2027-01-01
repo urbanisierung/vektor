@@ -139,7 +139,7 @@ export const outcrop = (kit: Kit, plan: readonly P2[], top: number): void =>
     outline: inset(plan, -13),
     foot: DEEP - 14,
     top,
-    stuff: "gneiss",
+    stuff: "rockSlate",
     cap: "foliageDark",
     seed: Math.round(Math.abs(plan[0]![0] * 7 + plan[1]![1] * 3)),
     columns: 30,

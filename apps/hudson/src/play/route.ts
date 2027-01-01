@@ -123,13 +123,13 @@ export const ROUTES: readonly Route[] = [
   route("amsterdam", ["karlsruhe", "loreley", "cologne", "amsterdam"], {
     character: "One river to the sea",
     about: "Castles over the Rhine, the cathedral of Cologne, then canals, windmills and the sea.",
-    minutes: 75,
+    minutes: 65,
     // The gorge with the sun high enough to reach the water, and the last light over the canals and the sea.
     hours: [10, 12, 15, 17.5],
     onTheWay: [
       "",
       "Down the river past Speyer, Worms and Mainz, to where it turns into the hills and the vineyards grow steep.",
-      "Past Koblenz, where the Moselle comes in, and the seven hills behind Bonn. Ahead the land lies flat.",
+      "Past Koblenz, where the Moselle comes in, and the Seven Hills before Bonn. Ahead the land lies flat.",
       "Over the Ruhr and the wide fields of Gelderland, until there is as much water below as land.",
     ],
     arrived:

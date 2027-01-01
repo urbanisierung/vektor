@@ -198,7 +198,6 @@ export const LORELEY = low({
   ],
   routes: [
     ...barges(GORGE),
-    { lane: Lane.ferry, line: GORGE },
     // The ferries of Kaub, Sankt Goar and Bingen.
     {
       lane: Lane.smallFerry,
@@ -249,7 +248,7 @@ export const COLOGNE = low({
     [13_826, 16_505, 14_786, 16_828, 160],
     [1640, 1000, 1641, 1000, 80],
   ],
-  routes: [...barges(COLOGNE_RHINE), { lane: Lane.ferry, line: COLOGNE_RHINE.slice(18, 32) }],
+  routes: barges(COLOGNE_RHINE),
   flocks: [
     [-134, 130, -2367, 40, 70, Thing.pigeon],
     [-220, 50, -2300, 40, 45, Thing.pigeon],

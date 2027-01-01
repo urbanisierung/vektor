@@ -28,9 +28,13 @@ Begin it in the menu, "Place", or open `?city=loreley&route=amsterdam&stage=2`.
 ## Traps
 
 - **A country below the sea**: water that reaches the edge of the map lies at 0, so Holland may not lie lower. `floor` in the place's file lifts all land to 1.3 m.
-- **Flat and full of houses** makes large maps. `least` leaves out houses smaller than that many square metres, but not within the circles of `detail`.
+- **Flat and full of houses** makes large maps. `least` leaves out houses smaller than that many square metres, but not within the circles of `detail`; outside them
+  ditches narrower than 3.5 m go, too.
 - The Rhine falls by 16 m in each of the two maps; `river` takes it off, and all heights on the map are heights over the river there.
 - Bridges with a number in the place's file (`kind: "bridge"`, `deck`) get a model that must carry the road: `deckAlong` in `kit/bridge.ts` reads the same numbers.
+
+- Rock with the surface `lm-dolomite` looks red and green where a place has no `peaks`: that layer is loaded only for mountains. `places.test.ts` looks for it.
+- A tile lies in a pack of four in the build but not in the repository: whoever reads tiles in the page does it through `tileAt` (`packages/newyork/src/pack.ts`).
 
 ## See it
 

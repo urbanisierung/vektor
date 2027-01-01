@@ -29,10 +29,11 @@ const loreley: Model = {
         { wall: [-835, -1520], foot: 6, lip: 98, back: [-640, -1540] },
         { wall: [-810, -1680], foot: 8, lip: 92, back: [-620, -1700] },
       ],
-      stuff: "rockSchist",
+      stuff: "rockSlate",
       meadow: "lawn",
       seed: 77,
       rough: 15,
+      shrubs: 0.45,
     });
     // The look-out over the edge, with its rail and flags.
     const [x, y, z] = [-742 - ROCK[0], 121 - ROCK[1], -1075 - ROCK[2]];
@@ -75,7 +76,7 @@ const statue: Model = {
       [-5, 24],
     ];
     kit.both("dryStone").walls(inset(pier, -2), { from: -5, to: 1.8, into: pier });
-    kit.both("rockSchist").lathe(
+    kit.both("rockSlate").lathe(
       [0, 1.6, -20],
       [
         [0, 2.4],

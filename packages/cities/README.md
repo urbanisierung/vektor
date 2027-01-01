@@ -11,6 +11,8 @@ Maps of real cities beside New York, for Green Wave, and Karlsruhe, the Allgäu 
 - Only for a map flown over inland, as Karlsruhe's: `country` (fields, orchards, vineyards and the like are kept apart), `river` (z, metres above the sea: its surface
   falls on the way), `strips` (x, z, x, z, width of grass runways) and `paved` (x, z of the others); `far.py` makes the land beyond, `far.bin`. See `docs/plan/hudson/karlsruhe.md`.
 - `clearings` (x, z, radius): lawn where the map has wood. `mountains` and the sea beyond a map (`far_water`, fetched by itself): `docs/plan/hudson/venice.md`. `weirs`, `lakes`, `ice`: `docs/plan/hudson/barcelona-rome.md`.
+- For large flat cities: `detail` (x, z, radius: circles in which every house and path is kept), `least` (square metres of the smallest house outside them) and `floor` (metres:
+  no land lies lower, for a country below the sea): `docs/plan/hudson/rhine.md`.
 - `data/<city>`: made by the tools, 4 to 8 MB each. In `packages/newyork/tool`, Python with pyarrow, numpy, scipy, shapely, pillow:
 
 ```bash

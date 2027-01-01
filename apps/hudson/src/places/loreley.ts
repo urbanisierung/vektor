@@ -8,6 +8,7 @@ export const LORELEY: Place = {
   base: "cities/loreley/",
   town: { front: "loreley", white: false },
   clock: { latitude: 50.13, longitude: 7.74, behind: -1, summer: [88, 297] },
+  peaks: { snow: 4000, trees: 3000, rock: [0.46, 0.43, 0.38] },
   starts: [
     { index: 36, name: "Into the gorge at Bingen" },
     { index: 37, name: "Past the castle in the river to the Loreley" },
