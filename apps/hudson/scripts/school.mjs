@@ -541,7 +541,9 @@ const PARTS = {
         await s.page.waitForTimeout(150);
       }
       await s.page.evaluate(() => (window.pace = 1));
-      await s.page.keyboard.press("t");
+      // T again would take it away from the instructor.
+      if (await s.page.getByRole("button", { name: /^Show me/ }).isVisible())
+        await s.page.keyboard.press("t");
       await s.page.waitForTimeout(Number(wait) * 1000);
       await s.page.evaluate(() => (window.pace = 0));
       await s.picture(look.replace(/\W+/g, "-").toLowerCase());

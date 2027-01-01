@@ -297,8 +297,8 @@ export const WASP: readonly Lesson[] = [
       },
       {
         ...still,
-        say: "Now stand over the circle. Look at its edge, not down through the glass.",
-        aids: ["mark"],
+        say: "Now stand over the circle: the small plan shows it. Your eyes stay far ahead, not below.",
+        aids: ["mark", "spot"],
         goal: () => ({ name: "Spot", along: 0, off: 0 }),
         done: (s) => s.rolls < 3 && away(s) < 9,
         hold: 2,
@@ -315,6 +315,7 @@ export const WASP: readonly Lesson[] = [
       },
       {
         ...settle,
+        aids: ["spot"],
         fly: (d, s) => {
           if (!s.carried) creep(d, s, [0, 0], 14);
           d.throttle = 0.28;

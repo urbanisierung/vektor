@@ -78,6 +78,9 @@ const write = (node: HTMLElement, text: string): void => {
   node.hidden = text === "";
 };
 
+/** Drawn in the card, the first of a step's aids that is one of them. */
+const INSETS = ["wing", "spot", "wind"] as const;
+
 export function createCoach(parent: HTMLElement, host: CoachHost) {
   const { sim, pilot, hands, settings, logbook } = host;
   const teacher = createTeacher(pilot, {
@@ -471,7 +474,7 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
     }
     host.mark(now.show ?? NOTHING);
     const { aids } = teacher;
-    inset.show(aids.includes("wing") ? "wing" : aids.includes("wind") ? "wind" : "");
+    inset.show(INSETS.find((i) => aids.includes(i)) ?? "");
   };
 
   return {
@@ -630,12 +633,12 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
       if (teacher.finished) return;
       if (good > 0) good -= dt;
       card.classList.toggle("good", good > 0);
-      inset.update(seen);
+      inset.update(seen, teacher.air ?? null);
       // A hint while something is wrong; what was asked; why this part is flown again; else a word of praise.
       const last = teacher.index > 0 ? lesson.steps[teacher.index - 1]!.good : undefined;
       write(
         hint,
-        teacher.hint ||
+        (teacher.showing ? "" : teacher.hint) ||
           (praise && said > 0 ? praise : "") ||
           teacher.note ||
           (good > 0 ? (last ?? "Good.") : ""),

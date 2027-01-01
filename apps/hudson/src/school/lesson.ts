@@ -22,9 +22,10 @@ export type From =
 
 /**
  * What a pilot has to feel, made visible: where one really goes, the place on the ground that stays still in the
- * window, the lamps beside the runway, the frames of a way, the wing in the air, the wind, a named place.
+ * window, the lamps beside the runway, the frames of a way, the wing in the air, the wind, a named place, the spot
+ * under a helicopter.
  */
-export type Aid = "marker" | "aim" | "lamps" | "frames" | "wing" | "wind" | "mark";
+export type Aid = "marker" | "aim" | "lamps" | "frames" | "wing" | "wind" | "mark" | "spot";
 
 /** Wind on the ground: from where, degrees to the right of the field's direction, so 0 is a head wind. */
 export interface Air {

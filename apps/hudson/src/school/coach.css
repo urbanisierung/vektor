@@ -58,7 +58,7 @@
   width: 8.2em;
   margin: 0 -6px 2px 10px;
 }
-.sc-inset.wind {
+.sc-inset:is(.wind, .spot) {
   width: 5.6em;
 }
 .sc-inset svg {
@@ -88,6 +88,21 @@
 }
 .in-arrow path {
   stroke-width: 4;
+}
+.in-spot circle {
+  fill: #f0cd7a33;
+  stroke: #f0cd7a;
+  stroke-width: 2;
+}
+.over .in-spot circle {
+  fill: #9fd3a555;
+  stroke: #9fd3a5;
+}
+.in-heli {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
 .in-run {
   fill: #fff3;
@@ -152,6 +167,7 @@
 }
 .sc-debrief dd {
   margin: 0;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .sc-row button {
@@ -202,4 +218,9 @@
 }
 .touching .sc-row button {
   min-height: 44px;
+}
+@media (orientation: portrait) {
+  .touching .sc-debrief dl {
+    grid-template-columns: auto 1fr;
+  }
 }
