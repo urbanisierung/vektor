@@ -1,5 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { lowSun } from "./sky";
+import type { Engine } from "@vektor/engine";
+import { createSky, lowSun } from "./sky";
+import { createWeather } from "./weather";
 
 const at = (...of: Parameters<typeof lowSun>) => ({ ...lowSun(...of) });
 
@@ -16,4 +18,23 @@ test("a low sun shows the air", () => {
   expect(at(0.08, false, 0, 0.3).haze).toBeGreaterThan(2);
   expect(at(0.9, false, 0, 0.3).haze).toBe(1);
   expect(at(-0.5, false, 0, 0.3).haze).toBe(1);
+});
+
+/** What the game's sky asks the engine for. */
+const made = (vista?: boolean) => {
+  const environment = {
+    sun: { direction: [0, 1, 0], color: [0, 0, 0] },
+    wind: [0, 0],
+    drift: [0, 0],
+    fogColor: [0, 0, 0],
+    air: undefined as { vista?: boolean } | undefined,
+  };
+  const engine = { environment, context: { quality: { tier: "medium" } } } as unknown as Engine;
+  const params = new URLSearchParams();
+  createSky(engine, createWeather(params), params, vista);
+  return environment.air?.vista;
+};
+test("the vista is Hudson's own: who takes this sky for another game keeps the old picture", () => {
+  expect(made()).toBe(false);
+  expect(made(true)).toBe(true);
 });

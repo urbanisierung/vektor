@@ -1,4 +1,7 @@
-/** Next to nothing on screen: numbers that fade, quiet signs, hints, a sight, and the map's credit. */
+/**
+ * Little on screen, and each thing in its own place on a dark ground: what is to be done at the upper left, signs at the top, the
+ * instruments at the lower left, hints or a sight at the lower right, and the map's credit.
+ */
 import type { Camera } from "@vektor/engine";
 import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
@@ -6,10 +9,9 @@ import { type Weather, windAt } from "../weather";
 import { HERE } from "../places";
 import { schoolIn } from "../school/fields";
 import type { Settings, Sight } from "./api";
-import { keyFor } from "./bindings";
+import { inOwnKeys, keyFor } from "./bindings";
 import {
   climbText,
-  createFader,
   createHints,
   distanceText,
   heightIn,
@@ -71,17 +73,18 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   const height = div("hd-value", numbers);
   const climb = div("hd-value hd-climb", numbers);
   const heading = div("hd-value", numbers);
-  const goal = div("hd-value", numbers);
+  const goal = div("hd-value hd-goal", numbers);
   const signs = div("hd-signs", hud);
   signs.setAttribute("role", "status");
   const stall = div("", signs, "Slow. Nose down, more power.");
   const wind = div("", signs, "Strong wind");
   const low = div("", signs, "Low");
-  const job = div("hd-task", hud);
+  const brief = div("hd-brief", hud);
+  const job = div("hd-task", brief);
   const jobName = div("", job);
   const jobLine = div("", job);
   const jobPhoto = div("", job);
-  const note = div("hd-note", hud);
+  const note = div("hd-note", brief);
   note.setAttribute("role", "status");
   const hintBox = div("hd-hints", hud);
   const hintLines = HINTS.keys.map(() => div("", hintBox));
@@ -105,7 +108,6 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   note.hidden = true;
 
   const hints = createHints();
-  const faders = [createFader(5, 4), createFader(20, 4), createFader(5, 4)] as const;
   const air: [number, number] = [0, 0];
   const to = { distance: 0, bearing: 0 };
   let cardLeft = 0;
@@ -279,6 +281,10 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
     toggle(): void {
       hud.hidden = !hud.hidden;
     },
+    /** Takes away what was said last. */
+    quiet(): void {
+      note.hidden = true;
+    },
     note(text: string): void {
       note.textContent = text;
       note.hidden = false;
@@ -302,10 +308,6 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       const y = heightIn(f[Plane.pos + 1]!, units);
       const h = Math.round((f[Plane.heading]! * 180) / Math.PI + 360) % 360;
       const touching = state.touching();
-      // Cockpit instruments are too small to read on a phone: speed and height stay.
-      speed.classList.toggle("faded", !faders[0](v, dt) && !touching);
-      height.classList.toggle("faded", !faders[1](y, dt) && !touching);
-      heading.classList.toggle("faded", !faders[2](h, dt));
       const renamed = units !== shownUnits;
       if (renamed || v !== shownSpeed)
         speed.textContent = `${(shownSpeed = v)} ${units === "aviation" ? "kt" : "km/h"}`;
@@ -354,7 +356,8 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
         shownTouch = touching;
         const words = touching ? HINTS.touch : HINTS.keys;
         hintLines.forEach((line, i) => {
-          line.textContent = LESSONS ? words[i]! : words[i]!.replace(/( and)? lessons,?/, "");
+          const said = LESSONS ? words[i]! : words[i]!.replace(/( and)? lessons,?/, "");
+          line.textContent = inOwnKeys(said, state.settings.keys);
           line.classList.toggle("done", !(shownHints & (1 << i)));
         });
       }

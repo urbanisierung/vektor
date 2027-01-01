@@ -1,3 +1,7 @@
+/* The instructor's marks belong to the flight, not to a picture. */
+.photo .sa {
+  display: none;
+}
 .hd-photo {
   position: fixed;
   left: 50%;
@@ -75,9 +79,13 @@
   .hd-photo {
     left: calc(12px + env(safe-area-inset-left));
     right: calc(12px + env(safe-area-inset-right));
-    bottom: max(28px, env(safe-area-inset-bottom));
+    /* Over "Stop the game" and the credit. */
+    bottom: calc(88px + env(safe-area-inset-bottom));
     translate: none;
     width: auto;
+  }
+  .photo.touching .hd-credit {
+    bottom: calc(66px + env(safe-area-inset-bottom));
   }
   .hd-photo label {
     min-height: 44px;

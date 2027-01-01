@@ -236,6 +236,8 @@ fn surface(in: Varying) -> Surface {
     // Some lamps are old and yellow, most new and white.
     let warm = mix(vec3f(1.0, 0.86, 0.68), vec3f(1.0, 0.6, 0.27), smoothstep(0.55, 0.7, noise(xz / 330.0)));
     material.emissive = base * warm * ground.more.a * paging.lamps * 4.0;
+    // From high above a street is a line of light: the lamps themselves, which are not drawn there, are in it.
+    material.emissive *= 1.0 + day.vista * 4.0 * smoothstep(0.25, 2.5, foot);
   }
   if lake {
     base = ground.look.rgb * ground.look.rgb * 0.8;

@@ -18,26 +18,24 @@
   min-height: 15em;
   max-height: 21em;
   border-radius: 6px;
-  background: #35402f;
+  background: #26343a;
 }
 .hd-ways-map .sea {
-  fill: #1d3a4c;
+  fill: #1d5578;
 }
 .hd-ways-map .island {
-  fill: #35402f;
+  fill: #26343a;
 }
 .hd-ways-map .peak {
-  fill: #7f877c;
+  fill: #4b5c62;
 }
 .hd-ways-map .way {
   cursor: pointer;
 }
 .hd-ways-map .line {
   fill: none;
-  stroke: #f2eee4;
-  stroke-opacity: 0.5;
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
+  stroke-opacity: 0.55;
+  stroke-width: 2;
 }
 /* Wide enough for a finger. */
 .hd-ways-map .touch {
@@ -60,14 +58,12 @@
   stroke-opacity: 1;
 }
 .hd-ways-map .chosen .line {
-  stroke: #e3b46a;
   stroke-opacity: 1;
-  stroke-width: 3.5;
-  stroke-dasharray: none;
+  stroke-width: 4;
 }
 .hd-ways-map .chosen circle,
 .hd-ways-map circle.home {
-  fill: #e3b46a;
+  fill: #f3b765;
 }
 .hd-ways-map .chosen text {
   font-weight: 600;
@@ -85,6 +81,10 @@
   padding: 0.35em 0.8em;
   text-align: left;
 }
+/* As its line on the map. */
+.hd-ways .hd-way {
+  border-left: 5px solid var(--way);
+}
 .hd-way small {
   opacity: 0.8;
 }
@@ -94,8 +94,8 @@
   opacity: 0.75;
 }
 .hd-ways .hd-way-go {
-  border-color: #e3b46a;
-  background: #e3b46a;
+  border-color: #f3b765;
+  background: #f3b765;
   color: #14181f;
   font-weight: 600;
 }
@@ -107,22 +107,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(8em, 100%), 1fr));
   gap: 6px;
-}
-/* Starts and places: two or three beside each other, one on a narrow phone. */
-.hd-places {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9.5em, 100%), 1fr));
-  gap: 8px;
-}
-.hd-places > * {
-  margin: 0;
-  width: 100%;
-}
-/* All the ways at one look, where the window has the room. */
-@media (min-height: 620px) {
-  .hd-panel section:has(.hd-ways):not([hidden]) {
-    height: min(33em, 100vh - 14em);
-  }
 }
 /* An upright phone: two cards beside each other, so that the button to fly stands on the first screen. */
 @media (max-width: 520px) {

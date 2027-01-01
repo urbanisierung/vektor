@@ -69,7 +69,14 @@ fn surface(in: Varying) -> Surface {
   let gust = noise(windward * vec2f(0.0016, 0.0031) - vec2f(g.time * 0.004, 0.0));
   let streak = noise(windward * vec2f(0.0023, 0.021) + 31.0);
   let slick = smoothstep(0.62, 0.8, noise(windward * vec2f(0.0009, 0.0062) + 77.0));
-  let force = (0.45 + 0.95 * gust + 0.35 * (streak - 0.5)) * (1.0 - 0.7 * slick) * (1.0 - 0.55 * near_land);
+  var force = (0.45 + 0.95 * gust + 0.35 * (streak - 0.5)) * (1.0 - 0.7 * slick) * (1.0 - 0.55 * near_land);
+  var paw = 0.0;
+  if day.vista > 0.0 {
+    // Cat's paws: gusts that run over the water, ragged at their front.
+    let at = windward * vec2f(0.0052, 0.0083) - vec2f(g.time * 0.018, 0.0);
+    paw = smoothstep(0.5, 0.78, noise(at) * 0.7 + 0.3 * noise(at * 4.3 + 11.0)) * saturate(speed / 5.0);
+    force = force * (0.75 + 1.3 * paw);
+  }
   // Slopes of open water by its wind (Cox and Munk), a little less in a river.
   // What flows is never smooth.
   let variance = (0.002 + 0.0046 * speed) * max(force, 0.08) + 0.006 * min(fast * fast, 4.0);
@@ -78,6 +85,8 @@ fn surface(in: Varying) -> Surface {
   var left = 0.0;
   var lace = 0.0;
   var list = WAVES;
+  // The long waves' pictures repeat within sight of a flight: pushed about by more than half their size they do not.
+  let push = day.vista * vec2f(noise(xz * 0.0071 + 3.0) - 0.5, noise(xz * 0.0063 + 57.0) - 0.5);
   for (var i = 0u; i < 4u; i++) {
     let size = list[i].x;
     let seen = 1.0 - smoothstep(size / 40.0, size / 5.0, foot);
@@ -90,7 +99,7 @@ fn surface(in: Varying) -> Surface {
       let drift = vec2f(sqrt(1.3 * size) * 0.4 * g.time, 0.0);
       var w = vec4f(0.0);
       if fast < 0.03 || i == 3u {
-        w = textureSampleGrad(wave_map, wave_sampler, (turn * xz - drift) / size, turn * dx / size, turn * dy / size);
+        w = textureSampleGrad(wave_map, wave_sampler, (turn * xz - drift) / size + push * select(0.0, 1.2, i > 1u), turn * dx / size, turn * dy / size);
       } else {
         // Carried along for some seconds, then taken from the start again, two at a time that hide each other's jump.
         let lasts = 2.0 + size * 0.35;
@@ -120,6 +129,14 @@ fn surface(in: Varying) -> Surface {
   let cloud = 0.6 * noise(windward * 0.0041 + 9.0) + 0.4 * noise(windward * 0.017);
   var base = ground.look.rgb * ground.look.rgb * (0.7 + 0.6 * cloud);
   base = mix(base, vec3f(0.05, 0.05, 0.034), 0.45 * near_land);
+  if day.vista > 0.0 {
+    // More light comes back out of it than from a page, most where the bottom is near; a gust darkens it.
+    let bank = near_land * (1.0 - near_land) * 4.0;
+    // A low sun lights it from the side, far below the surface.
+    let low = 1.0 - smoothstep(0.08, 0.45, day.sun_direction.y);
+    base = base * (1.65 + 1.3 * low - 0.45 * paw) + vec3f(0.006, 0.017, 0.016) * (0.45 + bank)
+      + vec3f(0.012, 0.026, 0.034) * low;
+  }
   var rough = sqrt(sqrt(left + 0.0009));
   // Foam where waves run against a wall or a pile, and crests that break in a strong wind.
   let run = 0.5 + 0.5 * sin(g.time * 0.9 + 6.0 * noise(xz * 0.11));
@@ -131,12 +148,17 @@ fn surface(in: Varying) -> Surface {
   rough = mix(rough, 0.8, foam);
 
   material = materials[0];
+  if day.vista > 0.0 {
+    // By night the eye still makes out the water under the city's sky.
+    material.emissive = vec3f(0.0052, 0.0068, 0.0105) * g.lamps * (0.55 + 0.6 * cloud + 0.35 * slick) * (1.0 - foam);
+  }
   var out: Surface;
   out.base = base;
   out.metallic = 0.0;
   out.normal = n;
   out.roughness = widen(clamp(rough, 0.05, 1.0), dpdx(n), dpdy(n));
-  out.f0 = vec3f(0.02);
+  // From high above small waves of every slope mirror more of the sky than one level sheet.
+  out.f0 = vec3f(mix(0.02, 0.045, day.vista));
   out.occlusion = 1.0;
   out.coat_roughness = 0.05;
   out.puddle = 0.0;
@@ -176,6 +198,12 @@ fn skyline(p: vec3f, r: vec3f, rough: f32) -> vec3f {
         let warm = mix(vec3f(1.0, 0.62, 0.3), vec3f(0.8, 0.9, 1.0), step(0.7, fract(own * 7.3)));
         // Windows, and the street along the shore.
         glow = g.lamps * warm * (0.14 + 0.9 * own * own + 1.1 * exp(-y / 9.0));
+        if day.vista > 0.0 {
+          // Single bright lamps with dark between them: each draws its own streak towards the eye.
+          let lamp = hash2(vec2i(floor(at / 21.0)) + 91);
+          let one = mix(vec3f(1.0, 0.72, 0.42), vec3f(0.9, 0.95, 1.0), step(0.62, fract(lamp * 13.7)));
+          glow = glow * 0.9 + g.lamps * one * 7.0 * pow(lamp, 5.0) * exp(-y / 40.0);
+        }
       }
       lit += take * (wall + glow);
       clear -= take;

@@ -13,14 +13,43 @@ fog, Midtown and the bridges. Of the aircraft only the Heron from behind and the
 | 6   | Night: all clouds the same brown, a black band at the horizon                              | The city's light in a dome over the horizon and under its own clouds                        |
 | 7   | Morning and evening had the clear air of noon                                              | More haze under a low sun, a thin mist on the water at dawn                                 |
 | 8   | A gamepad could fly but not change the view nor use the menu                               | X, View, and every button and slider of a dialog                                            |
-| 9   | Settings without a word of what they do; hour and weather in two tabs                      | A line under those that need one; one tab "Sky" for hour, weather and air                   |
+| 9   | Settings without a word of what they do; hour and weather in two tabs                      | A line under those that need one; one page "Sky" for hour, weather and air                  |
 | 10  | The view from behind had no weight                                                         | It lags when the aircraft is pushed up or drops, and trembles in gusts                      |
-| 11  | Clouds on `medium` show their grid where the picture has just jumped                       | Open                                                                                        |
+| 11  | Clouds on `medium` have steps at their edges                                               | Where they stand is a picture of its own, see below                                         |
 | 12  | The keys could not be changed                                                              | Settings, Keys: `bindings.ts`; the lessons still call them by their first names             |
 | 13  | Graphics memory (980 MB on `high`), and milliseconds never measured on a real card         | Open                                                                                        |
 
-Also seen, and open: the evening sky has a greenish yellow band at the horizon around 18:00, and the water under it is dark and without glitter. The bridges that were said to be too white are not, at noon from
-Brooklyn. By night the water stays nearly black where no lamp is mirrored.
+The bridges that were said to be too white are not, at noon from Brooklyn.
+
+## The second round: what one sees
+
+`Air.vista` in the engine (`packages/engine/src/api.ts`) is the one switch for water, horizon, clouds and night. Only Hudson sets it (`createSky(..., true)`): Green Wave drives under the same `sky.ts` without. Without it every shader computes what it did before.
+
+- **Clouds.** They had steps at their edges, a pattern of dots, and ended in a line above the horizon. Three causes, found by marching the same clouds on the CPU, where a guess takes seconds: every cloud was cut off below at one
+  height, along which one sees from far away, so that each outline became level lines and steps (they hang at different heights now); a march in strides of 400 m with a dither put an edge anywhere within a stride (wide
+  strides through the open now, a sixth of them from where a cloud begins); and the fade at the march's end, 25 to 42 km, was six rows of pixels (from 7 km now). The noise is twice as fine, and the _weather_, the map that
+  says where clouds stand, has a picture of its own. The grid after a jump was not the clouds' but the whole picture's: where it is enlarged, most pixels keep what they knew,
+  so the picture before shone through for dozens of frames. `src/cuts.ts` tells the lens (`lens.cut`) when place, hour or sky change at once. In that frame the engine bakes the sky whole and the clouds begin their history anew. Small patches in far clouds remain for some dozen frames. Costs: 8.8 MB of 517, about 1.7 times the look-ups of the march, which runs at a quarter of the resolution. Nothing on `phone` and `low`, which have no clouds in space.
+- **Horizon.** The sea ended in haze and the sky never had any, so that they met in a line. The sky's pixels now go through the haze that lies before them (`haze_before_sky`), and both take their colour from
+  `haze_light`; the far end of the map is gone before one can see it end.
+- **Water** (`outdoor/harbour_shade.wgsl`). More light from its depth, most under a low sun; shallows; cat's paws in the wind; the long waves pushed about, so that their picture does not repeat; single lamps that draw
+  streaks; by night the city's sky.
+- **Who flies by night** is lit by the bright horizon around them (`high_light`), from 90 m up: white paint was darker than the sea.
+- **Night.** Windows far away are lit in groups: an office by floors, a home by rooms (`lamps_grouped`). Streets light the feet of their houses (`street_glow`) instead of whole walls, and the brown over all of it is gone.
+
+## The menu
+
+`play/menu.ts`, `menu.css`: a chart table. Its first page, "Fly", has four tickets: Place, Aircraft, Sky, Journeys; then Learn, Tasks, Jobs, Logbook, Settings. "Fly on" is always at the same place.
+
+- A new place gets its card from `PLACES`: its `outline`, or where its `labels` lie. A new way gets a line, a colour and its stages from `ROUTES` (`ways.ts`, on the page "Journeys"). A new award must have a sign in `BADGES` of `drawings.ts`, or it does
+  not compile.
+- All pictures are SVG drawn by `play/drawings.ts`. Arrow keys go to what lies there (`focus.ts`), Tab and the pad go through everything in turn.
+- In the photo mode the gamepad's A saves and B leads back; its cross, the instructor's in flight, does nothing there.
+- "Graphics" and "Stop the game" of the page lie at the lower right: the menu's foot and the map's leave that corner free.
+- In scripts: `ticket("Place")` in `scripts/play.mjs` opens what a ticket stands for.
+
+The display has four places, each with a dark ground: what is to be done at the upper left with what was just said, signs at the top, instruments at the lower left, hints or a sight at the lower right.
+`inOwnKeys(text, keys)` in `play/bindings.ts` puts the player's keys into a text: `{more}`, `{up}`, `{stick}`.
 
 ## Jobs, logbook, flight of the day
 

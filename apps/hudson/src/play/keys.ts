@@ -41,7 +41,7 @@ export const keysFor = (keys: Keys): readonly KeyGroup[] => [
       { what: "Hide the display", keys: "H" },
       { what: "Photograph a sight", keys: keyFor(keys, "picture"), pad: "Y" },
       { what: "Photo mode, and back", keys: "X", pad: "View", touch: ["More", "Camera"] },
-      { what: "In photo mode: save it", keys: "Enter" },
+      { what: "In photo mode: save it", keys: "Enter", pad: "A" },
     ],
   },
   {

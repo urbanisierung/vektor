@@ -1159,6 +1159,12 @@ export interface Air {
    * the sky alike. Default 0.
    */
   dome?: number;
+  /**
+   * For a flight that looks far over water and towns: clouds of finer grain (8 MB, not on `phone` and `low`), sea, haze and
+   * sky that meet in one colour, water with gusts, shallows and streaks of lamps, and towns whose lamps read as rooms and
+   * streets from afar. Default false: as before. The clouds' grain is settled before the first frame.
+   */
+  vista?: boolean;
 }
 
 /** One of the lights of a stadium: a mast full of lamps, or a line of them under the edge of a roof. */

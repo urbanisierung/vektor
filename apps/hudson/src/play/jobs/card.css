@@ -9,7 +9,7 @@
   box-sizing: border-box;
   pointer-events: auto;
   background: rgb(14 18 26 / 35%);
-  color: #f2eee4;
+  color: #e8eef4;
   font:
     calc(16px * var(--text, 1)) / 1.45 system-ui,
     sans-serif;
@@ -24,7 +24,8 @@
   overflow-y: auto;
   padding: 16px 20px;
   border-radius: 6px;
-  background: rgb(14 18 26 / 90%);
+  border: 1px solid #26394b;
+  background: rgb(14 21 29 / 96%);
 }
 .hd-result h2 {
   margin: 0;
@@ -36,12 +37,12 @@
   margin: 0.2em 0;
 }
 .hd-result .stars {
-  color: #f0cd7a;
+  color: #f3b765;
   font-size: 1.6em;
   line-height: 1.2;
 }
 .hd-result .new {
-  color: #f0cd7a;
+  color: #f3b765;
 }
 .hd-result dl {
   display: grid;
@@ -56,7 +57,7 @@
   display: block;
   height: 3px;
   margin-top: 2px;
-  background: linear-gradient(#f0cd7a, #f0cd7a) 0 / calc(var(--share) * 100%) 100% no-repeat
+  background: linear-gradient(#f3b765, #f3b765) 0 / calc(var(--share) * 100%) 100% no-repeat
     rgb(242 238 228 / 18%);
 }
 .hd-result footer {
@@ -68,14 +69,35 @@
 .hd-result button {
   min-height: 44px;
   padding: 0 1em;
-  border: 1px solid rgb(242 238 228 / 35%);
+  border: 1px solid #36506a;
   border-radius: 4px;
-  background: rgb(14 18 26 / 80%);
+  background: #1b2634;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 .hd-result button:focus-visible {
-  outline: 2px solid #e3b46a;
+  outline: 2px solid #f3b765;
   outline-offset: 1px;
+}
+.hd-result footer button:first-child {
+  border-color: #f3b765;
+  background: #f3b765;
+  color: #1c1000;
+  font-weight: 700;
+}
+/* On a small screen it leaves the corner of "Stop the game" free. */
+@media (max-height: 500px) {
+  .hd-result {
+    justify-items: start;
+    padding-bottom: calc(26px + env(safe-area-inset-bottom));
+  }
+  .hd-result section {
+    width: min(30em, 100% - 130px);
+  }
+}
+@media (max-width: 559px) {
+  .hd-result {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
 }

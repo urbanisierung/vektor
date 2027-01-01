@@ -2,6 +2,8 @@
 export interface PadHost {
   /** A dialog is open: the menu, a card. */
   open(): boolean;
+  /** The photo mode, in which the instructor is silent. */
+  photo?(): boolean;
   /** Presses a key of the page, by its code. */
   press(code: string): void;
 }
@@ -43,10 +45,15 @@ const key = (name: string, back = false): void => {
   );
 };
 
-export function createPad(gamepad: () => Gamepad | null, { open, press }: PadHost) {
+export function createPad(gamepad: () => Gamepad | null, { open, photo, press }: PadHost) {
   let was = 0;
   let held = 0;
   const act = (button: number): void => {
+    if (!open() && photo?.()) {
+      if (button === A) press("Enter");
+      else if (button === B || button === VIEW) press("KeyX");
+      return;
+    }
     if (!open()) {
       if (button === X) press("KeyV");
       else if (button === VIEW) press("KeyX");

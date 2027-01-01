@@ -18,6 +18,10 @@ export const skySizes = (tier: Tier): { face: number; filtered: number } =>
 /** Frames over which the cube is baked again when the sun has moved; the first time takes one. */
 export const BAKE_FRAMES = 3;
 
+/** Frames that a bake takes: spread, but for the first one and, in a vista, a cut: that frame is remembered. */
+export const bakeSteps = (baked: boolean, cut: boolean): number =>
+  baked && !cut ? BAKE_FRAMES : 1;
+
 /** The faces that step `step` of `steps` bakes, as a range. */
 export const bakedFaces = (step: number, steps: number): [number, number] => [
   (6 / steps) * step,
@@ -33,6 +37,14 @@ const SCATTER = [32, 32] as const;
 const VIEW = [192, 128] as const;
 const SHAPE = 64;
 const DETAIL = 32;
+/** Of the map of where clouds stand, in a vista. */
+const WEATHER = 256;
+/** What clouds in space are made of. `weather` is one texel where `shape` serves for it, too. */
+export interface CloudNoise {
+  shape: GPUTextureView;
+  detail: GPUTextureView;
+  weather: GPUTextureView;
+}
 /** Texels a side of the clouds' shade on a wide land. */
 const LAND_CLOUDS = 256;
 
@@ -66,6 +78,7 @@ export function createSky(
   ctx: EngineContext,
   daylight: Daylight,
   camera: { position: ArrayLike<number> },
+  lens?: { cut: boolean },
 ) {
   const { device } = ctx;
   const sizes = skySizes(ctx.quality.tier);
@@ -113,8 +126,18 @@ export function createSky(
         size: [size, size, size],
         usage: texture | storage,
       }).createView();
-    const shape = noise("cloud shape", SHAPE);
-    const detail = noise("cloud detail", DETAIL);
+    // At 64 a texel is 60 m of a cloud, and its edges are seen as steps.
+    const finer = real() && ctx.environment.air!.vista ? 2 : 1;
+    const grain = { shape: SHAPE * finer, detail: DETAIL * finer };
+    const shape = noise("cloud shape", grain.shape);
+    const detail = noise("cloud detail", grain.detail);
+    const places = finer > 1 ? WEATHER : 1;
+    const weather = make({
+      label: "cloud weather",
+      format: FILTER_FORMAT,
+      size: [places, places],
+      usage: texture | storage,
+    }).createView();
 
     const cube = make({
       label: "sky",
@@ -171,8 +194,9 @@ export function createSky(
     };
     const at = { buffer: params };
     const noises = [
-      job("shape", [SHAPE / 4, SHAPE / 4, SHAPE / 4], [[10, shape]]),
-      job("detail", [DETAIL / 4, DETAIL / 4, DETAIL / 4], [[10, detail]]),
+      job("shape", Array<number>(3).fill(grain.shape / 4), [[10, shape]]),
+      job("detail", Array<number>(3).fill(grain.detail / 4), [[10, detail]]),
+      ...(finer > 1 ? [job("weather", [WEATHER / 8, WEATHER / 8], [[9, weather]])] : []),
     ];
     // Of the sun's direction only through `params`; the first two would not even need that.
     const tables = [
@@ -312,7 +336,7 @@ export function createSky(
 
     return {
       maps: maps.createView({ dimension: "cube" }),
-      noise: { shape, detail },
+      noise: { shape, detail, weather },
       params,
       noises,
       tables,
@@ -373,7 +397,8 @@ export function createSky(
 
   /** Starts a bake if sun or clouds are elsewhere than in the last one, which is finished first. */
   function follow(): void {
-    if (step !== steps) return;
+    const cut = !!lens?.cut && !!ctx.environment.air?.vista;
+    if (step !== steps && !cut) return;
     const { sun: light, clouds, drift, air } = ctx.environment;
     const [x, y, z] = light.direction;
     const length = Math.hypot(x, y, z) || 1;
@@ -387,13 +412,14 @@ export function createSky(
     // Clouds in space move by themselves; a bake for each metre would never end.
     wanted[4] = air && real() ? 0 : drift[0] / 1000;
     wanted[5] = air && real() ? 0 : drift[1] / 1000;
-    let same = baked;
+    // A bake that a cut meets on its way begins anew.
+    let same = baked && step === steps;
     for (let i = 0; same && i < wanted.length; i++) same = wanted[i] === sun[i];
     if (same) return;
     sun.set(wanted);
     device.queue.writeBuffer(resources!.params, 0, sun);
     step = 0;
-    steps = baked ? BAKE_FRAMES : 1;
+    steps = bakeSteps(baked, cut);
   }
 
   /** Brings textures and pipelines into being when the sky is turned on. */
@@ -460,6 +486,7 @@ export function createSky(
       const { air } = ctx.environment;
       daylight.data[Day.hazeFrom] = ctx.quality.volumetrics ? (air ? FLIGHT_FOG : FOG_FAR) : 0;
       daylight.data[Day.airOn] = air ? 1 : 0;
+      daylight.data[Day.vista] = air?.vista ? 1 : 0;
       if (air) {
         daylight.data[Day.hazeDepth] = air.hazeDepth;
         daylight.data[Day.lying] = air.lying;
@@ -498,11 +525,11 @@ export function createSky(
       return map.createView();
     },
     /** `noise` before it is baked, to make bind groups of. */
-    get blankNoise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+    get blankNoise(): CloudNoise | undefined {
       return resources?.noise;
     },
     /** What clouds are made of, once it is baked; see `shape` and `detail` in sky.wgsl. */
-    get noise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+    get noise(): CloudNoise | undefined {
       return baked ? resources?.noise : undefined;
     },
     /** Counts up when the clouds' shade on the land has changed. */

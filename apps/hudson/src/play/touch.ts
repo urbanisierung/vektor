@@ -488,7 +488,8 @@ export function createTouch(root: HTMLElement, settings: Settings, actions: Touc
         output.textContent = `${now}%`;
         bar.style.setProperty("--at", String(now / 100));
       }
-      const offers = offering && !settings.tilt;
+      // Not beside an instructor: the thumb works, and the question would lie on the dials.
+      const offers = offering && !settings.tilt && !root.classList.contains("learning");
       const asks = settings.tilt && !granted;
       const levels = settings.tilt && granted;
       const can = useful(machine, flags, height);

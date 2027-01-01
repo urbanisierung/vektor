@@ -25,8 +25,13 @@ export function lowSun(height: number, morning: boolean, falling: number, cover:
   return out;
 }
 
-/** Light and air follow the hour and the weather. `?sun=30&from=230` puts the sun by hand: degrees up, and its bearing. */
-export function createSky(engine: Engine, weather: Weather, params: URLSearchParams): Part {
+/** Light and air follow the hour and the weather. `?sun=30&from=230` puts the sun by hand: degrees up, and its bearing. `vista`: `Air.vista`; Green Wave drives under this sky, too, without it. */
+export function createSky(
+  engine: Engine,
+  weather: Weather,
+  params: URLSearchParams,
+  vista = false,
+): Part {
   const { environment } = engine;
   const { sun, wind, drift } = environment;
   const aloft: [number, number] = [0, 0];
@@ -43,6 +48,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     lying: 0,
     glow: 0,
     dome: 1,
+    vista,
   };
   environment.air = air;
   environment.fogColor.fill(0);

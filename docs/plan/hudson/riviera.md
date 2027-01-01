@@ -1,7 +1,7 @@
 # Karlsruhe to the Riviera
 
 The fourth way from Karlsruhe, about 590 km. `venice.md` says how a way works, `barcelona-rome.md` what the maps can do since.
-Begin it in the menu, "Place", or open `?city=jungfrau&route=riviera&stage=2`.
+Begin it in the menu, "Fly", "Journeys", or open `?city=jungfrau&route=riviera&stage=2`.
 
 ## Choices
 

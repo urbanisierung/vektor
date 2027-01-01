@@ -1,23 +1,11 @@
 /** The long ways in the menu: a small map with all of them, a card each, and the stages of the one that is chosen. */
 import { HERE } from "../places";
 import { type Degrees, ISLANDS, PEAKS, SEAS } from "./crossing-map";
+import { colourOf, draw, sheet } from "./drawings";
 import { type Route, ROUTES, stageOf } from "./route";
 import { HIGH, overview, WIDE } from "./ways-map";
 import "./ways.css";
 
-const SVG = "http://www.w3.org/2000/svg";
-const draw = (
-  parent: Element,
-  tag: string,
-  of: Readonly<Record<string, string | number>>,
-  text = "",
-): SVGElement => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(of)) node.setAttribute(k, String(v));
-  node.textContent = text;
-  parent.append(node);
-  return node;
-};
 const make = (tag: string, text = "", name = ""): HTMLElement => {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -32,13 +20,9 @@ const button = (press: () => void, name = "", text = ""): HTMLButtonElement => {
 };
 const minutesText = (minutes: number): string => `${minutes} min`;
 
-/** All ways from Karlsruhe; a click on one chooses it, as its card does. */
-function picture(chosen: Route, choose: (way: Route) => void): SVGSVGElement {
-  const map = document.createElementNS(SVG, "svg");
-  map.setAttribute("viewBox", `0 0 ${WIDE} ${HIGH}`);
-  map.setAttribute("class", "hd-ways-map");
-  // The cards say the same in words.
-  map.setAttribute("aria-hidden", "true");
+/** Sea, islands and mountains. */
+function ground(name: string): SVGSVGElement {
+  const map = sheet(WIDE, HIGH, name);
   const point = overview(ROUTES);
   const outline = (line: readonly Degrees[]): string =>
     `M${line.map((p) => point(p).map(Math.round).join(" ")).join("L")}Z`;
@@ -49,13 +33,36 @@ function picture(chosen: Route, choose: (way: Route) => void): SVGSVGElement {
     const r = size * 0.42;
     draw(map, "path", { class: "peak", d: `M${x - r} ${y}L${x} ${y - r * 1.3}L${x + r} ${y}Z` });
   }
+  return map;
+}
+const lineOf = (way: Route, point: ReturnType<typeof overview>): string =>
+  `M${way.stages
+    .map(({ clock }) => point([clock.latitude, clock.longitude]))
+    .map((p) => p.map((v) => Math.round(v * 10) / 10).join(" "))
+    .join("L")}`;
+/** All of them at a glance, for the menu's first page. */
+export function waysPicture(): SVGSVGElement {
+  const map = ground("hd-ways-map hd-ways-small");
+  map.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  const point = overview(ROUTES);
+  ROUTES.forEach((way, i) =>
+    draw(map, "path", { class: "line", d: lineOf(way, point), stroke: colourOf(i) }),
+  );
+  return map;
+}
+
+/** All ways from Karlsruhe; a click on one chooses it, as its card does. */
+function picture(chosen: Route, choose: (way: Route) => void): SVGSVGElement {
+  // The cards say the same in words.
+  const map = ground("hd-ways-map");
+  const point = overview(ROUTES);
   // The chosen one last, over the others.
   for (const way of [...ROUTES.filter((w) => w !== chosen), chosen]) {
     const at = way.stages.map(({ clock }) => point([clock.latitude, clock.longitude]));
-    const d = `M${at.map((p) => p.map((v) => Math.round(v * 10) / 10).join(" ")).join("L")}`;
+    const d = lineOf(way, point);
     const group = draw(map, "g", { class: way === chosen ? "way chosen" : "way" });
     draw(group, "path", { class: "touch", d });
-    draw(group, "path", { class: "line", d });
+    draw(group, "path", { class: "line", d, stroke: colourOf(ROUTES.indexOf(way)) });
     at.forEach(([x, y], i) => {
       draw(group, "circle", { cx: x, cy: y, r: way === chosen ? 4 : 2.5 });
       const last = i === at.length - 1;
@@ -101,6 +108,7 @@ export function createWays(start: (way: Route, stage: number) => void) {
         make("small", `${way.kilometres.at(-1)} km, ${minutesText(way.minutes)}`),
         make("span", way.character),
       );
+      card.style.setProperty("--way", colourOf(ROUTES.indexOf(way)));
       card.setAttribute("aria-pressed", String(way === chosen));
       list.append(card);
     }

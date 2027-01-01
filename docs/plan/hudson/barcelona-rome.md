@@ -1,7 +1,7 @@
 # Karlsruhe to Barcelona and to Rome
 
 Asked for by Adam on 2026-12-29 ("one to Barcelona, and one to Rome at the coast if possible"). Two more ways like the one to Venice: `venice.md` says how such a way works.
-Begin them in the menu, "Place", with any stage; or open `?city=como&route=rome&stage=2`. Without `route` a stage belongs to the way to Venice.
+Begin them in the menu, "Fly", "Journeys", with any stage; or open `?city=como&route=rome&stage=2`. Without `route` a stage belongs to the way to Venice.
 
 ## Choices
 

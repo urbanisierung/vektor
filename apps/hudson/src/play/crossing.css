@@ -47,7 +47,7 @@
 }
 .hd-crossing .flown,
 .hd-crossing .now {
-  stroke: #e3b46a;
+  stroke: #f3b765;
   stroke-opacity: 1;
   stroke-dasharray: none;
 }
@@ -62,8 +62,8 @@
   stroke-width: 2;
 }
 .hd-crossing .stop.flown {
-  fill: #e3b46a;
-  stroke: #e3b46a;
+  fill: #f3b765;
+  stroke: #f3b765;
 }
 @keyframes hd-way {
   from {

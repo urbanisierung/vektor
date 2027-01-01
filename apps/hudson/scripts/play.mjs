@@ -96,6 +96,13 @@ try {
   const map = page.locator(".hd-map");
   const tab = (name) => menu.getByRole("tab", { name });
   const press = (name) => page.getByRole("button", { name, exact: true }).click();
+  /** What a ticket of the menu's first page opens: "Place", "Aircraft", "Sky" or "Journeys". */
+  const ticket = async (name) => {
+    await tab("Fly").click();
+    await menu.getByRole("button", { name, exact: true }).click();
+  };
+  const TICKETS = ["Place", "Aircraft", "Sky", "Journeys"];
+  const turnTo = (name) => (TICKETS.includes(name) ? ticket(name) : tab(name).click());
 
   const task = page.locator(".hd-task");
   /** Starts a task from the menu and waits for its name on the display. */
@@ -118,7 +125,7 @@ try {
   const otherCity = async () => {
     const change = async (name) => {
       await page.keyboard.press("Escape");
-      await tab("Place").click();
+      await ticket("Place");
       await press(name);
       await page.waitForURL((u) => u.search.includes("karlsruhe") === (name === "Karlsruhe"));
       await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
@@ -132,7 +139,7 @@ try {
     check((await credit.innerText()).includes("OpenStreetMap"), "city: the map's credit is there");
     await page.keyboard.press("Escape");
     for (const name of ["Learn", "Place", "Sky", "Tasks"]) {
-      await tab(name).click();
+      await turnTo(name);
       await picture(`karlsruhe-menu-${name.toLowerCase()}`);
     }
     await page.keyboard.press("Escape");
@@ -170,7 +177,7 @@ try {
         }
       }, 64); // `Plane.target` of @vektor/hudson-wasm
     await page.keyboard.press("Escape");
-    await tab("Place").click();
+    await ticket("Journeys");
     await picture("route-menu");
     const straight = {
       barcelona: ["Barcelona", "Mont Blanc", "montblanc", "costabrava", "barcelona"],
@@ -214,7 +221,7 @@ try {
     await page.waitForTimeout(12_000);
     check(page.url().includes("allgaeu"), "route: and then nothing goes on by itself");
     await page.keyboard.press("Escape");
-    await tab("Place").click();
+    await ticket("Journeys");
     await menu.locator(".hd-way", { hasText: "Venice" }).click();
     await press("To Venice, stage 3: Dolomites");
     await arrive("dolomites", 3);
@@ -292,7 +299,7 @@ try {
     await page.keyboard.press("Escape");
     await tab("Logbook").click();
     check((await lines.innerText()).includes("Lost on the water"), "jobs: also after a reload");
-    await tab("Sky").click();
+    await ticket("Sky");
     await picture("menu-sky");
     await press("Rough");
     check((await lines.innerText()).includes("More wind than"), "air: the sky can be made rough");
@@ -332,17 +339,8 @@ try {
   await picture("start");
   await page.keyboard.press("Escape");
   await menu.waitFor();
-  for (const name of [
-    "Aircraft",
-    "Jobs",
-    "Learn",
-    "Place",
-    "Sky",
-    "Tasks",
-    "Logbook",
-    "Settings",
-  ]) {
-    await tab(name).click();
+  for (const name of ["Fly", ...TICKETS, "Learn", "Tasks", "Jobs", "Logbook", "Settings"]) {
+    await turnTo(name);
     check(
       (await menu
         .getByRole("tabpanel", { name })
@@ -366,7 +364,7 @@ try {
 
   // From a known place, so that the sight's pixel on the map is known.
   await page.keyboard.press("Escape");
-  await tab("Place").click();
+  await ticket("Place");
   await press("Upper Bay, towards Lower Manhattan");
   await page.keyboard.press("m");
   await map.waitFor();

@@ -290,9 +290,7 @@ fn value_noise(uvw: vec3f, cells: u32, seed: u32) -> f32 {
   return sum;
 }
 
-@compute @workgroup_size(4, 4, 4)
-fn shape(@builtin(global_invocation_id) id: vec3u) {
-  let uvw = (vec3f(id) + 0.5) / vec3f(textureDimensions(noise_out));
+fn billows(uvw: vec3f) -> vec4f {
   let perlin = gradient_noise(uvw, 4u) + 0.5 * gradient_noise(uvw, 8u)
     + 0.25 * gradient_noise(uvw, 16u);
   let w4 = worley(uvw, 4u, 1u);
@@ -302,7 +300,17 @@ fn shape(@builtin(global_invocation_id) id: vec3u) {
   let base = saturate(0.5 + 0.8 * perlin);
   // Perlin-Worley: connected like Perlin noise, billowing like Worley's.
   let mixed = saturate(billow + base * (1.0 - billow));
-  textureStore(noise_out, id, vec4f(mixed, billow, w8 * 0.625 + w16 * 0.375, w16));
+  return vec4f(mixed, billow, w8 * 0.625 + w16 * 0.375, w16);
+}
+@compute @workgroup_size(4, 4, 4)
+fn shape(@builtin(global_invocation_id) id: vec3u) {
+  textureStore(noise_out, id, billows((vec3f(id) + 0.5) / vec3f(textureDimensions(noise_out))));
+}
+// Where the clouds of clouds.wgsl stand: its slice of `shape`, finer than that has texels. There its texels are seen as steps.
+@compute @workgroup_size(8, 8)
+fn weather(@builtin(global_invocation_id) id: vec3u) {
+  let uv = (vec2f(id.xy) + 0.5) / vec2f(textureDimensions(table_out));
+  textureStore(table_out, id.xy, billows(vec3f(uv.x, 2650.0 / 17000.0, uv.y)));
 }
 
 @compute @workgroup_size(4, 4, 4)
@@ -825,13 +833,18 @@ fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   var color = sample.rgb * day.sky;
   if day.glow > 0.0 {
     let low = 1.0 - max(dir.y, 0.0);
-    color += CITY_GLOW * (day.glow * (0.16 + 0.84 * pow(low, 7.0) + 4.5 * day.dome * pow(low, 13.0)));
+    let dome = mix(4.5, 2.6, day.vista) * day.dome * pow(low, 13.0);
+    color += city_glow() * (day.glow * (0.16 + 0.84 * pow(low, 7.0) + dome));
   }
   if day.night > 0.0 {
     // The sun is the moon then: `night_sky` draws it.
     color += night_sky(dir, sample.a);
   } else if day.sun_on != 0.0 {
     color += sun_disk(dir) * sample.a;
+  }
+  if day.vista > 0.0 {
+    let through = haze_before_sky(dir);
+    color = color * through + haze_light(dir) * (1.0 - through);
   }
   return vec4f(color, 1.0);
 }

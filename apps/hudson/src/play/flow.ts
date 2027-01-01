@@ -244,6 +244,8 @@ export function createPlay({
     changed() {
       // Help to land somewhere takes no job away.
       if (coach.lesson && !coach.lesson.free) dropJob();
+      // What a job said last has no place beside the instructor.
+      if (coach.lesson && !root.classList.contains("learning")) hud.quiet();
       root.classList.toggle("learning", !!coach.lesson);
       if (coach.lesson) hud.box.hidden = false;
       air.say();
@@ -476,6 +478,7 @@ export function createPlay({
 
   const padButtons = createPad(devices.gamepad, {
     open: () => menu.isOpen || result.isOpen || crossing.isOpen,
+    photo: () => views.view === "photo",
     press,
   });
   const photo = createPhotoPanel(root, { views, weather, press });

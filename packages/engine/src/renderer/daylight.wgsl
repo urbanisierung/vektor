@@ -43,6 +43,7 @@ struct Daylight {
   glow: f32,
   hills: f32, // 1: natural land, drawn from afar with triangles that lie well below or above it
   dome: f32, // `Air.dome`
+  vista: f32, // `Air.vista`: 0 or 1
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -303,12 +304,23 @@ fn sky_radiance(r: vec3f, rough: f32) -> vec3f {
   let sky = day.sky * mix(a, b, select(lod - low, 0.0, low >= day.sky_lod));
   // The dome of light over the horizon is in the water and in far haze, too.
   let low_down = 1.0 - saturate(r.y);
-  let dome = 4.5 * day.dome * pow(low_down, 13.0);
-  return sky + CITY_GLOW * (day.glow * (1.2 + 2.6 * pow(low_down, 5.0) + dome));
+  let dome = mix(4.5, 2.6, day.vista) * day.dome * pow(low_down, 13.0);
+  return sky + city_glow() * (day.glow * (1.2 + 2.6 * pow(low_down, 5.0) + dome));
+}
+// Of endless haze towards a level or rising `ray`: the sky's just over the horizon that way.
+fn haze_light(ray: vec3f) -> vec3f {
+  let towards = normalize(vec3f(ray.x, max(ray.y, 0.0) + 0.04, ray.z));
+  return sky_radiance(towards, mix(0.3, 0.2, day.vista));
+}
+// How much of the sky towards `ray` shows through the haze below it: none at the horizon, where the sea ends too.
+fn haze_before_sky(ray: vec3f) -> vec3f {
+  let over = day.haze * haze_depth() * exp(-max(g.camera.y, 0.0) / haze_depth());
+  return exp(-over / (max(ray.y, 0.0) + 0.004) * HAZE_TINT);
 }
 // Irradiance / PI of the open sky and the ground below it on a surface facing n.
 fn sky_irradiance(n: vec3f) -> vec3f {
-  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + CITY_SPILL * (day.glow * (0.6 - 0.25 * n.y));
+  let spill = mix(CITY_SPILL, VISTA_SPILL, day.vista);
+  return day.sky * textureSampleLevel(sky_map, linear_clamp, n, day.sky_lod + 1.0).rgb + spill * (day.glow * (0.6 - 0.25 * n.y));
 }
 // What stands in for light from all around where nothing better is known.
 fn ambient_light(n: vec3f) -> vec3f {
@@ -355,6 +367,17 @@ const CITY_BOUNCE = vec3f(0.2, 0.18, 0.155);
 const LAND_BOUNCE = vec3f(0.17, 0.2, 0.11);
 // `ambient_light` where the land may stand in the way.
 fn open_light(p: vec3f, n: vec3f) -> vec3f {
+  return land_light(p, n) + high_light(p, n);
+}
+// Who flies over a city by night has the whole bright horizon around them, and its streets below.
+fn high_light(p: vec3f, n: vec3f) -> vec3f {
+  if day.vista == 0.0 {
+    return vec3f(0.0);
+  }
+  let around = vec3f(0.115, 0.108, 0.118) * (1.0 - 0.5 * abs(n.y)) + vec3f(0.06, 0.044, 0.03) * max(-n.y, 0.0);
+  return around * (day.glow * smoothstep(90.0, 260.0, p.y));
+}
+fn land_light(p: vec3f, n: vec3f) -> vec3f {
   if day.land_size == 0.0 || day.sky == 0.0 {
     return ambient_light(n) + pitch_bounce(p, n);
   }
@@ -393,12 +416,22 @@ fn mist_below(y: f32) -> f32 {
 const CITY_GLOW = vec3f(0.015, 0.0098, 0.0062);
 // And on its own walls, roofs and streets.
 const CITY_SPILL = vec3f(0.12, 0.088, 0.066);
+// The same where lamps are to stand out against what they light: less, and not brown.
+const VISTA_SPILL = vec3f(0.056, 0.058, 0.068);
+// Less brown in a vista, where half the picture is that light.
+fn city_glow() -> vec3f {
+  return mix(CITY_GLOW, vec3f(0.0128, 0.0102, 0.0084), day.vista);
+}
 struct Air {
   light: vec3f,
   through: vec3f,
 }
 // Between the camera and `world`, beyond what the fog volume covers.
 fn air_to(world: vec3f) -> Air {
+  return air_before(world, day.vista);
+}
+// `ends`: how much of the haze in which a vista's map ends, 0..1. Clouds need none: they would sink in it along a line.
+fn air_before(world: vec3f, ends: f32) -> Air {
   if day.land_size == 0.0 || day.sky == 0.0 {
     return Air(vec3f(0.0), vec3f(1.0));
   }
@@ -416,11 +449,12 @@ fn air_to(world: vec3f) -> Air {
     haze = (e0 - e1) * haze_depth() / rise;
     mist = (mist_below(world.y) - mist_below(y0)) / rise;
   }
-  let depth = length * (day.haze * max(haze, 0.0) * HAZE_TINT + day.mist.x * max(mist, 0.0));
+  // In a vista the far end of the map is gone before the eye can see it end.
+  let beyond = whole / 26000.0;
+  let depth = length * (day.haze * max(haze, 0.0) * (1.0 + ends * beyond * beyond) * HAZE_TINT + day.mist.x * max(mist, 0.0));
   let through = exp(-depth);
   // The sky just over the horizon that way has the colour of endless haze.
-  let towards = normalize(vec3f(ray.x, max(ray.y, 0.0) + 0.04, ray.z));
-  return Air(sky_radiance(towards, 0.3) * (1.0 - through), through);
+  return Air(haze_light(ray) * (1.0 - through), through);
 }
 
 // ---- bounce light: a grid of small captures of irradiance and distance (volume.ts) ----

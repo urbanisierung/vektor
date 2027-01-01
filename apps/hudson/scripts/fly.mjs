@@ -227,6 +227,7 @@ async function tasks() {
   const machines = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
   for (const { id, index, aircraft, kind } of list) {
     await page.keyboard.press("Escape");
+    await press("Fly");
     await press("Aircraft");
     await press(machines[aircraft]);
     await page.keyboard.press("Escape");

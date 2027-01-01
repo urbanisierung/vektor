@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { ACTIONS, bind, canBind, codesOf, keyFor, parseKeys } from "./bindings";
+import { ACTIONS, bind, canBind, codesOf, inOwnKeys, keyFor, parseKeys } from "./bindings";
 
 test("nothing changed: both keys of the stick work", () => {
   expect(codesOf({}).up).toEqual(ACTIONS.up.codes);
@@ -39,4 +39,11 @@ test("keys are called as they are printed", () => {
   expect(keyFor({ up: "KeyU" }, "up")).toBe("U");
   // Its only key is another's now.
   expect(keyFor({ up: "KeyF" }, "flapsOut")).toBe("none");
+});
+
+test("a text names the keys that the player has chosen", () => {
+  const text = "{more}, then {up}. {stick} steer, {flapsOut} or M. {nothing}";
+  expect(inOwnKeys(text, {})).toBe("Shift, then ↓. Arrows steer, F or M. {nothing}");
+  const own = bind(bind({}, "more", "KeyU"), "up", "KeyJ");
+  expect(inOwnKeys(text, own)).toBe("U, then J. ↑ J ← → steer, F or M. {nothing}");
 });

@@ -1,7 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import {
   climbText,
-  createFader,
   createHints,
   distanceText,
   heightIn,
@@ -36,14 +35,6 @@ test("warnings for stall, strong wind and low flight", () => {
   expect(warnings(0.05, 3, 50, -4)).toBe(Warning.low);
   expect(warnings(0.05, 3, 50, 2)).toBe(0);
   expect(warnings(0.05, 3, 20, 0)).toBe(Warning.low);
-});
-
-test("a value shows while it changes and fades when it rests", () => {
-  const fader = createFader(5, 4);
-  expect(fader(100, 0.1)).toBe(true);
-  expect(fader(102, 3)).toBe(true);
-  expect(fader(102, 2)).toBe(false);
-  expect(fader(110, 0.1)).toBe(true);
 });
 
 test("each hint goes once its thing has been done", () => {

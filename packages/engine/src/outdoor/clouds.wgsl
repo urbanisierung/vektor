@@ -1,5 +1,5 @@
 // Clouds in space and fog on the water, for a flight (clouds.ts). Metres. `common` is prepended, `STEPS`, `FOG_STEPS`
-// and `SUN_STEPS` too.
+// and `SUN_STEPS` too. `VISTA`: made for one, see `Air.vista`.
 struct CloudParams {
   drift: vec2f, // metres the clouds have come
   cover: f32, // 0..1
@@ -15,11 +15,14 @@ struct CloudParams {
   rows: f32,
   side: f32, // texels a side of the shade, which starts at (side, 0)
   cell: f32, // which of four pixels is marched in this frame
+  vista: f32, // `Air.vista`: 0 or 1
+  cut: f32, // 1: the history shows another picture
 }
 @group(1) @binding(0) var<uniform> clouds: CloudParams;
 @group(1) @binding(1) var shape_noise: texture_3d<f32>; // sky.wgsl: Perlin-Worley, three octaves of Worley
 @group(1) @binding(2) var detail_noise: texture_3d<f32>; // Worley, three of value noise
 @group(1) @binding(3) var tiled: sampler;
+@group(1) @binding(14) var weather_map: texture_2d<f32>; // only in a vista
 
 const WEATHER_SIZE = 17000.0;
 const SHAPE_SIZE = 3900.0;
@@ -29,20 +32,42 @@ const FARTHEST = 42000.0;
 
 // 0..1 at p. `fine`: how much its edges are worn, 1 near and 0 far away.
 fn cloud_density(p: vec3f, fine: f32) -> f32 {
-  let h = (p.y - clouds.base) / (clouds.top - clouds.base);
+  var h = (p.y - clouds.base) / (clouds.top - clouds.base);
   if h <= 0.0 || h >= 1.0 {
     return 0.0;
   }
   let at = vec3f(p.x - clouds.drift.x, p.y, p.z - clouds.drift.y);
-  let weather = textureSampleLevel(shape_noise, tiled, vec3f(at.x, 2650.0, at.z) / WEATHER_SIZE, 0.0);
-  let cover = saturate(0.6 * clouds.cover - 0.07 + (weather.r - 0.68) * 1.3 + 0.35 * clouds.sheet);
+  var weather: vec4f;
+  if VISTA {
+    weather = textureSampleLevel(weather_map, tiled, at.xz / WEATHER_SIZE, 0.0);
+  } else {
+    weather = textureSampleLevel(shape_noise, tiled, vec3f(at.x, 2650.0, at.z) / WEATHER_SIZE, 0.0);
+  }
+  // What their uneven undersides take away.
+  let more = select(0.0, 0.05 * smoothstep(0.1, 0.35, clouds.cover), VISTA);
+  let cover = saturate(0.6 * clouds.cover - 0.07 + more + (weather.r - 0.68) * 1.3 + 0.35 * clouds.sheet);
   let tall = 0.45 + 0.55 * saturate((weather.g - 0.25) * 2.2);
-  let profile = smoothstep(0.0, 0.1, h) * (1.0 - smoothstep(0.25 * tall, tall, h));
+  var noise: vec4f;
+  if VISTA {
+    if cover <= 0.0 && clouds.sheet <= 0.0 {
+      return 0.0;
+    }
+    noise = textureSampleLevel(shape_noise, tiled, at / SHAPE_SIZE, 0.0);
+    // No floor under all of them at one height: from far away one sees along it, and every outline becomes level lines and steps.
+    let hangs = 0.4 * saturate(1.6 * weather.b - 0.3) + 0.6 * saturate(1.5 - 1.6 * noise.b);
+    h -= 0.3 * hangs * (1.0 - h);
+    if h <= 0.0 {
+      return 0.0;
+    }
+  }
+  let profile = smoothstep(0.0, select(0.1, 0.14, VISTA), h) * (1.0 - smoothstep(0.25 * tall, tall, h));
   let layer = clouds.sheet * smoothstep(0.0, 0.12, h) * (1.0 - smoothstep(0.45, 0.95, h));
   if (cover <= 0.0 || profile <= 0.0) && layer <= 0.0 {
     return 0.0;
   }
-  let noise = textureSampleLevel(shape_noise, tiled, at / SHAPE_SIZE, 0.0);
+  if !VISTA {
+    noise = textureSampleLevel(shape_noise, tiled, at / SHAPE_SIZE, 0.0);
+  }
   let billow = dot(noise.gba, vec3f(0.625, 0.25, 0.125));
   let base = saturate((noise.r - (billow - 1.0)) / (2.0 - billow));
   var d = saturate((base * mix(0.72, 1.0, profile) - (1.0 - cover * profile)) / max(cover, 0.05));

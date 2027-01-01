@@ -207,9 +207,9 @@ try {
   await tap(".by-thumb");
   check(await page.locator(".offer").isHidden(), "tilt offer: the thumb chosen");
   await tap(".touchpad .menu");
-  await tap('.hd-menu [role=tab]:text-is("Aircraft")');
+  await tap('.hd-menu .hd-ticket[aria-label="Aircraft"]');
   await picture("menu");
-  await tap(button("Heron, seaplane"));
+  await tap('.hd-menu [aria-label="Heron, seaplane"]');
   await page.waitForFunction(() => document.querySelector('.hd-menu[aria-label="Menu"]').hidden);
   await page.waitForTimeout(300);
   check((await read()).aircraft === 1, "menu: the Heron flies");
@@ -376,6 +376,8 @@ try {
 
   // 5. Pause, "Fly on", and away.
   await tap(".touchpad .menu");
+  // The next frame opens it, and that one still flies.
+  await page.locator('.hd-menu[aria-label="Menu"]').waitFor();
   const still = (await read()).tick;
   await page.waitForTimeout(500);
   check((await read()).tick === still, "Menu: the flight rests");

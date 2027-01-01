@@ -467,7 +467,8 @@ const PARTS = {
     for (const [i, name] of ["Kite", "Heron", "Wasp"].entries()) {
       if (i > 0) {
         await page.keyboard.press("Escape");
-        await page.getByRole("tab", { name: "Aircraft" }).click();
+        await page.getByRole("tab", { name: "Fly" }).click();
+        await page.locator('.hd-menu .hd-ticket[aria-label="Aircraft"]').click();
         await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
         await page.waitForTimeout(500);
       }
