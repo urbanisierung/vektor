@@ -29,11 +29,12 @@ const loreley: Model = {
         { wall: [-835, -1520], foot: 6, lip: 98, back: [-640, -1540] },
         { wall: [-810, -1680], foot: 8, lip: 92, back: [-620, -1700] },
       ],
-      stuff: "rockSlate",
+      stuff: "slateWall",
       meadow: "lawn",
       seed: 77,
-      rough: 24,
-      shrubs: 0.62,
+      rough: 22,
+      shrubs: 0.47,
+      ribs: 11,
     });
     // The look-out over the edge, with its rail and flags.
     const [x, y, z] = [-742 - ROCK[0], 121 - ROCK[1], -1075 - ROCK[2]];
