@@ -32,8 +32,8 @@ const loreley: Model = {
       stuff: "rockSlate",
       meadow: "lawn",
       seed: 77,
-      rough: 15,
-      shrubs: 0.45,
+      rough: 24,
+      shrubs: 0.62,
     });
     // The look-out over the edge, with its rail and flags.
     const [x, y, z] = [-742 - ROCK[0], 121 - ROCK[1], -1075 - ROCK[2]];

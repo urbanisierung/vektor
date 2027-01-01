@@ -18,7 +18,7 @@ export interface Cliff {
   meadow: StuffName;
   seed: number;
   rough?: number;
-  /** Share of its ledges, 0..1, on which bushes hold on. */
+  /** Share of its face, 0..1, on which bushes hold on. */
   shrubs?: number;
 }
 
@@ -83,23 +83,29 @@ function draw(kit: Kit, at: V3, c: Cliff, level: Level, cut: number, beds: numbe
     }
   if (level === "far" || !c.shrubs) return;
   const green = kit.near("foliageDark");
-  for (let i = 1; i < n; i++)
-    for (let j = 1; j <= beds; j++) {
-      const chance = noise(i * 7.3, j * 5.9, seed + 11);
-      if (chance * 0.5 + 0.5 > c.shrubs) continue;
-      const [x, y, z] = columns[i]![j]!;
-      const r = 4 + 5 * Math.abs(noise(i * 3.1, j * 4.7, seed + 12));
-      green.lathe(
-        [x, y - r * 0.6, z],
-        [
-          [0, r * 0.9],
-          [r * 0.7, r],
-          [r * 1.25, r * 0.55],
-          [r * 1.45, 0.05],
-        ],
-        6,
-      );
-    }
+  const chance = (i: number, j: number, k: number): number =>
+    0.5 + 0.5 * noise(i * 7.3 + k * 3.1, j * 5.9 - k * 1.7, seed + 11 + k);
+  for (let i = 0; i < n; i++)
+    for (let j = 1; j < beds; j++)
+      // Up to three in each field, in clusters: where one holds on there is earth for more.
+      for (let k = 0; k < 3; k++) {
+        if (0.55 * chance(i >> 1, j >> 1, 7) + 0.45 * chance(i, j, k) > c.shrubs) continue;
+        const [u, v] = [chance(i, j, k + 20), chance(i, j, k + 30)];
+        const [a, b] = [columns[i]!, columns[i + 1]!];
+        const at3 = (q: 0 | 1 | 2): number =>
+          mix(mix(a[j]![q], b[j]![q], u), mix(a[j + 1]![q], b[j + 1]![q], u), v);
+        const r = 1.6 + 4.2 * chance(i, j, k + 40) ** 2;
+        green.lathe(
+          [at3(0), at3(1) - r * 0.7, at3(2)],
+          [
+            [0, r * 0.8],
+            [r * 0.7, r],
+            [r * 1.3, r * 0.5],
+            [r * 1.5, 0.05],
+          ],
+          5,
+        );
+      }
 }
 
 /** Inside the rock, at its foot. */

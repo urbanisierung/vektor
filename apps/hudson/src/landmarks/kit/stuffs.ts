@@ -618,7 +618,7 @@ const table = {
   rockDark: { ...plain("lm-granite", 8), baseColor: [0.11, 0.09, 0.072] },
   rockSchist: { ...plain("lm-granite", 8), baseColor: [0.27, 0.21, 0.15] },
   /** The gorge of the Rhine: slate, grey and a little brown. */
-  rockSlate: { ...plain("lm-granite", 8), baseColor: [0.185, 0.17, 0.145] },
+  rockSlate: { ...plain("lm-granite", 8), baseColor: [0.15, 0.138, 0.118] },
   rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
   /** Barcelona: the stone of the Sagrada Família, dark on the oldest front, pale on the last towers; Montserrat; the panes of Torre Glòries. */
   gaudiOld: stucco([0.4, 0.31, 0.215], 0.5, 0.38, 0.25),

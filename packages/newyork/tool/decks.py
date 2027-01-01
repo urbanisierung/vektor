@@ -6,7 +6,7 @@ import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 
-from place import LANDMARKS
+from place import LANDMARKS, PLACE
 
 STEP = 30  # metres between points on a deck
 STOREY = 6.3  # of a level over what it crosses
@@ -82,6 +82,11 @@ def raise_decks(lines, kinds, levels, bridge, height_at):
     np.maximum.at(level, node, levels[up][owner])
     ground = np.maximum(height_at(at[:, 0], at[:, 1]), 0)
 
+    # Bridges over the canals of an old town are low: `low` (x, z, radius, metres).
+    storey = np.full(n, float(STOREY))
+    for x, z, reach_, metres in PLACE.get("low", []):
+        storey[np.hypot(at[:, 0] - x, at[:, 1] - z) < reach_] = metres
+
     fixed = np.full(n, np.nan)
     ids = np.zeros(n, int)
     np.maximum.at(ids, node, bridge[up][owner])
@@ -122,9 +127,9 @@ def raise_decks(lines, kinds, levels, bridge, height_at):
     way = spread(where(touches, 0.0), 1)
     reach = np.zeros(part.max() + 1)
     np.maximum.at(reach, part, np.minimum(way, 1e4))
-    end = np.clip(STOREY - SLOPE * reach[part], 0, None)
+    end = np.clip(storey - SLOPE * reach[part], 0, None)
     base = np.maximum(ground, -spread(where(touches, -ground), 0.02))
-    want = np.minimum(base + STOREY * level, spread(where(touches, ground + end), SLOPE))
+    want = np.minimum(base + storey * level, spread(where(touches, ground + end), SLOPE))
     if great.any():
         most = spread(where(great, fixed), SLOPE)
         least = -spread(where(great, -fixed), SLOPE)
