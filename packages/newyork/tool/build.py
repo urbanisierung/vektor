@@ -100,6 +100,43 @@ def level_strips(raw):
     return level
 
 
+def sea_cliffs(raw):
+    """The land with upright cliffs over the sea, for places with `cliffs`: the measurement lays them down over a hundred metres. Towards the sea
+    it is flat, and behind the cliff it has the height it has further inland. Its grid of 40 m falls behind the map's line, where a model of the
+    cliff with a meadow on top covers it: apps/hudson/src/landmarks/kit/chalk.ts."""
+    g, a = load("land", ["class"])
+    w, b = load("water", ["class"])
+    sea = shapely.union_all(w[[c == "ocean" for c in b["class"]]])
+    ends, inward = [], []
+    for line in g[[c == "cliff" for c in a["class"]]]:
+        if line.length < 60 or line.distance(sea) > 250:
+            continue
+        p = shapely.get_coordinates(shapely.segmentize(line, 25))
+        d = np.diff(p, axis=0)
+        ok = np.hypot(*d.T) > 0.5
+        p, d = np.stack([p[:-1][ok], p[1:][ok]], 1), d[ok]
+        n = np.column_stack([-d[:, 1], d[:, 0]]) / np.hypot(*d.T)[:, None]
+        m = p.mean(1)
+        # Which side is the high one: all of a line agrees.
+        side = np.sign(sum(np.median(raw(*(m + n * k).T) - raw(*(m - n * k).T)) for k in (40, 80, 120)))
+        ends.append(p), inward.append(n * side)
+    ends, inward = np.concatenate(ends), np.concatenate(inward)
+    middle = ends.mean(1)
+    high = np.max([raw(*(middle + inward * k).T) for k in (30, 60, 90, 120)], axis=0)
+    tree = shapely.STRtree(shapely.linestrings(ends))
+
+    def steep(x, z):
+        x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
+        h = np.array(raw(x, z), float)
+        flat, px, pz = h.reshape(-1), x.reshape(-1), z.reshape(-1)
+        i, k = tree.query_nearest(shapely.points(px, pz), max_distance=130, all_matches=False)
+        off = (px[i] - middle[k, 0]) * inward[k, 0] + (pz[i] - middle[k, 1]) * inward[k, 1]
+        flat[i] = np.where(off > 42, np.maximum(flat[i], high[k]), np.minimum(flat[i], 1.2))
+        return flat.reshape(h.shape)
+
+    return steep
+
+
 # --- the land's height, from the open Terrarium tiles ---
 def heights():
     zoom = 12
@@ -139,7 +176,11 @@ def heights():
 
     # A valley that slopes: its river's height by z, taken off everywhere, so that the river lies at 0 as the sea does.
     if fall := PLACE.get("river"):
-        sample = level_strips(lambda x, z, raw=sample: raw(x, z) - np.interp(z, *zip(*fall)))
+        sample = lambda x, z, raw=sample: raw(x, z) - np.interp(z, *zip(*fall))
+    if "cliffs" in PLACE:
+        sample = sea_cliffs(sample)
+    if "strips" in PLACE:
+        sample = level_strips(sample)
 
     # Land behind dikes lies below the sea, which the game has at 0 everywhere: it is lifted to this height.
     if "floor" in PLACE:
@@ -184,11 +225,24 @@ def grass_strip(line):
     return shapely.get_dimensions(line) == 1 and line.length < 1100 and not any(math.hypot(line.centroid.x - x, line.centroid.y - z) < 2500 for x, z in PLACE.get("paved", []))
 
 
+def salt_meadow(high):
+    """Where the map has sea, but the land lies higher than an ordinary tide: sheep graze there."""
+    at = np.arange(-HALF, HALF + 1, 40.0)
+    above = binary_opening(height_at(*np.meshgrid(at, at)) > high, np.ones((3, 3), bool))
+    cells = [shapely.box(at[a] - 20, z - 20, at[b - 1] + 20, z + 20) for z, row in zip(at, above) for a, b in np.flatnonzero(np.diff(np.pad(row, 1).astype(int))).reshape(-1, 2)]
+    return shapely.union_all(cells).buffer(30).buffer(-60).buffer(30).simplify(6)
+
+
 def areas():
-    out = []
+    out, grazed = [], []
+    meadow = salt_meadow(PLACE["meadow"]) if "meadow" in PLACE else None
 
     def take(name, pick):
         g, a = load(name, ["subtype", "class", "source_tags"])
+        if meadow is not None and name == "water":
+            sea = np.array([c == "ocean" for c in a["class"]])
+            grazed.append(pieces(shapely.intersection(g[sea], meadow), np.full(sea.sum(), AREA["marsh"])))
+            g[sea] = shapely.difference(g[sea], meadow)
         if PLACE.get("country") and name == "land_use":
             pick = lambda s, c, usual=pick: COUNTRY.get(c) or usual(s, c)
         sports = [SPORT.get(dict(t or {}).get("sport")) for t in a["source_tags"]]
@@ -221,11 +275,15 @@ def areas():
         # Where a tower or a ruin would stand hidden in the wood.
         open_ground = np.array([shapely.Point(x, z).buffer(r) for x, z, r in PLACE.get("clearings", [])])
         out.append((open_ground, np.full(len(open_ground), AREA["lawn"])))
+        out += grazed
     g = np.concatenate([o[0] for o in out])
     k = np.concatenate([o[1] for o in out])
     guessed = np.zeros(len(k), int)
     guessed[known : known + len(out[4][1]) if len(out) > 4 else known] = -1
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
+    if "river" in PLACE:
+        # A scrap of beach under a steep bank would lie in the river at the height of the land's grid.
+        keep &= (k != AREA["sand"]) | (shapely.area(g) > 1000)
     fine = in_detail(middles(g))
     if "detail" in PLACE:
         # Outside its circles no scraps, and no ditches narrower than a small road: a polder has tens of thousands.
