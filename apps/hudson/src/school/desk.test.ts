@@ -9,7 +9,7 @@ import { whites } from "./lamps";
 import { createSeen } from "./seen";
 import { LEVELS, nextLevel, trainingLesson, usualTraining } from "./trainer";
 import { createFollow, frames, glide } from "./ways";
-import { howFor } from "./words";
+import { howFor, unheld } from "./words";
 import { practise, told } from "./world";
 
 const landing = (more: Partial<Landing> = {}): Landing => {
@@ -209,6 +209,13 @@ describe("keys that the player has changed", () => {
     expect(howFor("{push}", "keys", 0)).toBe("↑ or W");
     expect(howFor("{pull}", "pad", 0, false, keys)).toBe("Left stick back");
   });
+});
+
+it("asks for no lever that the instructor holds", () => {
+  expect(unheld("{less}, then {pull} a little", true)).toBe("{pull} a little");
+  expect(unheld("{less}, then {pull} a little", false)).toBe("{less}, then {pull} a little");
+  expect(unheld("{steer} for the aim, {power} for the height", true)).toBe("{steer} for the aim");
+  expect(unheld("{less}", true)).toBe("{less}");
 });
 
 describe("a step that is read", () => {

@@ -29,7 +29,7 @@ import type { LogbookKeeper } from "./logbook";
 import { createSeen, type Hands, see } from "./seen";
 import { createTeacher, type Run } from "./teacher";
 import { nextLevel, trainingLesson, type Training } from "./trainer";
-import { handNow, howFor } from "./words";
+import { handNow, howFor, unheld } from "./words";
 
 export interface CoachHost {
   sim: Sim;
@@ -464,7 +464,13 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
         ? teaches
           ? "Watch my hands. You take over by moving yours."
           : "Watch. Move the stick to take over."
-        : howFor(now.how ?? "", hand, lesson.aircraft, settings.invertY, settings.keys),
+        : howFor(
+            unheld(now.how ?? "", teacher.helps.has("power")),
+            hand,
+            lesson.aircraft,
+            settings.invertY,
+            settings.keys,
+          ),
     );
     write(hint, "");
     main.hidden = !now.read;

@@ -166,6 +166,12 @@ export function howFor(
   );
 }
 
+const LEVER_FIRST = /^\{(?:less|more|power)\}(?:, then |, and |, | and )(?=\{)/;
+const LEVER_LAST = /(?<=\}[^{]*)(?:, then |, and |, )\{(?:less|more|power)\}[^{]*$/;
+/** Without the lever that the instructor holds: "{less}, then {pull}" is "{pull}". */
+export const unheld = (how: string, power: boolean): string =>
+  power ? how.replace(LEVER_FIRST, "").replace(LEVER_LAST, "") : how;
+
 let mouse = false;
 let listening = false;
 /** What is in use now. The mouse counts once it takes something of the cockpit, a key ends that. */

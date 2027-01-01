@@ -453,7 +453,7 @@ const PARTS = {
         },
       );
       check(down, `landing ${round}: ${(await s.card.innerText()).split("\n").join(" | ")}`);
-      if (round === 1) await s.picture("debrief");
+      if (down) await s.picture("debrief");
       const began = Date.now();
       await page.keyboard.press("Enter");
       const back = await until(page, (c) => !c.classList.contains("done"), 10);
