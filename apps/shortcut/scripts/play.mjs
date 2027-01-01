@@ -180,7 +180,13 @@ try {
   await page.locator(".packet:not(:disabled)").first().click();
   await start();
   check(await world("w.beasts[0].led && w.mowers.length === 1"), "against each other the first animal is led"); // prettier-ignore
-  await page.keyboard.press("KeyD");
+  // The night begins when the mower does.
+  const off = async () => {
+    await page.keyboard.down("KeyD");
+    await page.waitForFunction(() => window.tour.sim.world.phase === "ride", null, { polling: 50 });
+    await page.keyboard.up("KeyD");
+  };
+  await off();
   let last = "";
   for (let i = 0; i < 4000 && (await world("w.catches")) === 0; i++) {
     // The computer looks for the way, the keys are real.
@@ -208,7 +214,7 @@ try {
   await picture("against");
   await page.evaluate(() => (window.tour.sim.world.catches = 2));
   await page.waitForFunction(() => window.tour.sim.world.phase === "ready", null, { polling: 50 });
-  await page.keyboard.press("KeyD");
+  await off();
   await page.evaluate(() => {
     const { world: w } = window.tour.sim;
     w.mowers[0].spared = 0;

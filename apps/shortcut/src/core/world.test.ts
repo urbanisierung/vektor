@@ -240,3 +240,9 @@ function dash(button: boolean): number {
 test("a fox that a player leads sprints at its button", () => {
   expect(dash(true)).toBeGreaterThan(dash(false) * 1.2);
 });
+test("whoever leads the animal can catch the mower, also one that has vanished", () => {
+  const w = make(HIDEOUT, { led: true });
+  hold(w, 1, 0, 30, true);
+  w.beasts[0]!.stand(w.mowers[0]!.at);
+  expect(hold(w, 0, 0, 1, true)).toContain("caught");
+});
