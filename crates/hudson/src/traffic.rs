@@ -164,7 +164,10 @@ const PARK: &[Point] = &[
 #[derive(Clone, Copy)]
 struct Runway {
     x: f32,
+    /// At its end.
     elevation: f32,
+    /// Metres that it climbs in one.
+    climb: f32,
     z: f32,
     out: [f32; 2],
 }
@@ -173,24 +176,28 @@ struct Runway {
 const KENNEDY_31: Runway = Runway {
     x: 16_850.0,
     elevation: 4.0,
+    climb: 0.0,
     z: 11_370.0,
     out: [0.857, 0.515],
 };
 const KENNEDY_22: Runway = Runway {
     x: 17_820.0,
     elevation: 4.0,
+    climb: 0.0,
     z: 7950.0,
     out: [0.515, -0.857],
 };
 const LAGUARDIA_22: Runway = Runway {
     x: 8350.0,
     elevation: 6.0,
+    climb: 0.0,
     z: -6160.0,
     out: [0.53, -0.848],
 };
 const NEWARK_22: Runway = Runway {
     x: -16_240.0,
     elevation: 5.0,
+    climb: 0.0,
     z: 2500.0,
     out: [0.438, -0.899],
 };
@@ -360,6 +367,7 @@ const PALACE: &[Point] = &[
 const BADEN_21: Runway = Runway {
     x: -13_939.0,
     elevation: 5.0,
+    climb: 0.0,
     z: 15_676.0,
     out: [0.5255, -0.8508],
 };
@@ -484,6 +492,7 @@ const BEACH: &[Point] = &[
 const MARCO_POLO_04: Runway = Runway {
     x: -230.0,
     elevation: 2.0,
+    climb: 0.0,
     z: -5143.0,
     out: [-0.671, 0.742],
 };
@@ -632,6 +641,7 @@ const SEVEN_HILLS: &[Point] = &[
 const EL_PRAT_24: Runway = Runway {
     x: 6988.0,
     elevation: 4.0,
+    climb: 0.0,
     z: 16_577.0,
     out: [0.910, -0.4145],
 };
@@ -639,6 +649,7 @@ const EL_PRAT_24: Runway = Runway {
 const FIUMICINO_34: Runway = Runway {
     x: -11_577.0,
     elevation: 2.0,
+    climb: 0.0,
     z: 6439.0,
     out: [0.2988, 0.9543],
 };
@@ -720,6 +731,7 @@ const SHUTTLE: &[Point] = &[
 const NICE_04: Runway = Runway {
     x: -7662.0,
     elevation: 3.0,
+    climb: 0.0,
     z: 3068.0,
     out: [-0.7057, 0.7085],
 };
@@ -799,10 +811,11 @@ const DEUTZ: &[Point] = &[
     [2600.0, 430.0, -500.0, 42.0],
     [2700.0, 430.0, 800.0, 40.0],
 ];
-/// Cologne Bonn 14R, in over the heath.
+/// Cologne Bonn 14R, in over the heath; it climbs with the land.
 const COLOGNE_14: Runway = Runway {
     x: 11_288.0,
-    elevation: 31.0,
+    elevation: 30.0,
+    climb: 0.0066,
     z: 5458.0,
     out: [-0.675, -0.738],
 };
@@ -830,6 +843,7 @@ const CANALS: &[Point] = &[
 const KAAGBAAN: Runway = Runway {
     x: -4469.0,
     elevation: 1.3,
+    climb: 0.0,
     z: 11_332.0,
     out: [-0.847, 0.532],
 };
@@ -1018,10 +1032,19 @@ fn landing(runway: Runway, u: f64) -> (Vec3, Vec3, f32) {
         (0.0, 0.0)
     };
     let [x, z] = runway.out;
+    // It climbs from its end on, eased in over 300 m, or the wheels would feel a kink.
+    let (on, ease) = ((-left).max(0.0), 300.0);
+    let climbed = runway.climb
+        * if on < ease {
+            on * on / (2.0 * ease)
+        } else {
+            on - ease / 2.0
+        };
+    let slope = slope - runway.climb * (on / ease).min(1.0);
     (
         Vec3::new(
             runway.x + x * left,
-            runway.elevation + 4.0 + high,
+            runway.elevation + 4.0 + high + climbed,
             runway.z + z * left,
         ),
         Vec3::new(-x, -slope, -z) * speed,
@@ -1294,7 +1317,12 @@ mod tests {
                 let now = calm(place, i, n as f32);
                 match (before, now) {
                     (Some(a), None) => {
-                        assert!(a.pos.y < 15.0 && a.vel.length() < 20.0, "{i}: {a:?}");
+                        let Way::Land(runway) = fleet(place)[i].0 else {
+                            panic!("{i} went in the air: {a:?}");
+                        };
+                        let left = (a.pos.x - runway.x).hypot(a.pos.z - runway.z);
+                        let over = a.pos.y - runway.elevation - runway.climb * left;
+                        assert!(over < 10.0 && a.vel.length() < 20.0, "{i}: {a:?}");
                         landings += 1;
                     }
                     (None, Some(b)) => assert!(b.pos.y > 900.0, "{i}: {b:?}"),
