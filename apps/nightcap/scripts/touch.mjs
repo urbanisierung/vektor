@@ -65,6 +65,17 @@ try {
       const box = document.getElementById("view").getBoundingClientRect();
       return { x: box.left + at.x * box.width, y: box.top + at.y * box.height };
     }, who);
+  /** Until the picture has stopped gliding, or a finger comes down where the sleeper was. Counted in pictures: seconds can go by without one here. */
+  const still = () =>
+    page.evaluate(async () => {
+      const { eye } = window.tour;
+      for (let calm = 0, was = NaN; calm < 4;) {
+        await new Promise(requestAnimationFrame);
+        const now = eye.x + eye.y * 7 + eye.right - eye.left;
+        calm = Math.abs(now - was) < 0.01 ? calm + 1 : 0;
+        was = now;
+      }
+    });
   await picture("title");
   await press(page.getByRole("button", { name: /^Begin: / }));
   await pass("w.active(0) && w.s[0] > 28");
@@ -92,16 +103,7 @@ try {
   }
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
-  // The picture may still glide, and a finger would come down where the sleeper was. Counted in pictures: seconds can go by without one here.
-  await page.evaluate(async () => {
-    const { eye } = window.tour;
-    for (let calm = 0, was = NaN; calm < 4;) {
-      await new Promise(requestAnimationFrame);
-      const now = eye.x + eye.y * 7 + eye.right - eye.left;
-      calm = Math.abs(now - was) < 0.01 ? calm + 1 : 0;
-      was = now;
-    }
-  });
+  await still();
   const at = await place(0);
   if (wide) await page.mouse.click(at.x, at.y);
   else await page.touchscreen.tap(at.x, at.y);
@@ -156,11 +158,12 @@ try {
   await press(page.locator(".dreams button").first());
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
-  await page.waitForTimeout(600);
+  await still();
   const again = await place(0);
   if (wide) await page.mouse.click(again.x, again.y);
   else await page.touchscreen.tap(again.x, again.y);
   await until("w.used >= 1");
+  check((await read("w.s[4]")) === 4, "the one in front has the mole");
   await press(button("Plan: time stands still"));
   await press(button("Fast"));
   check((await read("t.desk.speed")) === 3, "the double arrow lets it run");
@@ -181,6 +184,8 @@ try {
   await picture("town");
 } catch (e) {
   failures.push(String(e));
+  // How far the night is, for whoever has to find out why it did not end.
+  console.log(await read("JSON.stringify({ used: w.used, home: w.home, count: w.count, tick: t.sim.night.tick, speed: t.desk.speed, plan: t.desk.plan, held: t.desk.held, x: [...w.s].filter((_, i) => i % 19 === 0) })").catch(String)); // prettier-ignore
   if (out) await page?.screenshot({ path: `${out}/${kind}-failed.png` }).catch(() => {});
 } finally {
   await browser.close();
