@@ -43,8 +43,8 @@ const lineOf = (way: Route, point: ReturnType<typeof overview>): string =>
 /** All of them at a glance, for the menu's first page. */
 export function waysPicture(): SVGSVGElement {
   const map = ground("hd-ways-map hd-ways-small");
-  // Its foot lies under the ticket's words, so the north must not be cut.
-  map.setAttribute("preserveAspectRatio", "xMidYMin slice");
+  // All of it: the ways go north and south.
+  map.setAttribute("preserveAspectRatio", "xMidYMin meet");
   const point = overview(ROUTES);
   ROUTES.forEach((way, i) =>
     draw(map, "path", { class: "line", d: lineOf(way, point), stroke: colourOf(i) }),
