@@ -6,6 +6,7 @@
 // `PART=city` plays only the part with the other city, chosen in the menu, and back again.
 // `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
 // `PART=barcelona` and `PART=rome`: those ways, straight through.
+// `PART=photo`: the photo mode's row.
 // `PART=jobs`: a job from the board, the flight of the day, and a search flown to its card and into the logbook.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
@@ -291,6 +292,27 @@ try {
     await press("Gentle");
     await page.keyboard.press("Escape");
   };
+  /** The photo mode: its row, another hour for the picture, and the flight's own hour afterwards. */
+  const photo = async () => {
+    await page.keyboard.press("x");
+    const row = page.getByRole("group", { name: "Photo mode" });
+    await row.waitFor();
+    const hour = row.getByRole("slider").first();
+    const was = await hour.inputValue();
+    await hour.fill("19.5");
+    await picture("photo-mode");
+    await press("Back to the flight");
+    await row.waitFor({ state: "hidden" });
+    await page.keyboard.press("x");
+    await row.waitFor();
+    check((await hour.inputValue()) === was, "photo: the flight keeps its own hour");
+    await press("Back to the flight");
+    await row.waitFor({ state: "hidden" });
+  };
+  if (process.env.PART === "photo") {
+    await photo();
+    throw null;
+  }
   if (process.env.PART === "jobs") {
     await jobs();
     throw null;
@@ -390,6 +412,7 @@ try {
   await picture("wasp");
   await otherCity();
   await jobs();
+  await photo();
   await page.goto(`${url}?tier=low&scale=0.5`);
   await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
   await route();

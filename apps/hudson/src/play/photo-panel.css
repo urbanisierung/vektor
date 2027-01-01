@@ -1,7 +1,8 @@
 .hd-photo {
   position: fixed;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  /* Over the shell's own buttons and the map's credit. */
+  bottom: 68px;
   translate: -50%;
   z-index: 4;
   display: grid;
@@ -74,6 +75,7 @@
   .hd-photo {
     left: calc(12px + env(safe-area-inset-left));
     right: calc(12px + env(safe-area-inset-right));
+    bottom: max(28px, env(safe-area-inset-bottom));
     translate: none;
     width: auto;
   }

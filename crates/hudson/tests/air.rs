@@ -11,15 +11,16 @@ use netplay::{Game, Input, MAX_SEATS, Turn};
 use std::process::Command as Run;
 
 fn file(place: Place, path: &str) -> Vec<u8> {
-    let name = match place {
-        Place::Karlsruhe => "karlsruhe",
-        Place::Allgaeu => "allgaeu",
+    let folder = match place {
+        Place::NewYork => "newyork/data",
+        Place::Karlsruhe => "cities/data/karlsruhe",
+        Place::Allgaeu => "cities/data/allgaeu",
         _ => unreachable!(),
     };
     let out = Run::new("gzip")
         .arg("-dc")
         .arg(format!(
-            "{}/../../packages/cities/data/{name}/{path}",
+            "{}/../../packages/{folder}/{path}",
             env!("CARGO_MANIFEST_DIR")
         ))
         .output();
@@ -164,4 +165,36 @@ fn landings_succeed_in_wind() {
         }
     }
     assert!(failed.is_empty(), "{failed:?}");
+}
+
+/// The evening tour flies itself, in still air and in the full wind and warm air of a day with clouds.
+#[test]
+fn the_tour_ends_in_wind() {
+    let index = TASKS.iter().position(|t| t.id == "evening-tour").unwrap() as u32;
+    let city = over(Place::NewYork);
+    let start = STARTS.iter().position(|s| s.0 == Place::NewYork).unwrap() as u32;
+    for (wind, gusts, thermals) in [(0.0, 0.0, 0.0), (4.0, 0.3, 0.5), (8.0, 0.5, 0.8)] {
+        let mut world = World::new(1, start);
+        world.command(
+            &city,
+            Command::Wind(Vec3::new(wind, 0.0, wind * 0.5), gusts, thermals),
+        );
+        world.command(&city, Command::Clouds(1100.0, 1700.0, 0.4));
+        world.command(&city, Command::Task(Some(index)));
+        let inputs = [Input::default(); MAX_SEATS];
+        let mut tick = 0;
+        while world.run.state == State::Running && tick < 60 * 1500 && world.ended == 0 {
+            tick += 1;
+            world.step(&city, &Turn::new(tick, &inputs));
+        }
+        println!(
+            "wind {wind}: {:.0} s, step {}",
+            world.run.time, world.run.step
+        );
+        assert!(
+            world.run.state == State::Done,
+            "wind {wind}: step {}",
+            world.run.step
+        );
+    }
 }
