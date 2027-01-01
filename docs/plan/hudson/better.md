@@ -1,7 +1,7 @@
 # Better: what was weak, and what became of it
 
 An audit of everything outside the school and the new ways, ordered by what a player notices most. By reading the code, and by stills in software at 640x360: the harbour at night, dawn, noon, evening and in
-fog, Midtown and the bridges. The aircraft and cockpits were not looked at again, nor snow, nor any place but New York; nothing was heard, only counted.
+fog, Midtown and the bridges. Of the aircraft only the Heron from behind and the Kite's cockpit were looked at again. Not snow, nor any place but New York; nothing was heard, only counted.
 
 | #   | Weak                                                                                       | Now                                                                                         |
 | --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
