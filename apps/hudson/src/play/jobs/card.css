@@ -86,3 +86,17 @@
   color: #1c1000;
   font-weight: 700;
 }
+/* On a small screen it leaves the corner of "Stop the game" free. */
+@media (max-height: 500px) {
+  .hd-result {
+    justify-items: start;
+  }
+  .hd-result section {
+    width: min(30em, 100% - 130px);
+  }
+}
+@media (max-width: 559px) {
+  .hd-result {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
