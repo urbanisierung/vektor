@@ -1,7 +1,7 @@
 # Karlsruhe to Venice
 
 Asked for by Adam on 2026-12-28. One flight over the Alps in four stages, each on a real map of its own: Karlsruhe, the Allgäu Alps, the Dolomites, Venice.
-Begin it in the menu, "Place", "Karlsruhe to Venice", with any stage; or open `?city=allgaeu&stage=2`.
+Begin it in the menu, "Fly", "Journeys", Venice, with any stage; or open `?city=allgaeu&stage=2`.
 
 ## Choices
 
