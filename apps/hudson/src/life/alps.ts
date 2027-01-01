@@ -1,9 +1,9 @@
-/** The life of the alpine places: spruce and larch up to the last trees, red trains, no boats but on the map. */
+/** The life of the alpine places: spruce and larch up to the last trees, red trains, boats on the wide lakes alone. */
 import type { Rgb } from "@vektor/engine";
 import { Area } from "@vektor/newyork";
 import type { Flock } from "./birds";
 import { clearOf, type Life, type Strip } from "./life";
-import { Thing } from "./table";
+import { Lane, Thing } from "./table";
 
 /** Spruce, and in autumn a few larches of gold. */
 const SPRUCE: readonly Rgb[] = [
@@ -21,8 +21,9 @@ interface Valley {
   treeline: number;
   flocks: readonly Flock[];
   larches: number;
+  boats?: Life["waters"]["routes"];
 }
-const alpine = ({ town, strips, treeline, flocks, larches }: Valley): Life => ({
+const alpine = ({ town, strips, treeline, flocks, larches, boats }: Valley): Life => ({
   crowded: (x, z) => town.some(([a, b, r]) => Math.hypot(x - a, z - b) < r),
   open: clearOf(strips),
   treeline,
@@ -34,7 +35,7 @@ const alpine = ({ town, strips, treeline, flocks, larches }: Valley): Life => ({
     { area: Area.marsh, apart: 16, size: 50, bare: 0.45, conifers: 0.5 },
     { area: Area.cemetery, apart: 14, size: 1, bare: 0, conifers: 0.3 },
   ],
-  waters: { routes: [], apart: 20 },
+  waters: { routes: boats ?? [], apart: 20 },
   flocks,
   quays: [],
   looks: {
@@ -86,4 +87,65 @@ export const MONTBLANC = alpine({
     [1363, 1960, -2410, 25, 60, Thing.pigeon],
   ],
   larches: 4,
+});
+/** Between the lakes and the ice: steamers on both lakes, jackdaws before the walls. */
+export const JUNGFRAU = alpine({
+  town: [
+    [-2830, -9550, 420],
+    [10_249, -2665, 260],
+  ],
+  // The runway of Reichenbach.
+  strips: [[-17_270, -1179, -16_709, -1879, 160]],
+  treeline: 1900,
+  flocks: [
+    [-574, 1700, 4553, 30, 70, Thing.pigeon],
+    [-3681, 1360, -10_831, 25, 50, Thing.pigeon],
+    [6504, 3620, 5831, 20, 60, Thing.pigeon],
+  ],
+  larches: 1,
+  boats: [
+    {
+      lane: Lane.ferry,
+      line: [
+        [500, -12_300],
+        [2500, -13_300],
+        [5500, -14_100],
+        [8600, -15_300],
+        [10_400, -16_500],
+      ],
+    },
+    {
+      lane: Lane.ferry,
+      line: [
+        [-7600, -11_000],
+        [-10_500, -12_200],
+        [-14_000, -12_400],
+        [-17_200, -13_900],
+      ],
+    },
+    {
+      lane: Lane.sail,
+      loop: true,
+      line: [
+        [-14_600, -11_600],
+        [-15_600, -12_600],
+        [-13_400, -13_000],
+        [-12_900, -12_000],
+      ],
+    },
+  ],
+});
+/** Round Zermatt the woods are larch and stone pine up to 2,300 metres. */
+export const MATTERHORN = alpine({
+  town: [
+    [-950, -2250, 260],
+    [-10_000, 7000, 200],
+  ],
+  strips: [],
+  treeline: 2250,
+  flocks: [
+    [1823, 3150, 1838, 25, 60, Thing.pigeon],
+    [-6419, 3320, 1980, 20, 50, Thing.pigeon],
+  ],
+  larches: 9,
 });

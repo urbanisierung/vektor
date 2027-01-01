@@ -17,6 +17,9 @@ const PLACES = [
   "como",
   "cinqueterre",
   "latium",
+  "jungfrau",
+  "matterhorn",
+  "riviera",
 ];
 const from = (id: string) =>
   fileURLToPath(new URL(`../../packages/cities/data/${id}`, import.meta.url));

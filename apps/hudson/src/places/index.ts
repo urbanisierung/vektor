@@ -4,11 +4,14 @@ import { CINQUETERRE } from "./cinqueterre";
 import { COMO } from "./como";
 import { COSTABRAVA } from "./costabrava";
 import { DOLOMITES } from "./dolomites";
+import { JUNGFRAU } from "./jungfrau";
 import { KARLSRUHE } from "./karlsruhe";
 import { LATIUM } from "./latium";
+import { MATTERHORN } from "./matterhorn";
 import { MONTBLANC } from "./montblanc";
 import { NEW_YORK } from "./new-york";
 import type { Place } from "./place";
+import { RIVIERA } from "./riviera";
 import { VENICE } from "./venice";
 
 export type { Label, Place } from "./place";
@@ -26,6 +29,9 @@ export const PLACES: readonly Place[] = [
   COMO,
   CINQUETERRE,
   LATIUM,
+  JUNGFRAU,
+  MATTERHORN,
+  RIVIERA,
 ];
 
 export const placeOf = (search: string): Place => {

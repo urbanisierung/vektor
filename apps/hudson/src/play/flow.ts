@@ -238,7 +238,7 @@ export function createPlay({
   });
   /** To the page of another stage, with the aircraft and the sky there are. `flown`: the day goes on from here. */
   const leave = (to: Route, stage: number, flown = false): void => {
-    const hour = flown ? hourAfter(weather.hour) : hourAfter(11, stage);
+    const hour = flown ? hourAfter(to, stage, weather.hour) : to.hours[stage]!;
     const load = { aircraft: machine, hour, sky: weather.sky };
     location.assign(stageAddress(to, stage, load, location.href));
   };

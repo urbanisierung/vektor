@@ -4,7 +4,7 @@ import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
 import { wrap } from "./display";
-import { type Route, routeOf, ROUTES, stageOf } from "./route";
+import { type Route, routeOf, stageOf } from "./route";
 import { tierChoices } from "./settings";
 import { SCHOOLS } from "../school/fields";
 import { lessonsFor } from "../school/lessons";
@@ -12,6 +12,7 @@ import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
 import { touch } from "./touch";
+import { createWays } from "./ways";
 
 export interface MenuHost {
   /** Changed in place, then `changed` is called. */
@@ -189,6 +190,10 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       (v) => save("cockpit", v === "inside"),
     );
 
+  const ways = createWays((way, stage) => {
+    host.stage(way, stage);
+    host.resume();
+  });
   const content: Record<Tab, () => Child[]> = {
     Aircraft: () => [
       ...MACHINES.map((name, i) =>
@@ -243,43 +248,30 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       ];
     },
     Place: () => [
-      ...ROUTES.map((way) =>
-        button(`Fly from Karlsruhe to ${way.name}`, () => {
-          host.stage(way, 0);
-          host.resume();
-        }),
-      ),
-      ...HERE.starts.map(({ index, name }) =>
-        button(name, () => {
-          host.restart(index);
-          host.resume();
-        }),
+      ways(),
+      el("h3", {}, `Here: ${HERE.name}`),
+      el(
+        "div",
+        { className: "hd-places" },
+        ...HERE.starts.map(({ index, name }) =>
+          button(name, () => {
+            host.restart(index);
+            host.resume();
+          }),
+        ),
       ),
       el("h3", {}, "Fly elsewhere"),
-      ...PLACES.map((place) => {
-        const go = button(place.name, () => {
-          if (place === HERE) host.resume();
-          else location.assign(addressOf(place, location.href));
-        });
-        return pressed(go, place === HERE);
-      }),
-      ...ROUTES.flatMap((way) => [
-        el("h3", {}, `Karlsruhe to ${way.name}`),
-        el(
-          "p",
-          {},
-          `${way.kilometres.at(-1)} km ${way.about}. The aircraft flies by itself until you touch the stick. Begin here with any stage.`,
-        ),
-        ...way.stages.map((place, i) => {
-          const go = button(`${i + 1}. ${place.name}`, () => {
-            host.stage(way, i);
-            host.resume();
+      el(
+        "div",
+        { className: "hd-places" },
+        ...PLACES.map((place) => {
+          const go = button(place.name, () => {
+            if (place === HERE) host.resume();
+            else location.assign(addressOf(place, location.href));
           });
-          // Karlsruhe stands in every list.
-          go.setAttribute("aria-label", `To ${way.name}, stage ${i + 1}: ${place.name}`);
-          return go;
+          return pressed(go, place === HERE);
         }),
-      ]),
+      ),
     ],
     Hour: () => {
       const w = host.weather;

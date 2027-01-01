@@ -70,7 +70,7 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   `DRY=1 DPR=2 TOP=20` before it measures GPU memory by label without drawing, in seconds. Rules for games on phones: end of `docs/plan/phones/engine.md`.
   Chromium proves nothing about iPhones: `.github/workflows/safari.yml` runs all games in WebKit on a Mac (`packages/shell/safari.mjs`) and fails on a refused shader or a black picture.
 - Hudson, the New York flight simulator (`hudson`): plan and commands in `docs/plan/hudson/README.md`, the city's data and its licence in `packages/newyork/README.md`.
-  Second city `?city=karlsruhe`: `docs/plan/hudson/karlsruhe.md`; the way over the Alps to Venice, three more places: `docs/plan/hudson/venice.md`; to Barcelona and Rome, six more: `docs/plan/hudson/barcelona-rome.md`; what a place is to the page: `apps/hudson/src/places/`.
+  Second city `?city=karlsruhe`: `docs/plan/hudson/karlsruhe.md`; the way over the Alps to Venice, three more places: `docs/plan/hudson/venice.md`; to Barcelona and Rome, six more: `docs/plan/hudson/barcelona-rome.md`; to the Riviera, three more: `docs/plan/hudson/riviera.md`; what a place is to the page: `apps/hudson/src/places/`.
   Long flights in the page, faster than time: `pnpm --filter @vektor/hudson fly tasks|late|hour`. After a change to flight, tasks or
   the map also `cargo test --release -p hudson`: it flies every task, and the bridge run in 32 winds.
   A flight by fingers only on the emulated phone, about 2 min: `pnpm --filter @vektor/hudson touch [out/]` (`scripts/touch.mjs`).
