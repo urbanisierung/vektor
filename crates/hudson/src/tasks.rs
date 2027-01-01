@@ -1023,7 +1023,8 @@ pub static TASKS: [Task; 76] = [
         Kind::Landing,
         H,
         (15_400.0, 2420.0, -9500.0, 179.0),
-        &[land(15_500.0, 2158.0, -4500.0, 600.0, -1.0)],
+        // Along the lake: the walls stand close on both sides.
+        &[land(15_500.0, 2158.0, -4500.0, 600.0, 179.0)],
     ),
     // Snow, the Matterhorn behind it.
     task(
