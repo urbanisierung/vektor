@@ -61,12 +61,20 @@ export function createAids(root: HTMLElement, host: AidsHost) {
   let named = "";
   let signed = -1;
   let shown = true;
+  let naming: typeof marker | null = null;
 
   const put = (it: typeof marker, on: boolean, dt: number): void => {
     if (it.node.hidden === on) it.node.hidden = !on;
-    if (!on) return;
-    it.since += dt;
-    const fresh = it.since < NAMED;
+    if (!on) {
+      if (naming === it) naming = null;
+      return;
+    }
+    // One after the other: three names at once explain nothing.
+    const fresh = it.since < NAMED && (naming === null || naming === it);
+    if (fresh) {
+      it.since += dt;
+      naming = it;
+    } else if (naming === it) naming = null;
     if (fresh !== it.named) it.node.classList.toggle("named", (it.named = fresh));
     if (Math.abs(it.x - at[0]!) < 0.4 && Math.abs(it.y - at[1]!) < 0.4) return;
     it.x = at[0]!;

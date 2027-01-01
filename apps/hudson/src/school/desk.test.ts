@@ -10,6 +10,7 @@ import { createSeen } from "./seen";
 import { LEVELS, nextLevel, trainingLesson, usualTraining } from "./trainer";
 import { createFollow, frames, glide } from "./ways";
 import { howFor } from "./words";
+import { practise, told } from "./world";
 
 const landing = (more: Partial<Landing> = {}): Landing => {
   const way = new Float32Array(3 * 40);
@@ -194,4 +195,21 @@ it("the next lesson is the first that is still open", () => {
   expect(nextOf(0, () => false)!.id).toBe("kite-first");
   expect(nextOf(2, (id) => id === "wasp-hover")!.id).toBe("wasp-fly");
   expect(nextOf(1, () => true)).toBeNull();
+});
+
+describe("a step that is read", () => {
+  it("goes on at Enter though another dial is looked up right after", async () => {
+    const { teacher, log } = await practise(
+      "kite-cockpit",
+      (hands, d, s, { teacher: t }) => {
+        told(hands, d, s, { teacher: t, seconds: 0, flaps: () => {}, engine: () => {} });
+        if (!t.step?.read) return;
+        t.ask("");
+        t.ask("compass");
+      },
+      "new-york",
+      { most: 2 },
+    );
+    expect(teacher.index, log.join("\n")).toBeGreaterThan(2);
+  }, 30_000);
 });

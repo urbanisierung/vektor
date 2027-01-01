@@ -337,7 +337,9 @@ export function createTeacher(
     ask(id: string): void {
       if (!lesson || finished) return;
       const { read, show } = step();
-      tally.asked = id || (read ? show![0]! : "");
+      // Another dial looked up in between changes nothing.
+      if (!read || (id && id !== show![0])) return;
+      tally.asked = show![0]!;
     },
     /** The part from its last start. */
     repeat(): void {

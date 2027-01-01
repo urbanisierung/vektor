@@ -7,7 +7,7 @@
 //   cards      no card lies over the dials it speaks of, on three sizes of screen
 //   looks      for pictures: some lessons after a while, `LOOK="Landing:3,Turns" WAIT=25`, drawn whole
 //   pnpm --filter @vektor/hudson build && node scripts/school.mjs out/ [part ...]
-// PICTURES=0: none. Drawing is off but for the pictures, as in play.mjs. CITY=venice: elsewhere.
+// PICTURES=0: none. With them the land is painted, which takes software long: PATIENCE=6. Drawing is off but for the pictures, as in play.mjs. CITY=venice: elsewhere.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -28,14 +28,14 @@ const url = server.resolvedUrls.local[0];
 const [width, height] = (process.env.SIZE ?? "960x540").split("x").map(Number);
 
 /** Draws and dispatches do nothing while `window.drawing` is false, after the surfaces have been painted. */
-function muteGpu() {
+function muteGpu(paints) {
   window.drawing = false;
-  // The land is painted once, page by page, as one comes near: without that it stays black.
+  // The land is painted once, page by page, as one comes near: without that it stays black. In software that takes long: for pictures only.
   for (const begin of ["beginRenderPass", "beginComputePass"]) {
     const real = GPUCommandEncoder.prototype[begin];
     GPUCommandEncoder.prototype[begin] = function (how) {
       const pass = real.call(this, how);
-      pass.keeps = /street/.test(how?.label ?? "");
+      pass.keeps = paints && /street/.test(how?.label ?? "");
       return pass;
     };
   }
@@ -140,7 +140,8 @@ async function open(dry = false) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   // LIVE=1: everything is drawn, about a frame a second: right light, wrong pace.
-  if (process.env.LIVE !== "1" && !dry) await page.addInitScript(muteGpu);
+  if (process.env.LIVE !== "1" && !dry)
+    await page.addInitScript(muteGpu, process.env.PICTURES !== "0");
   await page.addInitScript(prepare);
   await page.goto(
     `${url}?tier=${process.env.TIER ?? "low"}&scale=${process.env.SCALE ?? 0.5}${CITY ? `&city=${CITY}` : ""}`,
@@ -527,7 +528,7 @@ const PARTS = {
       const [name, to = "1", wait = process.env.WAIT ?? "20"] = look.split(":");
       await s.learn(name);
       await s.page.evaluate(() => (window.pace = 3));
-      const end = Date.now() + 300_000;
+      const end = Date.now() + 300_000 * Number(process.env.PATIENCE ?? 1);
       while ((await s.step()) < Number(to) && Date.now() < end) {
         if (
           await s.page
@@ -554,7 +555,7 @@ const PARTS = {
 
 /** Until the card is as wanted: true, or false after so many seconds. */
 async function until(page, like, seconds, meanwhile) {
-  const end = Date.now() + seconds * 1000;
+  const end = Date.now() + seconds * 1000 * Number(process.env.PATIENCE ?? 1);
   while (Date.now() < end) {
     if (await page.locator(".sc-card").evaluate(like)) return true;
     await meanwhile?.();
