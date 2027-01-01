@@ -29,8 +29,9 @@ const flying: [string, string[], string][] = [
 ];
 const around: [string, string[], string][] = [
   ["Menu", ["Esc", "P"], "Start"],
+  ["Ask the instructor: what now?", ["G"], "D-pad up"],
   ["Map", ["M"], "In the menu"],
-  ["Next view", ["V"], "None"],
+  ["Next view", ["V"], "X"],
   ["In the cockpit: ahead, all controls, dials", ["1", "2", "3"], "None"],
   ["In the cockpit: name everything", ["N"], "None"],
   ["Hide the display", ["H"], "None"],
@@ -82,7 +83,9 @@ const questions: Question[] = [
 
   <Deck level={6} id="things" title="Things to do, if you like">
     <div class="modes">
-      <p><b>Flying school.</b> Thirteen lessons in the cockpit, from the key to the landing. A mistake repeats only the last part.</p>
+      <p><b>Flying school.</b> A first flight in three minutes, then 25 lessons up to a licence for each aircraft. The instructor holds the controls and lets go as you get better.</p>
+      <p><b>Landing trainer.</b> One landing after the other, each drawn from the side and from above, with what to do better.</p>
+      <p><b>Lost?</b> Press G anywhere: it tells you the next step and talks you down to a runway.</p>
       <p><b>Your hands on it.</b> Point at any dial or lever and it says what it is. Press, pull and drag them.</p>
       <p><b>A second city.</b> Karlsruhe with its fan of streets, the Rhine, castles and hills down to Baden-Baden. The menu has it under Place.</p>
       <p><b>Karlsruhe to Venice.</b> Four stages over the Alps: Neuschwanstein, the Zugspitze, the Drei Zinnen, the Grand Canal. Then down on the grass of the Lido.</p>

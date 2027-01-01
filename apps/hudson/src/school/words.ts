@@ -172,6 +172,14 @@ const LEVER_LAST = /(?<=\}[^{]*)(?:, then |, and |, )\{(?:less|more|power)\}[^{]
 export const unheld = (how: string, power: boolean): string =>
   power ? how.replace(LEVER_FIRST, "").replace(LEVER_LAST, "") : how;
 
+/** Where the gamepad has the instructor's keys, as `play/pad.ts` sets them. */
+export const PAD_KEYS: Readonly<Record<string, string>> = {
+  G: "D-pad up",
+  J: "D-pad down",
+  T: "D-pad left",
+  Enter: "D-pad right",
+};
+
 let mouse = false;
 let listening = false;
 /** What is in use now. The mouse counts once it takes something of the cockpit, a key ends that. */

@@ -56,10 +56,10 @@ export const keysFor = (keys: Keys): readonly KeyGroup[] => [
   {
     title: "Always",
     rows: [
-      { what: "Ask the instructor: what now?", keys: "G", touch: "More, Ask" },
-      { what: "In a lesson: go on", keys: "Enter" },
-      { what: "In a lesson: show me", keys: "T" },
-      { what: "In a lesson: take a control, give it back", keys: "J" },
+      { what: "Ask the instructor: what now?", keys: "G", pad: "D-pad up", touch: "More, Ask" },
+      { what: "In a lesson: go on", keys: "Enter", pad: "D-pad right" },
+      { what: "In a lesson: show me", keys: "T", pad: "D-pad left" },
+      { what: "In a lesson: take a control, give it back", keys: "J", pad: "D-pad down" },
       { what: "In a lesson: marks in the picture", keys: "O" },
       { what: "Menu, a break", keys: ["Esc", "P"], pad: "Start", touch: "Menu" },
       { what: "These keys", keys: ["?", "F1"] },

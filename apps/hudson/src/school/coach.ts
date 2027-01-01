@@ -29,7 +29,7 @@ import type { LogbookKeeper } from "./logbook";
 import { createSeen, type Hands, see } from "./seen";
 import { createTeacher, type Run } from "./teacher";
 import { nextLevel, trainingLesson, type Training } from "./trainer";
-import { handNow, howFor, unheld } from "./words";
+import { handNow, howFor, PAD_KEYS, unheld } from "./words";
 
 export interface CoachHost {
   sim: Sim;
@@ -345,7 +345,10 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
     second.hidden = !answer.lands;
     speak(answer.say);
   };
-  const label = (text: string, on: string): string => (host.touching() ? text : `${text} (${on})`);
+  const label = (text: string, on: string): string => {
+    const hand = handNow(host.touching());
+    return hand === "touch" ? text : `${text} (${hand === "pad" ? PAD_KEYS[on] : on})`;
+  };
 
   // ---- words ----
 

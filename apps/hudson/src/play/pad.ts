@@ -50,6 +50,11 @@ export function createPad(gamepad: () => Gamepad | null, { open, press }: PadHos
     if (!open()) {
       if (button === X) press("KeyV");
       else if (button === VIEW) press("KeyX");
+      // The instructor: ask, take the controls, show me, go on. `PAD_KEYS` in `school/words.ts` says so on its card.
+      else if (button === UP) press("KeyG");
+      else if (button === DOWN) press("KeyJ");
+      else if (button === WEST) press("KeyT");
+      else if (button === EAST) press("Enter");
       return;
     }
     const target = document.activeElement;
