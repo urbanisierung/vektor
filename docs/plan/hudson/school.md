@@ -13,10 +13,10 @@ Adam's wishes: "a mode to control the machine from inside seeing all the element
   check flight without help, at whose end stands the licence. What went badly comes back as a refresher of that part alone.
 - **Help that fades:** a step begins with controls that the instructor holds (`helps`); the card says which, J takes them. The second failure of a part lends one more, the third shows it, the fifth holds
   all that may be held; two clean steps give one back. Somebody stuck for 80 s gets one, too. T: the instructor flies this step, any input takes over.
-- **Seen, not felt** (`aids`): the ring with wings lies where one really goes, brackets where to aim, four lamps beside the runway, a windsock, frames on the way, and in the card the wing in the air
-  or the wind. A new mark says for nine seconds what it is. O hides them all.
+- **Seen, not felt** (`aids`): the ring with wings lies where one really goes, brackets where to aim, four lamps beside the runway (from afar larger, beside the aiming point), a windsock, frames on the way, and in the card the wing
+  in the air, the wind, or the spot under the helicopter from above. A new mark says for nine seconds what it is. O hides them all.
 - **Landing trainer:** distance, wind, help. Enter puts one on final again. After every landing that is judged: the way from the side and from above against the ideal one, where, how firmly, how fast, how
-  straight, and the one thing to do better.
+  straight, and the one thing to do better. A landing that the instructor flew is shown, not counted.
 - **The instructor everywhere:** G (More, Ask on a phone) says the one thing to do now, and offers the nearest runway against the wind, free water or a free lawn. G again: frames and words down to it,
   from wherever one is; nothing is ever flown again there and one is never put anywhere. In a lesson G names what is wrong.
 - **Where:** New York, Karlsruhe, Venice (Lido), Costa Brava (Empuriabrava), Barcelona (El Prat), Cinque Terre (Sarzana), Rome (Fiumicino, Circus Maximus), and Lake Como for the Heron alone. The guide works in every place.
@@ -37,7 +37,7 @@ Adam's wishes: "a mode to control the machine from inside seeing all the element
 | `trainer.ts`, `debrief.ts`       | the landing trainer; the recorded way, its marks, its drawing, its advice                                     |
 | `guide.ts`                       | "what do I do now?", free water, free lawns, the lesson from here to there                                    |
 | `logbook.ts`, `page.ts`          | what was flown, rough parts, licences (browser storage `hudson.school`); the Learn tab                        |
-| `coach.ts`, `inset.ts`           | the one card for all of it; wing and wind in it                                                               |
+| `coach.ts`, `inset.ts`           | the one card for all of it; wing, wind and spot in it                                                         |
 | `world.ts`                       | for tests: the sim in a real city, and pupils                                                                 |
 
 A new place: one record in `SCHOOLS`, its data folder and number in `PLACES` of `world.ts`, then the tests. A new lesson: into its aircraft's file and into `SKILLS`.
@@ -45,7 +45,8 @@ A new place: one record in `SCHOOLS`, its data folder and number in `PLACES` of 
 ## Checks
 
 - `npx vp test run src/school` in `apps/hudson` (needs `sim.wasm`), about two minutes: every lesson in every place as it is told, without a crash, a second try or a fault, and a landing of 65 points or more;
-  then each but the checks by three clumsy pupils (late and too much on keys, always too slow, always too high), who listen to the hints and must get through. `ONLY=kite-stall PLACE=venice TRACE=file`: what was
+  then each but the checks by three clumsy pupils (late and too much on keys, always too slow, always too high), who listen to the hints and must get through; the first flight by somebody who does only what the card says; the trainer's every
+  wind and distance; the guide from eleven places in the air. `ONLY=kite-stall PLACE=venice TRACE=file`: what was
   said when. With `CI` set they are skipped unless `HUDSON` is set, too.
 - In the real page, after a build: `node scripts/school.mjs out/ [first|thumbs|hands|phone|lessons|trainer|guide|cards|looks]`, see its first lines. `PICTURES=0` is faster.
 
