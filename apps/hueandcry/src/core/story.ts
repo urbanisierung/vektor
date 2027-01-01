@@ -372,7 +372,7 @@ const BRUNO: readonly Job[] = [
       r.person(w, "keeper", "The depot keeper", "blue", "depot", 1, 8);
       r.fragile = "bus";
       r.whole = 1;
-      r.frail = 0.28;
+      r.frail = 0.2;
       r.broken = "The grandmothers have got off. They walk, and they talk about you.";
     },
     steps: [

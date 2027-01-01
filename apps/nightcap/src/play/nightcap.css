@@ -886,8 +886,22 @@ input[type="range"] {
     border-radius: 0 0 26px 26px;
     background: #0b1034;
   }
+  /* All of the table in sight, and the list beside it moves. */
+  .build .head {
+    grid-template-columns: auto 1fr 1fr;
+    gap: 2px 10px;
+  }
+  .build .head p {
+    order: 1;
+    grid-column: 1 / -1;
+    font-size: 13px;
+  }
   .build .table {
     grid-template-columns: 1fr 250px;
+  }
+  .build .side {
+    max-height: calc(100vh - 176px);
+    overflow-y: auto;
   }
   #hud .coach {
     top: calc(var(--top) + 48px);

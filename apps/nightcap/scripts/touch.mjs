@@ -74,7 +74,9 @@ try {
     const first = await place(0);
     const { width } = page.viewportSize();
     check(first.x > 0 && first.x < width, "the picture goes along with the first sleeper");
-    check((await read("(5 * 0.25 / (t.eye.right - t.eye.left))")) * width > 34, "a sleeper is tall enough for a finger"); // prettier-ignore
+    // The picture comes nearer by and by, and few are drawn in a second here.
+    await until(`(1.25 / (t.eye.right - t.eye.left)) * ${width} > 34`);
+    check(true, "a sleeper is tall enough for a finger");
     const strip = await page.locator(".strip").boundingBox();
     const here = await read("t.eye.x");
     await page.touchscreen.tap(strip.x + strip.width * 0.8, strip.y + strip.height / 2);

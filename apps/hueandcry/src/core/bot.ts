@@ -1,7 +1,7 @@
 /** A computer player. It has the same pedals and buttons as anybody and must keep to the same rules. */
 import { colour, Driver, speed, spec, type Vehicle } from "./car";
 import { Chance, clamp, turnTo } from "./chance";
-import { WATER } from "./city";
+import { type City, Ground, WATER } from "./city";
 import { type Goal } from "./job";
 import { front, look, shore } from "./traffic";
 import { HZ, KINDS, PAINTS, RAMP_RUN } from "./tuning";
@@ -265,7 +265,10 @@ export class Bot {
     const { me } = w;
     const { input } = this;
     let [tx, tz] = [x, z];
-    if (Math.hypot(x - me.x, z - me.z) > 16 || !w.city.clear(me.x, me.z, x, z)) {
+    if (w.tick - this.trailAt > 30 * HZ || Math.hypot(this.trailX - x, this.trailZ - z) > 5) this.trail.length = 0; // prettier-ignore
+    while (this.trail.length > 0 && Math.hypot(this.trail[0]! - me.x, this.trail[1]! - me.z) < 1) this.trail.splice(0, 2); // prettier-ignore
+    if (this.trail.length > 0) [tx, tz] = [this.trail[0]!, this.trail[1]!];
+    else if (Math.hypot(x - me.x, z - me.z) > 16 || !w.city.clear(me.x, me.z, x, z)) {
       if (
         !this.way ||
         !this.wayFoot ||
@@ -299,7 +302,18 @@ export class Bot {
     this.bends = w.tick - this.bentAt < 8 * HZ ? Math.min(5, this.bends + 1) : 1;
     this.bentAt = w.tick;
     this.run = 40 * this.bends;
+    if (this.bends < 3) return;
+    // Left and right have not helped: it looks where the yard has its gate.
+    this.trail = this.trail.length > 0 ? [] : wayOut(w.city, me.x, me.z, x, z);
+    [this.trailAt, this.trailX, this.trailZ] = [w.tick, x, z];
+    this.run = this.trail.length > 0 ? 0 : this.run;
+    this.bends = 0;
   }
+  /** Points to walk to one after the other, x and z by turns. */
+  private trail: number[] = [];
+  private trailAt = 0;
+  private trailX = 0;
+  private trailZ = 0;
   private pushing = 0;
   private bend = 1;
   private bends = 1;
@@ -502,4 +516,40 @@ export class Bot {
     if (near || w.matches() >= 1.8) this.away(w, 11);
     else this.input.hand = true;
   }
+}
+
+/** On foot around houses: metre by metre within some fifty metres, to where it is nearest to x and z. */
+function wayOut(city: City, mx: number, mz: number, x: number, z: number): number[] {
+  const [R, W] = [56, 113];
+  const open = (i: number): boolean => {
+    const [px, pz] = [mx + (i % W) - R, mz + Math.floor(i / W) - R];
+    return city.groundAt(px, pz) !== Ground.water && city.clear(px - 1.1, pz, px + 1.1, pz) && city.clear(px, pz - 1.1, px, pz + 1.1); // prettier-ignore
+  };
+  const from = new Int32Array(W * W).fill(-1);
+  const start = R * W + R;
+  from[start] = start;
+  const queue = [start];
+  let [best, least] = [start, Infinity];
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k]!;
+    const [u, v] = [i % W, Math.floor(i / W)];
+    const d = Math.hypot(mx + u - R - x, mz + v - R - z);
+    if (d < least) [best, least] = [i, d];
+    for (const [du, dv] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      // prettier-ignore
+      if (u + du < 0 || u + du >= W || v + dv < 0 || v + dv >= W) continue;
+      const j = i + du + dv * W;
+      if (from[j] !== -1 || !open(j)) continue;
+      from[j] = i;
+      queue.push(j);
+    }
+  }
+  const out: number[] = [];
+  for (let i = best, n = 0; i !== start; i = from[i]!, n++) if (n % 3 === 0) out.unshift(mx + (i % W) - R, mz + Math.floor(i / W) - R); // prettier-ignore
+  return out;
 }

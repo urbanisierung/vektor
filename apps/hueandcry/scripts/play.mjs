@@ -280,6 +280,8 @@ try {
     const n = await page.evaluate(() => Object.keys(window.tour.kept.jobs).length);
     check(to < 25 ? n >= to : finale && n === 25, `the story in the page: from ${from} to ${n} of 25 jobs, ${fails} times once more, ${Math.round((Date.now() - begun) / 1000)} s`); // prettier-ignore
     if (fails) console.log(`     ${JSON.stringify(lost)}`);
+    if (to < 25 ? n < to : !finale)
+      console.log(`     ${await world("JSON.stringify({ job: w.run?.job.id, step: w.run?.at?.text, goal: w.run?.goal?.how, state: w.run?.state, tick: w.tick, me: [w.me.x, w.me.z], car: w.me.car?.kind, heat: w.heat, rings: w.rings().map((j) => j.phone), thumb: w.thumb, ferry: w.aboard(), menu: window.tour.menu.open, paused: window.tour.session.paused, page: document.querySelector('.menu:not([hidden])')?.innerText.slice(0, 200) })")}`); // prettier-ignore
     await picture("finale");
     if (to < 25) throw null;
     await page.evaluate(() => (window.tour.sim.driver = null));

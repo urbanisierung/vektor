@@ -76,9 +76,31 @@ function deep(
   for (let x = x0 + chance.between(0.8, 1.6); x < x1 - 0.7; x += chance.between(1.7, 3.2)) {
     const [way, s] = [chance.next() < 0.5 ? -1 : 1, chance.between(0.75, 1.25)];
     const at = low + 0.35 + chance.next() * (room - 0.35);
-    const body: P[] = [[-0.3, 0.13], [-0.24, 0], [-0.3, -0.13], [-0.14, -0.03], [0.02, -0.12], [0.2, -0.08], [0.3, 0], [0.2, 0.08], [0.02, 0.12], [-0.14, 0.03]]; // prettier-ignore
-    const shape = body.map(([a, b]): P => [a * s * way, b * s]);
-    m.flat(chance.one(scales)).prism(way < 0 ? shape.toReversed() : shape, [x, at, z + 0.03], [1, 0, 0], [0, 1, 0], 0.015); // prettier-ignore
+    const colour = chance.one(scales);
+    // A body and the two halves of a tail, each of them without a dent.
+    for (const part of [
+      [
+        [-0.2, 0],
+        [0.0, -0.12],
+        [0.2, -0.08],
+        [0.3, 0],
+        [0.2, 0.08],
+        [0.0, 0.12],
+      ],
+      [
+        [-0.14, 0.02],
+        [-0.3, 0.14],
+        [-0.24, 0],
+      ],
+      [
+        [-0.14, -0.02],
+        [-0.24, 0],
+        [-0.3, -0.14],
+      ],
+    ]) {
+      const shape = part.map(([a, b]): P => [a! * s * way, b! * s]);
+      m.flat(colour).prism(way < 0 ? shape.toReversed() : shape, [x, at, z + 0.03], [1, 0, 0], [0, 1, 0], 0.015); // prettier-ignore
+    }
     m.flat(kit.paint(0x0b1c3a, 0.6)).box([x + way * 0.2 * s, at + 0.02 * s, z + 0.05], [0.016 * s, 0.016 * s, 0.006]); // prettier-ignore
   }
 }

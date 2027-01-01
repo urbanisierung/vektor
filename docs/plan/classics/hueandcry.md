@@ -12,6 +12,8 @@ seen. After the feeling of the first city games seen from above; what must not b
 - What others know, they know by telephone: a witness needs some seconds, and the ring over their head shows how long.
 - Nobody is hurt. Walkers always leap aside, scold and remember the coat. No weapons but paint, no stars, no gangsters.
 - Being caught costs at most 50 florins and brings one to the back door of the station. A job begins again at once. The finale goes on from there.
+- Nobody gets stuck for good: a car wedged in with the pedal down for seconds is carried to the street (`heave`), a job that stands still goes on (`unstick`), and every time a
+  job is lost the next try is a little kinder (`World.mercy`, 0 to 5).
 - Same seed and same input, same town (`Chance`, no `Math.random` in `src/core`). The errand of the day rests on it.
 - No streaks, nothing that runs out, nothing to buy with real money.
 
@@ -29,7 +31,7 @@ seen. After the feeling of the first city games seen from above; what must not b
 | `tuning.ts`                        | all numbers: vehicles, colours, coats, deeds, how far one sees, how fast a slip fades, prices             |
 | `map.ts`, `city.ts`                | the drawn map (streets, places, hills), and what is built from it; a grid of a metre for walls and roofs  |
 | `car.ts`, `way.ts`, `traffic.ts`   | driving, ways along lanes, drivers at lights; `tram.ts` three lines on rails                              |
-| `folk.ts`                          | walkers, sixteen with a name who remember                                                                  |
+| `folk.ts`                          | walkers, sixteen with a name who remember                                                                 |
 | `sight.ts`, `slip.ts`, `police.ts` | what can be seen, what is written down, who acts on it: patrol, chase, road blocks, helicopter, inspector |
 | `job.ts`, `story.ts`               | kinds of steps, and the 25 jobs made of them; `side.ts` taxi, milk, ices, bus and the list of the docks   |
 | `day.ts`, `keep.ts`, `shop.ts`     | errand of the day, saves (read as a stranger's text), six things to buy                                   |
@@ -45,6 +47,7 @@ pnpm --filter @vektor/hueandcry test
 STORY=1 SEED=4 npx vp test run --silent=false src/core/story.test.ts   # in apps/hueandcry: the whole story by the computer player
 pnpm --filter @vektor/hueandcry build
 pnpm --filter @vektor/hueandcry play                  # by keys, then the whole story in the page; SHORT=1 without it, with a folder it takes pictures
+FROM=7 TO=13 pnpm --filter @vektor/hueandcry play     # only these jobs, about two minutes a part: 1 7, 7 13, 13 19, 19 25
 pnpm --filter @vektor/hueandcry touch out/            # by thumbs on the emulated phone, really drawn; `out/ phone` upright, `out/ desktop`
 cd apps/hueandcry && node ../../packages/shell/shot.mjs out.png "shot=play&at=30,-46&car=sports&paint=yellow&hour=21&rain=1&texels=128&hud=0" 960x540
 ```

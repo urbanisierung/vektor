@@ -517,6 +517,8 @@ export const tail = (key: string, route: readonly Spot[], text: string, more: Mo
     tick: (r, w) => {
       const v = r.cars.get(key)!;
       const d = Math.hypot(v.x - w.me.x, v.z - w.me.z);
+      // Whoever drives ahead looks at shop windows when nobody keeps up. Nobody is lost by one wrong turning.
+      r.script(key)!.hurry = d > 85 ? 0.35 : d > 55 ? 0.65 : 0.95;
       const looks = w.me.car ? colour(w.me.car) * 20 + w.me.car.kind : -1;
       if (looks !== last) {
         if (last >= 0) r.meterValue *= 0.15;
