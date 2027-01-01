@@ -54,6 +54,7 @@ the Host spared or not, and too late. Glass birds bring other lights for the lan
 - **A hall**: a plan in `PLANS`, its name in `HallId` and `ORDER`, an exit that leads to it, a theme and a backdrop in `look/set.ts`, a line
   in `TRIALS`. `PARS=1 npx vp test run --silent=false src/core/trial.test.ts` prints the computer's times.
 - **A second half**: `Wing` in `wings.ts`; its letters may be those of the hall. Its look: `WINGSET`, with x from the seam.
+  Water kills in 16 s, about 27 m: a longer pool needs something to climb out on at every minute (the kitchen's drift ice).
 - **A kind of thing**: `Thing` in `hall.ts`, its rule in `World`, its place in `reach.ts` so that the computer knows of it, its look in
   `things.ts`, a happening for sound and sparks.
 - **A floor of the climb**: `KINDS` in `climb.ts`; `DAYS=60 npx vp test run src/core/climb.test.ts` plays towers.
