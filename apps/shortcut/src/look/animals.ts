@@ -25,7 +25,7 @@ const GLIMMER: Readonly<Record<HunterKind, [number, number, number]>> = {
   heron: [0.05, 0.058, 0.075],
   boar: [0.045, 0.017, 0.024],
   goose: [0.02, 0.02, 0.016],
-  mole: [0.024, 0.018, 0.055],
+  mole: [0.05, 0.036, 0.1],
 };
 const EYE = 0xffc23a;
 

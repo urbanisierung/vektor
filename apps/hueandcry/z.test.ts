@@ -1,23 +1,6 @@
 import { test } from "vite-plus/test";
-import { World } from "./src/core/world";
-import { Bot } from "./src/core/bot";
-import { Run } from "./src/core/job";
-import { JOBS } from "./src/core/story";
-test("z", () => {
-  for (const job of JOBS) {
-    let out = "";
-    let won = 0;
-    for (let seed = 1; seed <= 8; seed++) {
-      const w = new World(seed);
-      w.thumb = true;
-      const r = new Run(job, w);
-      r.begin(w);
-      const b = new Bot();
-      let i = 0;
-      for (; i < 60 * 60 * 12 && r.state === "on"; i++) w.step(b.step(w));
-      if (r.state === "done") won++;
-      else out += ` | ${r.at?.text?.slice(0, 30)} ${(i / 60) | 0}s ${r.reason?.slice(0, 50)}`;
-    }
-    console.log("AT", job.id, `${won}/8`, out);
-  }
-}, 580000);
+import { World } from "./src/core/world"; import { Bot } from "./src/core/bot"; import { Run } from "./src/core/job"; import { jobOf } from "./src/core/story";
+test("z", () => { for (const [id, seed] of [["piano", 1], ["piano", 2], ["mayor", 1], ["mayor", 2]] as const) { const w = new World(seed); const r = new Run(jobOf(id)!, w); r.begin(w); const b = new Bot(); let was = r.whole;
+ for (let i = 0; i < 60 * 200 && r.state === "on"; i++) { w.step(b.step(w)); const c = w.me.car; const v = c ? Math.hypot(c.vx, c.vz) : 0;
+  if (id === "piano" && r.whole < was - 0.04) { console.log("AT", id, seed, (i / 60).toFixed(1), `whole ${was.toFixed(2)}>${r.whole.toFixed(2)} v ${v.toFixed(1)} at ${w.me.x.toFixed(1)},${w.me.z.toFixed(1)} yaw ${c?.yaw.toFixed(2)}`, w.vehicles.filter((o) => o !== c && Math.hypot(o.x - w.me.x, o.z - w.me.z) < 8).map((o) => `${o.kind}/${o.driver}@${o.x.toFixed(0)},${o.z.toFixed(0)}`).join(" "), b.way?.points.slice(b.way.i, b.way.i + 2).map((q) => q.toFixed(0)).join()); was = r.whole; }
+  if (id === "mayor" && i % 300 === 0) { const l = r.cars.get("limo")!; console.log("AT", id, seed, i / 60, r.at?.text.slice(0, 12), `me ${w.me.x.toFixed(0)},${w.me.z.toFixed(0)} ${v.toFixed(0)}m/s car ${c?.kind} limo ${l.x.toFixed(0)},${l.z.toFixed(0)} ${Math.hypot(l.vx, l.vz).toFixed(0)} d ${Math.hypot(l.x - w.me.x, l.z - w.me.z).toFixed(0)}`); } } console.log("AT", id, seed, r.state, r.reason); } }, 60000);

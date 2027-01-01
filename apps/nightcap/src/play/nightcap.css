@@ -866,7 +866,8 @@ input[type="range"] {
     padding-block: 10px;
   }
   .menu.town .tabs button {
-    padding-block: 4px;
+    padding: 4px 11px;
+    font-size: 14px;
   }
   .street svg {
     max-height: 74px;
@@ -880,9 +881,10 @@ input[type="range"] {
   .menu.town .row:last-child {
     position: sticky;
     bottom: -10px;
-    margin-bottom: -10px;
-    padding: 4px 0 10px;
-    background: #0c1238;
+    margin: 0 -20px -10px;
+    padding: 4px 20px 10px;
+    border-radius: 0 0 26px 26px;
+    background: #0b1034;
   }
   .build .table {
     grid-template-columns: 1fr 250px;

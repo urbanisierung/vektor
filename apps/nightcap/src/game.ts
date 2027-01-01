@@ -413,7 +413,8 @@ export async function create(
       const { clientWidth, clientHeight } = canvas;
       const upright = clientWidth < clientHeight * 0.8 && begun;
       eye.foot = upright ? Math.min(0.36, (hud.below + 22) / clientHeight) : Math.min(0.165, 92 / clientHeight); // prettier-ignore
-      eye.head = upright ? Math.min(0.2, (hud.above + 14) / clientHeight) : 0;
+      // On a low screen nobody walks under the buttons either.
+      eye.head = upright ? Math.min(0.2, (hud.above + 14) / clientHeight) : begun && clientHeight < 500 ? 50 / clientHeight : 0; // prettier-ignore
       eye.update(dt, time, clientWidth / clientHeight);
       scene.update(dt, time);
     },

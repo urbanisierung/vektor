@@ -36,7 +36,8 @@ export function createEye(engine: Engine, sim: NightSim, scene: Scene): Eye {
       const [hx, hz] = garden.half;
       scene.where(0, at);
       if (sim.world.mowers[1]) {
-        const [x, z] = [at.x, at.z];
+        const x = at.x;
+        const z = at.z;
         scene.where(1, at);
         at.x = (at.x + x) / 2;
         at.z = (at.z + z) / 2;
@@ -73,8 +74,10 @@ export function createEye(engine: Engine, sim: NightSim, scene: Scene): Eye {
         const all = Math.max((hz * s + 1.2) / half, (hx + 1.5) / (half * aspect) + hz * Math.cos(want.pitch)); // prettier-ignore
         const most = aspect < 0.8 ? 46 : lean ? 38 : 50;
         want.far = Math.min(all, most);
-        const [vx, vz] = [want.far * half * aspect, (want.far * half) / s];
-        const [slackX, slackZ] = [Math.max(0, hx + 1.4 - vx), Math.max(0, hz + 1.4 - vz)];
+        const vx = want.far * half * aspect;
+        const vz = (want.far * half) / s;
+        const slackX = Math.max(0, hx + 1.4 - vx);
+        const slackZ = Math.max(0, hz + 1.4 - vz);
         want.x = slackX > 0 ? Math.max(-slackX, Math.min(slackX, at.x)) : at.x * 0.07;
         want.z = (slackZ > 0 ? Math.max(-slackZ, Math.min(slackZ, at.z)) : at.z * 0.07) + 0.4;
         want.y = at.y * 0.4;
@@ -87,10 +90,13 @@ export function createEye(engine: Engine, sim: NightSim, scene: Scene): Eye {
       yaw += swing * (1 - Math.exp(-6 * dt));
       const leaned = view === "play" && !eye.calm && !sim.world.mowers[1] ? Math.max(-1, Math.min(1, swing)) * 0.014 : 0; // prettier-ignore
       tilt += (leaned - tilt) * (1 - Math.exp(-7 * dt));
-      const [jx, jy] = [Math.sin(time * 47) * shaking * 0.2, Math.cos(time * 61) * shaking * 0.2];
-      const [c, s] = [Math.cos(now.turn), Math.sin(now.turn)];
+      const jx = Math.sin(time * 47) * shaking * 0.2;
+      const jy = Math.cos(time * 61) * shaking * 0.2;
+      const c = Math.cos(now.turn);
+      const s = Math.sin(now.turn);
       const shift = -now.side * now.far * half * aspect;
-      const [tx, tz] = [now.x + c * shift + jx, now.z - s * shift + jy];
+      const tx = now.x + c * shift + jx;
+      const tz = now.z - s * shift + jy;
       camera.target[0] = tx;
       camera.target[1] = now.y;
       camera.target[2] = tz;

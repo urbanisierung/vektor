@@ -144,7 +144,7 @@ try {
     w.rain = w.rainTo = w.wet = 1;
     w.holdRain = true;
     w.deed("job");
-    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "here", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << (w.me.car.over < 0 ? w.me.car.paint : w.me.car.over), kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
+    w.telling.push({ due: w.tick + 1, by: null, who: "A lady at a window", from: "call", street: "here", x: w.me.x, z: w.me.z, deed: "job", heat: 30, seen: { foot: false, colour: 1 << (w.me.car.over < 0 ? w.me.car.base : w.me.car.over), kind: 1 << w.me.car.kind, coat: 1 << w.me.coat, plate: "?????", way: 2, far: 0 } }); // prettier-ignore
   });
   await page.locator(".slip:not([hidden])").waitFor();
   check(true, "the slip shows what they look for");

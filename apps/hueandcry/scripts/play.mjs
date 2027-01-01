@@ -131,7 +131,7 @@ try {
   if (from > 0) {
     const done = await page.evaluate((k) => window.tour.JOBS.slice(0, k).map((j) => j.id), from);
     await page.close();
-    const save = { jobs: Object.fromEntries(done.map((id) => [id, 1])), city: { money: 900, thumb: done.includes("tide") } }; // prettier-ignore
+    const save = { v: 1, jobs: Object.fromEntries(done.map((id) => [id, 1])), city: { money: 900, thumb: done.includes("tide") } }; // prettier-ignore
     await context.addInitScript((text) => localStorage.setItem("hueandcry", text), JSON.stringify(save)); // prettier-ignore
     page = await load();
     await page.getByText(`${from} of 25 jobs`).waitFor();
@@ -281,13 +281,13 @@ try {
     check(to < 25 ? n >= to : finale && n === 25, `the story in the page: from ${from} to ${n} of 25 jobs, ${fails} times once more, ${Math.round((Date.now() - begun) / 1000)} s`); // prettier-ignore
     if (fails) console.log(`     ${JSON.stringify(lost)}`);
     await picture("finale");
+    if (to < 25) throw null;
     await page.evaluate(() => (window.tour.sim.driver = null));
     if (finale) await button("Stay a while").click();
     await page.keyboard.press("Escape");
     await button("To the title").click();
   }
 
-  if (to < 25) throw null;
   // The same errand for everybody today.
   await button("Errand of the day").click();
   await button("I'm on my way").waitFor();

@@ -45,13 +45,22 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
   /** Where a point of the garden is on the screen. */
   const spot = (x: number, y: number, z: number): [number, number] | null => {
     const { position: p, target: t, fov } = engine.camera;
-    const f = [t[0]! - p[0]!, t[1]! - p[1]!, t[2]! - p[2]!] as const;
-    const far = Math.hypot(...f);
-    const [fx, fy, fz] = [f[0] / far, f[1] / far, f[2] / far];
+    const gx = t[0]! - p[0]!;
+    const gy = t[1]! - p[1]!;
+    const gz = t[2]! - p[2]!;
+    const far = Math.hypot(gx, gy, gz);
+    const fx = gx / far;
+    const fy = gy / far;
+    const fz = gz / far;
     const flat = Math.hypot(fx, fz) || 1;
-    const [rx, rz] = [-fz / flat, fx / flat];
-    const [ux, uy, uz] = [-rz * fy, rz * fx - rx * fz, rx * fy];
-    const [dx, dy, dz] = [x - p[0]!, y - p[1]!, z - p[2]!];
+    const rx = -fz / flat;
+    const rz = fx / flat;
+    const ux = -rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy;
+    const dx = x - p[0]!;
+    const dy = y - p[1]!;
+    const dz = z - p[2]!;
     const depth = dx * fx + dy * fy + dz * fz;
     if (depth < 0.5) return null;
     const k = innerHeight / 2 / Math.tan(fov / 2) / depth;

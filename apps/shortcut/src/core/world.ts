@@ -609,15 +609,16 @@ export class World {
     this.say("back", this.mowers[0]!.x, this.mowers[0]!.y);
   }
 
-  dragonHead(): [number, number] {
-    const [a, b] = [this.dragon[0]!, this.dragon[1] ?? this.dragon[0]!];
+  /** Where the dragon's head is: always the same pair, filled again. */
+  private readonly head: [number, number] = [0, 0];
+  dragonHead(): readonly [number, number] {
+    const a = this.dragon[0]!;
+    const b = this.dragon[1] ?? a;
     const { w } = this.maze;
-    const t = this.dragonT;
     // It comes from the second cell into the first.
-    return [
-      (b % w) + ((a % w) - (b % w)) * t,
-      Math.floor(b / w) + (Math.floor(a / w) - Math.floor(b / w)) * t,
-    ];
+    this.head[0] = (b % w) + ((a % w) - (b % w)) * this.dragonT;
+    this.head[1] = Math.floor(b / w) + (Math.floor(a / w) - Math.floor(b / w)) * this.dragonT;
+    return this.head;
   }
   /** The dragon crawls: its body is a wall that goes with it, and where it has lain the grass is long again. */
   private crawl(): void {

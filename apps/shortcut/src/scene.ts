@@ -32,6 +32,8 @@ const MOTHS = 26;
 const FLASHES = 60;
 const LAMPS = 26;
 /** Lists that every frame needs, made once. */
+/** The mower, against its own measure. */
+const SIZE = 1.36;
 const BOTH = [-1, 1] as const;
 const PAIR = [0, 1] as const;
 const TRIO = [0, 1, 2] as const;
@@ -156,6 +158,9 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
     data[o + 9] = c[1]! * gain;
     data[o + 10] = c[2]! * gain;
   };
+  /** A part that turns on the mower: where it sits on it, and how far it has turned. */
+  const part = (slot: number, x: number, up: number, z: number, c: number, s: number, pitch: number, px: number, py: number, pz: number, spin: number): void => // prettier-ignore
+    kit.put(slot, x + (c * px + s * pz) * SIZE, up + (py - Math.sin(pitch) * pz) * SIZE, z + (c * pz - s * px) * SIZE, Math.atan2(s, c), spin, 0, SIZE); // prettier-ignore
   const circle = (
     x: number,
     y: number,
@@ -311,7 +316,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       const m = built?.mowers[who] ?? built?.mowers[0];
       if (!m || !garden) return;
       const { lie } = garden;
-      const [cx, cy] = [m.px + (m.x - m.px) * sim.alpha, m.py + (m.y - m.py) * sim.alpha];
+      const cx = m.px + (m.x - m.px) * sim.alpha;
+      const cy = m.py + (m.y - m.py) * sim.alpha;
       out.x = lie.x(cx);
       out.z = lie.z(cy);
       out.y = lie.y(cx, cy);
@@ -513,7 +519,7 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         const slope = (lie.y(cx + s * 0.14, cy + c * 0.14) - lie.y(cx - s * 0.14, cy - c * 0.14)) / (0.28 * CELL); // prettier-ignore
         const pitch = -Math.atan(slope) - lifts[i]! * 0.06;
         const up = y + 0.02 + shake + parked[i]! * 0.25 * Math.sin(parked[i]! * 3);
-        const size = 1.36;
+        const size = SIZE;
         const blink = m.spared > 0 && Math.floor(time * 9) % 2 === 0;
         const roll = leans[i]! + parked[i]! * 0.5;
         if (blink) {
@@ -525,12 +531,10 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
           const rz = -0.22 * size;
           kit.put(rider, x + s * rz, up + ry - Math.sin(pitch) * rz, z + c * rz, yaw, pitch + shake * 3 - lifts[i]! * 0.08, roll * 1.9, size * 0.95); // prettier-ignore
         }
-        const part = (slot: number, px: number, py: number, pz: number, spin: number): void =>
-          kit.put(slot, x + (c * px + s * pz) * size, up + (py - Math.sin(pitch) * pz) * size, z + (c * pz - s * px) * size, yaw, spin, 0, size); // prettier-ignore
-        part(reel, 0, 0.15 + lifts[i]! * 0.16, 0.56, m.up ? time * 2 : time * (run > 0 ? 26 : 6));
+        part(reel, x, up, z, c, s, pitch, 0, 0.15 + lifts[i]! * 0.16, 0.56, m.up ? time * 2 : time * (run > 0 ? 26 : 6)); // prettier-ignore
         if (blink) kit.hide(reel);
         const roll2 = (spins[i]! / 0.19) % TAU;
-        for (let k = 0; k < 4; k++) part(wheel + k, k % 2 ? 0.33 : -0.33, 0.19, k < 2 ? 0.26 : -0.3, roll2); // prettier-ignore
+        for (let k = 0; k < 4; k++) part(wheel + k, x, up, z, c, s, pitch, k % 2 ? 0.33 : -0.33, 0.19, k < 2 ? 0.26 : -0.3, roll2); // prettier-ignore
         if (blink) for (let k = 0; k < 4; k++) kit.hide(wheel + k);
         // Whoever vanishes puts out the lamp.
         under[i] = under[i]! + (Number(m.deep) - under[i]!) * (1 - Math.exp(-10 * dt));
