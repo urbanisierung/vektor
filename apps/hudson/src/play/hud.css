@@ -136,10 +136,12 @@
   position: fixed;
   right: 8px;
   bottom: 4px;
-  color: #fffc;
-  font: 11px system-ui;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgb(11 16 22 / 55%);
+  color: #fff;
+  font: 12px system-ui;
   pointer-events: auto;
-  text-shadow: 0 1px 2px #000;
 }
 .hd-over {
   position: fixed;
@@ -177,6 +179,11 @@
 }
 .touching:is(.picturing, .tilting, .more) .hd-hud {
   right: calc(152px + env(safe-area-inset-right));
+}
+@media (orientation: portrait) {
+  .touching:is(.picturing, .tilting, .more) .hd-hud {
+    right: calc(80px + env(safe-area-inset-right));
+  }
 }
 .touching.offering .hd-hud:not([hidden]) {
   bottom: calc(96px + env(safe-area-inset-bottom));

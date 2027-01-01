@@ -457,7 +457,7 @@ body:has(.hd-desk:not([hidden])) .hd-credit {
   background: #efe7d6;
 }
 .hd-book :is(dt, dd, div:not(.hd-awards) > p) {
-  padding: 3px 0;
+  padding-block: 3px;
   border-bottom: 1px solid #b9cbd4;
 }
 .hd-book dl {

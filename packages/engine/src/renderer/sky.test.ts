@@ -38,6 +38,22 @@ describe("sky", () => {
     expect(data[Day.glow]).toBe(0.5);
   });
 
+  test("the wide view of a flight is there only where a game asks for it", () => {
+    const air = { glow: 0, lying: 0, hazeDepth: 1200, fog: 0, fogTop: 60, cover: 0 };
+    const mist = { density: 0, height: 0, depth: 0 };
+    const environment = { sky: 0, night: 0, fogDensity: 0, mist, air: { ...air, vista: true } };
+    const ctx = { quality: { tier: "low" }, environment } as unknown as EngineContext;
+    const data = new Float32Array(116);
+    const sky = createSky(ctx, { data, glow: () => 0 } as unknown as Daylight, {
+      position: [0, 0, 0],
+    });
+    sky.prepare();
+    expect(data[Day.vista]).toBe(1);
+    environment.air = air as typeof environment.air;
+    sky.prepare();
+    expect(data[Day.vista]).toBe(0);
+  });
+
   test("a later bake covers every face once", () => {
     for (const steps of [1, BAKE_FRAMES]) {
       const faces: number[] = [];

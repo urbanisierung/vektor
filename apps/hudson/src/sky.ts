@@ -43,6 +43,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
     lying: 0,
     glow: 0,
     dome: 1,
+    vista: true,
   };
   environment.air = air;
   environment.fogColor.fill(0);

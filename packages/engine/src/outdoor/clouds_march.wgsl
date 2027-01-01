@@ -62,7 +62,7 @@ fn city_light(p: vec3f) -> vec3f {
   let spread = 0.2 + 1.3 / (1.0 + away * away);
   // With a dome only the clouds over the city itself are lit from below.
   let gathered = 0.03 + 0.9 / (1.0 + 3.0 * away * away);
-  return CITY_GLOW * (day.glow * mix(spread, gathered, day.dome));
+  return city_glow() * (day.glow * mix(spread, gathered, day.dome));
 }
 
 fn march_clouds(ray: Ray, noise: f32) -> Marched {
@@ -91,15 +91,38 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
   var weight = 0.0;
   var distance = 0.0;
   var before = 0.0;
-  var skip = false;
-  for (var i = 0; i < STEPS; i++) {
-    let x = (f32(i) + 1.0) / f32(STEPS);
-    let next = select(x, pow(x, 2.4), within) * span;
-    let step = next - before;
-    let t = way.x + before + noise * step;
-    before = next;
+  // In a vista: wide steps through the open, and from where one meets a cloud a sixth of them, or its edge lies anywhere
+  // within hundreds of metres and is seen as a pattern of dots.
+  var close = 0;
+  for (var i = 0; i < select(STEPS, STEPS * 3 / 2, VISTA); i++) {
+    var step = 0.0;
+    var t = 0.0;
+    if VISTA {
+      if before >= span {
+        break;
+      }
+      let wide = 1.35 / f32(STEPS) * select(span, max(2.4 * pow(before / span, 0.583) * span, 500.0), within);
+      step = select(wide, wide / 6.0, close > 0);
+      t = way.x + before + noise * step;
+    } else {
+      let x = (f32(i) + 1.0) / f32(STEPS);
+      let next = select(x, pow(x, 2.4), within) * span;
+      step = next - before;
+      t = way.x + before + noise * step;
+      before = next;
+    }
     let p = g.camera + ray.dir * t;
     let d = cloud_density(p, 1.0 - 0.85 * smoothstep(6000.0, 24000.0, t));
+    if VISTA {
+      if d > 0.0 && close == 0 {
+        // Back to where the last wide step looked, and on from there.
+        before = max(before + (noise - 1.0) * step, 0.0);
+        close = 12;
+        continue;
+      }
+      before += step;
+      close = select(max(close - 1, 0), 6, d > 0.0);
+    }
     if d <= 0.0 {
       continue;
     }
@@ -112,7 +135,9 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
     // The deeper under the layer, the less of the sky.
     let ambient = mix(from_below + sky_above * mix(0.5, 0.2, clouds.sheet), sky_above * 1.15,
       smoothstep(0.0, 0.8, h));
-    let source = day.sun_on * day.sun_color * direct * powder * 3.4 + ambient;
+    // Undersides are no even grey: dark under the thick of a cloud, light where it is thin.
+    let under = mix(1.0, 0.62 + 0.75 * exp(-0.3 * depth) + 0.3 * h, clouds.vista);
+    let source = day.sun_on * day.sun_color * direct * powder * 3.4 + ambient * under;
     let passed = exp(-d * EXTINCTION * step);
     let part = out.through * (1.0 - passed);
     out.light += source * part;
@@ -127,7 +152,7 @@ fn march_clouds(ray: Ray, noise: f32) -> Marched {
   if weight > 0.0 {
     out.distance = distance / weight;
     // What is far takes the sky's colour, and none stands out where the march ends.
-    let air = air_to(g.camera + ray.dir * out.distance);
+    let air = air_before(g.camera + ray.dir * out.distance, 0.0);
     let kept = 1.0 - smoothstep(0.6, 1.0, out.distance / FARTHEST);
     out.light = (out.light * air.through + air.light * (1.0 - out.through)) * kept;
     out.through = mix(1.0, out.through, kept);

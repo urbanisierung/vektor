@@ -33,6 +33,14 @@ const SCATTER = [32, 32] as const;
 const VIEW = [192, 128] as const;
 const SHAPE = 64;
 const DETAIL = 32;
+/** Of the map of where clouds stand, in a vista. */
+const WEATHER = 256;
+/** What clouds in space are made of. `weather` is one texel where `shape` serves for it, too. */
+export interface CloudNoise {
+  shape: GPUTextureView;
+  detail: GPUTextureView;
+  weather: GPUTextureView;
+}
 /** Texels a side of the clouds' shade on a wide land. */
 const LAND_CLOUDS = 256;
 
@@ -113,8 +121,18 @@ export function createSky(
         size: [size, size, size],
         usage: texture | storage,
       }).createView();
-    const shape = noise("cloud shape", SHAPE);
-    const detail = noise("cloud detail", DETAIL);
+    // At 64 a texel is 60 m of a cloud, and its edges are seen as steps.
+    const finer = real() && ctx.environment.air!.vista ? 2 : 1;
+    const grain = { shape: SHAPE * finer, detail: DETAIL * finer };
+    const shape = noise("cloud shape", grain.shape);
+    const detail = noise("cloud detail", grain.detail);
+    const places = finer > 1 ? WEATHER : 1;
+    const weather = make({
+      label: "cloud weather",
+      format: FILTER_FORMAT,
+      size: [places, places],
+      usage: texture | storage,
+    }).createView();
 
     const cube = make({
       label: "sky",
@@ -171,8 +189,9 @@ export function createSky(
     };
     const at = { buffer: params };
     const noises = [
-      job("shape", [SHAPE / 4, SHAPE / 4, SHAPE / 4], [[10, shape]]),
-      job("detail", [DETAIL / 4, DETAIL / 4, DETAIL / 4], [[10, detail]]),
+      job("shape", Array<number>(3).fill(grain.shape / 4), [[10, shape]]),
+      job("detail", Array<number>(3).fill(grain.detail / 4), [[10, detail]]),
+      ...(finer > 1 ? [job("weather", [WEATHER / 8, WEATHER / 8], [[9, weather]])] : []),
     ];
     // Of the sun's direction only through `params`; the first two would not even need that.
     const tables = [
@@ -312,7 +331,7 @@ export function createSky(
 
     return {
       maps: maps.createView({ dimension: "cube" }),
-      noise: { shape, detail },
+      noise: { shape, detail, weather },
       params,
       noises,
       tables,
@@ -460,6 +479,7 @@ export function createSky(
       const { air } = ctx.environment;
       daylight.data[Day.hazeFrom] = ctx.quality.volumetrics ? (air ? FLIGHT_FOG : FOG_FAR) : 0;
       daylight.data[Day.airOn] = air ? 1 : 0;
+      daylight.data[Day.vista] = air?.vista ? 1 : 0;
       if (air) {
         daylight.data[Day.hazeDepth] = air.hazeDepth;
         daylight.data[Day.lying] = air.lying;
@@ -498,11 +518,11 @@ export function createSky(
       return map.createView();
     },
     /** `noise` before it is baked, to make bind groups of. */
-    get blankNoise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+    get blankNoise(): CloudNoise | undefined {
       return resources?.noise;
     },
     /** What clouds are made of, once it is baked; see `shape` and `detail` in sky.wgsl. */
-    get noise(): { shape: GPUTextureView; detail: GPUTextureView } | undefined {
+    get noise(): CloudNoise | undefined {
       return baked ? resources?.noise : undefined;
     },
     /** Counts up when the clouds' shade on the land has changed. */

@@ -196,6 +196,39 @@ fn lamp_in(kind: u32, seed: u32, key: u32, cell: vec2i) -> RoomLamp {
   let warm = mix(vec3f(1.0, 0.52, 0.22), vec3f(1.0, 0.76, 0.48), city_hash(x, y, seed + 3u));
   return RoomLamp(warm * (0.35 + 0.65 * city_hash(x, y, seed + 9u)), step(1.0 - 0.42, own));
 }
+// What a street's lamps throw on the fronts along it, `even` of it everywhere. From afar the feet of the houses are all
+// that one sees of most streets: in a vista they are bright there and dark above, so that streets read as lines.
+fn street_glow(y: f32, fall: f32, even: f32) -> vec3f {
+  let before = vec3f(1.0, 0.56, 0.25) * (0.10 * exp(-max(y, 0.0) / fall) + even);
+  let lines = vec3f(1.0, 0.74, 0.46) * (0.75 * exp(-max(y, 0.0) / 5.0) + 0.3 * even);
+  return mix(before, lines, day.vista);
+}
+
+// Windows of a far front as one reads them: an office lights floors, in long runs of one colour; a home lights single
+// rooms, most of them warm. Between two sizes of group it fades, so that nothing jumps when one comes closer.
+fn lamps_grouped(office: bool, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
+  let size = log2(max(wide, vec2f(1.0)));
+  let low = floor(size);
+  let part = size - low;
+  var sum = vec3f(0.0);
+  for (var i = 0u; i < 2u; i++) {
+    let level = low + f32(i);
+    let share = mix(1.0 - max(part.x, part.y), max(part.x, part.y), f32(i));
+    let run = exp2(level + select(vec2f(0.0), vec2f(3.0, 0.0), office));
+    let block = vec2u(vec2i(floor(q / run)) + 4096);
+    let own = city_hash(block.x + key * 131u, block.y, seed + 41u);
+    let tone = city_hash(block.x + key * 131u, block.y, seed + 43u);
+    // How much of the group is lit: all or nothing for one window, ever closer to the mean for many.
+    let even = saturate((level.x + level.y) / 7.0);
+    let mean = select(0.2, 0.6 * busy(seed), office);
+    let on = mix(smoothstep(1.0 - mean - 0.04, 1.0 - mean + 0.04, own), mean * (0.5 + own), even);
+    let warm = mix(vec3f(1.0, 0.62, 0.32), vec3f(1.0, 0.78, 0.52), tone);
+    let cool = mix(vec3f(1.0, 0.86, 0.68), vec3f(0.82, 0.93, 1.0), step(0.6, city_hash(seed, block.y, 5u)));
+    sum += share * on * select(warm * 1.7, cool * 1.35, office);
+  }
+  return sum;
+}
+
 // The same where windows are finer than a pixel: blocks of 2, 4, 8 ... windows with a brightness of their own, ever
 // closer to the mean, so that a front far away still looks inhabited. `q`: window and floor, `wide`: windows to a pixel.
 fn lamps_far(kind: u32, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
@@ -203,6 +236,9 @@ fn lamps_far(kind: u32, seed: u32, key: u32, q: vec2f, wide: vec2f) -> vec3f {
   let share = select(0.42, busy(seed), office);
   let colour = select(vec3f(1.0, 0.50, 0.21) * 0.75, mix(vec3f(1.0, 0.70, 0.40), vec3f(0.95, 0.92, 0.85), city_hash(seed, 16u, 7u)) * 0.9, office);
   let step_out = max(ceil(log2(max(wide, vec2f(1.0)))), vec2f(0.0));
+  if day.vista > 0.0 {
+    return lamps_grouped(office, seed, key, q, wide);
+  }
   let block = vec2u(vec2i(floor(q / exp2(step_out))) + 4096);
   let own = city_hash(block.x + key * 131u, block.y, seed + 41u);
   // Few bright points with dark between them, evening out with the distance; the mean stays.
@@ -551,7 +587,7 @@ fn front_of(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
 
   // Street lamps light the lowest floors, and some towers their crown.
   if night > 0.0 {
-    var bounced = vec3f(1.0, 0.56, 0.25) * (0.10 * exp(-max(y, 0.0) / 11.0) + GLOW) * select(1.0, 0.3, bald);
+    var bounced = street_glow(y, 11.0, GLOW) * select(1.0, 0.3, bald);
     if height > 110.0 && crown && city_hash(seed, 18u, 7u) > 0.5 {
       bounced += mix(vec3f(1.0, 0.72, 0.42), vec3f(0.75, 0.88, 1.0), step(0.75, city_hash(seed, 19u, 7u))) * 0.9 * exp((y - height) * 0.35);
     }

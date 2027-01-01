@@ -21,7 +21,7 @@ const SHADE_FRAMES = 8;
 /** Per metre in the thickest fog. */
 const FOG = 0.02;
 const FORMAT = "rgba16float";
-const WORDS = 16;
+const WORDS = 20;
 
 const written = (binding: number): Omit<GPUBindGroupLayoutEntry, "visibility"> => ({
   binding,
@@ -50,10 +50,14 @@ export function createClouds(
   function create(noise: NonNullable<Sky["noise"]>) {
     const { steps, sun, fog } = TIERS[isLean(tier) ? "medium" : tier];
     const counts = `const STEPS = ${steps};\nconst SUN_STEPS = ${sun};\nconst FOG_STEPS = ${fog};\n`;
-    const shadeModule = device.createShaderModule({ label: "cloud shade", code: cloudShader });
+    const vista = `const VISTA = ${environment.air?.vista ?? false};\n`;
+    const shadeModule = device.createShaderModule({
+      label: "cloud shade",
+      code: vista + cloudShader,
+    });
     const module = device.createShaderModule({
       label: "clouds",
-      code: ctx.common + counts + cloudShader + marchShader,
+      code: ctx.common + vista + counts + cloudShader + marchShader,
     });
     const { COMPUTE, FRAGMENT } = GPUShaderStage;
     const uniform = (label: string, size: number): GPUBuffer =>
@@ -76,12 +80,14 @@ export function createClouds(
       { binding: 1, texture: { viewDimension: "3d" } },
       { binding: 2, texture: { viewDimension: "3d" } },
       { binding: 3, sampler: {} },
+      { binding: 14, texture: {} },
     ];
     const cloudEntries: GPUBindGroupEntry[] = [
       { binding: 0, resource: { buffer: params } },
       { binding: 1, resource: noise.shape },
       { binding: 2, resource: noise.detail },
       { binding: 3, resource: sampler },
+      { binding: 14, resource: noise.weather },
     ];
     const depth = { binding: 6, texture: { sampleType: "depth" } } as const;
     const layoutOf = (
@@ -237,6 +243,7 @@ export function createClouds(
     values[12] = jumped ? 0 : (frame.index % SHADE_FRAMES) * values[13];
     values[14] = side;
     values[15] = [0, 3, 1, 2][frame.index & 3]!;
+    values[16] = air.vista ? 1 : 0;
     shaded[0] = x;
     shaded[1] = z;
     shaded[2] = air.cover;

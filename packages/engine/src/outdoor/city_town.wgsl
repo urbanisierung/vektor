@@ -405,7 +405,7 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     out.rough = mix(out.rough, 0.12, strip);
     out.f0 = mix(out.f0, vec3f(0.05), strip);
     material.emissive = vec3f(0.95, 0.92, 0.80) * strip * night * LAMP_LIGHT * 0.5 * f32(powered) * step(0.35, city_hash(seed, 24u, u32(cell.x + 64)));
-    material.emissive += out.base * vec3f(1.0, 0.56, 0.25) * (0.10 * exp(-max(y, 0.0) / 8.0)) * (night * LAMP_LIGHT);
+    material.emissive += out.base * street_glow(y, 8.0, 0.0) * (night * LAMP_LIGHT);
     return out;
   }
   if kind == SITE {
@@ -535,7 +535,7 @@ fn town_front(in: Varying, kind: u32, seed: u32, w: vec2f) -> Front {
     material.emissive = mix(material.emissive, face * 1.4 * night * LAMP_LIGHT * f32(powered), board);
   }
   if night > 0.0 {
-    let bounced = vec3f(1.0, 0.56, 0.25) * 0.10 * exp(-max(y, 0.0) / 9.0) * select(1.0, 0.3, bald);
+    let bounced = street_glow(y, 9.0, 0.0) * select(1.0, 0.3, bald);
     material.emissive += out.base * bounced * (night * LAMP_LIGHT);
     if door && !shop_light && powered {
       // The lamp beside the door.

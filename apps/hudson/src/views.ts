@@ -4,6 +4,9 @@ import type { Pose } from "@vektor/shell";
 export const VIEWS: Readonly<Record<string, Pose>> = {
   /** Lower Manhattan from over the harbour, the picture everybody knows. */
   harbour: { eye: [-5200, 330, 4900], at: [-3400, 170, 1500] },
+  /** Over the Upper Bay towards the evening sun, and towards the morning's. */
+  west: { eye: [-5200, 330, 4900], at: [-9000, 200, 6600] },
+  east: { eye: [-5200, 330, 7900], at: [-1000, 200, 9000] },
   midtown: { eye: [-2700, 560, -600], at: [-1000, 200, -2600] },
   /** Down between the towers. */
   street: { eye: [-1650, 60, -1500], at: [-1000, 80, -2700] },

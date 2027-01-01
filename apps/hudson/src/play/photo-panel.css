@@ -75,7 +75,8 @@
   .hd-photo {
     left: calc(12px + env(safe-area-inset-left));
     right: calc(12px + env(safe-area-inset-right));
-    bottom: max(28px, env(safe-area-inset-bottom));
+    /* Over "Stop the game". */
+    bottom: calc(68px + env(safe-area-inset-bottom));
     translate: none;
     width: auto;
   }
