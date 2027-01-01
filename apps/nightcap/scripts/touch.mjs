@@ -92,7 +92,16 @@ try {
   }
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
-  await page.waitForTimeout(600);
+  // The picture may still glide, and a finger would come down where the sleeper was. Counted in pictures: seconds can go by without one here.
+  await page.evaluate(async () => {
+    const { eye } = window.tour;
+    for (let calm = 0, was = NaN; calm < 4;) {
+      await new Promise(requestAnimationFrame);
+      const now = eye.x + eye.y * 7 + eye.right - eye.left;
+      calm = Math.abs(now - was) < 0.01 ? calm + 1 : 0;
+      was = now;
+    }
+  });
   const at = await place(0);
   if (wide) await page.mouse.click(at.x, at.y);
   else await page.touchscreen.tap(at.x, at.y);

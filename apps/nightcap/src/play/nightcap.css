@@ -823,6 +823,14 @@ input[type="range"] {
   .level {
     grid-template-columns: 1fr;
   }
+  /* "Play" stays in sight, also where the houses fill the card. */
+  .menu.town .row:last-child {
+    position: sticky;
+    bottom: -22px;
+    margin-bottom: -22px;
+    padding: 8px 0 22px;
+    background: #0b1034;
+  }
 }
 /* The shell's button to stop the game stands in the corner: cards leave that corner to it. */
 @media (max-width: 620px) {
