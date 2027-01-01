@@ -68,6 +68,12 @@ export interface Material {
   /** Below 1 the batch draws in the transparent slot. Default 1. */
   opacity?: number;
   /**
+   * Rock with snow on it, whose edge is drawn pixel by pixel: on ledges, in gullies, in fields. The value is how many metres one repeat
+   * of the texture is high. `u` of the mesh is as ever, `v` says how snowy it is there: 0 at the edge, 1 all white, -1 bare. Needs smooth
+   * normals, y up, and a `layer`; not with `tiling`, `picture` or `sway`.
+   */
+  snow?: number;
+  /**
    * How far wind moves it, metres at 10 m above its origin; grows with the square of the height. Default 0.
    * Opaque materials only; with `translucency` the leaves tremble too.
    */

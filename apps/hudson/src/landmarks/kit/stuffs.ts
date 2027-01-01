@@ -590,6 +590,21 @@ const table = {
     roughness: 1,
     baseColor: [0.33, 0.285, 0.245],
   },
+  /** The same two with snow on them, for `massif.ts`. */
+  alpGraniteSnow: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.34, 0.325, 0.32],
+    snow: 420,
+  },
+  gneissSnow: {
+    surface: "lm-dolomite",
+    repeat: [180, 300],
+    roughness: 1,
+    baseColor: [0.33, 0.285, 0.245],
+    snow: 300,
+  },
   foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
   ligRed: { ...plain("lm-limestone", 4), baseColor: [0.46, 0.09, 0.055] },
   ligRose: { ...plain("lm-limestone", 4), baseColor: [0.62, 0.26, 0.2] },

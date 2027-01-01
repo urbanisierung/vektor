@@ -9,7 +9,7 @@ struct MaterialData {
   tiling: f32,
   layer: f32,
   opacity: f32,
-  sway: f32, // of a lit picture its relief, plus 16 times its gilding
+  sway: f32, // of a lit picture its relief, plus 16 times its gilding; below 0 `snow`
   translucency: f32,
   cutout: f32,
 }
