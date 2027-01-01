@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import type { EngineContext } from "../api";
 import { Day, type Daylight } from "./daylight";
 import { filteredMips } from "./prefilter";
-import { BAKE_FRAMES, bakedFaces, createSky, skySizes } from "./sky";
+import { BAKE_FRAMES, bakedFaces, bakeSteps, createSky, skySizes } from "./sky";
 
 describe("sky", () => {
   test("the shaders are told how much it is night", () => {
@@ -52,6 +52,12 @@ describe("sky", () => {
     environment.air = air as typeof environment.air;
     sky.prepare();
     expect(data[Day.vista]).toBe(0);
+  });
+
+  test("a cut shows the new sky at once, a day that goes on bakes it over some frames", () => {
+    expect(bakeSteps(false, false)).toBe(1);
+    expect(bakeSteps(true, false)).toBe(BAKE_FRAMES);
+    expect(bakeSteps(true, true)).toBe(1);
   });
 
   test("a later bake covers every face once", () => {

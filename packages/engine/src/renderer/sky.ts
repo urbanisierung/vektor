@@ -18,6 +18,10 @@ export const skySizes = (tier: Tier): { face: number; filtered: number } =>
 /** Frames over which the cube is baked again when the sun has moved; the first time takes one. */
 export const BAKE_FRAMES = 3;
 
+/** Frames that a bake takes: spread, but for the first one and, in a vista, a cut: that frame is remembered. */
+export const bakeSteps = (baked: boolean, cut: boolean): number =>
+  baked && !cut ? BAKE_FRAMES : 1;
+
 /** The faces that step `step` of `steps` bakes, as a range. */
 export const bakedFaces = (step: number, steps: number): [number, number] => [
   (6 / steps) * step,
@@ -74,6 +78,7 @@ export function createSky(
   ctx: EngineContext,
   daylight: Daylight,
   camera: { position: ArrayLike<number> },
+  lens?: { cut: boolean },
 ) {
   const { device } = ctx;
   const sizes = skySizes(ctx.quality.tier);
@@ -392,7 +397,8 @@ export function createSky(
 
   /** Starts a bake if sun or clouds are elsewhere than in the last one, which is finished first. */
   function follow(): void {
-    if (step !== steps) return;
+    const cut = !!lens?.cut && !!ctx.environment.air?.vista;
+    if (step !== steps && !cut) return;
     const { sun: light, clouds, drift, air } = ctx.environment;
     const [x, y, z] = light.direction;
     const length = Math.hypot(x, y, z) || 1;
@@ -406,13 +412,14 @@ export function createSky(
     // Clouds in space move by themselves; a bake for each metre would never end.
     wanted[4] = air && real() ? 0 : drift[0] / 1000;
     wanted[5] = air && real() ? 0 : drift[1] / 1000;
-    let same = baked;
+    // A bake that a cut meets on its way begins anew.
+    let same = baked && step === steps;
     for (let i = 0; same && i < wanted.length; i++) same = wanted[i] === sun[i];
     if (same) return;
     sun.set(wanted);
     device.queue.writeBuffer(resources!.params, 0, sun);
     step = 0;
-    steps = baked ? BAKE_FRAMES : 1;
+    steps = bakeSteps(baked, cut);
   }
 
   /** Brings textures and pipelines into being when the sky is turned on. */

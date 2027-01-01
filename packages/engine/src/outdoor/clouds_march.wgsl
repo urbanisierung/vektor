@@ -291,7 +291,7 @@ fn gather(@builtin(global_invocation_id) id: vec3u) {
   var value = sum / total;
   // Fresh rays that this texel has had itself: the first ones count most, or edges stay as coarse as a quarter.
   var seen = 0.0;
-  if mine {
+  if mine && clouds.cut == 0.0 {
     value = textureLoad(fresh_light, own, 0);
   }
   if high.a < low.a {

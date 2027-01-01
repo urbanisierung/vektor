@@ -196,7 +196,7 @@ export async function createEngine({
 
   const sight = createSight(camera, lights, stats, MIRROR_SCALE[quality.tier] > 0);
   const beams = createBeams(context);
-  const sky = createSky(context, daylight, camera);
+  const sky = createSky(context, daylight, camera, lens);
   const scene = createScene(
     context,
     stats,
