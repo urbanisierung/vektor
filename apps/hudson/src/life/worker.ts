@@ -1,5 +1,6 @@
 /** Makes the records of tiles off the main thread. */
 import { type Land, readLand, readTile, unpack } from "@vektor/newyork";
+import { tileAt } from "@vektor/newyork/pack";
 import { lifeOf } from "./lives";
 import { type Records, trafficOf, treesOf } from "./records";
 
@@ -13,6 +14,8 @@ export interface Order {
   city: number;
   /** Address of the city's files. */
   base: string;
+  /** Its tiles lie four in a file there, as the city's own worker reads them. */
+  packs: boolean;
 }
 export interface Delivery {
   id: number;
@@ -27,12 +30,14 @@ const scope = self as unknown as {
 };
 let land: Promise<Land> | undefined;
 
-const deliver = async ({ data: { id, layer, column, row, base, city } }: MessageEvent<Order>) => {
+const deliver = async ({
+  data: { id, layer, column, row, base, packs, city },
+}: MessageEvent<Order>) => {
   try {
     const read = async (path: string) => unpack(await fetch(new URL(path, base)));
     land ??= read("land.bin").then(readLand);
     const [tile, ground] = await Promise.all([
-      read(`tiles/${column}_${row}.bin`).then(readTile),
+      tileAt(base, column, row, packs).then(unpack).then(readTile),
       land,
     ]);
     const country = lifeOf(city);

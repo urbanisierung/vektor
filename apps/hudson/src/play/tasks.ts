@@ -223,6 +223,67 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     about:
       "Down from the mountains to Monte Carlo, round Cap Ferrat and down on the bay before Nice. It flies by itself; touch the stick to fly yourself.",
   },
+  "amsterdam-1": {
+    name: "To Amsterdam, stage 1: Karlsruhe",
+    about:
+      "Over the palace to the harbour, then north with the Rhine. It flies by itself; touch the stick to fly yourself.",
+  },
+  "amsterdam-2": {
+    name: "To Amsterdam, stage 2: Middle Rhine",
+    about:
+      "Through the gorge, bend after bend: twenty castles, the Loreley and the great loop of Boppard. It flies by itself; touch the stick to fly yourself.",
+  },
+  "amsterdam-3": {
+    name: "To Amsterdam, stage 3: Cologne",
+    about:
+      "Over the bridges of the Rhine and once around the cathedral. It flies by itself; touch the stick to fly yourself.",
+  },
+  "amsterdam-4": {
+    name: "To Amsterdam, stage 4: Amsterdam",
+    about:
+      "Over the rings of canals and the mills on the Zaan to the beach, then down on a runway below the sea. It flies by itself; touch the stick to fly yourself.",
+  },
+  "amsterdam-4-water": {
+    name: "To Amsterdam, stage 4: on the water",
+    about:
+      "Over the rings of canals and the mills on the Zaan, and down on the North Sea off the beach. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-nannhausen": {
+    name: "Landing at Nannhausen",
+    about: "A short runway high on the Hunsrück, between fields and woods.",
+  },
+  "land-braubach": {
+    name: "Braubach landing",
+    about: "Down on the Rhine, past the Marksburg. Mind the barges and the hills on both sides.",
+  },
+  "land-loreley": {
+    name: "On the Loreley",
+    about: "Set down on top of the rock. Nobody combs her hair today.",
+  },
+  "land-cologne-bonn": {
+    name: "Landing at Cologne Bonn",
+    about: "A runway almost four kilometres long, in over the heath.",
+  },
+  "land-wesseling": {
+    name: "Wesseling landing",
+    about: "A straight stretch of the Rhine above Cologne. The barges have been here longer.",
+  },
+  "land-poll": {
+    name: "On the meadows of Poll",
+    about: "Grass on the right bank, where the city flies its kites.",
+  },
+  "land-schiphol": {
+    name: "Landing at Schiphol",
+    about: "The runway in the polder, on what was the bottom of a lake.",
+  },
+  "land-ijmeer": {
+    name: "IJmeer landing",
+    about: "Open water east of the city. Mind the sails.",
+  },
+  "land-museumplein": {
+    name: "On Museum Square",
+    about: "A lawn behind the Rijksmuseum, with trams and trees around it.",
+  },
   "land-reichenbach": {
     name: "Landing at Reichenbach",
     about: "A short runway in a green valley. The mountains stand close, so come in low and slow.",

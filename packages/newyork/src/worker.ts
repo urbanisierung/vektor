@@ -3,7 +3,7 @@ import type { CityBlockDesc, StreetTileDesc } from "@vektor/engine";
 import { buildBlock } from "./block";
 import { FRONTS } from "./fronts";
 import { buildGround } from "./ground";
-import { partOf } from "./pack";
+import { packAt, partOf } from "./pack";
 import { unpackTall } from "./tall";
 import { strip } from "./bare";
 import { MODELLED } from "./modelled";
@@ -90,20 +90,6 @@ const deliverTall = async ({ tall, gone, town }: TallOrder): Promise<void> => {
   } catch (error) {
     scope.postMessage({ skyline: [], error: String(error) }, []);
   }
-};
-/** The packs asked for last: a neighbour often comes from the same one. */
-const packs = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
-const packAt = (url: string): Promise<Uint8Array<ArrayBuffer>> => {
-  const known = packs.get(url);
-  if (known) return known;
-  const coming = fetch(url).then(async (response) => {
-    if (!response.ok) throw new Error(`${url}: ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
-  });
-  coming.catch(() => packs.delete(url));
-  packs.set(url, coming);
-  if (packs.size > 4) packs.delete(packs.keys().next().value!);
-  return coming;
 };
 const deliver = async ({
   id,

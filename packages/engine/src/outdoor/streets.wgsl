@@ -199,8 +199,10 @@ fn surface(in: Varying) -> Surface {
   if paging.snow > 0.0 && !lake {
     // From afar a wood is the dark of its conifers, where no single tree is drawn any more.
     let wood = smoothstep(0.955, 0.968, soft) * (1.0 - smoothstep(0.978, 0.99, soft));
-    let afar = wood * smoothstep(1800.0, 3200.0, distance(in.world, g.camera));
-    let crowns = 0.55 * noise(xz / 23.0) + 0.45 * noise(xz / 130.0);
+    // It begins where trees are only small cards, so that no meadow shines through between them.
+    let afar = wood * smoothstep(600.0, 1600.0, distance(in.world, g.camera));
+    let crowns = mix(0.55 * noise(xz / 23.0) + 0.45 * noise(xz / 130.0), noise(xz / 7.0), 0.45 * (1.0 - smoothstep(3.0, 9.0, foot)));
+    tilt += afar * (1.0 - smoothstep(5.0, 16.0, foot)) * 0.5 * bumps(xz, 13.0);
     base = mix(base, mix(vec3f(0.008, 0.017, 0.009), vec3f(0.027, 0.036, 0.013), crowns), afar);
     let alp = alpine(in.world, geo, foot, base, saturate(1.0 - abs(soft - 0.6) * 8.0), wood);
     // Roads and squares stay what they are.

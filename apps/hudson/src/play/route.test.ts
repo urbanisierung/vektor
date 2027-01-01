@@ -7,7 +7,8 @@ import { TASKS } from "@vektor/hudson-wasm";
 import { projection } from "./crossing-map";
 import { hourAfter, routeOf, ROUTES, stageAddress, stageIn, stageOf, stageTask } from "./route";
 
-const [VENICE, BARCELONA, ROME, RIVIERA] = ROUTES as [
+const [VENICE, BARCELONA, ROME, RIVIERA, AMSTERDAM] = ROUTES as [
+  (typeof ROUTES)[0],
   (typeof ROUTES)[0],
   (typeof ROUTES)[0],
   (typeof ROUTES)[0],
@@ -36,6 +37,7 @@ test("how far it is", () => {
   expect(BARCELONA.kilometres.at(-1)).toBeGreaterThan(850);
   expect(ROME.kilometres.at(-1)).toBeGreaterThan(750);
   expect(RIVIERA.kilometres.at(-1)).toBeGreaterThan(550);
+  expect(AMSTERDAM.kilometres.at(-1)).toBeGreaterThan(430);
 });
 
 test("a stage takes aircraft, hour and sky along", () => {

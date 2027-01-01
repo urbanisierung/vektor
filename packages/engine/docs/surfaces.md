@@ -76,6 +76,9 @@ Ready functions, all of them wrapping: `noise(uv, period, seed)`, `fbm(uv, perio
 
 `tiling` is repeats per metre and needs no uv: the texture comes from three sides. With `tiling` 0 the mesh's uv count.
 
+`snow` covers a rock wall with snow whose edge is drawn per pixel, on ledges and in gullies. The mesh's `v` then says how snowy it is there: 0 at the edge,
+1 all white, -1 bare; the value is how many metres one repeat of the texture is high.
+
 ## Your own textures
 
 `setMaterialTextures` takes any two array textures: `albedo` in `rgba8unorm-srgb` with the height in alpha, and `surface` in `rgba8unorm` with

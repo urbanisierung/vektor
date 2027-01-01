@@ -590,6 +590,21 @@ const table = {
     roughness: 1,
     baseColor: [0.33, 0.285, 0.245],
   },
+  /** The same two with snow on them, for `massif.ts`. */
+  alpGraniteSnow: {
+    surface: "lm-dolomite",
+    repeat: [130, 420],
+    roughness: 1,
+    baseColor: [0.34, 0.325, 0.32],
+    snow: 420,
+  },
+  gneissSnow: {
+    surface: "lm-dolomite",
+    repeat: [180, 300],
+    roughness: 1,
+    baseColor: [0.33, 0.285, 0.245],
+    snow: 300,
+  },
   foliageDark: { baseColor: [0.022, 0.045, 0.02], roughness: 0.95 },
   ligRed: { ...plain("lm-limestone", 4), baseColor: [0.46, 0.09, 0.055] },
   ligRose: { ...plain("lm-limestone", 4), baseColor: [0.62, 0.26, 0.2] },
@@ -602,11 +617,38 @@ const table = {
   castleStone: { ...plain("lm-limestone", 3), baseColor: [0.45, 0.36, 0.23] },
   rockDark: { ...plain("lm-granite", 8), baseColor: [0.11, 0.09, 0.072] },
   rockSchist: { ...plain("lm-granite", 8), baseColor: [0.27, 0.21, 0.15] },
+  /** The gorge of the Rhine: slate, grey and a little brown. */
+  rockSlate: { ...plain("lm-granite", 8), baseColor: [0.15, 0.138, 0.118] },
+  /** The wall of the Loreley, only where `peaks` are. */
+  slateWall: {
+    surface: "lm-dolomite",
+    repeat: [85, 150],
+    roughness: 1,
+    baseColor: [0.15, 0.143, 0.13],
+  },
   rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
   /** Barcelona: the stone of the Sagrada Família, dark on the oldest front, pale on the last towers; Montserrat; the panes of Torre Glòries. */
   gaudiOld: stucco([0.4, 0.31, 0.215], 0.5, 0.38, 0.25),
   gaudi: stucco([0.57, 0.46, 0.33], 0.5, 0.4, 0.28),
   gaudiNew: stucco([0.67, 0.6, 0.49], 0.52, 0.45, 0.35),
+  /** Cologne Cathedral: sandstone gone dark, in cool light at night. */
+  domStone: stucco([0.3, 0.285, 0.26], 0.4, 0.42, 0.36),
+  musicalBlue: { baseColor: [0.03, 0.1, 0.42], roughness: 0.45 },
+  /** Holland: dark brick, green boards on the Zaan, thatch, sails, the crown of the Westerkerk, old copper, a white museum. */
+  brickOld: { ...plain("lm-granite", 3), baseColor: [0.2, 0.085, 0.055] },
+  zaanGreen: { baseColor: [0.03, 0.1, 0.065], roughness: 0.7 },
+  thatch: { ...plain("lm-granite", 2), baseColor: [0.16, 0.125, 0.085] },
+  sailCloth: { baseColor: [0.5, 0.42, 0.32], roughness: 0.9 },
+  crownBlue: { baseColor: [0.03, 0.1, 0.36], roughness: 0.45 },
+  nemoGreen: { ...plain("lm-copper", 6), baseColor: [0.13, 0.36, 0.3] },
+  eyeWhite: { baseColor: [0.74, 0.75, 0.75], roughness: 0.4 },
+  /** Old painted glass from outside: nearly black by day. */
+  domGlass: {
+    baseColor: [0.035, 0.04, 0.05],
+    roughness: 0.3,
+    atNight: true,
+    emissive: [0.9, 0.75, 0.5],
+  },
   conglomerate: {
     surface: "lm-dolomite",
     repeat: [260, 320],

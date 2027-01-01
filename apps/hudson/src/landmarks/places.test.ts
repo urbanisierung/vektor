@@ -7,6 +7,7 @@ import { PLACES } from "../places";
 import { inset } from "./karlsruhe/parts";
 import { Kit } from "./kit/model";
 import { solidsOf } from "./kit/solids";
+import { STUFFS } from "./kit/stuffs";
 import { landmarksOf } from "./sets";
 
 const cities = new URL("../../../../packages/cities/", import.meta.url);
@@ -29,6 +30,9 @@ describe.each(PLACES.filter((p) => p !== NEW_YORK).map((p) => [p.id, p] as const
       it("has sound meshes", () => {
         for (const { stuff, vertices } of kit.pieces()) {
           expect(vertices.every(Number.isFinite), stuff).toBe(true);
+          // That layer is loaded only where there are mountains.
+          if (!place.peaks)
+            expect((STUFFS[stuff] as { surface?: string }).surface, stuff).not.toBe("lm-dolomite");
           for (let i = 0; i < vertices.length; i += 8) {
             const long = Math.hypot(vertices[i + 3]!, vertices[i + 4]!, vertices[i + 5]!);
             if (Math.abs(long - 1) > 0.01) throw new Error(`${stuff}: normal of ${long}`);

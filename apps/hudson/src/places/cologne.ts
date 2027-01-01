@@ -1,0 +1,47 @@
+import { SIGHTS } from "../landmarks/cologne/list";
+import { land, type Place, water } from "./place";
+
+export const COLOGNE: Place = {
+  id: "cologne",
+  name: "Cologne",
+  sim: 15,
+  base: "cities/cologne/",
+  town: { front: "cologne", white: false },
+  clock: { latitude: 50.92, longitude: 6.96, behind: -1, summer: [88, 297] },
+  starts: [
+    { index: 39, name: "Down the Rhine to the cathedral" },
+    { index: 40, name: "Over the bridges from the north" },
+    { index: 41, name: "Over the palace garden of Brühl" },
+  ],
+  outline:
+    "M0 152H520M150 152V74L156 66L162 24L168 66L174 74V152M180 152V74L186 66L192 24L198 66L204 74V152M174 96H180M204 104H262V152M222 104V92L226 62L230 92V104M204 104L212 90H254L262 104M212 152V112M222 152V112M232 152V112M242 152V112M252 152V112M62 152V92H92V152M62 92L77 50L92 92M56 152V84L60 72L64 84M90 84L94 72L98 84V152M270 140H520M276 140Q312 96 348 140M350 140Q398 82 446 140M448 140Q482 96 518 140M294 140V122M312 140V118M330 140V122M374 140V116M398 140V111M422 140V116M470 140V122M488 140V120M347 140V152M447 140V152",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the Cologne lowland",
+  labels: [
+    land("Cologne", -700, -1700),
+    land("Deutz", 1100, -2000),
+    land("Ehrenfeld", -2600, -3300),
+    land("Nippes", -400, -4700),
+    land("Südstadt", -200, 300),
+    land("Rodenkirchen", 1700, 3000),
+    land("Kalk", 3200, -2000),
+    land("Mülheim", 3300, -5200),
+    land("Chorweiler", -2300, -11_500),
+    land("Leverkusen", 2800, -10_500),
+    land("Bergisch Gladbach", 12_200, -5800),
+    land("Porz", 7100, 4200),
+    land("Cologne Bonn Airport", 12_800, 5800),
+    land("Wesseling", 3000, 11_500),
+    land("Brühl", -3900, 10_400),
+    land("Troisdorf", 13_800, 11_800),
+    land("Siegburg", 18_200, 13_200),
+    land("Bonn", 10_200, 19_200),
+    land("Frechen", -9500, 2200),
+    land("Hürth", -5800, 6200),
+    land("Dormagen", -8800, -16_200),
+    water("Rhine", 5700, 5200),
+    water("Sieg", 11_600, 14_800),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

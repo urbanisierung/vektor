@@ -6,7 +6,7 @@ import type { V3 } from "@vektor/shell";
 import { noise } from "../dolomites/rock";
 import type { Kit, Level } from "./model";
 import type { P2 } from "./shape";
-import type { StuffName } from "./stuffs";
+import { STUFFS } from "./stuffs";
 
 export interface Ridge {
   /** Compass degrees from the summit; `bend` more at its lower end. */
@@ -25,7 +25,7 @@ export interface Massif {
   ground: readonly (readonly number[])[];
   step: number;
   ridges: readonly Ridge[];
-  rock: StuffName;
+  rock: "alpGraniteSnow" | "gneissSnow";
   seed: number;
   /** 0..1: snow on a wall that looks to this bearing. */
   snow: (bearing: number) => number;
@@ -100,9 +100,7 @@ function draw(kit: Kit, at: V3, m: Massif, level: Level, columns: number, rings:
       return [x - at[0], y + lift + (m.shelf ?? 0.55) * shelf * free - at[1], z - at[2]];
     });
   });
-  const rock = kit[level](m.rock);
-  const white = kit[level]("alpSnow");
-  // How flat each piece lies, and then the mean with its neighbours: snow lies in fields, not in flakes.
+  // How flat each piece lies, and at a corner the mean around it: snow lies in fields, not in flakes.
   const flat = Array.from({ length: rings }, (_, i) =>
     Array.from({ length: columns }, (__, k) => {
       const j = (k + 1) % columns;
@@ -113,28 +111,57 @@ function draw(kit: Kit, at: V3, m: Massif, level: Level, columns: number, rings:
       return Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
     }),
   );
-  for (let i = 0; i < rings; i++)
-    for (let k = 0; k < columns; k++) {
-      const j = (k + 1) % columns;
-      const [a, b, c, d] = [rows[i]![k]!, rows[i]![j]!, rows[i + 1]![j]!, rows[i + 1]![k]!];
-      let up = 2 * flat[i]![k]!;
-      for (const [di, dk] of [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ] as const)
-        up += flat[Math.min(rings - 1, Math.max(0, i + di))]![(k + dk + columns) % columns]!;
-      const share = (k + 0.5) / columns;
+  // 0 at the edge of the snow. The edge itself is drawn by `Material.snow`, pixel by pixel.
+  const lies = rows.map((row, i) =>
+    row.map((p, k) => {
+      let up = 0;
+      for (const di of [i - 1, i])
+        for (const dk of [k - 1, k])
+          up += flat[Math.min(rings - 1, Math.max(0, di))]![(dk + columns) % columns]! / 4;
+      const share = k / columns;
       const patch =
-        0.55 * noise(a[0] / 150, a[2] / 150, seed + 5) +
-        // Gullies keep it, and so do the long bands across the wall.
+        0.55 * noise(p[0] / 150, p[2] / 150, seed + 5) +
         0.4 * noise(share * 36, i / 9, seed + 6, 36) +
-        0.35 * noise(share * 14, a[1] / 26, seed + 7, 14);
-      const stuff = up / 6 + 0.26 * patch > 0.96 - 0.5 * m.snow(share * 360) ? white : rock;
-      for (const tri of i === 0 ? [[a, c, d] as const] : [[a, b, c] as const, [a, c, d] as const])
-        stuff.facing(tri, [0, 1, 0]);
-    }
+        0.35 * noise(share * 14, p[1] / 26, seed + 7, 14);
+      return SHARP * (up + 0.26 * patch - 0.96 + 0.5 * m.snow(share * 360));
+    }),
+  );
+  // One wall from ridge to ridge: the light breaks on them, and the picture of the rock runs along each without a seam.
+  const shape = kit[level](m.rock);
+  const wide = STUFFS[m.rock].repeat![0];
+  for (const [from, to] of walls(m.ridges, columns)) {
+    const turn = ((from + to) / columns) * Math.PI;
+    const [x, z] = [Math.cos(turn), Math.sin(turn)];
+    const span = Array.from({ length: to - from + 1 }, (_, k) => (from + k) % columns);
+    shape.grid(
+      rows.map((row) => span.map((k) => row[k]!)),
+      (i, k) => {
+        const column = span[k]!;
+        const p = rows[i]![column]!;
+        return [(p[0] * x + p[2] * z) / wide, lies[i]![column]!];
+      },
+    );
+  }
+}
+
+/** How fast rock turns white with what lies flatter. */
+const SHARP = 2.6;
+
+/** From which column to which each wall reaches: from ridge to ridge, none over a quarter of the round. */
+export function walls(ridges: readonly Ridge[], columns: number): [from: number, to: number][] {
+  const at = [
+    ...new Set(
+      ridges.map(({ bearing }) => Math.round((((bearing % 360) + 360) % 360) / (360 / columns))),
+    ),
+  ]
+    .map((k) => k % columns)
+    .toSorted((a, b) => a - b);
+  return at.flatMap((from, i) => {
+    const to = at[i + 1] ?? at[0]! + columns;
+    const parts = Math.ceil((to - from) / (columns / 4));
+    const cut = (k: number): number => from + Math.round(((to - from) * k) / parts);
+    return Array.from({ length: parts }, (_, k): [number, number] => [cut(k), cut(k + 1)]);
+  });
 }
 
 /** The mountain near and far, with something hard along its ridges. */

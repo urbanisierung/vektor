@@ -139,6 +139,22 @@ fn ripples(p: vec2f, time: f32) -> vec2f {
   return tilt;
 }
 
+// `Material.snow`: how much of the pixel is white. `lies` is smooth over the whole mountain; what makes an edge of it is the rock:
+// snow stays on beds that lean a little, in gullies and cracks, and breaks up into flecks where it thins out.
+fn snow_at(lies: f32, u: f32, p: vec3f, foot: f32, hollow: f32) -> f32 {
+  if lies < -0.75 {
+    return 0.0;
+  }
+  let along = u * 130.0;
+  let sway = noise(vec2f(along / 210.0, p.y / 170.0));
+  let bed = noise(vec2f(along / 95.0, (p.y + 0.22 * along) / 13.0 + 3.5 * sway));
+  let gully = noise(vec2f(along / 27.0 + 2.0 * sway, p.y / 150.0));
+  let fine = mix(noise(vec2f(along / 11.0, (p.y + 0.3 * along) / 3.7)), 0.5, smoothstep(1.5, 5.0, foot));
+  let edge = lies + 0.62 * (bed - 0.5) + 0.5 * (gully - 0.5) + 0.2 * (fine - 0.5) + 0.3 * hollow;
+  let soft = 0.035 + 0.012 * min(foot, 12.0);
+  return smoothstep(-soft, soft, edge);
+}
+
 fn surface(in: Varying) -> Surface {
   let geo = normalize(in.normal);
   // Derivatives come first: the sampling below branches, and they may not.
@@ -146,8 +162,10 @@ fn surface(in: Varying) -> Surface {
   let dy = dpdy(in.object);
   let world_dx = dpdx(in.world);
   let world_dy = dpdy(in.world);
-  let uv_dx = dpdx(in.uv);
-  let uv_dy = dpdy(in.uv);
+  let snowy = material.sway < 0.0;
+  let uv = vec2f(in.uv.x, select(in.uv.y, in.object.y / material.sway, snowy));
+  let uv_dx = dpdx(uv);
+  let uv_dy = dpdy(uv);
 
   var base = material.base;
   var rough = material.roughness;
@@ -180,7 +198,7 @@ fn surface(in: Varying) -> Surface {
       let tilt = layer.tilt - on * dot(on, layer.tilt);
       n = normalize(mat3x3f(in.axis_x, in.axis_y, in.axis_z) * (on + tilt));
     } else {
-      let s = texel(in.uv, uv_dx, uv_dy);
+      let s = texel(uv, uv_dx, uv_dy);
       // Tangent frame from screen derivatives (Schueler): the directions of growing u and v.
       let across = cross(world_dy, geo);
       let along = cross(geo, world_dx);
@@ -196,6 +214,13 @@ fn surface(in: Varying) -> Surface {
     height = layer.albedo.a;
     rough *= layer.rough;
     occlusion = layer.occlusion;
+    if snowy {
+      let white = snow_at(in.uv.y, in.uv.x, in.object, max(length(dx), length(dy)), 1.0 - occlusion);
+      base = mix(base, vec3f(0.79, 0.82, 0.87) * (0.93 + 0.07 * noise(in.object.xz / 19.0)), white);
+      rough = mix(rough, 0.7, white);
+      occlusion = mix(occlusion, 1.0, white);
+      n = normalize(mix(n, geo, 0.85 * white));
+    }
   }
 
   // Leaves: whole units of u are how deep in the crown the card hangs, 0 (outside) to 7.

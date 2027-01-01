@@ -1,6 +1,6 @@
 # Cities
 
-Maps of real cities beside New York, for Green Wave, and Karlsruhe, the Allgäu Alps, the Dolomites, Venice, Mont Blanc, the Costa Brava, Barcelona, Lake Como, the Cinque Terre Rome with its coast (`latium`), the Jungfrau region, the Matterhorn and the Riviera for Hudson: the format, the tools and the licence are those of [`packages/newyork`](../newyork/README.md).
+Maps of real cities beside New York, for Green Wave, and Karlsruhe, the Allgäu Alps, the Dolomites, Venice, Mont Blanc, the Costa Brava, Barcelona, Lake Como, the Cinque Terre Rome with its coast (`latium`), the Jungfrau region, the Matterhorn, the Riviera, the Middle Rhine (`loreley`), Cologne and Amsterdam for Hudson: the format, the tools and the licence are those of [`packages/newyork`](../newyork/README.md).
 
 - `places/<city>.json`: `origin` (longitude, latitude; the middle of the grid), `reach` (metres around it with houses and streets, beyond it only land and
   water), `smooth` (size of the filter where the height model took roofs for land), `open` (x, z, radius: tunnels that lie on the ground there, because a course
@@ -11,6 +11,9 @@ Maps of real cities beside New York, for Green Wave, and Karlsruhe, the Allgäu 
 - Only for a map flown over inland, as Karlsruhe's: `country` (fields, orchards, vineyards and the like are kept apart), `river` (z, metres above the sea: its surface
   falls on the way), `strips` (x, z, x, z, width of grass runways) and `paved` (x, z of the others); `far.py` makes the land beyond, `far.bin`. See `docs/plan/hudson/karlsruhe.md`.
 - `clearings` (x, z, radius): lawn where the map has wood. `mountains` and the sea beyond a map (`far_water`, fetched by itself): `docs/plan/hudson/venice.md`. `weirs`, `lakes`, `ice`: `docs/plan/hudson/barcelona-rome.md`.
+- For large flat cities: `detail` (x, z, radius: circles in which every house and path is kept), `least` (square metres of the smallest house outside them) and `floor` (metres:
+  no land lies lower, for a country below the sea),
+  `low` (x, z, radius, metres: how high bridges over canals stand there, instead of 6.3): `docs/plan/hudson/rhine.md`.
 - `data/<city>`: made by the tools, 4 to 8 MB each. In `packages/newyork/tool`, Python with pyarrow, numpy, scipy, shapely, pillow:
 
 ```bash

@@ -55,18 +55,23 @@ export function train(
     const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
     const yaw = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
     const rise = (b[1] - a[1]) / long;
-    // In four pieces, each a little higher: a coach on a slope.
+    // On a slope in four pieces, each a little higher; on the level in one.
+    const level = Math.abs(rise) < 0.002;
     for (let k = 0; k < 4; k++) {
       const x = (k - 1.5) * (14.6 / 4);
       const y = x * rise;
-      for (const [stuff, up, high, wide] of [
-        ["steelDark", 0.5, 0.7, 2.1],
-        [t.low, 1.45, 1.3, 2.7],
-        ["glass", 2.55, 1, 2.62],
-        [t.high, 3.25, 0.5, 2.72],
-        ["steelGrey", 3.65, 0.35, 2.2],
-      ] as const)
-        placed(kit.both(stuff), mid, yaw, (s) => s.box([x, y + up, 0], [14.6 / 4, high, wide]));
+      const middle = level ? 0 : x;
+      const piece = level ? 14.6 : 14.6 / 4;
+      for (const [stuff, up, high, wide] of level && k
+        ? []
+        : ([
+            ["steelDark", 0.5, 0.7, 2.1],
+            [t.low, 1.45, 1.3, 2.7],
+            ["glass", 2.55, 1, 2.62],
+            [t.high, 3.25, 0.5, 2.72],
+            ["steelGrey", 3.65, 0.35, 2.2],
+          ] as const))
+        placed(kit.both(stuff), mid, yaw, (s) => s.box([middle, y + up, 0], [piece, high, wide]));
       placed(kit.near(t.high), mid, yaw, (s) => s.box([x, y + 2.55, 0], [0.3, 1.05, 2.72]));
     }
   }

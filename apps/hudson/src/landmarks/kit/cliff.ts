@@ -18,6 +18,10 @@ export interface Cliff {
   meadow: StuffName;
   seed: number;
   rough?: number;
+  /** Share of its face, 0..1, on which bushes hold on. */
+  shrubs?: number;
+  /** Slate: its beds stand on edge and lean, so the wall is cut finer and breaks into ribs, this many metres deep. */
+  ribs?: number;
 }
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -38,7 +42,7 @@ function between(a: Station, b: Station, t: number): Station {
 
 function draw(kit: Kit, at: V3, c: Cliff, level: Level, cut: number, beds: number): void {
   const n = (c.stations.length - 1) * cut;
-  const { rough = 13, seed } = c;
+  const { rough = 13, seed, ribs = 0 } = c;
   const columns = Array.from({ length: n + 1 }, (_, i): V3[] => {
     const k = Math.min(Math.floor(i / cut), c.stations.length - 2);
     const s = between(c.stations[k]!, c.stations[k + 1]!, i / cut - k);
@@ -59,7 +63,14 @@ function draw(kit: Kit, at: V3, c: Cliff, level: Level, cut: number, beds: numbe
       const pillar = noise(along * 2.1, t * 0.8, seed);
       const crack = noise(along * 6.5, t * 1.7, seed + 1);
       const shelf = noise(along * 0.9, t * 9, seed + 2);
-      const d = (0.5 - t) * 26 + rough * (pillar + 0.45 * crack + 0.5 * shelf);
+      // Sharp on their edge, hollow between; they lean along the wall, and no two stand out as far.
+      const lean = along * 4.2 - t * 2.6;
+      const edge = 1 - 2 * Math.abs(noise(lean, t * 1.3, seed + 5));
+      const chip = noise(along * 15, t * 11, seed + 6);
+      const d =
+        (0.5 - t) * 26 +
+        rough * (pillar + 0.45 * crack + 0.5 * shelf) +
+        ribs * (edge * (0.6 + 0.4 * pillar) + 0.35 * chip);
       return push(d, mix(s.foot - 45, lip, t));
     });
     return [...wall, [s.back[0] - ux * 30 - at[0], s.lip - 6 - at[1], s.back[1] - uz * 30 - at[2]]];
@@ -79,6 +90,33 @@ function draw(kit: Kit, at: V3, c: Cliff, level: Level, cut: number, beds: numbe
       stuff.facing([a, b, d], out);
       stuff.facing([a, d, e], out);
     }
+  if (level === "far" || !c.shrubs) return;
+  const green = kit.near("foliageDark");
+  // As many bushes however finely the wall is cut.
+  const each = c.ribs ? 1 : 3;
+  const chance = (i: number, j: number, k: number): number =>
+    0.5 + 0.5 * noise(i * 7.3 + k * 3.1, j * 5.9 - k * 1.7, seed + 11 + k);
+  for (let i = 0; i < n; i++)
+    for (let j = 1; j < beds; j++)
+      // Up to three in each field, in clusters: where one holds on there is earth for more.
+      for (let k = 0; k < each; k++) {
+        if (0.55 * chance(i >> 1, j >> 1, 7) + 0.45 * chance(i, j, k) > c.shrubs) continue;
+        const [u, v] = [chance(i, j, k + 20), chance(i, j, k + 30)];
+        const [a, b] = [columns[i]!, columns[i + 1]!];
+        const at3 = (q: 0 | 1 | 2): number =>
+          mix(mix(a[j]![q], b[j]![q], u), mix(a[j + 1]![q], b[j + 1]![q], u), v);
+        const r = 1.6 + 4.2 * chance(i, j, k + 40) ** 2;
+        green.lathe(
+          [at3(0), at3(1) - r * 0.7, at3(2)],
+          [
+            [0, r * 0.8],
+            [r * 0.7, r],
+            [r * 1.3, r * 0.5],
+            [r * 1.5, 0.05],
+          ],
+          5,
+        );
+      }
 }
 
 /** Inside the rock, at its foot. */
@@ -89,7 +127,7 @@ const inside = (at: V3, s: Station): V3 => [
 ];
 
 export function cliff(kit: Kit, at: V3, c: Cliff): void {
-  draw(kit, at, c, "near", 5, 8);
+  draw(kit, at, c, "near", c.ribs ? 14 : 5, c.ribs ? 20 : 8);
   draw(kit, at, c, "far", 1, 1);
   c.stations.slice(1).forEach((b, i) => {
     const a = c.stations[i]!;
