@@ -376,6 +376,8 @@ try {
 
   // 5. Pause, "Fly on", and away.
   await tap(".touchpad .menu");
+  // The next frame opens it, and that one still flies.
+  await page.locator('.hd-menu[aria-label="Menu"]').waitFor();
   const still = (await read()).tick;
   await page.waitForTimeout(500);
   check((await read()).tick === still, "Menu: the flight rests");
