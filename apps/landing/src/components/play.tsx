@@ -76,6 +76,11 @@ const TEXT: Record<Game, { loading: string; online?: string }> = {
   fairshare: { loading: "Opening the counters" },
   tubthumpers: { loading: "Running the bath" },
   slowacre: { loading: "Waking the tortoise" },
+  hueandcry: { loading: "Mixing the colours" },
+  thaw: { loading: "The palace is still frozen" },
+  nightcap: { loading: "Warming the beds" },
+  lostproperty: { loading: "Sorting the shelves" },
+  shortcut: { loading: "Starting the mower" },
   gallery: { loading: "Unlocking the doors" },
 };
 

@@ -62,6 +62,8 @@ try {
   await press(button("Start the engine"));
   await page.waitForFunction(() => !window.tour.session.paused);
   if (!wide) {
+    // The stick appears with the first frame of the ride, which takes long here.
+    await page.locator(".sticks:not([hidden])").waitFor();
     const client = await context.newCDPSession(page);
     const { width, height } = page.viewportSize();
     const touch = (type, x, y) => client.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }); // prettier-ignore

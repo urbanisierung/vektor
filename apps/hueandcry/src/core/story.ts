@@ -1,5 +1,6 @@
 /** The story: three voices on the telephone, eight jobs each, and one for everybody. */
 import { colour, Driver } from "./car";
+import { DOG } from "./folk";
 import { bring, brisk, course, dress, fetch, foot, type Giver, goal, intact, type Job, lead, lose, near, pass, pause, ride, rounds, slow, spotless, tail, tint, unseen, where } from "./job"; // prettier-ignore
 import { ME } from "./police";
 import { DT, HZ, paint } from "./tuning";
@@ -107,15 +108,16 @@ const OTTILIE: readonly Job[] = [
     call: [
       ["ottilie", "Tonight the whole council sits in the Theatre. Under a chandelier, beside our Vermouth."],
       ["ottilie", "Vermouth, dear. A very minor master. I shall arrive as a countess and leave with it."],
-      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch."],
+      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch. My little blue car is at the Seamen's Mission, where the coats are."],
     ],
     set: (r, w) => {
+      r.car(w, "mine", "bean", "blue", "coat-mission", 7);
       r.car(w, "limo", "limousine", "white", "customs", 0);
       r.person(w, "aunt", "The Countess", "lilac", "hotel", 2, 5);
       r.person(w, "usher", "An usher", "red", "theatre", 1, -5);
     },
     steps: [
-      dress("black", "A chauffeur wears black. Find a coat"),
+      dress("black", "A chauffeur wears black. The Mission has coats"),
       ride("limo", "The limousine waits at the Custom House"),
       fetch("limo", "aunt", "Fetch the Countess at the Grand Hotel"),
       bring("limo", "theatre", "To the Theatre Royal, in style"),
@@ -155,7 +157,7 @@ const OTTILIE: readonly Job[] = [
     call: [
       ["ottilie", "The Town Hall clock runs eleven minutes fast, so that everybody hurries. Mr. Grout's idea."],
       ["ottilie", "We need a long ladder, a loud reason and a red vehicle."],
-      ["ottilie", "The Fire Station has all three. With the siren on, nobody asks. Hold the horn."],
+      ["ottilie", "The Fire Station has all three. The horn turns on the siren, and with a siren nobody asks."],
     ],
     set: (r, w) => {
       r.car(w, "sink-engine", "engine", "red", "firehouse", 0);
@@ -164,7 +166,7 @@ const OTTILIE: readonly Job[] = [
     },
     steps: [
       ride("sink-engine", "Borrow the fire engine"),
-      bring("sink-engine", "townhall", "To the Town Hall, siren and all", { on: (r, w) => r.alarm(w, "chief", 16) }),
+      bring("sink-engine", "townhall", "To the Town Hall. The horn is the siren", { on: (r, w) => r.alarm(w, "chief", 16) }),
       pause(5, "Up the ladder. Eleven minutes back", { lines: [["someone", "Is it burning?"], ["me", "Only time, madam."]] }),
       { ...bring("sink-engine", "firehouse", "Bring the engine back before they miss it"), on: (r, w) => r.alarm(w, "clerk", 26) },
       foot("p-lines", "Walk away to the telephone on Head Line"),
@@ -283,9 +285,9 @@ const BRUNO: readonly Job[] = [
         // A piano across the road: whoever is behind me has to go round it.
         on: (_, w) => {
           w.heat = Math.min(w.heat, 34);
-          for (const c of w.cops) if (c.target === ME && c.car) c.car.halt = Math.max(c.car.halt, w.tick + 6 * HZ);
+          for (const c of w.cops) if (c.target === ME && c.car) c.car.halt = Math.max(c.car.halt, w.tick + 9 * HZ);
         },
-        lines: [["quill", "Removal van across the road behind you. Two men, one piano, no hurry. You have six seconds."]],
+        lines: [["quill", "Removal van across the road behind you. Two men, one piano, no hurry. You have nine seconds."]],
       }),
     ],
     strokes: [brisk(170), spotless("Bruno's car without a scratch")],
@@ -371,12 +373,12 @@ const BRUNO: readonly Job[] = [
       r.person(w, "keeper", "The depot keeper", "blue", "depot", 1, 8);
       r.fragile = "bus";
       r.whole = 1;
-      r.frail = 0.28;
+      r.frail = 0.2;
       r.broken = "The grandmothers have got off. They walk, and they talk about you.";
     },
     steps: [
       ride("bus", "Take the bus at the Tram Depot"),
-      rounds("bus", ["studio", "townhall", "hotel", "theatre", "school"], "The number nine: stop everywhere", {
+      rounds("bus", ["studio", "townhall", "hotel"], "The number nine: stop everywhere", {
         on: (r, w) => r.alarm(w, "keeper", 10), meter: (r) => ["The grandmothers", r.whole],
         lines: [["bruno", "They look for a GREEN bus. So let it be another colour! Nonna has always wanted a yellow one."]] }),
       bring("bus", "theatre", "And now to the Theatre. The curtain waits", { meter: (r) => ["The grandmothers", r.whole] }),
@@ -518,7 +520,7 @@ const QUILL: readonly Job[] = [
     ],
     set: (r, w) => {
       r.car(w, "ices", "ices", "pink", "school", 0);
-      r.person(w, "dog", "Biscuit", "brown", "pondside", 9, 3);
+      r.person(w, "dog", "Biscuit", "brown", "pondside", DOG, 3);
     },
     steps: [
       ride("ices", "An ice-cream van stands at the School of Drawing"),

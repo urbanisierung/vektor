@@ -1,0 +1,95 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/lostproperty-1.webp";
+import hero from "../../stills/lostproperty-hero.webp";
+import second from "../../stills/lostproperty-2.webp";
+import third from "../../stills/lostproperty-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Walk there and do the sensible thing", ["Click", "Space"], "A"],
+  ["Look, talk, use, take, give", ["Right click", "F"], "X"],
+  ["Walk", ["W", "A", "S", "D"], "Left stick"],
+  ["From one thing to the next", ["←", "→"], "LB, RB"],
+  ["Show everything that can be used", ["R"], "LT"],
+  ["Ask the Second Thought", ["H"], "RT"],
+  ["Bag", ["B"], "Y"],
+  ["Journal", ["J"], "View"],
+  ["Pause", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Can I get stuck?",
+    "No. Nobody dies, nothing you still need can be used up, and a program has looked for dead ends.",
+  ],
+  [
+    "What if I have no idea?",
+    "Ask the Second Thought in the jar on your belt. It nudges, then it points, then it tells you.",
+  ],
+  [
+    "Is there a lot to read?",
+    "Yes, it is a comedy of words. Lines are short, and you can skip any of them. People mumble, nobody speaks aloud.",
+  ],
+  [
+    "What is the lost item of the day?",
+    "A customer, a row of jars and a few sentences about the right one. It is the same for everybody that day, and has exactly one answer.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. No accounts either: your four drawers are kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="lostproperty"
+  title="Lost Property: a point-and-click comedy, in your browser"
+  description="You are the new clerk in the office where everything lost arrives: tempers, voices, the thread. Seventeen scenes, a town full of people to talk to, and no way to get stuck. Free, no account."
+  color="#0b1814"
+  hero={{ src: hero, alt: "A small green office with a long wooden counter reading Lost Property, a clerk in a blue coat on a red rug, and a black boiler with a glowing face" }}
+  name={["Lost", "Property"]}
+  lead="At the end of the line lies Lastly, and in Lastly there is an office where everything arrives that anybody has ever lost. Not only gloves. You are the new clerk, and this morning somebody handed in a box."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, tap to walk and do. Hold a finger on a thing for everything else you can do with it."
+  questionsTitle="Before you ring the bell"
+  questions={questions}
+>
+  <Deck level={2} id="office" title="Everything lost arrives somewhere">
+    <div class="modes">
+      <p><b>Everything lost arrives somewhere.</b> The stationmaster has lost his train of thought and never finishes a sentence. The boiler has lost her temper and stands there cold. The count can no longer count. What they are missing is in a jar, on a shelf or under a seat, and you can carry it in your bag and give it to whoever has none.</p>
+      <p><b>A town full of people to talk to.</b> Seventeen scenes, from the shelves of the office to a hotel that is always nearly ready and a night train that nobody announced. Thirty-one people and voices, each with something to say, and a remark for almost anything you hold up to them.</p>
+      <p><b>You cannot get stuck.</b> Nobody dies, no thing is used up too early, and the game is kept after every step, in four drawers. When you do not know what to do, ask the Second Thought in the jam jar on your belt. It nudges, then it points, then it tells you.</p>
+      <p><b>Somebody new at the counter every day.</b> Each date has a small case of its own: a customer, a row of jars, and a few sentences about the right one. It always has exactly one answer, and you need every sentence. Mondays are easy, Sundays are not. Missed days wait in the ledger.</p>
+      <p><b>How long it takes.</b> By an estimate from its text, at 200 words a minute, the straight way through is about forty minutes of reading, plus the walking and the thinking. More than three times as many lines wait beside that way.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="A snowy town square at night with a clock tower at five to twelve, a crooked bank, a lit opera house and a fir tree" {...wide} />
+        <figcaption>The square in Lastly, always five to twelve.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="An opera stage with red curtains, a painted sea and moon, a singer, an actor and a cat asleep on the prompter's box" {...wide} />
+        <figcaption>The opera. Somebody here has lost her voice.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="A lone desk under a green railway lamp in the fog, among rows of filing cabinets on a dark shore" {...wide} />
+        <figcaption>Further down the line, the desk where the forgotten is kept.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Lost Property runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

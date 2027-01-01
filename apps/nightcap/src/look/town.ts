@@ -6,6 +6,7 @@ import { inside } from "../core/build";
 import { Chance, seedOf } from "../core/chance";
 import type { Decor, HouseStyle, Level, P } from "../core/level";
 import { isSolid } from "../core/tuning";
+import { placeCanals } from "./canal";
 import { BACK, CELL, DEEP, FRONT } from "./ground";
 import { type Kit, Model, type Placed } from "./kit";
 
@@ -322,6 +323,8 @@ const BEHIND = [
   { wall: [0x213552, 0x1e2e4b, 0x1a2846], snow: [0x7694bd, 0x5673a1, 0x405b87], wide: [3.6, 6.4], steep: [0.3, 0.45], base: [2.4, 4.6, 6.6] },
   { wall: [0x2b2f60, 0x242a59, 0x1e2552], snow: [0x818bd1, 0x606ab9, 0x48529f], wide: [2.6, 5.2], steep: [0.5, 0.95], base: [4, 8, 12] },
 ] as const; // prettier-ignore
+const shade = (hex: number, k: number): number =>
+  [16, 8, 0].reduce((sum, bit) => sum + (Math.min(255, Math.round(((hex >> bit) & 255) * k)) << bit), 0); // prettier-ignore
 const FAR = [
   { z: -10, lit: 1.3, size: 1.1 },
   { z: -20, lit: 1, size: 1.25 },
@@ -334,7 +337,10 @@ export function placeBackdrop(kit: Kit, part: number, placed: Placed): void {
   const look = BEHIND[part]!;
   FAR.forEach(({ z, lit, size }, row) => {
     const m = new Model();
-    const wall = kit.paint(look.wall[row]!, 1);
+    // Not two next to each other are painted quite the same.
+    const walls = [1, 1.35, 0.8].map((k) => kit.paint(shade(look.wall[row]!, k), 1));
+    const wall = walls[0]!;
+    const beam = kit.paint(shade(look.wall[row]!, part === 0 || part === 2 ? 0.5 : 1.75), 1);
     const white = kit.paint(look.snow[row]!, 1);
     /** How high the land is there: only the hill has some, and the thatchers a little. */
     const land = (x: number): number =>
@@ -348,8 +354,9 @@ export function placeBackdrop(kit: Kit, part: number, placed: Placed): void {
       const at: At = [x + w / 2, 0, z];
       const gable = (g: number, up: number, half: number, mat: MaterialId): void =>
         m.flat(mat).prism([[-w / 2 - g, h + up - g * 0.4], [w / 2 + g, h + up - g * 0.4], [0, h + rise + up]], at, [1, 0, 0], [0, 1, 0], half); // prettier-ignore
-      m.flat(wall).box([x + w / 2, h / 2 - 2, z], [w / 2, h / 2 + 2, 1.4]);
-      gable(0, 0, 1.38, wall);
+      const own = walls[chance.below(3)]!;
+      m.flat(own).box([x + w / 2, h / 2 - 2, z], [w / 2, h / 2 + 2, 1.4]);
+      gable(0, 0, 1.38, own);
       // The snow lies on it as a second, larger roof, behind the wall.
       gable(0.22, 0.26, 1.3, white);
       const smoking = part === 2 ? 0.95 : 0.55;
@@ -362,11 +369,43 @@ export function placeBackdrop(kit: Kit, part: number, placed: Placed): void {
         m.flat(white).box([cx, h + rise * 0.3 + high + 0.22, z - 0.4], [0.26 * size, 0.06 * size, 0.24]); // prettier-ignore
       }
       const cols = Math.floor(w / (1.25 * size));
-      for (let r = 0; r < 6; r++)
+      const bar = (ax: number, ay: number, bx: number, by: number, r: number): void => {
+        const l = Math.hypot(bx - ax, by - ay);
+        const [ux, uy] = [(bx - ax) / l, (by - ay) / l];
+        m.flat(beam).prism([[0, -r], [l, -r], [l, r], [0, r]], [ax, ay, z + 1.42], [ux, uy, 0], [-uy, ux, 0], 0.02); // prettier-ignore
+      };
+      const lamplit = (wx: number, wy: number, a: number, b: number, on: boolean): void => {
+        m.flat(on ? kit.glow(chance.one(WARM), lit) : kit.paint(shade(look.wall[row]!, 0.42), 0.4)).box([wx, wy, z + 1.41], [a, b, 0.01]); // prettier-ignore
+        if (row === 2) return;
+        // Bars, a frame and snow on the sill.
+        for (const [px, py, rx, ry] of [[0, 0, 0.022, b], [0, b * 0.2, a, 0.02], [0, b, a + 0.05, 0.035], [-a, 0, 0.035, b], [a, 0, 0.035, b]] as const) m.flat(beam).box([wx + px, wy + py, z + 1.44], [rx, ry, 0.02]); // prettier-ignore
+        m.flat(white).box([wx, wy - b - 0.05, z + 1.48], [a + 0.1, 0.055, 0.08]);
+      };
+      const mid = x + w / 2;
+      if (row < 2) {
+        // What one would see of the carpenter's work: floors, posts, and the truss of the gable.
+        for (let r = 0; r < 5; r++) bar(x, h - r * 1.5 * size, x + w, h - r * 1.5 * size, r === 0 ? 0.09 * size : 0.05 * size); // prettier-ignore
+        const posts = Math.max(2, cols);
+        for (let c = 0; c <= posts; c++) bar(x + 0.05 + ((w - 0.1) * c) / posts, h - 6 * size, x + 0.05 + ((w - 0.1) * c) / posts, h, 0.045 * size); // prettier-ignore
+        for (const s of [-1, 1]) {
+          bar(mid + s * w * 0.24, h, mid + s * w * 0.24, h + rise * 0.5, 0.045 * size);
+          bar(mid + s * w * 0.44, h + 0.05, mid + s * w * 0.24, h + rise * 0.44, 0.04 * size);
+        }
+        bar(mid - w * 0.24, h + rise * 0.5, mid + w * 0.24, h + rise * 0.5, 0.045 * size);
+        const tall = Math.min(0.42 * size, rise * 0.17);
+        if (rise > 1.1) {
+          lamplit(mid, h + rise * 0.24, tall * 0.75, tall, chance.next() < 0.6);
+          if (w > 3.4 * size) for (const s of [-1, 1]) lamplit(mid + s * tall * 1.9, h + rise * 0.24, tall * 0.6, tall * 0.85, chance.next() < 0.3); // prettier-ignore
+        }
+        // A hoist under the ridge, or a small round light.
+        if (chance.next() < 0.5) m.flat(beam).box([mid, h + rise * 0.7, z + 1.75], [0.05 * size, 0.05 * size, 0.4]); // prettier-ignore
+        else m.flat(kit.glow(chance.one(WARM), lit * 0.8)).prism(Array.from({ length: 10 }, (_, i): P => [Math.cos((i / 5) * Math.PI) * 0.13 * size, Math.sin((i / 5) * Math.PI) * 0.13 * size]), [mid, h + rise * 0.68, z + 1.41], [1, 0, 0], [0, 1, 0], 0.01); // prettier-ignore
+      }
+      for (let r = 0; r < (row === 2 ? 6 : 4); r++)
         for (let c = 0; c < cols; c++) {
-          if (chance.next() > 0.3) continue;
-          const [wx, wy] = [x + (w * (c + 0.5)) / cols, h - 0.9 * size - r * 1.5 * size];
-          m.flat(kit.glow(chance.one(WARM), lit)).box([wx, wy, z + 1.41], [0.2 * size, 0.28 * size, 0.01]); // prettier-ignore
+          const on = chance.next() < 0.34;
+          if (!on && (row === 2 || chance.next() < 0.25)) continue;
+          lamplit(x + (w * (c + 0.5)) / cols, h - 0.8 * size - r * 1.5 * size, 0.23 * size, 0.33 * size, on); // prettier-ignore
         }
       x += w + chance.between(-0.3, 0.5) + (part === 0 ? 2.2 : 0);
     }
@@ -556,6 +595,14 @@ export function placeStage(kit: Kit, w: number, h: number, placed: Placed): void
   m.flat(wood).box([right / 2, -2, FRONT + 0.75], [right / 2 + 3.9, 1.97, 0.7], 0.04);
   m.flat(gold).box([right / 2, -0.07, FRONT + 1.42], [right / 2 + 3.9, 0.07, 0.07], 0.02);
   m.flat(gold).box([right / 2, -2.75, FRONT + 1.42], [right / 2 + 3.9, 0.09, 0.09], 0.02);
+  // Below it hangs cloth down to the floor: a phone that is held upright sees that far.
+  const folds = Array.from({ length: 5 }, (_, j) =>
+    Array.from({ length: 321 }, (__, i): At => {
+      const x = -3.9 + ((right + 7.8) * i) / 320;
+      return [x, -11 + j * 1.8, FRONT + 1.05 + 0.16 * Math.sin(x * 5.2 + j * 0.25)];
+    }),
+  ); // prettier-ignore
+  m.round(velvet).grid(folds);
   const n = Math.round(right / 2.6);
   for (let i = 0; i <= n; i++) {
     const x = (right * i) / n;
@@ -574,6 +621,8 @@ export function placeStage(kit: Kit, w: number, h: number, placed: Placed): void
 export function placeTown(kit: Kit, level: Level, placed: Placed): Standing {
   for (const d of level.decor) if (d.kind === "body") house(kit, d, level, placed, level.beds);
   cover(kit, level, placed);
-  return furnish(kit, level, placed);
+  const standing = furnish(kit, level, placed);
+  placeCanals(kit, level, placed, standing.lamps);
+  return standing;
 }
 export const none = (): Placed => ({ batches: [] as Batch[], meshes: [] });

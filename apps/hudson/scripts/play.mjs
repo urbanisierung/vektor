@@ -6,6 +6,8 @@
 // `PART=city` plays only the part with the other city, chosen in the menu, and back again.
 // `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
 // `PART=barcelona`, `PART=rome` and `PART=riviera`: those ways, straight through.
+// `PART=photo`: the photo mode's row.
+// `PART=jobs`: a job from the board, the flight of the day, and a search flown to its card and into the logbook.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -90,7 +92,7 @@ try {
     await page.screenshot({ path: join(out, `${name}.png`), timeout: 600_000 });
     await page.evaluate(() => (window.drawing = false));
   };
-  const menu = page.locator(".hd-menu");
+  const menu = page.locator('.hd-menu[aria-label="Menu"]');
   const map = page.locator(".hd-map");
   const tab = (name) => menu.getByRole("tab", { name });
   const press = (name) => page.getByRole("button", { name, exact: true }).click();
@@ -129,7 +131,7 @@ try {
     check(heading > 150 && heading < 210, `city: southwards to the palace, ${heading}°`);
     check((await credit.innerText()).includes("OpenStreetMap"), "city: the map's credit is there");
     await page.keyboard.press("Escape");
-    for (const name of ["Learn", "Place", "Hour", "Weather", "Tasks"]) {
+    for (const name of ["Learn", "Place", "Sky", "Tasks"]) {
       await tab(name).click();
       await picture(`karlsruhe-menu-${name.toLowerCase()}`);
     }
@@ -230,6 +232,97 @@ try {
     await route(process.env.PART === "route" ? "venice" : process.env.PART);
     throw null;
   }
+  /** A search, flown by what the display says; the card, the logbook, and what is still there after a reload. */
+  const jobs = async () => {
+    await page.keyboard.press("Escape");
+    await tab("Jobs").click();
+    await picture("menu-jobs");
+    const offers = menu.locator(".hd-lesson");
+    check((await offers.count()) === 4, "jobs: the flight of the day and three on the board");
+    const title = await offers.nth(1).locator("b").innerText();
+    await offers.nth(1).click();
+    await menu.waitFor({ state: "hidden" });
+    const taken = task.filter({ hasText: title });
+    await taken.waitFor({ timeout: 30_000 });
+    check(await page.locator(".hd-mark i").isVisible(), `jobs: ${title} runs, with its sign`);
+    await picture("job");
+    await page.goto(`${url}?tier=low&scale=0.5&job=new-york.search.0.1.7`);
+    await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
+    await task.filter({ hasText: "Lost on the water" }).waitFor({ timeout: 60_000 });
+    const card = page.locator(".hd-result");
+    const found = await page.evaluate(async () => {
+      const { sim } = window;
+      const f = () => new Float32Array(sim.memory.buffer, sim.floats(), 80);
+      // Where the search spirals to from the middle of the area.
+      const steps = [0, 1, 2, 3, 4, 5].map((i) => [i ? 500 : 0, (i * Math.PI * 2) / 5]);
+      const until = Date.now() + 300_000;
+      let middle = null;
+      for (let i = 0; document.querySelector(".hd-result").hidden;) {
+        if (Date.now() > until) return document.querySelector(".hd-task").innerText;
+        const says = document.querySelector(".hd-task").innerText;
+        const way = /([\d.]+) NM, (\d+)°/.exec(says);
+        const [x, , z] = f();
+        if (way) {
+          const far = Number(way[1]) * 1852;
+          const to = (Number(way[2]) * Math.PI) / 180;
+          middle = [x + Math.sin(to) * far, z - Math.cos(to) * far];
+        } else {
+          const [r, a] = steps[i++ % steps.length];
+          middle = [(middle ?? [x])[0] + Math.sin(a) * r, (middle ?? [x, z])[1] + Math.cos(a) * r];
+        }
+        sim.command(3, middle[0], 100, middle[1], 0);
+        await new Promise((done) => setTimeout(done, 1500));
+      }
+      return "found";
+    });
+    check(found === "found", `jobs: the search ends: ${found}`);
+    check(
+      await card.getByText("points for your logbook").isVisible(),
+      "jobs: the card says how it was",
+    );
+    await picture("job-card");
+    await press("More jobs");
+    await tab("Logbook").click();
+    const lines = menu.getByRole("tabpanel");
+    check((await lines.innerText()).includes("Lost on the water"), "jobs: it is in the logbook");
+    await picture("menu-logbook");
+    await page.reload();
+    await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
+    await page.keyboard.press("Escape");
+    await tab("Logbook").click();
+    check((await lines.innerText()).includes("Lost on the water"), "jobs: also after a reload");
+    await tab("Sky").click();
+    await picture("menu-sky");
+    await press("Rough");
+    check((await lines.innerText()).includes("More wind than"), "air: the sky can be made rough");
+    await press("Gentle");
+    await page.keyboard.press("Escape");
+  };
+  /** The photo mode: its row, another hour for the picture, and the flight's own hour afterwards. */
+  const photo = async () => {
+    await page.keyboard.press("x");
+    const row = page.getByRole("group", { name: "Photo mode" });
+    await row.waitFor();
+    const hour = row.getByRole("slider").first();
+    const was = await hour.inputValue();
+    await hour.fill("19.5");
+    await picture("photo-mode");
+    await press("Back to the flight");
+    await row.waitFor({ state: "hidden" });
+    await page.keyboard.press("x");
+    await row.waitFor();
+    check((await hour.inputValue()) === was, "photo: the flight keeps its own hour");
+    await press("Back to the flight");
+    await row.waitFor({ state: "hidden" });
+  };
+  if (process.env.PART === "photo") {
+    await photo();
+    throw null;
+  }
+  if (process.env.PART === "jobs") {
+    await jobs();
+    throw null;
+  }
   if (process.env.PART === "city") {
     await otherCity();
     throw null;
@@ -238,10 +331,22 @@ try {
   await picture("start");
   await page.keyboard.press("Escape");
   await menu.waitFor();
-  for (const name of ["Aircraft", "Learn", "Place", "Hour", "Weather", "Tasks", "Settings"]) {
+  for (const name of [
+    "Aircraft",
+    "Jobs",
+    "Learn",
+    "Place",
+    "Sky",
+    "Tasks",
+    "Logbook",
+    "Settings",
+  ]) {
     await tab(name).click();
     check(
-      (await menu.getByRole("tabpanel", { name }).locator("button, input, select").count()) > 0,
+      (await menu
+        .getByRole("tabpanel", { name })
+        .locator("button, input, select, dd, p, div")
+        .count()) > 0,
       `menu: ${name}`,
     );
     await picture(`menu-${name.toLowerCase()}`);
@@ -312,6 +417,10 @@ try {
   await startTask("Rooftop landing");
   await picture("wasp");
   await otherCity();
+  await jobs();
+  await photo();
+  await page.goto(`${url}?tier=low&scale=0.5`);
+  await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
   await route();
 } catch (error) {
   // null: the part that was asked for is over.

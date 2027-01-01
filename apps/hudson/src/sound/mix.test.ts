@@ -17,6 +17,12 @@ const base: Hearing = {
   distance: 15,
   closing: 0,
   rain: 0,
+  town: 1,
+  coast: 1,
+  sleepless: true,
+  touch: 0,
+  scrape: 0,
+  shake: 0,
   thud: false,
   paused: false,
 };
@@ -44,7 +50,32 @@ describe("engine", () => {
   });
 });
 
+it("no city over a mountain, no gull in a forest, bells where there are no sirens", () => {
+  const wild = hear({ height: 60, town: 0, coast: 0 });
+  expect(wild.sirens + wild.bells + wild.gulls + wild.horns + wild.train).toBe(0);
+  expect(wild.hum).toBeLessThan(0.2);
+  const village = hear({ height: 60, sleepless: false });
+  expect(village.bells).toBeGreaterThan(0.5);
+  expect(village.sirens).toBe(0);
+});
+
 describe("airframe", () => {
+  it("a touch-down chirps on wheels, splashes on water and thumps by how hard it is", () => {
+    const land = { touch: 1, onGround: true, airspeed: 28 };
+    expect(hear().chirp + hear().thump + hear().splash).toBe(0);
+    expect(hear(land).chirp).toBeGreaterThan(0.3);
+    expect(hear(land).splash).toBe(0);
+    expect(hear({ ...land, touch: 3 }).thump).toBeGreaterThan(1.5 * hear(land).thump);
+    const water = hear({ ...land, aircraft: "heron", onGround: false, onWater: true });
+    expect(water.splash).toBeGreaterThan(0.3);
+    expect(water.chirp).toBe(0);
+    expect(hear({ ...land, aircraft: "wasp", airspeed: 0 }).chirp).toBe(0);
+  });
+  it("rattles in rough air, more inside than out", () => {
+    expect(hear().rattle).toBe(0);
+    expect(hear({ shake: 0.4, inside: true }).rattle).toBeGreaterThan(hear({ shake: 0.4 }).rattle);
+    expect(hear({ shake: 0.4 }).wind).toBeGreaterThan(hear().wind);
+  });
   it("wind grows with airspeed", () => {
     expect(hear({ airspeed: 70 }).wind).toBeGreaterThan(hear({ airspeed: 30 }).wind);
     expect(hear({ airspeed: 0 }).wind).toBe(0);

@@ -237,6 +237,14 @@ impl World {
                 body.flaps = self.flaps;
             }
             Command::Picture => self.picture = true,
+            Command::Clouds(base, top, cover) => {
+                self.weather = Weather {
+                    base,
+                    top,
+                    cover,
+                    ..self.weather
+                };
+            }
         }
     }
 
@@ -276,9 +284,14 @@ impl World {
         let old = self.plane.pos;
         let seconds = self.tick as f32 * DT;
         let body = &mut self.plane;
-        let wind = air::wind(&self.weather, city, body.pos, seconds);
+        let air = air::air(&self.weather, city, body.pos, seconds);
         // Slowly enough that the edge of a lee is no blow.
-        body.wind += (wind - body.wind) * 0.04;
+        body.wind += (air.wind - body.wind) * 0.04;
+        // An eddy lifts one wing more than the other.
+        if !body.feel.carried {
+            let gives = if self.aircraft == WASP { 0.5 } else { 1.6 };
+            body.spin.z += air.chop * air.twist * gives * DT;
+        }
         let (stick, easing) = if self.real && !self.autopilot {
             // What is held for long is trimmed away.
             if self.aircraft != WASP && !body.feel.carried && body.feel.stall < 0.75 {
@@ -299,6 +312,9 @@ impl World {
         };
         self.stick = stick;
         let touch = body.step(city, self.aircraft, stick, seconds);
+        if !body.feel.carried {
+            body.feel.shake = body.feel.shake.max((air.chop * 0.45).min(0.4));
+        }
         self.ahead = Ahead {
             seconds: assist::ahead(city, body),
             easing,
@@ -414,6 +430,9 @@ impl Game for World {
         w.f32(self.weather.gusts);
         w.f32(self.weather.thermals);
         w.f32(self.weather.hour);
+        w.f32(self.weather.base);
+        w.f32(self.weather.top);
+        w.f32(self.weather.cover);
         let Body {
             pos,
             rot,
@@ -464,6 +483,9 @@ impl Game for World {
                 gusts: r.f32()?,
                 thermals: r.f32()?,
                 hour: r.f32()?,
+                base: r.f32()?,
+                top: r.f32()?,
+                cover: r.f32()?,
             },
             plane: Body {
                 pos: r.vec3()?,
@@ -619,6 +641,11 @@ mod tests {
         tell(2, [0.0; 4]);
         tell(5, [1.0, 0.0, 0.0, 0.0]);
         tell(3, [100.0, 200.0, 300.0, 0.0]);
+        tell(20, [900.0, 1500.0, 7.0, 0.0]);
+        let Weather {
+            base, top, cover, ..
+        } = world.weather;
+        assert_eq!((base, top, cover), (900.0, 1500.0, 1.0));
         assert_eq!(world.weather.wind, Vec3::new(3.0, 0.0, 4.0));
         assert_eq!((world.weather.gusts, world.weather.thermals), (0.5, 1.0));
         assert_eq!((world.real, world.aircraft), (false, HERON));

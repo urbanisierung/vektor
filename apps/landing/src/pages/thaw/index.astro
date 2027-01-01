@@ -1,0 +1,93 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/thaw-1.webp";
+import hero from "../../stills/thaw-hero.webp";
+import second from "../../stills/thaw-2.webp";
+import third from "../../stills/thaw-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Run", ["A", "D"], "Left stick"],
+  ["Leap, climb, pull up", ["Space", "W"], "A"],
+  ["Careful steps", ["Shift"], "LB"],
+  ["Crouch, let yourself down", ["S"], "Stick down"],
+  ["Hold the ember to ice, sit by a fire", ["E"], "Y"],
+  ["Thrust", ["J", "Left click"], "X"],
+  ["Parry", ["K", "Right click"], "B"],
+  ["The hour stands still", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Is the hour a real hour?",
+    "Sixty minutes of your own. It stands still in every break and menu, and while you are away. There is also an hour that does not move at all.",
+  ],
+  [
+    "What does a fall cost?",
+    "Fifteen seconds of the hour and nothing else. In the gentle palace not even that.",
+  ],
+  [
+    "Can I get stuck?",
+    "No. A program has looked for a way out of every hall at every one of the sixty minutes, and has found one.",
+  ],
+  [
+    "What comes after the end?",
+    "Another of seven endings, guests and glass birds you have missed, every hall against the clock, and a new tower to climb each day.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. No accounts either: your hour is kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="thaw"
+  title="Thaw: a palace of ice that stands for one hour, in your browser"
+  description="A jump-and-run with a figure that has weight. Run, climb and fence through twelve halls of ice while the sun melts them around you. Seven endings, free, no account."
+  color="#081020"
+  hero={{ src: hero, alt: "Sunniva in a red coat, her blade glowing, crosses it with a guard of ice in a gallery full of rose light at dawn" }}
+  name={["", "Thaw"]}
+  lead="A palace of ice was raised for one winter night, and Sunniva’s brother is frozen into its heart. The sun is coming up."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, the left thumb runs, and round buttons leap, step carefully and hold out the ember. The blade comes when a guard does."
+  questionsTitle="Before the sun comes up"
+  questions={questions}
+>
+  <Deck level={2} id="hour" title="The palace is melting">
+    <div class="modes">
+      <p><b>A figure with weight.</b> Careful steps, run-ups, leaps, edges caught at the last moment, and duels in which one parry decides. Sunniva is a glass-blower, no acrobat, and every step of hers counts.</p>
+      <p><b>The hour is the melting.</b> Every hall is another one at minute 5 than at minute 50. Thin floors go, icicles fall, a frozen cascade becomes water, a door that was frozen shut comes free. Early and late open different ways, and no minute leaves you without one.</p>
+      <p><b>An ember in a lantern.</b> Hold it to thin ice and there is a way through. Hold it to a guest in the ice and somebody goes home. It gets smaller each time, and only the braziers feed it. Without it the cold takes hold of you.</p>
+      <p><b>Reasons to come back.</b> Twelve halls, twelve guests, twelve glass birds of which some are only there early or late, and seven ways for it to end. A fall costs fifteen seconds and nothing else. There is also an hour that stands still where you set it, every hall against the clock, and a new tower to climb each day.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="On the rink in the winter garden Sunniva faces a skater of green ice with a sabre, under coloured lanterns and a tall fir" {...wide} />
+        <figcaption>The winter garden. The skater has been waiting all night.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="Sunniva leaps between two roofs of stone and ice at dawn, a tower with lit windows above her" {...wide} />
+        <figcaption>Over the roofs, while the ice still bears.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="The heart of the palace: Sunniva stands before a great crystal of ice with her brother Eskil frozen in it, an empty throne and a round window of coloured glass behind her" {...wide} />
+        <figcaption>The heart of the palace, and Eskil in it.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Thaw runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

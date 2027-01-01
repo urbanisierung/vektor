@@ -449,6 +449,118 @@
     --cascivo-color-accent-active: #fad8b0;
   }
 
+  /* Signal red, cream paper, night blue. */
+  [data-mood="hueandcry"] {
+    --deck-blue: #b8321f;
+    --deck-yellow: #f4c430;
+    --deck-dark: #15192e;
+    --deck-pillar: linear-gradient(90deg, #1d2340, #343d68 35%, #15192e);
+    --deck-pillar-edge: #d8412f;
+    --deck-number: #fff;
+    --deck-scrim: rgb(18 21 40 / 78%);
+    --cascivo-color-background: #10142a;
+    --cascivo-color-surface: #1a1f3a;
+    --cascivo-color-surface-2: #282f52;
+    --cascivo-color-foreground: #fbf1dc;
+    --cascivo-color-foreground-muted: #c3c5d6;
+    --cascivo-color-border: #434b75;
+    --cascivo-color-accent: #f4c430;
+    --cascivo-color-accent-foreground: #1a1204;
+    --cascivo-color-text-on-accent: #1a1204;
+    --cascivo-color-accent-hover: #f8d566;
+    --cascivo-color-accent-active: #fbe4a0;
+  }
+
+  /* Blue ice and an ember. */
+  [data-mood="thaw"] {
+    --still-position: 46%;
+    --deck-blue: #2f6fa8;
+    --deck-yellow: #ffb066;
+    --deck-dark: #0a1428;
+    --deck-pillar: linear-gradient(90deg, #0f1d38, #2a5480 35%, #0a1428);
+    --deck-pillar-edge: #7fc4ee;
+    --deck-number: #fff;
+    --deck-scrim: rgb(8 16 34 / 78%);
+    --cascivo-color-background: #081020;
+    --cascivo-color-surface: #101c34;
+    --cascivo-color-surface-2: #1a2d4e;
+    --cascivo-color-foreground: #eef6fc;
+    --cascivo-color-foreground-muted: #aebfd6;
+    --cascivo-color-border: #31507a;
+    --cascivo-color-accent: #ffb066;
+    --cascivo-color-accent-foreground: #1c0f03;
+    --cascivo-color-text-on-accent: #1c0f03;
+    --cascivo-color-accent-hover: #ffc78f;
+    --cascivo-color-accent-active: #ffdcb8;
+  }
+
+  /* Moonlight on snow, lit windows. */
+  [data-mood="nightcap"] {
+    --deck-blue: #3a47a8;
+    --deck-yellow: #ffcf6e;
+    --deck-dark: #0a0f2e;
+    --deck-pillar: linear-gradient(90deg, #121a46, #2c3a86 35%, #0a0f2e);
+    --deck-pillar-edge: #8b93d8;
+    --deck-number: #fff;
+    --deck-scrim: rgb(9 13 42 / 78%);
+    --cascivo-color-background: #080c26;
+    --cascivo-color-surface: #11183c;
+    --cascivo-color-surface-2: #1d2758;
+    --cascivo-color-foreground: #f8f2e0;
+    --cascivo-color-foreground-muted: #b6bcdc;
+    --cascivo-color-border: #39458a;
+    --cascivo-color-accent: #ffcf6e;
+    --cascivo-color-accent-foreground: #1c1304;
+    --cascivo-color-text-on-accent: #1c1304;
+    --cascivo-color-accent-hover: #ffdc92;
+    --cascivo-color-accent-active: #ffe8b8;
+  }
+
+  /* Bottle green, brass, a red rug. */
+  [data-mood="lostproperty"] {
+    --deck-blue: #2f6650;
+    --deck-yellow: #e8b75a;
+    --deck-dark: #0e1f1a;
+    --deck-pillar: linear-gradient(90deg, #142c25, #2a5646 35%, #0e1f1a);
+    --deck-pillar-edge: #b5362d;
+    --deck-number: #fff;
+    --deck-scrim: rgb(10 24 20 / 78%);
+    --cascivo-color-background: #0b1814;
+    --cascivo-color-surface: #132720;
+    --cascivo-color-surface-2: #1e3a30;
+    --cascivo-color-foreground: #f7ecd4;
+    --cascivo-color-foreground-muted: #b9c8b8;
+    --cascivo-color-border: #365c4c;
+    --cascivo-color-accent: #e8b75a;
+    --cascivo-color-accent-foreground: #1b1104;
+    --cascivo-color-text-on-accent: #1b1104;
+    --cascivo-color-accent-hover: #f0cb84;
+    --cascivo-color-accent-active: #f7ddac;
+  }
+
+  /* Box hedge, moonlight, a red hat. */
+  [data-mood="shortcut"] {
+    --still-position: 53%;
+    --deck-blue: #2c6b3a;
+    --deck-yellow: #b6e05a;
+    --deck-dark: #0c1c14;
+    --deck-pillar: linear-gradient(90deg, #12291d, #28573a 35%, #0c1c14);
+    --deck-pillar-edge: #c23a26;
+    --deck-number: #fff;
+    --deck-scrim: rgb(9 22 15 / 78%);
+    --cascivo-color-background: #09160f;
+    --cascivo-color-surface: #11241a;
+    --cascivo-color-surface-2: #1b3a2a;
+    --cascivo-color-foreground: #f6f0dc;
+    --cascivo-color-foreground-muted: #b5c9b4;
+    --cascivo-color-border: #315a41;
+    --cascivo-color-accent: #b6e05a;
+    --cascivo-color-accent-foreground: #101a04;
+    --cascivo-color-text-on-accent: #101a04;
+    --cascivo-color-accent-hover: #cbea86;
+    --cascivo-color-accent-active: #dff3b2;
+  }
+
   /* Evening light over clouds, brass and rust. */
   [data-mood="plumb"] {
     --deck-blue: #24697f;
@@ -685,7 +797,11 @@
       [data-mood="kettlerun"],
       [data-mood="secondhand"],
       [data-mood="fairshare"],
-      [data-mood="tubthumpers"]
+      [data-mood="tubthumpers"],
+      [data-mood="hueandcry"],
+      [data-mood="lostproperty"],
+      [data-mood="gallery"],
+      [data-mood="greenwave"]
     )
     h1 {
     font-size: clamp(4.5rem, 10vw, 9rem);
@@ -694,7 +810,15 @@
   }
 
   /* One long word. */
-  :is([data-mood="longshadow"], [data-mood="tidewright"], [data-mood="slowacre"]) h1 {
+  :is(
+      [data-mood="longshadow"],
+      [data-mood="football"],
+      [data-mood="tidewright"],
+      [data-mood="slowacre"],
+      [data-mood="nightcap"],
+      [data-mood="shortcut"]
+    )
+    h1 {
     font-size: clamp(3.5rem, 11vw, 9rem);
   }
 
@@ -711,7 +835,11 @@
       [data-mood="kettlerun"],
       [data-mood="secondhand"],
       [data-mood="fairshare"],
-      [data-mood="tubthumpers"]
+      [data-mood="tubthumpers"],
+      [data-mood="hueandcry"],
+      [data-mood="lostproperty"],
+      [data-mood="gallery"],
+      [data-mood="greenwave"]
     )
     h1
     b {

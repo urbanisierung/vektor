@@ -34,7 +34,7 @@ export async function ground(kit: Kit, city: City): Promise<void> {
     kit.of("setts", 0x9b958a, { porosity: 0.8 }),
     kit.of("grass", 0x5f7d34, { porosity: 0.2, translucency: 0.4 }),
     kit.of("earth", 0x39413a),
-    kit.of("slabs", 0xa89c86, { porosity: 0.7 }),
+    kit.of("slabs", 0x9a938b, { porosity: 0.7 }),
   ];
   const heights = new Float32Array(SIDE * SIDE);
   const cover = new Uint8Array(SIDE * SIDE);
@@ -162,12 +162,14 @@ async function streets(kit: Kit, city: City): Promise<void> {
   const chance = new Chance(31);
   const road = kit.of("asphalt", 0x63646a, { porosity: 0.5 });
   const old = kit.of("setts", 0x74706a, { porosity: 0.9 });
-  const pave = kit.of("slabs", 0xb4a993, { porosity: 0.75 });
-  const pale = kit.of("slabs", 0xc9bfa9, { porosity: 0.75 });
+  const pave = kit.of("slabs", 0xa39c95, { porosity: 0.75 });
+  const pale = kit.of("slabs", 0xb9b1a7, { porosity: 0.75 });
   const kerb = kit.of("plaster", 0xd9d2c2, { porosity: 0.6 });
   const white = kit.of("plaster", 0xe9e4d4, { porosity: 0.6 });
   const amber = kit.of("plaster", 0xe2ac3c, { porosity: 0.6 });
   const iron = kit.of("sheet", 0x4a4c50, { porosity: 0.5 });
+  const slate = kit.of("slabs", 0x5f6470, { porosity: 0.6 });
+  const brickish = kit.of("setts", 0x96705c, { porosity: 0.7 });
   const m = new Model();
   const marks = new Model();
   const mid = (e: Edge, s: number): { x: number; z: number; y: number } => {
@@ -240,6 +242,48 @@ async function streets(kit: Kit, city: City): Promise<void> {
     }
     await breathe();
   }
+  /** Stones laid in patterns: waves of slate along the avenues, a course of setts before the houses, lids. */
+  const pattern = (e: Edge, wide: number): void => {
+    if (e.bridge) return;
+    const { half } = e;
+    const [a, b] = [city.nodes[e.a]!, city.nodes[e.b]!];
+    const [from, to] = [a.size + 0.6, e.long - b.size - 0.6];
+    if (to - from < 3) return;
+    const at = (s: number, d: number): V3 => {
+      const [x, z] = [a.x + e.dx * s - e.dz * d, a.z + e.dz * s + e.dx * d];
+      const y = city.high(x, z);
+      return [x, (y < -1 ? city.land(x, z) : y) + UP.kerb - 0.004, z];
+    };
+    for (const side of [-1, 1]) {
+      const quad = (what: MaterialId, s: number, t: number, l0: number, r0: number, l1: number, r1: number): void => void m.flat(what).face([at(s, l0 * side), at(s, r0 * side), at(t, r1 * side), at(t, l1 * side)], [0, 1, 0]); // prettier-ignore
+      if (e.cls === "avenue") {
+        // Two waves that meet and part.
+        const long = 5.75;
+        const step = long / 8;
+        for (let s = from; s + step <= to; s += step) {
+          const [u, v] = [Math.sin(((s - from) / long) * Math.PI * 2), Math.sin(((s + step - from) / long) * Math.PI * 2)]; // prettier-ignore
+          const row = half + 1.95;
+          quad(slate, s, s + step, row - 0.62 + u * 0.36, row - 0.26 + u * 0.36, row - 0.62 + v * 0.36, row - 0.26 + v * 0.36); // prettier-ignore
+          quad(slate, s, s + step, row + 0.5 - u * 0.36, row + 0.86 - u * 0.36, row + 0.5 - v * 0.36, row + 0.86 - v * 0.36); // prettier-ignore
+        }
+      } else if (e.cls === "street" && e.district !== "fingers") {
+        // Diamonds.
+        for (let s = from + 1; s + 1.1 < to; s += 2.6) {
+          const row = half + e.pave * 0.6;
+          m.flat(slate).face([at(s, row * side), at(s + 0.5, (row + 0.5) * side), at(s + 1, row * side), at(s + 0.5, (row - 0.5) * side)], [0, 1, 0]); // prettier-ignore
+        }
+      }
+      for (let s = from; s < to; s += 5) quad(brickish, s, Math.min(to, s + 5), wide - 0.42, wide, wide - 0.42, wide); // prettier-ignore
+      for (let s = from + chance.between(3, 16); s + 0.9 < to; s += chance.between(13, 30)) {
+        const d = half + 0.55 + chance.next() * 0.3;
+        // Lids of cellars and pipes, a dark frame round each.
+        m.flat(slate).face([at(s - 0.08, (d - 0.43) * side), at(s - 0.08, (d + 0.43) * side), at(s + 0.78, (d + 0.43) * side), at(s + 0.78, (d - 0.43) * side)], [0, 1, 0]); // prettier-ignore
+        const lid = [at(s, (d - 0.35) * side), at(s, (d + 0.35) * side), at(s + 0.7, (d + 0.35) * side), at(s + 0.7, (d - 0.35) * side)] as V3[]; // prettier-ignore
+        for (const o of lid) o[1] += 0.012;
+        m.flat(iron).face(lid, [0, 1, 0]);
+      }
+    }
+  };
   for (const e of city.edges) {
     const { half, long } = e;
     const wide = half + e.pave;
@@ -247,7 +291,8 @@ async function streets(kit: Kit, city: City): Promise<void> {
     band(m, stones, e, 0, long, -wide, wide, UP.pave);
     band(m, kerb, e, 0, long, -half - 0.28, half + 0.28, UP.kerb);
     band(m, cobbled(e) ? old : road, e, 0, long, -half, half, UP.road);
-    if (e.id % 40 === 0) await breathe();
+    if (e.id % 10 === 0) await breathe();
+    pattern(e, wide);
     const [a, b] = [city.nodes[e.a]!, city.nodes[e.b]!];
     const [from, to] = [a.size + 1, long - b.size - 1];
     if (cobbled(e) || to - from < 4) continue;

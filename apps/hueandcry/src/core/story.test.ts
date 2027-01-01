@@ -1,8 +1,9 @@
-/** The whole story by the computer player and the real rules, about two minutes: `STORY=1 npx vp test run src/core/story.test.ts`; `SEED=4`. */
+/** The whole story by the computer player and the real rules, about two minutes: `STORY=1 npx vp test run src/core/story.test.ts`; `SEED=4`.
+ * How hard each job is, tries in so many towns: `TABLE=12 npx vp test run src/core/story.test.ts`; some of them: `ONLY=mayor,piano`. */
 import { expect, test } from "vite-plus/test";
 import { Bot } from "./bot";
 import { Run } from "./job";
-import { ringing } from "./story";
+import { JOBS, ringing } from "./story";
 import { HZ } from "./tuning";
 import { noInput, World } from "./world";
 
@@ -75,4 +76,44 @@ test.runIf(seeds.length > 0)(
     }
   },
   1_800_000,
+);
+
+/** Each job on its own, again and again until it works, as the page does it: softer after each time. */
+const towns = Number(process.env.TABLE ?? 0);
+const only = process.env.ONLY?.split(",");
+test.runIf(towns > 0)(
+  "how many tries each job takes",
+  () => {
+    const MOST = 12;
+    for (const [i, job] of JOBS.entries()) {
+      if (only && !only.includes(job.id)) continue;
+      const tries: number[] = [];
+      const why = new Map<string, number>();
+      let time = 0;
+      for (let town = 1; town <= towns; town++) {
+        const w = new World(town * 13 + i);
+        w.thumb = i >= JOBS.findIndex((j) => j.id === "tide");
+        for (const j of JOBS.slice(0, i)) w.done.add(j.id);
+        let n = 0;
+        for (let over = false; !over && n < MOST; n++) {
+          w.mercy = Math.min(5, n);
+          const run = new Run(job, w);
+          run.begin(w);
+          const bot = new Bot();
+          let k = 0;
+          while (run.state === "on" && k++ < 60 * HZ * 15) w.step(bot.step(w));
+          over = run.state === "done";
+          time += over ? run.time / HZ : 0;
+          if (over) continue;
+          const r = `${run.i}: ${run.state === "on" ? `STUCK ${run.at.text} ${w.me.x.toFixed(0)},${w.me.z.toFixed(0)}` : run.reason}`; // prettier-ignore
+          why.set(r, (why.get(r) ?? 0) + 1);
+        }
+        tries.push(n);
+      }
+      const first = tries.filter((n) => n === 1).length;
+      const sorted = tries.toSorted((a, b) => a - b);
+      console.log(`| ${job.title} | ${job.id} | ${first}/${towns} | ${tries.filter((n) => n <= 3).length}/${towns} | ${sorted.at(-1)} | ${Math.round(time / towns)} s |`, [...why].map(([r, n]) => `${n}x ${r}`).join("; ")); // prettier-ignore
+    }
+  },
+  3_600_000,
 );

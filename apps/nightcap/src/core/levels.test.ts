@@ -31,6 +31,14 @@ test("no night is won by doing nothing", () => {
     expect(world.won, level.id).toBe(false);
   }
 }, 60_000);
+test("one dream is enough for few nights only, and never at the end of a part", () => {
+  for (let part = 0; part < 5; part++) {
+    const pars = LEVELS.filter((l) => l.part === part).map((l) => l.par);
+    if (part > 0) expect(pars.filter((p) => p === 1).length, `part ${part}`).toBeLessThanOrEqual(2);
+    for (const p of pars.slice(6)) expect(p, `part ${part}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
 /** `SEARCH=700`: tries for each night whether it can also be won with fewer dreams than its mark asks for. Minutes; `ONLY=choir`: that one. */
 test.runIf(process.env["SEARCH"])(
   "nobody finds a cheaper way",

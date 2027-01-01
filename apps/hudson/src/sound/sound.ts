@@ -88,6 +88,12 @@ function build(ctx: AudioContext) {
   air.connect(siren);
   const wail = osc("triangle", 700, air);
   osc("sine", 0.23, depth(170, wail.frequency));
+  // A far church bell: its hum, third, fifth and octave.
+  const bell = gain(ctx, 0, worldOn);
+  osc("sine", 196, gain(ctx, 0.5, bell));
+  osc("sine", 466, gain(ctx, 0.45, bell));
+  osc("sine", 587, gain(ctx, 0.25, bell));
+  osc("sine", 784, gain(ctx, 0.3, bell));
   const gullLevel = gain(ctx, 0, worldOn);
   const gull = osc("triangle", 1500, gullLevel);
   const ferryLevel = gain(ctx, 0, worldOn);
@@ -102,6 +108,14 @@ function build(ctx: AudioContext) {
   rumble.connect(knock);
   loop(ctx, noise).connect(rumble);
   osc("square", 3.4, depth(0.4, knock.gain));
+
+  // The airframe: loose things that knock in time with nothing.
+  const rattle = bed("bandpass", 95, 1.4, worldOn);
+  osc("square", 11.3, depth(30, rattle.shape.frequency));
+  const chirp = bed("bandpass", 2300, 5, worldOn);
+  const legs = bed("lowpass", 95, 1.2, worldOn);
+  const splash = bed("bandpass", 1100, 0.4, worldOn);
+  const scrape = bed("bandpass", 1500, 1.6, worldOn);
 
   const thud = bed("lowpass", 130, 1, worldBus);
 
@@ -126,9 +140,17 @@ function build(ctx: AudioContext) {
     wheels: dial(wheels.level.gain, 0.08),
     water: dial(water.level.gain, 0.15),
     stall: dial(stall.gain, 0.03),
+    rattle: dial(rattle.level.gain, 0.06),
+    chirp: chirp.level.gain,
+    chirpHz: chirp.shape.frequency,
+    thump: legs.level.gain,
+    splash: splash.level.gain,
+    splashHz: splash.shape.frequency,
+    scrape: scrape.level.gain,
     rain: dial(rain.level.gain, 0.3),
     hum: dial(hum.level.gain, 0.5),
     siren: siren.gain,
+    bell: bell.gain,
     gull: gull.frequency,
     gullLevel: gullLevel.gain,
     ferry: ferryLevel.gain,
@@ -149,7 +171,13 @@ function swell(param: AudioParam, at: number, peak: number, rise: number, fall: 
 }
 
 /** Things heard now and then: seconds until the next, at least and at most. */
-const EVERY = { siren: [25, 70], gull: [4, 14], ferry: [40, 90], train: [30, 80] } as const;
+const EVERY = {
+  siren: [25, 70],
+  bell: [50, 140],
+  gull: [4, 14],
+  ferry: [40, 90],
+  train: [30, 80],
+} as const;
 const later = ([low, high]: readonly [number, number]): number =>
   low + Math.random() * (high - low);
 
@@ -161,7 +189,7 @@ export function createSound(make: () => AudioContext = () => new AudioContext())
   let playing = false;
   let flaps: number | undefined;
   const levels = createMix();
-  const wait = { siren: 8, gull: 3, ferry: 14, train: 20 };
+  const wait = { siren: 8, bell: 20, gull: 3, ferry: 14, train: 20 };
 
   const onHide = (): void => {
     if (!graph) return;
@@ -218,10 +246,38 @@ export function createSound(make: () => AudioContext = () => new AudioContext())
       g.rain(0.25 * m.rain, at);
       g.hum(0.18 * m.hum, at);
 
+      g.rattle(0.9 * m.rattle, at);
+      if (m.chirp > 0) {
+        swell(g.chirp, at, 0.5 * m.chirp, 0.012, 0.16);
+        g.chirpHz.cancelScheduledValues(at);
+        g.chirpHz.setValueAtTime(2700, at);
+        g.chirpHz.exponentialRampToValueAtTime(1300, at + 0.16);
+      }
+      if (m.thump > 0) swell(g.thump, at, 0.9 * m.thump, 0.008, 0.18 + 0.2 * m.thump);
+      if (m.splash > 0) {
+        swell(g.splash, at, 0.55 * m.splash, 0.05, 0.7 + 0.9 * m.splash);
+        g.splashHz.cancelScheduledValues(at);
+        g.splashHz.setValueAtTime(700, at);
+        g.splashHz.linearRampToValueAtTime(2200, at + 0.9);
+      }
+      if (m.scrape > 0) swell(g.scrape, at, 0.22 * m.scrape, 0.03, 0.6);
       if (h.thud) swell(g.thud, at, 0.9, 0.01, 0.45);
       if ((wait.siren -= dt) <= 0) {
         wait.siren = later(EVERY.siren);
         swell(g.siren, at, 0.025 * m.sirens, 4, 6);
+      }
+      if ((wait.bell -= dt) <= 0) {
+        wait.bell = later(EVERY.bell);
+        if (m.bells > 0.02) {
+          g.bell.cancelScheduledValues(at);
+          for (let i = 0; i < 6; i++) {
+            const t = at + i * 1.7;
+            g.bell.setValueAtTime(0.0002, t);
+            g.bell.exponentialRampToValueAtTime(0.05 * m.bells, t + 0.015);
+            g.bell.exponentialRampToValueAtTime(0.0002, t + 1.68);
+          }
+          g.bell.setValueAtTime(0, at + 10.3);
+        }
       }
       if ((wait.gull -= dt) <= 0) {
         wait.gull = later(EVERY.gull);

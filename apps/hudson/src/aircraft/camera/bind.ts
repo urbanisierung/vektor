@@ -7,9 +7,13 @@ const GLANCES = { Digit1: "ahead", Digit2: "all", Digit3: "dials" } as const;
 
 /**
  * V next view, 1 to 3 the glances in the cockpit, X photo and back (C, P, M and H are `play`'s); drag looks around, wheel zooms. In a photo: WASD or arrows fly, Shift and
- * Ctrl up and down, Q and E turn the horizon, Enter saves. Call the result once per frame.
+ * Ctrl up and down, Q and E turn the horizon, Enter saves; a pad flies it by both sticks and the triggers. Call the result once per frame.
  */
-export function bindCamera(camera: Views, canvas: HTMLElement): (dt: number) => void {
+export function bindCamera(
+  camera: Views,
+  canvas: HTMLElement,
+  gamepad: () => Gamepad | null = () => null,
+): (dt: number) => void {
   const keys = new Set<string>();
   let dragging = false;
 
@@ -62,15 +66,22 @@ export function bindCamera(camera: Views, canvas: HTMLElement): (dt: number) => 
   const axis = (more: string, less: string, also = "", alsoLess = ""): number =>
     Number(keys.has(more) || keys.has(also)) - Number(keys.has(less) || keys.has(alsoLess));
 
+  const stick = (i: number): number => {
+    const v = gamepad()?.axes[i] ?? 0;
+    return Math.abs(v) < 0.12 ? 0 : v;
+  };
+  const trigger = (i: number): number => gamepad()?.buttons[i]?.value ?? 0;
+
   return (dt) => {
     if (dragging) camera.look(0, 0);
     if (camera.view !== "photo") return;
     camera.photo.move(
-      axis("KeyD", "KeyA", "ArrowRight", "ArrowLeft"),
-      axis("ShiftLeft", "ControlLeft", "ShiftRight", "ControlRight"),
-      axis("KeyS", "KeyW", "ArrowDown", "ArrowUp"),
+      axis("KeyD", "KeyA", "ArrowRight", "ArrowLeft") + stick(0),
+      axis("ShiftLeft", "ControlLeft", "ShiftRight", "ControlRight") + trigger(7) - trigger(6),
+      axis("KeyS", "KeyW", "ArrowDown", "ArrowUp") + stick(1),
       dt,
     );
+    camera.look(stick(2) * 1.6 * dt, -stick(3) * 1.6 * dt);
     camera.photo.roll += axis("KeyE", "KeyQ") * 30 * dt;
   };
 }

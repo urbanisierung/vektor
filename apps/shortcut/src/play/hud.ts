@@ -18,7 +18,7 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
   const fill = el("i");
   const task = el("span");
   const hats = el("div", { cls: "hats" });
-  const hidden = el("div", { cls: "pill", hidden: true }, "Hidden");
+  const hidden = el("div", { cls: "pill", hidden: true });
   const time = el("div", { cls: "time", hidden: true });
   const score = el("b");
   const chain = el("span", { cls: "chain" });
@@ -40,18 +40,27 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
   const floats = el("div", { cls: "risers", hidden: true, aria: { hidden: "true" } }, ...risers.map((r) => r.node)); // prettier-ignore
   const red = el("div", { cls: "red", hidden: true });
   root.append(red, floats, all);
-  const was = { task: "", fill: -1, hats: "", time: "", score: -1, chain: -1, hidden: false, red: false }; // prettier-ignore
+  const was = { task: "", fill: -1, hats: "", time: "", score: -1, chain: -1, hidden: "", red: false }; // prettier-ignore
   let [shown, saying, next] = [0, 0, 0];
   /** Where a point of the garden is on the screen. */
   const spot = (x: number, y: number, z: number): [number, number] | null => {
     const { position: p, target: t, fov } = engine.camera;
-    const f = [t[0]! - p[0]!, t[1]! - p[1]!, t[2]! - p[2]!] as const;
-    const far = Math.hypot(...f);
-    const [fx, fy, fz] = [f[0] / far, f[1] / far, f[2] / far];
+    const gx = t[0]! - p[0]!;
+    const gy = t[1]! - p[1]!;
+    const gz = t[2]! - p[2]!;
+    const far = Math.hypot(gx, gy, gz);
+    const fx = gx / far;
+    const fy = gy / far;
+    const fz = gz / far;
     const flat = Math.hypot(fx, fz) || 1;
-    const [rx, rz] = [-fz / flat, fx / flat];
-    const [ux, uy, uz] = [-rz * fy, rz * fx - rx * fz, rx * fy];
-    const [dx, dy, dz] = [x - p[0]!, y - p[1]!, z - p[2]!];
+    const rx = -fz / flat;
+    const rz = fx / flat;
+    const ux = -rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy;
+    const dx = x - p[0]!;
+    const dy = y - p[1]!;
+    const dz = z - p[2]!;
     const depth = dx * fx + dy * fy + dz * fz;
     if (depth < 0.5) return null;
     const k = innerHeight / 2 / Math.tan(fov / 2) / depth;
@@ -108,8 +117,14 @@ export function createHud(root: HTMLElement, engine: Engine, pause: () => void):
         void chain.offsetWidth;
         if (world.chain > 1) chain.classList.add("jump");
       }
-      const away = world.phase === "ride" && world.beasts.length > 0 && world.mowers[0]!.hidden;
-      if (away !== was.hidden) hidden.hidden = !(was.hidden = away);
+      const m = world.mowers[0]!;
+      const cover = world.phase !== "ride" || world.beasts.length === 0 || world.beasts[0]!.led ? "" : m.deep ? "Hidden" : m.watched ? (m.exposed > 0 ? "It coughed" : "Too close, it sees you") : m.hidden ? "Out of sight" : ""; // prettier-ignore
+      if (cover !== was.hidden) {
+        was.hidden = cover;
+        hidden.hidden = !cover;
+        hidden.textContent = cover;
+        hidden.className = `pill ${m.deep ? "deep" : m.watched ? "seen" : ""}`;
+      }
       const hurt = world.phase === "caught";
       if (hurt !== was.red) red.hidden = !(was.red = hurt);
       if (saying > 0 && (saying -= dt) <= 0) line.hidden = true;

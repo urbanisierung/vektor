@@ -7,10 +7,10 @@ type V3 = [number, number, number];
 /** Factors on the green of the leaves. */
 const COATS: Readonly<Record<HunterKind, [number, number, number]>> = {
   fox: [5.2, 1.15, 0.5],
-  heron: [5.2, 2.5, 7.5],
-  boar: [1.9, 1.05, 1.7],
+  heron: [6.4, 2.5, 13],
+  boar: [3.4, 1.35, 2.6],
   goose: [1.5, 1.7, 1.3],
-  mole: [1.7, 1.5, 3.4],
+  mole: [3.0, 1.9, 7.5],
 };
 export const TINT: Readonly<Record<HunterKind, number>> = {
   fox: 0xff7a2e,
@@ -18,6 +18,14 @@ export const TINT: Readonly<Record<HunterKind, number>> = {
   boar: 0xff4a3a,
   goose: 0xfff0b8,
   mole: 0xc08bff,
+};
+/** A little light of their own, so that nobody is a black hole in the shade. */
+const GLIMMER: Readonly<Record<HunterKind, [number, number, number]>> = {
+  fox: [0.02, 0.005, 0.002],
+  heron: [0.05, 0.058, 0.075],
+  boar: [0.045, 0.017, 0.024],
+  goose: [0.02, 0.02, 0.016],
+  mole: [0.05, 0.036, 0.1],
 };
 const EYE = 0xffc23a;
 
@@ -51,7 +59,7 @@ function shapes(kit: Kit): Record<HunterKind, Shape> {
   const dense = kit.lean ? 0.6 : 1.1;
   const heart = (k: HunterKind): ReturnType<Kit["plain"]> => heartOf(kit, k);
   const coat = (k: HunterKind): ReturnType<Kit["leaf"]> =>
-    kit.leaf(COATS[k], { translucency: 0.3 });
+    kit.leaf(COATS[k], { translucency: 0.3, emissive: GLIMMER[k] });
   const twig = kit.of("plank", 0x6b4a30);
   const bone = kit.plain(0xf0e2c0, 0.45);
   const nose = kit.plain(0x140c0a, 0.25);
@@ -250,6 +258,9 @@ function blossom(kit: Kit, m: Model, eggs: readonly (readonly number[])[], n: nu
 }
 
 const HERD = 2;
+const PAIR = [0, 1] as const;
+const TROT = [0, 3.14, 3.6, 0.5] as const;
+const GALLOP = [0, 0.6, 3.14, 3.7] as const;
 export class Animals {
   private readonly first = {} as Record<HunterKind, number[]>;
   private readonly balls = {} as Record<HunterKind, number>;
@@ -259,7 +270,7 @@ export class Animals {
     for (const k of Object.keys(all) as HunterKind[]) {
       this.first[k] = all[k].parts.map((m) => kit.mover(m, HERD));
       const ball = new Model();
-      clipped(ball, kit.leaf(COATS[k]), heartOf(kit, k), [{ at: [0, 0.42, 0], r: [0.42, 0.42, 0.42] }], 0.2, kit.lean ? 0.7 : 1.2, 20); // prettier-ignore
+      clipped(ball, kit.leaf(COATS[k], { emissive: GLIMMER[k] }), heartOf(kit, k), [{ at: [0, 0.42, 0], r: [0.42, 0.42, 0.42] }], 0.2, kit.lean ? 0.7 : 1.2, 20); // prettier-ignore
       this.balls[k] = kit.mover(ball, HERD);
       this.used[k] = 0;
     }
@@ -293,7 +304,8 @@ export class Animals {
     kit.hide(ball);
     const grown = p.ball >= 0 ? (p.ball - 0.9) * 10 : 1;
     const s = p.size * (0.4 + 0.6 * grown);
-    const [c, n] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+    const c = Math.cos(p.yaw);
+    const n = Math.sin(p.yaw);
     /** A part at `x, y, z` in the animal's own room. */
     const at = (part: number, x: number, y: number, z: number, yaw = 0, pitch = 0, roll = 0, size = 1): void => // prettier-ignore
       kit.put(f[part]! + i, p.x + (c * x + n * z) * s, p.y + y * s, p.z + (c * z - n * x) * s, p.yaw + yaw, pitch, roll, s * size); // prettier-ignore
@@ -309,7 +321,7 @@ export class Animals {
         // Nose to the ground while it follows a track.
         at(1, Math.sin(p.time * 5) * 0.05, y + 0.24 - (p.mode === 1 ? 0.22 : 0), 0.72, Math.sin(p.time * 5) * 0.22, p.mode === 1 ? 0.5 : 0.05); // prettier-ignore
         at(2, 0, y + 0.04, -0.44, Math.sin(p.time * 3 + w) * 0.4, 0.55 + (p.mode === 1 ? -0.4 : 0));
-        for (let k = 0; k < 4; k++) at(3 + k, k % 2 ? 0.15 : -0.15, y - 0.09, k < 2 ? 0.38 : -0.32, 0, Math.sin(g + [0, 3.14, 3.6, 0.5][k]!) * 0.7 * p.run); // prettier-ignore
+        for (let k = 0; k < 4; k++) at(3 + k, k % 2 ? 0.15 : -0.15, y - 0.09, k < 2 ? 0.38 : -0.32, 0, Math.sin(g + TROT[k]!) * 0.7 * p.run); // prettier-ignore
         break;
       }
       case "heron": {
@@ -320,9 +332,10 @@ export class Animals {
         const turn = p.extra;
         const lean = 0.12 + p.run * 0.45;
         at(1, 0, y + 0.1, 0.3, turn * 0.4, lean);
-        const [hy, hz] = [y + 0.1 + Math.cos(lean) * 0.72, 0.3 + Math.sin(lean) * 0.72 + nod];
+        const hy = y + 0.1 + Math.cos(lean) * 0.72;
+        const hz = 0.3 + Math.sin(lean) * 0.72 + nod;
         at(2, Math.sin(turn * 0.4) * 0.72 * Math.sin(lean), hy, hz, turn, 0.08 + p.run * 0.1);
-        for (const k of [0, 1]) {
+        for (const k of PAIR) {
           const swing = Math.sin(g + k * Math.PI);
           at(3 + k, k ? 0.11 : -0.11, y - 0.17 + Math.max(0, swing) * 0.1 * p.run, -0.05, 0, swing * 0.55 * p.run); // prettier-ignore
         }
@@ -334,7 +347,7 @@ export class Animals {
         const paw = p.extra;
         at(0, 0, y, -paw * 0.12, 0, Math.sin(g) * 0.09 * p.run + paw * 0.1);
         at(1, 0, y + 0.02 - paw * 0.1, 0.55 - paw * 0.12, Math.sin(p.time * 24) * 0.05 * paw, 0.12 + paw * 0.35 + p.run * 0.1); // prettier-ignore
-        for (let k = 0; k < 4; k++) at(2 + k, k % 2 ? 0.22 : -0.22, y - 0.14, k < 2 ? 0.3 : -0.36, 0, k === 0 && paw ? Math.sin(p.time * 16) * 0.8 : Math.sin(g + [0, 0.6, 3.14, 3.7][k]!) * 0.65 * p.run); // prettier-ignore
+        for (let k = 0; k < 4; k++) at(2 + k, k % 2 ? 0.22 : -0.22, y - 0.14, k < 2 ? 0.3 : -0.36, 0, k === 0 && paw ? Math.sin(p.time * 16) * 0.8 : Math.sin(g + GALLOP[k]!) * 0.65 * p.run); // prettier-ignore
         break;
       }
       case "goose": {
@@ -344,7 +357,7 @@ export class Animals {
         const call = p.extra;
         at(0, sway * 0.3, y, 0, 0, -0.1 - call * 0.25, sway);
         at(1, sway * 0.2, y + 0.12, 0.34, Math.sin(p.time * 1.3) * 0.5 * (1 - call), 0.08 - call * 0.3 + Math.sin(p.time * 40) * 0.05 * call, 0, 1 + call * 0.08); // prettier-ignore
-        for (const k of [0, 1]) {
+        for (const k of PAIR) {
           const e = k ? 1 : -1;
           at(2 + k, e * (0.27 + call * 0.14), y + 0.07 + call * 0.16, 0, e * call * -0.5, 0, e * (0.12 + call * (1.1 + 0.3 * Math.sin(p.time * 30)))); // prettier-ignore
           at(4 + k, e * 0.12, y - 0.25 + Math.max(0, Math.sin(g + k * 3.14)) * 0.08 * p.run, Math.cos(g + k * 3.14) * 0.12 * p.run); // prettier-ignore
@@ -357,11 +370,11 @@ export class Animals {
         const shake = p.mode === 2 ? Math.sin(p.time * 50) * 0.04 : 0;
         const h = p.mode === 0 ? 0.42 : 0.9 + out * 0.15;
         kit.put(f[0]! + i, p.x + shake, p.y - 0.02, p.z - shake, 0, 0, 0, s * (p.mode === 0 ? 0.6 : 1), s * h, s * (p.mode === 0 ? 0.6 : 1)); // prettier-ignore
-        if (out < 0.02) for (const k of [1, 2, 3]) kit.hide(f[k]! + i);
+        if (out < 0.02) for (let k = 1; k < 4; k++) kit.hide(f[k]! + i);
         else {
           const y = -0.45 + out * 0.95 + breath;
           at(1, 0, y, 0, Math.sin(p.time * 2.4) * 0.35, -0.1);
-          for (const k of [0, 1]) at(2 + k, k ? 0.36 : -0.36, 0.05 + out * 0.3 + Math.sin(p.time * 7 + k * 2) * 0.05, 0.24, k ? 0.35 : -0.35, 0.5); // prettier-ignore
+          for (const k of PAIR) at(2 + k, k ? 0.36 : -0.36, 0.05 + out * 0.3 + Math.sin(p.time * 7 + k * 2) * 0.05, 0.24, k ? 0.35 : -0.35, 0.5); // prettier-ignore
         }
       }
     }

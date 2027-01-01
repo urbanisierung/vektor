@@ -1,0 +1,96 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/nightcap-1.webp";
+import hero from "../../stills/nightcap-hero.webp";
+import second from "../../stills/nightcap-2.webp";
+import third from "../../stills/nightcap-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Point at a sleeper and give the dream", ["Click"], ""],
+  ["From sleeper to sleeper, give", ["←", "→", "Space"], "Left stick, A"],
+  ["Choose a dream", ["Q", "E", "1", "…", "9"], "LB, RB"],
+  ["Call a dream back", ["Right click", "X"], "X"],
+  ["Hold: wind the night back", ["Z"], "LT"],
+  ["Time stands still", ["T"], "Y"],
+  ["Fast, slow", ["F", "V"], "RT, B"],
+  ["Nearer", ["Wheel"], "Right stick"],
+  ["Pause", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Does anybody fall?",
+    "Yes, into the snow. They wake up, complain and walk home. Nobody is hurt.",
+  ],
+  [
+    "What if it goes wrong?",
+    "Drag the moon back to any moment of the night, as often as you like. “Show me a way” plays one that works.",
+  ],
+  [
+    "Do I have to be quick?",
+    "No. Time stands still whenever you want to look and plan.",
+  ],
+  [
+    "Can I make nights of my own?",
+    "Yes, in the workshop. Once you have won your night, you can send it as a link.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. No accounts either: your town is kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="nightcap"
+  title="Nightcap: lead a sleepwalking town to bed, in your browser"
+  description="A puzzle with a crowd. Give one sleepwalker a dream, and it passes on to whoever bumps into them, like a yawn. 45 nights, a new one every day, and a workshop for your own. Free, no account."
+  color="#080c26"
+  hero={{ src: hero, alt: "Sleepwalkers in nightshirts and nightcaps walk in a line over a snowy roof before a huge full moon, the first one steps off the edge dreaming of a feather" }}
+  name={["Night", "cap"]}
+  joined
+  lead="Full moon, and the whole town is walking in its sleep. Bring it to bed, and wake nobody."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, tap a sleeper to give them the dream. Two fingers bring the town nearer."
+  questionsTitle="Before the moon is up"
+  questions={questions}
+>
+  <Deck level={2} id="dreams" title="A dream is catching">
+    <div class="modes">
+      <p><b>A dream is catching.</b> Sleepwalkers cannot be steered. You give one of them a dream, of the mole, the feather, the mason, and they do what they dream. When two bump into each other, the dream moves on, like a yawn. The question is always who has it when.</p>
+      <p><b>Quiet, please.</b> Bells, cats, weathercocks and broken skylights wake people. Whoever wakes shouts, and that wakes others. Only a song sends them back to sleep.</p>
+      <p><b>Forty-five nights.</b> Five parts of the town, nine dreams, up to sixty sleepers at once. Tunnels through snow, stairs of pillows, a stork, a crane, a clock whose hand is a bridge. Every night has been won by a program under the same rules, with nobody woken.</p>
+      <p><b>Wind it back.</b> Drag the moon back on its track to any moment, as often as you like. Or stop time, look round and plan.</p>
+      <p><b>Tonight, and a night of your own.</b> Each date has a night of its own, the same for everybody. In the workshop you build nights yourself, win them once and send them as a link.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="A long line of sleepers in nightcaps climbs a house wall dreaming of a goat, then a stair of pillows up to the next roof, lit gables behind them" {...wide} />
+        <figcaption>First somebody dreams of a goat, then of pillows.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="Full moon over the town: a crowd floats down a tall house one after the other, walks through a tunnel under a hill of snow and climbs the next wall towards a lit bed" {...wide} />
+        <figcaption>Down by feather, through the snow by mole, up again by goat.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="Eight sleepers swim through a canal behind the one who dreams of a fish, two boats and a quay with gates and lamps, paper fish under cut-out waves" {...wide} />
+        <figcaption>One dreams of a fish, and seven swim behind.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Nightcap runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

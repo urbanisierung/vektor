@@ -1,10 +1,10 @@
 /** A computer player. It has the same pedals and buttons as anybody and must keep to the same rules. */
 import { colour, Driver, speed, spec, type Vehicle } from "./car";
 import { Chance, clamp, turnTo } from "./chance";
-import { WATER } from "./city";
+import { type City, Ground, type Place, WATER } from "./city";
 import { type Goal } from "./job";
 import { front, look, shore } from "./traffic";
-import { HZ, KINDS, PAINTS, RAMP_RUN } from "./tuning";
+import { ENGINE, HZ, KINDS, PAINTS, PRICE, RAMP_RUN } from "./tuning";
 import { along, findWay, steer, type Way } from "./way";
 import { type Input, noInput, type World } from "./world";
 
@@ -49,6 +49,7 @@ export class Bot {
     if (!goal) return input;
     if (this.lost(w, goal)) return input;
     this.follow(w, goal);
+    if (me.car?.kind === ENGINE && !me.car.siren && this.back === 0) input.horn = w.tick % 12 < 3;
     if (me.car) this.unstick(w, me.car);
     if (me.car && goal.how !== "sink" && this.back === 0) {
       me.car.gas = input.gas;
@@ -75,7 +76,9 @@ export class Bot {
       this.way = null;
       return true;
     }
-    const far = Math.hypot(g.x - me.x, g.z - me.z) > Math.max(20, g.r + 4);
+    // Where one only has to be, near is not there.
+    const there = g.how === "stop" || g.how === "foot" || g.how === "coat" || g.how === "enter";
+    const far = Math.hypot(g.x - me.x, g.z - me.z) > (there ? g.r + 1 : Math.max(20, g.r + 4));
     if (
       !far ||
       g.how === "lose" ||
@@ -139,7 +142,12 @@ export class Bot {
           this.recolour(w, (c) => c === g.colour);
           return;
         }
-        if (this.goto(w, g.x, g.z, fast, Math.min(4.5, g.r - 1.5)) && g.how === "use" && speed(me.car!) < 1) this.press(w, "use"); // prettier-ignore
+        if (!this.goto(w, g.x, g.z, fast, Math.min(4.5, g.r - 1.5))) return;
+        // The way ends on its own side of the street; the ring may lie on the other.
+        if (Math.hypot(g.x - me.x, g.z - me.z) > g.r - 1) {
+          steer(me.car!, g.x, g.z, 3);
+          [this.input.gas, this.input.turn, this.input.hand] = [me.car!.gas, me.car!.turn, false];
+        } else if (g.how === "use" && speed(me.car!) < 1) this.press(w, "use");
         return;
       case "reach":
         if (!me.car) return this.anyCar(w, g.x, g.z);
@@ -159,11 +167,11 @@ export class Bot {
         if (!me.car) return this.anyCar(w, g.x, g.z);
         const d = Math.hypot(v.x - me.x, v.z - me.z);
         const { run } = w;
-        if (run && run.meterValue > 0.5 && me.tank >= 1) {
+        if (run && run.meterValue > 0.35 && me.tank >= 1) {
           this.recolour(w, () => true);
           return;
         }
-        this.goto(w, v.x, v.z, clamp(speed(v) + (d - 38) * 0.5, 0, 20), 28);
+        this.goto(w, v.x, v.z, clamp(speed(v) + (d - 40) * 0.45, 0, 24), 30);
         return;
       }
       case "lead": {
@@ -265,7 +273,10 @@ export class Bot {
     const { me } = w;
     const { input } = this;
     let [tx, tz] = [x, z];
-    if (Math.hypot(x - me.x, z - me.z) > 16 || !w.city.clear(me.x, me.z, x, z)) {
+    if (w.tick - this.trailAt > 30 * HZ || Math.hypot(this.trailX - x, this.trailZ - z) > 5) this.trail.length = 0; // prettier-ignore
+    while (this.trail.length > 0 && Math.hypot(this.trail[0]! - me.x, this.trail[1]! - me.z) < 1) this.trail.splice(0, 2); // prettier-ignore
+    if (this.trail.length > 0) [tx, tz] = [this.trail[0]!, this.trail[1]!];
+    else if (Math.hypot(x - me.x, z - me.z) > 16 || !w.city.clear(me.x, me.z, x, z)) {
       if (
         !this.way ||
         !this.wayFoot ||
@@ -299,7 +310,18 @@ export class Bot {
     this.bends = w.tick - this.bentAt < 8 * HZ ? Math.min(5, this.bends + 1) : 1;
     this.bentAt = w.tick;
     this.run = 40 * this.bends;
+    if (this.bends < 3) return;
+    // Left and right have not helped: it looks where the yard has its gate.
+    this.trail = this.trail.length > 0 ? [] : wayOut(w.city, me.x, me.z, x, z);
+    [this.trailAt, this.trailX, this.trailZ] = [w.tick, x, z];
+    this.run = this.trail.length > 0 ? 0 : this.run;
+    this.bends = 0;
   }
+  /** Points to walk to one after the other, x and z by turns. */
+  private trail: number[] = [];
+  private trailAt = 0;
+  private trailX = 0;
+  private trailZ = 0;
   private pushing = 0;
   private bend = 1;
   private bends = 1;
@@ -340,9 +362,21 @@ export class Bot {
     let best: Vehicle | null = null;
     let least = 90;
     for (const v of w.vehicles) {
-      if (v.sunk > 0 || v.kept || v.driver !== Driver.none || v.wear > 0.7 || v.id === this.shunned)
+      if (
+        v.sunk > 0 ||
+        (v.kept && v !== w.run?.cars.get("mine")) ||
+        v.driver !== Driver.none ||
+        v.wear > 0.7 ||
+        v.id === this.shunned
+      )
         continue;
-      const d = Math.hypot(v.x - me.x, v.z - me.z) + (KINDS[v.kind]!.top < 12 ? 40 : 0);
+      let d = Math.hypot(v.x - me.x, v.z - me.z) + (KINDS[v.kind]!.top < 12 ? 40 : 0);
+      // Not under the nose of the police, if there is another one.
+      if (!v.kept && !w.chased)
+        for (const c of w.cops) {
+          const o = c.car ?? c.walker!;
+          if (Math.hypot(o.x - v.x, o.z - v.z) < 34 && w.city.clear(o.x, o.z, v.x, v.z)) d += 45;
+        }
       if (d < least) [best, least] = [v, d];
     }
     if (best) this.enter(w, best, 12);
@@ -384,7 +418,15 @@ export class Bot {
       if (me.car) [input.gas, input.turn] = [0, 0];
       return;
     }
-    if (d < 30 && speed(v) < 1) {
+    if (me.car && d < 24 && v.driver !== Driver.none && speed(v) < 2) {
+      // It waits beside me, and my nose points elsewhere: back a little, and turn.
+      if (++this.round > 3 * HZ) {
+        input.gas = -0.8;
+        input.turn = -Math.sign(turnTo(yaw, Math.atan2(v.z - me.z, v.x - me.x)));
+        if (this.round > 4.4 * HZ) this.round = 0;
+        return;
+      }
+    } else if (d < 30 && v.driver === Driver.none) {
       // On foot one points at it at once.
       if (me.car && ++this.round > 8 * HZ) {
         input.hand = true;
@@ -481,7 +523,13 @@ export class Bot {
       // On foot one is slow: into something with wheels, or another coat.
       if (w.inContact(1)) return this.anyCar(w, me.x, me.z);
       if (w.slip.empty) return;
-      return this.anyCar(w, me.x, me.z);
+      if (w.slip.coat !== 1 << me.coat) return this.anyCar(w, me.x, me.z);
+      const near = [...w.city.places.values()].find((p) => p.kind === "coat" && Math.hypot(p.doorX - me.x, p.doorZ - me.z) < 45); // prettier-ignore
+      if (!near || w.money < PRICE.coat) return this.anyCar(w, me.x, me.z);
+      if (Math.hypot(near.doorX - me.x, near.doorZ - me.z) > 2)
+        this.walkTo(w, near.doorX, near.doorZ); // prettier-ignore
+      else this.press(w, "use");
+      return;
     }
     if (w.inContact(1.6)) {
       this.away(w, 26);
@@ -497,9 +545,59 @@ export class Bot {
       this.recolour(w, (c) => !(w.slip.colour & (1 << c)));
       return;
     }
+    // The coat is known for certain: where there is another one, it is soon another person.
+    if (w.slip.coat & (1 << me.coat) && w.slip.coat === 1 << me.coat && w.money >= PRICE.coat) {
+      let [door, least] = [null as Place | null, 130];
+      for (const p of w.city.places.values()) {
+        if (p.kind !== "coat" || p.x > 275 || w.posts.some((q) => q.place === p.id)) continue;
+        const d = Math.hypot(p.doorX - me.x, p.doorZ - me.z);
+        if (d < least) [door, least] = [p, d];
+      }
+      if (door) {
+        if (me.car || least > 2) this.onFoot(w, door.doorX, door.doorZ, 1.5, 11);
+        else this.press(w, "use");
+        return;
+      }
+    }
     // Quietly on, away from whoever is looking.
     const near = w.cops.some((c) => Math.hypot((c.car ?? c.walker!).x - me.x, (c.car ?? c.walker!).z - me.z) < 70); // prettier-ignore
     if (near || w.matches() >= 1.8) this.away(w, 11);
     else this.input.hand = true;
   }
+}
+
+/** On foot around houses: metre by metre within some fifty metres, to where it is nearest to x and z. */
+function wayOut(city: City, mx: number, mz: number, x: number, z: number): number[] {
+  const [R, W] = [56, 113];
+  const open = (i: number): boolean => {
+    const [px, pz] = [mx + (i % W) - R, mz + Math.floor(i / W) - R];
+    return city.groundAt(px, pz) !== Ground.water && city.clear(px - 1.1, pz, px + 1.1, pz) && city.clear(px, pz - 1.1, px, pz + 1.1); // prettier-ignore
+  };
+  const from = new Int32Array(W * W).fill(-1);
+  const start = R * W + R;
+  from[start] = start;
+  const queue = [start];
+  let [best, least] = [start, Infinity];
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k]!;
+    const [u, v] = [i % W, Math.floor(i / W)];
+    const d = Math.hypot(mx + u - R - x, mz + v - R - z);
+    if (d < least) [best, least] = [i, d];
+    for (const [du, dv] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      // prettier-ignore
+      if (u + du < 0 || u + du >= W || v + dv < 0 || v + dv >= W) continue;
+      const j = i + du + dv * W;
+      if (from[j] !== -1 || !open(j)) continue;
+      from[j] = i;
+      queue.push(j);
+    }
+  }
+  const out: number[] = [];
+  for (let i = best, n = 0; i !== start; i = from[i]!, n++) if (n % 3 === 0) out.unshift(mx + (i % W) - R, mz + Math.floor(i / W) - R); // prettier-ignore
+  return out;
 }

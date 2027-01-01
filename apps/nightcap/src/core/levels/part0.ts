@@ -121,94 +121,116 @@ export const PART0: Recipe[] = [
   {
     id: "hollow",
     name: "The Hollow Hill",
-    says: "Somebody built a cottage, and then it snowed for a week.",
-    stock: { mole: 1, pudding: 1 },
+    says: "Somebody built a cottage, and then it snowed for a month.",
+    stock: { mole: 1, pudding: 1, feather: 1 },
     par: 2,
     draw(t) {
-      t.wall(0, 0, 128, 18)
-        .house(0, 34, 32, { roof: "flat", style: "timber", hue: 2, from: 18 })
-        .wall(72, 18, 10, 44, "brick")
+      t.wall(0, 0, 128, 14)
+        .house(0, 34, 44, { roof: "flat", style: "timber", hue: 2, from: 14 })
+        .wall(72, 14, 10, 50, "brick")
         .poly(M.snow, [
-          [34, 18],
-          [110, 18],
+          [34, 14],
+          [112, 14],
           [106, 28],
-          [96, 42],
-          [84, 60],
-          [70, 64],
-          [56, 60],
-          [44, 48],
-          [34, 36],
+          [96, 44],
+          [84, 62],
+          [70, 67],
+          [56, 65],
+          [44, 58],
+          [34, 50],
         ]) // prettier-ignore
         .poly(M.air, [
-          [42, 18],
-          [72, 18],
-          [72, 24],
-          [66, 26],
-          [50, 26],
-          [43, 23],
+          [42, 14],
+          [72, 14],
+          [72, 20],
+          [66, 22],
+          [50, 22],
+          [43, 19],
         ]) // prettier-ignore
-        .door(6, 32, 1, 10, 70)
-        .bed(68, 18);
+        .door(6, 44, 1, 12, 64)
+        .bed(68, 14);
     },
-    plan: ["mole 0 r24", "pudding any r56 y<33"],
+    plan: ["mole 3 r17", "pudding 0 r25"],
   },
   {
     id: "seven",
-    name: "Seven and Seven",
-    says: "The number on a house says how many beds are free.",
-    stock: { statue: 2 },
-    par: 1,
+    name: "Neighbours",
+    says: "There is only one mole. The neighbours want to go home, too.",
+    stock: { mole: 1, statue: 1, feather: 1 },
+    par: 3,
     need: 12,
     draw(t) {
-      t.house(50, 28, 50, { roof: "flat", style: "timber", hue: 4 })
-        .house(28, 22, 38, { roof: "flat", style: "plaster", hue: 1 })
-        .house(0, 28, 26, { roof: "flat", style: "timber", hue: 0 })
-        .house(78, 18, 40, { roof: "flat", style: "plaster", hue: 3 })
-        .house(96, 20, 28, { roof: "flat", style: "timber", hue: 5 })
-        .wall(116, 0, 12, 3)
-        .door(56, 50, 1, 14, 90)
-        .bed(108, 28, 7)
-        .bed(6, 26, 7);
+      t.house(0, 28, 6, { roof: "flat", style: "timber", hue: 0 })
+        .house(28, 48, 40, { roof: "flat", style: "plaster", hue: 1 })
+        .house(76, 42, 40, { roof: "flat", style: "timber", hue: 4 })
+        .house(118, 10, 58, { roof: "flat", style: "brick", hue: 5 })
+        .poly(M.snow, [
+          [35, 40],
+          [52, 40],
+          [50, 52],
+          [43, 58],
+          [37, 50],
+        ]) // prettier-ignore
+        .poly(M.snow, [
+          [74, 40],
+          [92, 40],
+          [90, 53],
+          [83, 60],
+          [76, 52],
+        ]) // prettier-ignore
+        .door(62, 40, -1, 9, 50)
+        .door(98, 40, 1, 5, 50)
+        .bed(8, 6);
     },
-    plan: ["statue 7 r70", "take 7 t1600"],
+    plan: ["mole any r84 t280", "statue any l32 t1500", "take any t3685", "feather any fall"],
   },
   {
     id: "barn",
     name: "Through the Thatch",
     says: "A dream can be given in mid-air.",
-    stock: { pudding: 1, feather: 2 },
-    par: 2,
+    stock: { pudding: 1, feather: 1, mole: 1 },
+    par: 3,
     draw(t) {
       t.wall(0, 0, 128, 6)
         .house(0, 24, 58, { roof: "gable", style: "timber", hue: 2, from: 6 })
-        .house(104, 24, 58, { roof: "gable", style: "timber", hue: 3, from: 12 })
-        .thatch(24, 45, 80, 4)
+        .house(108, 20, 58, { roof: "gable", style: "timber", hue: 3, from: 14 })
+        .thatch(24, 45, 84, 4)
         .wall(24, 6, 3, 39, "wood")
-        .door(30, 49, 1, 12, 64)
+        .wall(74, 40, 6, 26, "brick")
+        .poly(M.snow, [
+          [82, 6],
+          [104, 6],
+          [102, 17],
+          [95, 25],
+          [86, 18],
+        ]) // prettier-ignore
+        .door(30, 49, 1, 14, 64)
         .bed(118, 6);
     },
-    plan: ["pudding 0 r60", "feather any fall"],
+    plan: ["pudding 0 r56", "feather any fall", "mole any r70 y<8"],
   },
   {
     id: "wedding",
     name: "After the Wedding",
-    says: "Fifty guests, and all of them walk in their sleep.",
-    stock: { feather: 2, mole: 1, statue: 1, pudding: 1 },
-    par: 2,
+    says: "Fifty guests, and the beds are in the cellar.",
+    stock: { feather: 1, mole: 1, statue: 1, pudding: 1 },
+    par: 3,
     draw(t) {
       t.house(0, 40, 54, { roof: "flat", style: "timber", hue: 1 })
-        .wall(40, 0, 88, 12)
+        .wall(40, 0, 54, 14)
+        .wall(94, 0, 34, 4)
+        .snow(94, 11, 34, 3)
         .poly(M.snow, [
-          [68, 12],
-          [102, 12],
-          [100, 30],
-          [92, 44],
-          [80, 46],
-          [71, 34],
+          [64, 14],
+          [92, 14],
+          [90, 32],
+          [84, 44],
+          [76, 45],
+          [67, 34],
         ]) // prettier-ignore
         .door(4, 54, 1, 50, 14)
-        .bed(118, 12);
+        .bed(119, 4);
     },
-    plan: ["feather 0 r30", "mole any r60 y<20"],
+    plan: ["feather 0 r30", "mole any r52 y<16", "pudding any r104 y<16"],
   },
 ];

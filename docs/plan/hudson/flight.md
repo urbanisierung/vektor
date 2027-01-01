@@ -12,7 +12,7 @@ traffic (up to 24 others: kind, place, attitude), tasks (kind, target, state, ma
 - Everything a pilot notices: propeller wash and torque, ground effect, stall with a dropping wing and a way out, spin that ends with hands off, flaps, crosswind, best climb and glide speeds right within 5 %.
 - **Two ways to fly.** _Easy_ (default): the stick asks for bank and climb, the aircraft holds them, turns are coordinated, it does not stall, and near a building it eases away gently. A child flies it in ten seconds with a keyboard, a
   touch screen or a pad. _Real_: the controls are the rudders.
-- Wind from `Weather` (through a command): steady, gusts, lee behind towers, a little thermal over the city. Felt, never annoying.
+- Wind from `Weather` (through a command): steady, gusts, lee behind towers, a little thermal over the city. Felt, never annoying. As it is now: "The air" in `better.md`.
 
 ## F2: Heron and Wasp
 

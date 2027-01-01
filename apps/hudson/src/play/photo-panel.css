@@ -1,0 +1,94 @@
+.hd-photo {
+  position: fixed;
+  left: 50%;
+  /* Over the shell's own buttons and the map's credit. */
+  bottom: 68px;
+  translate: -50%;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 24px;
+  width: min(44em, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-radius: 6px;
+  pointer-events: auto;
+  background: rgb(14 18 26 / 62%);
+  color: #f2eee4;
+  font:
+    calc(14px * var(--text, 1)) / 1.4 system-ui,
+    sans-serif;
+}
+.hd-photo[hidden] {
+  display: none;
+}
+.hd-photo label {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 32px;
+}
+.hd-photo label > span {
+  flex: 1;
+}
+.hd-photo input {
+  accent-color: #e3b46a;
+}
+.hd-photo output {
+  min-width: 3.4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hd-photo footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hd-photo footer span {
+  flex: 1;
+  opacity: 0.8;
+}
+.hd-photo :is(button, select) {
+  min-height: 2.4em;
+  padding: 0.2em 0.8em;
+  border: 1px solid rgb(242 238 228 / 35%);
+  border-radius: 4px;
+  background: rgb(14 18 26 / 80%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hd-photo :focus-visible {
+  outline: 2px solid #e3b46a;
+  outline-offset: 1px;
+}
+/* One sees the picture and this row. */
+.photo .hd-hud {
+  visibility: hidden;
+}
+/* By touch the thumbs' own buttons save and lead back. */
+.framing .hd-photo footer {
+  display: none;
+}
+@media (pointer: coarse) and (hover: none) {
+  .hd-photo {
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: max(28px, env(safe-area-inset-bottom));
+    translate: none;
+    width: auto;
+  }
+  .hd-photo label {
+    min-height: 44px;
+  }
+  .hd-photo select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .hd-photo {
+    grid-template-columns: 1fr;
+  }
+}

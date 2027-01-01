@@ -3,7 +3,7 @@
 // telephones and with every page that comes up.
 //   pnpm --filter @vektor/hueandcry build && pnpm --filter @vektor/hueandcry play [out/]
 // Drawn are only its pictures, and those only with a folder to put them in. `ONLY=title,call` takes some of them, `SHORT=1` leaves the
-// story out, `TIER=medium` draws them better.
+// story out; `FROM=9 TO=17` plays only that part of the story and nothing before it, some minutes each; `TIER=medium` draws them better.
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { preview } from "vite-plus";
@@ -39,6 +39,8 @@ try {
   };
   let page = await load();
   let shots = 0;
+  // Where the part of the story begins: with a save in which all before it is done.
+  const [from, to] = [Number(process.env.FROM ?? 0), Number(process.env.TO ?? 25)];
   const picture = async (name) => {
     if (!out || (process.env.ONLY && !process.env.ONLY.split(",").includes(name))) return;
     await page.evaluate(async () => {
@@ -126,96 +128,109 @@ try {
       )
       .then(() => page.waitForFunction(() => window.keysDone, null, { polling: 100, timeout }));
 
-  await picture("title");
-  await button("Settings").click();
-  await page.getByText("Steer by pointing").waitFor();
-  await picture("settings");
-  await button("Done").click();
-  await button("Play").click();
-  await until("w.open");
-  check(await world("w.rings().length === 3"), "three telephones ring");
-  const z = await world("w.me.z");
-  await page.keyboard.down("KeyS");
-  await until(`Math.abs(w.me.z - ${z}) > 1.5`);
-  await page.keyboard.up("KeyS");
-  check(true, "S walks");
-  await until("w.vehicles.length > 10");
-  await picture("street");
+  if (from > 0) {
+    const done = await page.evaluate((k) => window.tour.JOBS.slice(0, k).map((j) => j.id), from);
+    await page.close();
+    const save = { v: 1, jobs: Object.fromEntries(done.map((id) => [id, 1])), city: { money: 900, thumb: done.includes("tide") } }; // prettier-ignore
+    await context.addInitScript((text) => localStorage.setItem("hueandcry", text), JSON.stringify(save)); // prettier-ignore
+    page = await load();
+    await page.getByText(`${from} of 25 jobs`).waitFor();
+  } else {
+    await picture("title");
+    await button("Settings").click();
+    await page.getByText("Steer by pointing").waitFor();
+    await picture("settings");
+    await button("Done").click();
+    await button("Play").click();
+    await until("w.open");
+    check(await world("w.rings().length === 3"), "three telephones ring");
+    const z = await world("w.me.z");
+    await page.keyboard.down("KeyS");
+    await until(`Math.abs(w.me.z - ${z}) > 1.5`);
+    await page.keyboard.up("KeyS");
+    check(true, "S walks");
+    await until("w.vehicles.length > 10");
+    await picture("street");
 
-  // To the telephone of the first job.
-  await keys("{ how: 'foot', x: w.city.place(w.rings()[0].phone).doorX, z: w.city.place(w.rings()[0].phone).doorZ, r: 1.6, car: null, colour: -1 }", "w.ringsHere() === w.rings()[0]"); // prettier-ignore
-  await page.keyboard.press("KeyE", { delay: 60 });
-  await button("I'm on my way").waitFor();
-  check(await paused(), "E answers the telephone, and the town waits meanwhile");
-  await picture("call");
-  await button("I'm on my way").click();
-  await until("w.run !== null");
-  let picked = 0;
-  for (let tries = 0; tries < 8; tries++) {
-    await keys(null, "!w.run || w.run.state !== 'on'").catch(() => {});
-    if (!picked++) await picture("job");
-    await page.waitForFunction(() => window.tour.menu.open, null, { polling: 50 });
-    if (await button("Into town").isVisible()) break;
-    await button("Once more").click();
-    await until("w.run?.state === 'on'");
+    // To the telephone of the first job.
+    await keys("{ how: 'foot', x: w.city.place(w.rings()[0].phone).doorX, z: w.city.place(w.rings()[0].phone).doorZ, r: 1.6, car: null, colour: -1 }", "w.ringsHere() === w.rings()[0]"); // prettier-ignore
+    await page.keyboard.press("KeyE", { delay: 60 });
+    await button("I'm on my way").waitFor();
+    check(await paused(), "E answers the telephone, and the town waits meanwhile");
+    await picture("call");
+    await button("I'm on my way").click();
+    await until("w.run !== null");
+    let picked = 0;
+    for (let tries = 0; tries < 8; tries++) {
+      await keys(null, "!w.run || w.run.state !== 'on'").catch(() => {});
+      if (!picked++) await picture("job");
+      await page.waitForFunction(() => window.tour.menu.open, null, { polling: 50 });
+      if (await button("Into town").isVisible()) break;
+      await button("Once more").click();
+      await until("w.run?.state === 'on'");
+    }
+    check(await page.evaluate(() => window.tour.kept.jobs.errand >= 1), `by keys alone the first job is done, attempt ${picked}`); // prettier-ignore
+    await picture("won");
+    await button("Into town").click();
+
+    // A car that is not mine, a colour that was not its own.
+    await page.evaluate(() => {
+      const { world: w } = window.tour.sim;
+      const { me } = w;
+      // To the kerb before the studio, where nothing stands about.
+      const p = w.city.place("studio");
+      w.put(p.doorX, p.doorZ, 0);
+      const v = w.vehicles.find((o) => !o.kept && o.kind === 2) ?? w.vehicles.find((o) => !o.kept && o.driver === 0); // prettier-ignore
+      for (const o of w.vehicles) if (o !== v && !o.kept && Math.hypot(o.x - me.x, o.z - me.z) < 9) o.gone = true; // prettier-ignore
+      Object.assign(v, { x: me.x + 2.2, z: me.z, px: me.x + 2.2, pz: me.z, vx: 0, vz: 0, driver: 0, way: null }); // prettier-ignore
+    });
+    await until("w.nearest() !== null");
+    await page.keyboard.press("KeyE", { delay: 60 });
+    await until("w.me.car !== null");
+    check(true, "E borrows a car");
+    await page.keyboard.press("KeyQ", { delay: 60 });
+    await page.keyboard.down("KeyF");
+    await until("w.me.car.over >= 0");
+    await page.keyboard.up("KeyF");
+    check(
+      await world("w.me.car.over === w.me.brush"),
+      "F paints it in the colour that Q has chosen",
+    );
+    await page.keyboard.down("KeyR");
+    await page.keyboard.up("KeyR");
+    await page.waitForFunction(() => window.tour.kept.station === 1);
+    check(true, "R turns the radio");
+    await page.keyboard.press("KeyM");
+    await page.getByRole("heading", { name: /Palmouth/ }).waitFor();
+    await picture("map");
+    await page.locator(".pin.wash").first().click();
+    await page.getByText(/^Marked:/).waitFor();
+    check(true, "a place on the map can be marked");
+    await page.keyboard.press("KeyM");
+    await page.waitForFunction(() => !window.tour.session.paused);
+    await page.waitForFunction(() => /wash/i.test(window.tour.hud.aim?.what ?? ""));
+    check(true, "and the arrow goes there");
+    await page.evaluate(() => (window.tour.sim.world.money = 500));
+    await page.keyboard.press("Escape");
+    await button("Go on").waitFor();
+    const tick = await world("w.tick");
+    await page.waitForTimeout(300);
+    check((await world("w.tick")) === tick, "in a break the town waits");
+    await picture("pause");
+    await button("Things that help").click();
+    await button("120 florins").click();
+    check(await world("w.owned.friend && w.money === 380"), "money buys a thing that helps");
+    await picture("shop");
+    await button("Done").click();
+    await button("Scrapbook").click();
+    await picture("scrapbook");
+    await button("Done").click();
+    await page.close();
+
+    page = await load();
+    await page.getByText("1 of 25 jobs").waitFor();
+    check(await page.evaluate(() => window.tour.town.owned.friend && window.tour.town.money === 380 && window.tour.kept.station === 1), "after a reload all of it is there"); // prettier-ignore
   }
-  check(await page.evaluate(() => window.tour.kept.jobs.errand >= 1), `by keys alone the first job is done, attempt ${picked}`); // prettier-ignore
-  await picture("won");
-  await button("Into town").click();
-
-  // A car that is not mine, a colour that was not its own.
-  await page.evaluate(() => {
-    const { world: w } = window.tour.sim;
-    const { me } = w;
-    // To the kerb before the studio, where nothing stands about.
-    const p = w.city.place("studio");
-    w.put(p.doorX, p.doorZ, 0);
-    const v = w.vehicles.find((o) => !o.kept && o.kind === 2) ?? w.vehicles.find((o) => !o.kept && o.driver === 0); // prettier-ignore
-    for (const o of w.vehicles) if (o !== v && !o.kept && Math.hypot(o.x - me.x, o.z - me.z) < 9) o.gone = true; // prettier-ignore
-    Object.assign(v, { x: me.x + 2.2, z: me.z, px: me.x + 2.2, pz: me.z, vx: 0, vz: 0, driver: 0, way: null }); // prettier-ignore
-  });
-  await until("w.nearest() !== null");
-  await page.keyboard.press("KeyE", { delay: 60 });
-  await until("w.me.car !== null");
-  check(true, "E borrows a car");
-  await page.keyboard.press("KeyQ", { delay: 60 });
-  await page.keyboard.down("KeyF");
-  await until("w.me.car.over >= 0");
-  await page.keyboard.up("KeyF");
-  check(await world("w.me.car.over === w.me.brush"), "F paints it in the colour that Q has chosen");
-  await page.keyboard.down("KeyR");
-  await page.keyboard.up("KeyR");
-  await page.waitForFunction(() => window.tour.kept.station === 1);
-  check(true, "R turns the radio");
-  await page.keyboard.press("KeyM");
-  await page.getByRole("heading", { name: /Palmouth/ }).waitFor();
-  await picture("map");
-  await page.locator(".pin.wash").first().click();
-  await page.getByText(/^Marked:/).waitFor();
-  check(true, "a place on the map can be marked");
-  await page.keyboard.press("KeyM");
-  await page.waitForFunction(() => !window.tour.session.paused);
-  check(await page.evaluate(() => window.tour.hud.aim?.what.includes("wash") || window.tour.hud.aim?.what.includes("Wash")), "and the arrow goes there"); // prettier-ignore
-  await page.evaluate(() => (window.tour.sim.world.money = 500));
-  await page.keyboard.press("Escape");
-  await button("Go on").waitFor();
-  const tick = await world("w.tick");
-  await page.waitForTimeout(300);
-  check((await world("w.tick")) === tick, "in a break the town waits");
-  await picture("pause");
-  await button("Things that help").click();
-  await button("120 florins").click();
-  check(await world("w.owned.friend && w.money === 380"), "money buys a thing that helps");
-  await picture("shop");
-  await button("Done").click();
-  await button("Scrapbook").click();
-  await picture("scrapbook");
-  await button("Done").click();
-  await page.close();
-
-  page = await load();
-  await page.getByText("1 of 25 jobs").waitFor();
-  check(await page.evaluate(() => window.tour.town.owned.friend && window.tour.town.money === 380 && window.tour.kept.station === 1), "after a reload all of it is there"); // prettier-ignore
 
   if (!process.env.SHORT) {
     // The whole story, by the telephones. Pages are read by a person's clicks, the way between by the computer's hands.
@@ -241,8 +256,9 @@ try {
     });
     const begun = Date.now();
     let [fails, finale] = [0, false];
+    const enough = () => page.evaluate((k) => k < 25 && Object.keys(window.tour.kept.jobs).length >= k, to); // prettier-ignore
     const lost = {};
-    while (!finale && Date.now() - begun < 520_000) {
+    while (!finale && !(await enough()) && Date.now() - begun < 500_000) {
       if (await page.evaluate(() => window.tour.menu.open)) {
         for (const name of ["I'm on my way", "Once more", "Into town"]) {
           const won = await button("Into town").isVisible();
@@ -262,9 +278,12 @@ try {
       await page.waitForTimeout(40);
     }
     const n = await page.evaluate(() => Object.keys(window.tour.kept.jobs).length);
-    check(finale && n === 25, `the whole story in the page: ${n} of 25 jobs, ${fails} times once more, ${Math.round((Date.now() - begun) / 1000)} s`); // prettier-ignore
+    check(to < 25 ? n >= to : finale && n === 25, `the story in the page: from ${from} to ${n} of 25 jobs, ${fails} times once more, ${Math.round((Date.now() - begun) / 1000)} s`); // prettier-ignore
     if (fails) console.log(`     ${JSON.stringify(lost)}`);
+    if (to < 25 ? n < to : !finale)
+      console.log(`     ${await world("JSON.stringify({ job: w.run?.job.id, step: w.run?.at?.text, goal: w.run?.goal?.how, state: w.run?.state, tick: w.tick, me: [w.me.x, w.me.z], car: w.me.car?.kind, heat: w.heat, rings: w.rings().map((j) => j.phone), thumb: w.thumb, ferry: w.aboard(), menu: window.tour.menu.open, paused: window.tour.session.paused, page: document.querySelector('.menu:not([hidden])')?.innerText.slice(0, 200) })")}`); // prettier-ignore
     await picture("finale");
+    if (to < 25) throw null;
     await page.evaluate(() => (window.tour.sim.driver = null));
     if (finale) await button("Stay a while").click();
     await page.keyboard.press("Escape");
@@ -306,7 +325,8 @@ try {
   await page.getByText(/Your best today/).waitFor();
   check(true, "and the title knows it");
 } catch (e) {
-  failures.push(String(e?.stack ?? e));
+  // `null`: only a part was asked for, and it is over.
+  if (e) failures.push(String(e.stack ?? e));
 } finally {
   await browser.close();
   await server.close();

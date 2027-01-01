@@ -770,6 +770,9 @@ importers:
       '@vektor/hudson':
         specifier: workspace:*
         version: link:../hudson
+      '@vektor/hueandcry':
+        specifier: workspace:*
+        version: link:../hueandcry
       '@vektor/keeplight':
         specifier: workspace:*
         version: link:../keeplight
@@ -782,6 +785,12 @@ importers:
       '@vektor/longshadow':
         specifier: workspace:*
         version: link:../longshadow
+      '@vektor/lostproperty':
+        specifier: workspace:*
+        version: link:../lostproperty
+      '@vektor/nightcap':
+        specifier: workspace:*
+        version: link:../nightcap
       '@vektor/plumb':
         specifier: workspace:*
         version: link:../plumb
@@ -791,12 +800,18 @@ importers:
       '@vektor/secondhand':
         specifier: workspace:*
         version: link:../secondhand
+      '@vektor/shortcut':
+        specifier: workspace:*
+        version: link:../shortcut
       '@vektor/slowacre':
         specifier: workspace:*
         version: link:../slowacre
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag
+      '@vektor/thaw':
+        specifier: workspace:*
+        version: link:../thaw
       '@vektor/tidewright':
         specifier: workspace:*
         version: link:../tidewright

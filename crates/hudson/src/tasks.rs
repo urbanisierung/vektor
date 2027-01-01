@@ -1082,6 +1082,14 @@ pub fn find(place: Place, index: usize) -> Option<&'static Task> {
     TASKS.get(index).filter(|t| t.place == place)
 }
 
+/// Where a task lands: place, radius and heading of its last step, then place and heading of where it begins.
+pub fn site(index: usize) -> Option<[f32; 9]> {
+    let task = TASKS.get(index)?;
+    let step = task.steps.last().filter(|s| s.what == What::Land)?;
+    let ([x, y, z], [a, b, c]) = (step.at.to_array(), task.from.0.to_array());
+    Some([x, y, z, step.radius, step.heading, a, b, c, task.from.1])
+}
+
 /// Nearest runway: metres from its middle line, metres from its nearer end, its direction.
 fn runway(place: Place, pos: Vec3) -> (f32, f32, f32) {
     let mut best = (f32::MAX, 0.0, 0.0);

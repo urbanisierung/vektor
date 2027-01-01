@@ -14,9 +14,17 @@ export interface Mix {
   wheels: number;
   water: number;
   stall: number;
+  /** The airframe in gusts, on grass, in the buffet before a stall. */
+  rattle: number;
+  /** What a touch-down is this frame: the tyres' chirp, the thump of the legs, the splash of the floats. */
+  chirp: number;
+  thump: number;
+  splash: number;
+  scrape: number;
   rain: number;
   hum: number;
   sirens: number;
+  bells: number;
   gulls: number;
   horns: number;
   train: number;
@@ -34,9 +42,15 @@ export const createMix = (): Mix => ({
   wheels: 0,
   water: 0,
   stall: 0,
+  rattle: 0,
+  chirp: 0,
+  thump: 0,
+  splash: 0,
+  scrape: 0,
   rain: 0,
   hum: 0,
   sirens: 0,
+  bells: 0,
   gulls: 0,
   horns: 0,
   train: 0,
@@ -82,14 +96,29 @@ export function mix(h: Hearing, flaps: number, out: Mix): Mix {
   out.water = h.aircraft === "heron" && h.onWater ? (0.15 + 0.85 * clamp(speed / 25)) * near : 0;
   const flying = !h.onGround && !h.onWater && speed > 8;
   out.stall = !wasp && flying && finite(h.attack) > 0.24 ? 1 : 0;
+  const shake = clamp(finite(h.shake));
+  // Gusts are heard in the wind, too.
+  out.wind = clamp(out.wind * (1 + 0.8 * shake));
+  out.rattle = clamp((shake - 0.04) * 1.4) * (h.inside ? 1 : 0.35 * near);
+  // A soft one is still heard, and a hard one is no crash.
+  const touch = clamp(finite(h.touch), 0, 5);
+  const felt = touch > 0 ? clamp(0.25 + touch / 3.5) * (h.inside ? 0.8 : near) : 0;
+  out.chirp = h.aircraft === "kite" && !h.onWater ? felt * clamp(speed / 22) : 0;
+  out.thump = h.onWater ? 0.4 * felt : felt;
+  out.splash = h.onWater ? felt * clamp(0.3 + speed / 35) : 0;
+  out.scrape = clamp(finite(h.scrape) / 15) * (h.inside ? 0.8 : near);
   out.rain = rain * (h.inside ? 1 : 0.4);
 
   const cabin = h.inside ? 0.4 : 1;
-  out.hum = cabin * (0.15 + 0.85 * below(height, 400));
-  out.sirens = cabin * under(height, 900);
-  out.gulls = cabin * under(height, 120);
-  out.horns = cabin * under(height, 700);
-  out.train = cabin * under(height, 350);
+  // No city is heard over a mountain, and no gull in a forest.
+  const town = clamp(finite(h.town));
+  const coast = clamp(finite(h.coast));
+  out.hum = cabin * (0.15 + 0.85 * below(height, 400)) * (0.1 + 0.9 * town);
+  out.sirens = h.sleepless ? cabin * under(height, 900) * town : 0;
+  out.bells = h.sleepless ? 0 : cabin * under(height, 500) * town;
+  out.gulls = cabin * under(height, 120) * coast;
+  out.horns = cabin * under(height, 700) * coast;
+  out.train = cabin * under(height, 350) * town;
   return out;
 }
 

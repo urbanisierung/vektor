@@ -21,6 +21,23 @@ describe("sky", () => {
     expect(data[Day.night]).toBe(0);
   });
 
+  test("the city's light gathers in a dome only where a game asks for it", () => {
+    const air = { glow: 0.5, lying: 0, hazeDepth: 1200, fog: 0, fogTop: 60, cover: 0 };
+    const mist = { density: 0, height: 0, depth: 0 };
+    const environment = { sky: 0, night: 1, fogDensity: 0, mist, air: { ...air, dome: 0.75 } };
+    const ctx = { quality: { tier: "low" }, environment } as unknown as EngineContext;
+    const data = new Float32Array(116);
+    const sky = createSky(ctx, { data, glow: () => 0 } as unknown as Daylight, {
+      position: [0, 0, 0],
+    });
+    sky.prepare();
+    expect(data[Day.dome]).toBe(0.75);
+    environment.air = air as typeof environment.air;
+    sky.prepare();
+    expect(data[Day.dome]).toBe(0);
+    expect(data[Day.glow]).toBe(0.5);
+  });
+
   test("a later bake covers every face once", () => {
     for (const steps of [1, BAKE_FRAMES]) {
       const faces: number[] = [];

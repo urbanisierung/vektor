@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { Bot } from "./bot";
 import { colour, Driver, type Vehicle } from "./car";
 import { errandOf, scoreOf, seedOf, shareText, today } from "./day";
+import { DOG, HATS } from "./folk";
 import { Run, where } from "./job";
 import { fresh, note, parse, settle, strokesOf } from "./keep";
 import { newCop } from "./police";
@@ -248,4 +249,56 @@ test("the computer player can do the errand of the day", () => {
 }, 120_000);
 test("every job of the story has two marks that can be told apart", () => {
   for (const j of JOBS) expect(j.strokes[0].text).not.toBe(j.strokes[1].text);
+});
+
+test("everybody in a job wears a head that can be drawn, or goes on four legs", () => {
+  let dogs = 0;
+  for (const job of JOBS) {
+    const w = new World(3);
+    const run = new Run(job, w);
+    run.begin(w);
+    // Some steps speak of the car that one sits in by then.
+    const car = [...run.cars.values()][0];
+    if (car) w.sit(car);
+    for (const s of job.steps) s.on?.(run, w);
+    for (const f of w.folk) {
+      if (f.hat === DOG) dogs++;
+      else expect(f.hat, `${job.id}: ${f.name}`).toBeLessThan(HATS);
+    }
+  }
+  expect(dogs).toBe(1);
+});
+test("the horn of a fire engine is its siren, and with it nobody minds how one drives", () => {
+  const [w, v] = seated("engine", "red");
+  steps(w, 2, { ...noInput(), horn: true });
+  expect(v.siren).toBe(true);
+  expect(w.deed("close")).toBe(0);
+  steps(w, 2);
+  steps(w, 2, { ...noInput(), horn: true });
+  expect(v.siren).toBe(false);
+  const [o, bean] = seated("bean", "red");
+  steps(o, 4, { ...noInput(), horn: true });
+  expect(bean.siren).toBe(false);
+});
+test("who sits about in the street sees as well as who walks, and leaps aside like everybody", () => {
+  const w = new World(3);
+  const p = w.city.place("museum");
+  w.hour = 14;
+  w.put(p.doorX, p.doorZ);
+  const some = w.folk.filter((f) => f.spot >= 0);
+  expect(some.length).toBeGreaterThan(30);
+  expect(w.folk.length - some.length).toBeGreaterThan(30);
+  // Nobody stands in a wall, in the water or before a door that a job needs.
+  for (const s of w.city.spots) {
+    expect(w.city.groundAt(s.x, s.z)).not.toBe(0);
+    for (const o of w.city.places.values()) expect(Math.hypot(o.doorX - s.x, o.doorZ - s.z)).toBeGreaterThan(3); // prettier-ignore
+  }
+  const f = some[0]!;
+  w.folk.length = 0;
+  w.folk.push(f);
+  const v = w.addVehicle(kindOf("bean"), paint("red"), f.x + Math.cos(f.yaw) * 4, f.z + Math.sin(f.yaw) * 4, 0); // prettier-ignore
+  w.sit(v);
+  steps(w, 1);
+  expect(w.deed("job")).toBeGreaterThan(0);
+  expect(w.telling.some((t) => t.by === f && t.seen.colour === 1 << paint("red"))).toBe(true);
 });

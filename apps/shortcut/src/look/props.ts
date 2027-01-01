@@ -570,14 +570,25 @@ export function gnome(kit: Kit, m: Model, coat: number, hat: number, y: number):
     [0, 0, 0],
     "y",
   );
-  const skin = m.round(kit.plain(0xe8a888, 0.6));
-  egg(skin, [0, y + 0.66, 0.02], [0.17, 0.17, 0.16], 12, 8);
-  egg(skin, [0, y + 0.65, 0.19], [0.055, 0.05, 0.06], 8, 6);
-  const beard = m.round(kit.of("cloth", 0xf6f1e6, {}, 1.1));
-  egg(beard, [0, y + 0.5, 0.13], [0.16, 0.2, 0.1], 10, 7);
-  egg(beard, [0, y + 0.6, 0.06], [0.19, 0.11, 0.14], 10, 6);
-  const felt = m.round(kit.of("cloth", hat, {}, 1.15));
-  felt.lathe([[0.7, 0.25], [0.74, 0.255], [0.78, 0.22], [1.02, 0.12], [1.24, 0.045], [1.34, 0.001]].map(([a, b]) => [y + a!, b!] as const), 14, [0, 0, 0], "y"); // prettier-ignore
+  // A little light of their own: a face has to be readable by the moon alone.
+  const skin = m.round(kit.plain(0xe8a07c, 0.75, { emissive: rgb(0xe8a07c, 0.05) }));
+  egg(skin, [0, y + 0.68, 0.02], [0.18, 0.19, 0.17], 14, 10);
+  egg(skin, [0, y + 0.655, 0.21], [0.058, 0.052, 0.062], 9, 7);
+  const cheek = m.round(kit.plain(0xd8644c, 0.8, { emissive: rgb(0xd8644c, 0.04) }));
+  const eye = m.round(kit.plain(0x120c0a, 0.15));
+  // Beard, moustache and brows; no whiter than wool, or the lamps burn them out.
+  const beard = m.round(kit.of("cloth", 0xcfc6b4, { emissive: rgb(0xcfc6b4, 0.03) }));
+  egg(beard, [0, y + 0.47, 0.13], [0.16, 0.19, 0.1], 12, 8);
+  egg(beard, [0, y + 0.56, 0.05], [0.195, 0.09, 0.15], 12, 7);
+  for (const s of [-1, 1]) {
+    egg(cheek, [s * 0.105, y + 0.655, 0.145], [0.04, 0.032, 0.03], 8, 6);
+    egg(eye, [s * 0.068, y + 0.722, 0.172], [0.024, 0.032, 0.02], 8, 6);
+    beard.pipe([[s * 0.015, y + 0.605, 0.225], [s * 0.08, y + 0.6, 0.215], [s * 0.15, y + 0.63, 0.15]], 0.026, 6); // prettier-ignore
+    beard.pipe([[s * 0.03, y + 0.772, 0.183], [s * 0.07, y + 0.784, 0.175], [s * 0.11, y + 0.765, 0.145]], 0.014, 5); // prettier-ignore
+  }
+  // Its brim stands above the brows, pushed back a little.
+  const felt = m.round(kit.of("cloth", hat, { emissive: rgb(hat, 0.07) }, 1.15));
+  felt.lathe([[0.79, 0.2], [0.805, 0.232], [0.835, 0.215], [1.04, 0.125], [1.26, 0.045], [1.36, 0.001]].map(([a, b]) => [y + a!, b!] as const), 16, [0, 0, -0.02], "y"); // prettier-ignore
   for (const s of [-1, 1]) {
     body.pipe(
       [

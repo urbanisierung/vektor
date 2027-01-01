@@ -8,7 +8,7 @@ import { errandOf, scoreOf, seedOf, today } from "./core/day";
 import { type Job, Run } from "./core/job";
 import { fresh, load, note, save, settle } from "./core/keep";
 import type { CitySim } from "./core/sim";
-import { GIVERS } from "./core/story";
+import { GIVERS, JOBS } from "./core/story";
 import { STAGE_NAMES } from "./core/tuning";
 import { type Happened, World } from "./core/world";
 import { createScene } from "./look/scene";
@@ -276,7 +276,7 @@ export async function create(
   if (wantsLesson()) learn();
   else menu.home();
   if (params.has("tour"))
-    Object.assign(globalThis, { tour: { sim, session, engine, menu, kept, town, hud, Bot } });
+    Object.assign(globalThis, { tour: { sim, session, engine, menu, kept, town, hud, Bot, JOBS } });
 
   /** What has happened in the town is seen, heard and called out. */
   const tell = (): void => {
@@ -432,7 +432,7 @@ export async function create(
     heard.speed = v ? speed(v) : 0;
     heard.gas = v ? v.gas : 0;
     heard.slip = v && !v.flying ? Math.abs(v.vz * Math.cos(v.yaw) - v.vx * Math.sin(v.yaw)) : 0;
-    heard.siren = 999;
+    heard.siren = me.car?.siren ? 0 : 999;
     for (const c of w.cops) if (c.car?.siren) heard.siren = Math.min(heard.siren, Math.hypot(c.car.x - me.x, c.car.z - me.z)); // prettier-ignore
     heard.copter = air.on ? Math.hypot(air.x - me.x, air.z - me.z) : 999;
     heard.phone = 999;

@@ -249,24 +249,6 @@ function placeOthers(kit: Kit, level: Level, m: Model, chance: Chance): void {
     m.flat(kit.of("stone", 0x767c94)).box([x, (low * C + y) / 2, BACK - 0.75], [0.32, (y - low * C) / 2, 0.2]); // prettier-ignore
     m.round(gold).lathe([[-0.5, 0], [-0.5, 0.2], [0.7, 0.2], [0.8, 0.12], [0.8, 0]].map(([a, b]) => [a!, b!] as const), 16, [x, y, 0.1], "y"); // prettier-ignore
   }
-  // Water: one slab for each row of columns with the same top.
-  const { w, cells } = level;
-  const top = (x: number): number => {
-    for (let y = level.h - 1; y >= 0; y--) if (cells[y * w + x] === M.water) return y + 1;
-    return 0;
-  };
-  for (let x = 0; x < w;) {
-    const y = top(x);
-    let e = x + 1;
-    while (e < w && top(e) === y) e++;
-    if (y > 0) {
-      let low = y;
-      while (low > 0 && cells[(low - 1) * w + x] === M.water) low--;
-      const water = kit.paint(0x16486e, 0.08, { emissive: [0.004, 0.02, 0.045] });
-      m.flat(water).box([((x + e) / 2) * C, ((y + low) / 2) * C - 0.06, -1.4], [((e - x) / 2) * C, ((y - low) / 2) * C, 2.05]); // prettier-ignore
-    }
-    x = e;
-  }
 }
 
 export function placeThings(kit: Kit, level: Level, placed: Placed): void {

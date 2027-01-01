@@ -109,6 +109,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
 - Five games after five legends, asked for as "similar, no copy": what that means and who their ancestors are `docs/plan/legends/README.md`, there one doc each with rules, folders, proof by a
   computer player, stills and how to play it in a browser. No wasm, no server: Tidewright (`apps/tidewright`, islands against the tide), Knell (`apps/knell`, duels to bells), Fair Share
   (`apps/fairshare`, sharing size), Tub Thumpers (`apps/tubthumpers`, toy boats and a ball), Slowacre (`apps/slowacre`, a farm on a tortoise; it uses `packages/plants`).
+- Five games after five classics, under the same rule: `docs/plan/classics/README.md`, one doc each. No wasm, no server: Hue and Cry (`apps/hueandcry`, a police that knows only
+  descriptions), Thaw (`apps/thaw`, a palace of ice for one hour), Nightcap (`apps/nightcap`, a sleepwalking crowd), Lost Property (`apps/lostproperty`, point and click), Shortcut
+  (`apps/shortcut`, mowing a maze). Each says at its end how the computer proves that it can be finished.
 - What a page may load: `packages/hosting/scripts/headers.mjs` writes the policy at the build. A game that needs another host, or a new part of the engine (`parts` in `main.ts`,
   checked by `scripts/engine-parts.mjs`), says so there.
 - The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.

@@ -13,6 +13,10 @@ pub struct Weather {
     pub thermals: f32,
     /// Hour of the day, 0..24.
     pub hour: f32,
+    /// Metres above the sea at which the low clouds begin and end, and the share of the sky that they cover.
+    pub base: f32,
+    pub top: f32,
+    pub cover: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -31,6 +35,8 @@ pub enum Command {
     Autopilot(bool),
     /// The pilot has taken a picture.
     Picture,
+    /// Where the low clouds begin and end, metres above the sea, and how much of the sky they cover, 0..1.
+    Clouds(f32, f32, f32),
     /// Stand still on the ground, a roof or, for the Heron, the water: x and z, nose towards a heading, engine on or off.
     Stand(f32, f32, f32, bool),
     /// Start or stop the engine. The Wasp's only while it stands.
@@ -77,6 +83,11 @@ impl Command {
             9 => Self::Engine(a != 0.0),
             10 => Self::Flaps(a.clamp(0.0, 1.0)),
             11 => Self::Settle(a.clamp(0.0, 80.0)),
+            20 => Self::Clouds(
+                a.clamp(0.0, 9000.0),
+                b.clamp(0.0, 9000.0),
+                c.clamp(0.0, 1.0),
+            ),
             _ => return None,
         })
     }

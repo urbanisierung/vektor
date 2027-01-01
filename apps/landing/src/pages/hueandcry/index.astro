@@ -1,0 +1,97 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/hueandcry-1.webp";
+import hero from "../../stills/hueandcry-hero.webp";
+import second from "../../stills/hueandcry-2.webp";
+import third from "../../stills/hueandcry-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Walk, steer", ["W", "A", "S", "D"], "Left stick"],
+  ["Gas and brake", ["W", "S"], "RT, LT"],
+  ["Handbrake; on foot: run", ["Space", "Shift"], "A"],
+  ["Get in, answer, change", ["E"], "X"],
+  ["Shoot paint", ["F"], "B"],
+  ["Next colour", ["Q"], "Y"],
+  ["Change your coat", ["C"], "RB"],
+  ["Horn", ["H"], "LB"],
+  ["Map", ["M"], "Select"],
+  ["Radio", ["R"], "Down"],
+  ["Pause", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Does anybody get hurt?",
+    "No. There are no weapons but paint. People leap aside, scold you, and remember your coat.",
+  ],
+  [
+    "What happens when I am caught?",
+    "It costs you a few florins, and you leave by the back door of the station. The job begins again at once, and gets a little kinder each time.",
+  ],
+  [
+    "Do I have to follow the story?",
+    "No. Drive a taxi or the milk float, look for faded pictures, jump over canals, or simply go for a drive with the radio on.",
+  ],
+  [
+    "What is the errand of the day?",
+    "One errand that is the same for everybody that day, with a result you can pass on.",
+  ],
+  [
+    "Is there anything to buy?",
+    "Nothing for real money. No accounts either: your town is kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="hueandcry"
+  title="Hue and Cry: a city caper seen from above, in your browser"
+  description="Drive and walk through a port of painters, trams and canals. The police know only what a witness really saw: repaint the car, change your coat, and it was somebody else. 25 jobs, free, no account."
+  color="#10142a"
+  hero={{ src: hero, alt: "A red sports car squeezed between two police cars beside a sprayer's with a colour wheel on its roof, seen from above" }}
+  name={["Hue and", "Cry"]}
+  lead="A port in the shape of a hand, a gang of painters who give things back, and a police force that knows only what somebody has seen."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, the left thumb says where to go, and round buttons brake, paint and get in."
+  questionsTitle="Before the telephone rings"
+  questions={questions}
+>
+  <Deck level={2} id="slip" title="They look for a description">
+    <div class="modes">
+      <p><b>They look for a description.</b> Everybody who sees a misdeed tells what they truly could see: the colour, the kind of car, a plate, a coat, which way it went. The police write it on a slip that you can read, too, and stop whatever fits. Change one thing for certain, and you are somebody else.</p>
+      <p><b>Paint is the best way out.</b> Drive through a sprayer's, take another car round the corner, change your coat, or colour your own car on the move. Or shoot your colour at an innocent taxi, and watch them follow it.</p>
+      <p><b>Twenty-five jobs by telephone.</b> Ottilie paints, Bruno drives, Quill forges. They want a statue out of a parade, a piano brought without a wrong note, and the mayor's car painted while the mayor sits in it. If it goes wrong, it begins again at once.</p>
+      <p><b>A town that lives by itself.</b> A harbour with cranes, hills with trams and villas, neon downtown and an island with a ferry. Traffic keeps to its lights, walkers leap aside and remember your coat, and it gets dark and rains.</p>
+      <p><b>And between the jobs.</b> Drive a taxi or the milk float, bring back faded pictures, jump over the canals, find the cars on the docks' list. An errand of the day is the same for everybody.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="A rainy night among high houses with lit windows, a police car right behind a red convertible, taxis waiting at the corner" {...wide} />
+        <figcaption>Downtown, after rain. The taxis wait, the police do not.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="Old merchants' houses with stepped gables and red roofs beside a canal with small boats, in low evening sun" {...wide} />
+        <figcaption>The old harbour. Every gable is somebody’s window.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="Street lamps at dusk, a long tram on the avenue with a red van across its nose, awnings and pink trees along the pavement" {...wide} />
+        <figcaption>A tram is a good thing to have between you and a witness.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Hue and Cry runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

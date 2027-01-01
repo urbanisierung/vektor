@@ -322,6 +322,18 @@ export function createSound(): Sound {
           bell(83, 0.05, 0.05);
           buzz(15);
           break;
+        case "vanish":
+          hiss("lowpass", 1400, 0.16, 0.45, 0, 260);
+          tone(330, 0.05, 0.4, "sine", 0.02, 165);
+          break;
+        case "lose":
+          tone(520, 0.06, 0.16, "triangle", 0, 470);
+          tone(390, 0.06, 0.3, "triangle", 0.18, 330);
+          break;
+        case "pass":
+          for (const i of [0, 1, 2]) hiss("bandpass", 1100, 0.09, 0.14, i * 0.1, 700);
+          bell(81, 0.04, 0.3);
+          break;
         case "smell":
           for (const i of [0, 1, 2]) hiss("bandpass", 1900, 0.06, 0.06, i * 0.11, 2600);
           break;

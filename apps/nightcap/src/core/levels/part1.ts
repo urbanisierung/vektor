@@ -42,34 +42,37 @@ export const PART1: Recipe[] = [
     id: "washing",
     name: "Washing Day",
     says: "A clothes line catches whoever falls on it.",
-    stock: { mason: 2 },
-    par: 1,
+    stock: { mason: 1, swimmer: 1 },
+    par: 2,
     draw(t) {
-      t.house(0, 38, 40, { roof: "flat", style: "brick", hue: 4 });
-      canal(t.wall(38, 0, 58, 4), 38, 58, 16, 12);
-      t.house(96, 32, 16, { roof: "flat", style: "plaster", hue: 1 })
-        .line(39, 36, 60, 18)
-        .line(61, 50, 98, 24)
-        .door(6, 40, 1, 10, 110)
-        .bed(116, 16);
+      t.house(0, 34, 40, { roof: "flat", style: "brick", hue: 4 });
+      canal(t.wall(34, 0, 50, 4), 34, 50, 16, 12);
+      t.house(84, 18, 16, { roof: "flat", style: "plaster", hue: 1 });
+      canal(t.wall(102, 0, 14, 4), 102, 14, 16, 12);
+      t.house(116, 12, 16, { roof: "flat", style: "brick", hue: 2 })
+        .line(35, 36, 54, 19)
+        .line(51, 53, 88, 24)
+        .door(6, 40, 1, 12, 48)
+        .bed(122, 16);
     },
-    plan: ["mason 0 r36"],
+    plan: ["mason 0 r31", "swimmer 0 r92 y<20"],
   },
   {
     id: "wrongway",
     name: "The Wrong Way Round",
-    says: "Stairs are also walls. Let everybody pass first.",
-    stock: { mason: 1 },
-    par: 1,
+    says: "Upstairs is where they came from. Stairs are also walls.",
+    stock: { mason: 1, statue: 1 },
+    par: 2,
     draw(t) {
       t.house(0, 34, 30, { roof: "flat", style: "brick", hue: 5, from: 24 })
         .wall(0, 0, 100, 18)
-        .wall(0, 18, 4, 6)
-        .house(100, 28, 46, { roof: "gable", style: "timber", hue: 2 })
-        .door(8, 18, 1, 9, 70)
+        .wall(0, 18, 4, 6);
+      canal(t.wall(100, 0, 14, 6), 100, 14, 18, 12);
+      t.house(114, 14, 38, { roof: "gable", style: "timber", hue: 2 })
+        .door(8, 18, 1, 10, 30)
         .bed(6, 30);
     },
-    plan: ["mason any l58 t900"],
+    plan: ["statue 0 r92", "mason 1 l58", "take 0 t1500"],
   },
   {
     id: "folding",
@@ -93,25 +96,26 @@ export const PART1: Recipe[] = [
   {
     id: "cushion",
     name: "A Soft Landing",
-    says: "Pillows are the softest thing there is, from any height.",
-    stock: { mason: 1 },
-    par: 1,
+    says: "Pillows are the softest thing there is, from any height. Somebody is up early.",
+    stock: { mason: 1, swimmer: 1 },
+    par: 2,
     draw(t) {
-      t.house(0, 50, 54, { roof: "flat", style: "brick", hue: 2, from: 20 })
-        .wall(0, 0, 128, 14)
+      t.house(0, 60, 54, { roof: "flat", style: "brick", hue: 2, from: 20 }).wall(0, 0, 20, 14);
+      canal(t.wall(20, 0, 20, 3), 20, 20, 14, 11);
+      t.wall(40, 0, 88, 14)
         .wall(0, 14, 4, 6)
         .door(8, 14, 1, 1, 60)
-        .door(6, 54, 1, 12, 60, 700)
+        .door(6, 54, 1, 12, 60, 900)
         .bed(118, 14);
     },
-    plan: ["mason 0 r49"],
+    plan: ["swimmer 0 r12", "mason 0 r59"],
   },
   {
     id: "culvert",
     name: "Under the Canal",
-    says: "If there is no way across, there may be one below.",
-    stock: { pudding: 1, mason: 1, swimmer: 0 },
-    par: 2,
+    says: "There is a way below. To the mole, pillows are as good as snow.",
+    stock: { pudding: 1, mole: 1, mason: 1 },
+    par: 3,
     draw(t) {
       t.wall(0, 0, 128, 16)
         .wall(0, 16, 18, 14, "brick")
@@ -125,29 +129,35 @@ export const PART1: Recipe[] = [
         .wall(42, 22, 36, 2)
         .water(42, 24, 34, 4)
         .wall(76, 22, 5, 8, "brick")
+        .snow(48, 16, 16, 6)
         .wall(82, 16, 46, 2)
         .house(108, 20, 30, { roof: "flat", style: "timber", hue: 4, from: 18 })
         .door(4, 30, 1, 10, 80)
         .bed(120, 30);
     },
-    plan: ["pudding 0 r24", "mason any r83 y<20"],
+    plan: ["pudding 0 r28", "mole any r40 y<20", "take any t900", "mason 3 r84 y<20"],
   },
   {
     id: "bothbanks",
     name: "Both Banks",
-    says: "Those on the left sleep on the right, and the other way round.",
-    stock: { swimmer: 2 },
-    par: 1,
+    says: "Those on the left sleep on the right, and the other way round. There is one swimmer.",
+    stock: { swimmer: 1, mason: 2 },
+    par: 3,
     draw(t) {
-      t.house(0, 40, 22, { roof: "flat", style: "brick", hue: 1 });
-      canal(t.wall(40, 0, 48, 6), 40, 48, 22, 16);
-      t.house(88, 40, 22, { roof: "flat", style: "plaster", hue: 3 })
-        .door(12, 22, 1, 7, 60)
-        .door(114, 22, -1, 7, 60, 1160)
-        .bed(6, 22, 7)
-        .bed(121, 22, 7);
+      t.house(0, 10, 34, { roof: "flat", style: "timber", hue: 4 }).house(10, 34, 22, {
+        roof: "flat",
+        style: "brick",
+        hue: 1,
+      });
+      canal(t.wall(44, 0, 40, 6), 44, 40, 22, 16);
+      t.house(84, 34, 22, { roof: "flat", style: "plaster", hue: 3 })
+        .house(118, 10, 34, { roof: "flat", style: "timber", hue: 0 })
+        .door(38, 22, 1, 7, 50)
+        .door(90, 22, -1, 7, 50, 840)
+        .bed(4, 34)
+        .bed(123, 34);
     },
-    plan: ["swimmer 0 r30"],
+    plan: ["swimmer 0 r40", "mason 0 r94", "mason any l34"],
   },
   {
     id: "regatta",

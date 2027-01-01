@@ -1,6 +1,6 @@
 # Vektor
 
-A small WebGPU engine and twenty-one games and a museum made for it:
+A small WebGPU engine and twenty-six games and a museum made for it:
 
 - **Deck 9**: 4 to 8 cars drift and hunt each other through a rain-soaked parking garage at night.
 - **Parkour Tag**: first-person tag for up to 8 runners in a sunlit concrete courtyard.
@@ -32,6 +32,11 @@ A small WebGPU engine and twenty-one games and a museum made for it:
 - **Fair Share**: a first-person puzzle. A glove takes size from one thing and gives it to another, and the sum never changes. 34 rooms and one more every day.
 - **Tub Thumpers**: toy boats, a big ball and real waves in a giant bathtub. Leagues, cups and drills, alone or two at one screen.
 - **Slowacre**: a small farm on the back of a very old tortoise who walks through the country. Places instead of seasons, ten neighbours, an end.
+- **Hue and Cry**: a city caper seen from above. The police know only what somebody really saw: repaint the car, change your coat, and it was somebody else.
+- **Thaw**: a jump-and-run with a figure that has weight, in a palace of ice that stands for one hour. Early and late open different ways.
+- **Nightcap**: a whole town sleepwalks over the roofs. Give one of them a dream, and it passes on like a yawn. 45 nights, one a day, and a workshop.
+- **Lost Property**: a point-and-click comedy about the office where everything lost arrives, tempers, voices and the thread included.
+- **Shortcut**: a gnome mows a hedge maze by night while its topiary animals give chase. Long grass hides, short grass is quick.
 - **After Hours**: a museum after closing time, eight rooms with real paintings, gold screens and scanned sculptures from Smithsonian
   Open Access (CC0). Walk, look closely, step into one of the frames.
 
@@ -55,6 +60,7 @@ A small WebGPU engine and twenty-one games and a museum made for it:
 - `apps/plumb`: Plumb; the mobile hangs in `packages/physics`, no server
 - `apps/secondhand`: Second Hand; rules in TypeScript, no server
 - `apps/{tidewright,knell,fairshare,tubthumpers,slowacre}`: Tidewright, Knell, Fair Share, Tub Thumpers, Slowacre; rules in TypeScript, no server
+- `apps/{hueandcry,thaw,nightcap,lostproperty,shortcut}`: Hue and Cry, Thaw, Nightcap, Lost Property, Shortcut; rules in TypeScript, no server
 - `apps/gallery`: After Hours; `scripts/assets` there prepares the works
 - `crates/{solid,netplay}`, `packages/shell`: what the games share: collision, netcode, page frame
 - `apps/crashloop`: CrashLoopBackOff; `packages/cluster` simulates its Kubernetes, `packages/kubectl` is the original
@@ -62,7 +68,8 @@ A small WebGPU engine and twenty-one games and a museum made for it:
 - `packages/arena`: the same incidents as a benchmark for AI agents, over MCP; [how to play](packages/arena/README.md)
 - `apps/landing`: the landing page ([cascivo](https://cascivo.com) on Astro) with the games under `/play/`, `/tag/play/`, `/heist/play/`, `/longshadow/play/`, `/crashloop/play/`,
   `/formula/play/`, `/hudson/play/`, `/gallery/play/`, `/football/play/`, `/wayleave/play/`, `/greenwave/play/`, `/rugrailway/play/`, `/happypath/play/`, `/keeplight/play/`, `/kettlerun/play/`, `/plumb/play/`, `/secondhand/play/`,
-  `/tidewright/play/`, `/knell/play/`, `/fairshare/play/`, `/tubthumpers/play/`, `/slowacre/play/`
+  `/tidewright/play/`, `/knell/play/`, `/fairshare/play/`, `/tubthumpers/play/`, `/slowacre/play/`,
+  `/hueandcry/play/`, `/thaw/play/`, `/nightcap/play/`, `/lostproperty/play/`, `/shortcut/play/`
 - `packages/hosting`: the page on Cloudflare, the server on Fly.io; [how to go live](packages/hosting/README.md)
 
 ![A red coupe on the wet floor of a parking garage at night](apps/landing/src/stills/hero.webp)
@@ -70,7 +77,7 @@ A small WebGPU engine and twenty-one games and a museum made for it:
 ```bash
 bash scripts/setup.sh                      # once
 pnpm build                                 # builds sim.wasm, the client and the landing page
-pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath, @vektor/keeplight, @vektor/kettlerun, @vektor/plumb, @vektor/secondhand, @vektor/tidewright, @vektor/knell, @vektor/fairshare, @vektor/tubthumpers, @vektor/slowacre
+pnpm --filter @vektor/client dev           # Deck 9, alone; the others: @vektor/tag, @vektor/heist, @vektor/longshadow, @vektor/crashloop, @vektor/formula, @vektor/hudson, @vektor/gallery, @vektor/football, @vektor/wayleave, @vektor/greenwave, @vektor/rugrailway, @vektor/happypath, @vektor/keeplight, @vektor/kettlerun, @vektor/plumb, @vektor/secondhand, @vektor/tidewright, @vektor/knell, @vektor/fairshare, @vektor/tubthumpers, @vektor/slowacre, @vektor/hueandcry, @vektor/thaw, @vektor/nightcap, @vektor/lostproperty, @vektor/shortcut
 cargo run --release -p server              # next to it: online play, port 8080
 pnpm --filter @vektor/landing dev          # the landing page, with the last built game
 pnpm check                                 # lint, format, types, tests

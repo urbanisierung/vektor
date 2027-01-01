@@ -1,7 +1,7 @@
 /** What each animal wants. Each finds a mower in one way of its own, and none of them knows more than that. */
 import { type Beast, Mode, type Mower } from "./beast";
 import { back, beside, distances, Edge, Ground, isLawn } from "./maze";
-import { BOAR, FOX, GOOSE, HERON, HUNTERS, MOLE, MOWER, sec } from "./tuning";
+import { BOAR, FOX, GOOSE, HERON, HUNTERS, LOST, MOLE, MOWER, sec } from "./tuning";
 import type { World } from "./world";
 
 /** Looks from `cell` towards `d` over short grass and water. The mower that stands there, or null. */
@@ -53,6 +53,8 @@ function roam(world: World, b: Beast): number {
     }
     b.goal = chance.below(world.cells);
     if (!isLawn(maze, b.goal) || maze.starts.includes(b.goal)) b.goal = -1;
+    // Where it has just lost somebody it does not look again: on to another corner.
+    else if (b.blank > 0 && world.tick - b.blank < sec(4) && i < 5 && Math.abs((b.goal % maze.w) - b.x) + Math.abs(Math.floor(b.goal / maze.w) - b.y) < 6) b.goal = -1; // prettier-ignore
   }
   return -1;
 }
@@ -79,10 +81,20 @@ function called(world: World, b: Beast): number {
   return d;
 }
 
+/** It knows no more where they are, stops and looks around. */
+export function lose(world: World, b: Beast, steps: number = LOST): void {
+  b.mode = Mode.look;
+  b.wait = steps;
+  b.goal = b.target = -1;
+  b.alarm = b.nose = 0;
+  b.blank = world.tick;
+  world.say("lose", b.x, b.y, 0, world.beasts.indexOf(b));
+}
+
 function fox(world: World, b: Beast): number {
   const { maze, scent, tick, scentLife } = world;
   // Beside it, short grass: it sees.
-  let [best, fresh] = [-1, b.nose];
+  let [best, fresh] = [-1, Math.max(b.nose, b.blank)];
   for (let d = 0; d < 4; d++) {
     if (!world.opens(b, b.cell, d)) continue;
     const s = scent[beside(maze, b.cell, d)]!;
@@ -104,13 +116,17 @@ function fox(world: World, b: Beast): number {
     }
   }
   if (b.mode === Mode.hunt && b.wait > 0) {
-    // The track ends: it goes on a little the way it went.
+    // The track ends in the grass: gone. Else it goes on a little the way it went.
+    if (world.mowers.some((m) => m.deep)) {
+      lose(world, b);
+      return -1;
+    }
     if (world.opens(b, b.cell, b.face)) return b.face;
     b.wait = 0;
   }
   if (b.mode === Mode.hunt) {
-    b.mode = Mode.roam;
-    b.goal = -1;
+    lose(world, b);
+    return -1;
   }
   b.nose = 0;
   const d = called(world, b);
@@ -121,8 +137,7 @@ function heron(world: World, b: Beast): number {
   if (b.mode === Mode.hunt) {
     const d = b.target >= 0 ? toward(world, b, b.target) : -1;
     if (d >= 0) return d;
-    b.mode = Mode.look;
-    b.wait = HERON.looks;
+    lose(world, b, HERON.looks);
     return -1;
   }
   const d = called(world, b);
@@ -194,7 +209,10 @@ function goose(world: World, b: Beast): number {
     const d = toward(world, b, b.target);
     if (d >= 0) return d;
   }
-  if (b.mode === Mode.hunt && b.wait <= 0) b.mode = Mode.roam;
+  if (b.mode === Mode.hunt) {
+    lose(world, b);
+    return -1;
+  }
   const d = called(world, b);
   return d >= 0 ? d : roam(world, b);
 }
@@ -311,7 +329,13 @@ function hear(world: World, b: Beast): void {
     b.t = 1 - b.t;
     b.dir = b.face = b.want;
   }
+  if (b.sprint > 0) b.sprint--;
   if (!input.button || b.honked > 0) return;
+  if (b.kind === "fox") {
+    b.honked = FOX.rests;
+    b.sprint = FOX.sprint;
+    world.say("smell", b.x, b.y, 0, world.beasts.indexOf(b));
+  }
   if (b.kind === "boar" && !b.hurry && b.dir < 0 === false) {
     b.honked = sec(4);
     b.hurry = true;
@@ -396,6 +420,7 @@ export function think(world: World, b: Beast): void {
   if (world.wet[next]) speed *= MOWER.wet;
   if (world.maze.edge[b.cell * 4 + b.dir] === Edge.stairs) speed *= MOWER.stairs;
   if (b.great) speed *= 1.08;
+  if (b.sprint > 0) speed *= FOX.dash;
   b.t += (speed * world.pace) / 60;
   if (b.t >= 1) {
     b.cell = next;

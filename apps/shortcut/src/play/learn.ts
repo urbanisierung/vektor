@@ -17,7 +17,7 @@ export const keyGroups = (): KeyGroup[] => [
     title: "On the mower",
     rows: [
       { ...CAPS.ride, keys: keyLabels([KEYS.up, KEYS.left, KEYS.down, KEYS.right].map((k) => k[0])), what: "Ride, or with the arrows. Press before the corner, and it turns by itself" }, // prettier-ignore
-      { ...CAPS.lift, keys: ["Space", "Shift"], what: "Hold: blades up. Slow, quiet, without a track" }, // prettier-ignore
+      { ...CAPS.lift, keys: ["Space", "Shift"], what: "Hold: blades up. In long grass you vanish: nobody sees, hears or smells you" }, // prettier-ignore
     ],
   },
   {
@@ -116,7 +116,7 @@ export function lessonSteps(stage: Stage): CoachStep[] {
     },
     {
       title: "Blades up",
-      say: "Hold {lift} and ride through long grass. It stays standing, nobody hears you, and there is no track to smell.",
+      say: "Hold {lift} in long grass: you vanish. The lamp goes out, the grass stays standing, and nobody sees, hears or smells you.",
       begin: () => place(false),
       done() {
         const m = stage.world.mowers[0]!;
@@ -127,15 +127,15 @@ export function lessonSteps(stage: Stage): CoachStep[] {
     },
     {
       title: "The fox",
-      say: "It follows your fresh track with its nose. Ride a little, then vanish: hold {lift} in long grass until it has lost you.",
-      hint: "On short grass it is quicker than you. In the long it is slow, and without a track it knows nothing.",
+      say: "It follows your fresh track. Ride a little, then vanish before it is right behind you: hold {lift} in long grass until it has lost you.",
+      hint: "Too close, and it sees where you dive in. Get a few steps ahead first. You may stand still, too, but not so long that the engine coughs.",
       begin: () => place(true),
       done(dt) {
         const { world } = stage;
         const m = world.mowers[0]!;
         const d = way();
         if (m.up && m.dir >= 0 && world.long[m.at]) sum += d;
-        return waits(dt, sum > 1.5 && m.hidden && m.up && world.beasts[0]!.mode !== Mode.hunt);
+        return waits(dt, sum > 0.5 && m.deep && world.beasts[0]!.mode !== Mode.hunt);
       },
     },
     {

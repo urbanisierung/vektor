@@ -26,11 +26,23 @@ import {
 
 const TAU = Math.PI * 2;
 /** Yaw of the four ways: z is ahead of every model. */
-const YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
+export const YAW = [Math.PI / 2, 0, -Math.PI / 2, Math.PI] as const;
 const Puff = { clip: 0, dry: 1, dust: 2, mist: 3, leaf: 4, rust: 5, water: 6, petal: 7 } as const;
 const MOTHS = 26;
 const FLASHES = 60;
 const LAMPS = 26;
+/** Lists that every frame needs, made once. */
+/** The mower, against its own measure. */
+const SIZE = 1.36;
+const BOTH = [-1, 1] as const;
+const PAIR = [0, 1] as const;
+const TRIO = [0, 1, 2] as const;
+const REELS = [2.2, 3.8] as const;
+const WISPS = [0, 1.9] as const;
+const LAMP = [1, 0.86, 0.6] as const;
+const FILL = [1, 0.82, 0.62] as const;
+const EMBER = rgb(0xffa040);
+const HUSH = rgb(0x7fe8d8);
 
 export interface Scene {
   /** Builds the garden of the world that is there now. */
@@ -74,6 +86,7 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
   await breathe();
   const [tap, arm] = sprinkler(kit).map((m) => new Pool(kit, m, 4)) as [Pool, Pool];
   const [arch, door] = gate(kit, [0.7, 1, 0.8]).map((m) => new Pool(kit, m, m === undefined ? 1 : 2)) as [Pool, Pool]; // prettier-ignore
+  const pools = [...balls, stand, stone, ring, tap, arm, arch, door];
   const hog = hedgehog(kit).map((m) => kit.mover(m));
   const house = kit.mover(nest(kit));
   await breathe();
@@ -97,7 +110,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
   const beamsOfLight = [0, 1].map(
     () => addLight(lights, { kind: LightKind.spot, position: [0, -50, 0], direction: [0, -0.3, 1], color: [0, 0, 0], range: 11, inner: 0.2, outer: 0.62, castsShadow: !lean }) * LIGHT_FLOATS, // prettier-ignore
   );
-  const aura = [point(4.4, true), point(4.4, true)];
+  /** Before and above a rider, on the side of the camera: near enough for a face, too far to burn it out. */
+  const aura = [point(5.2, true), point(5.2, true)];
   const lampLights = Array.from({ length: lean ? 14 : LAMPS }, () => point(6));
   const sky = point(80, true);
   const glows = Array.from({ length: 4 }, () => point(5, true));
@@ -144,6 +158,9 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
     data[o + 9] = c[1]! * gain;
     data[o + 10] = c[2]! * gain;
   };
+  /** A part that turns on the mower: where it sits on it, and how far it has turned. */
+  const part = (slot: number, x: number, up: number, z: number, c: number, s: number, pitch: number, px: number, py: number, pz: number, spin: number): void => // prettier-ignore
+    kit.put(slot, x + (c * px + s * pz) * SIZE, up + (py - Math.sin(pitch) * pz) * SIZE, z + (c * pz - s * px) * SIZE, Math.atan2(s, c), spin, 0, SIZE); // prettier-ignore
   const circle = (
     x: number,
     y: number,
@@ -158,7 +175,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
   ): void => {
     // prettier-ignore
     for (let i = 0; i < n; i++) {
-      const [a, b] = [spin + (i / n) * TAU, spin + ((i + dash) / n) * TAU];
+      const a = spin + (i / n) * TAU;
+      const b = spin + ((i + dash) / n) * TAU;
       line(x + Math.cos(a) * r, y, z + Math.sin(a) * r, x + Math.cos(b) * r, y, z + Math.sin(b) * r, wide, c, gain); // prettier-ignore
     }
   };
@@ -194,6 +212,7 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
   const spins = new Float32Array(2);
   const lifts = new Float32Array(2);
   const parked = new Float32Array(2);
+  const under = new Float32Array(2);
   const pose: Pose = { x: 0, y: 0, z: 0, yaw: 0, walked: 0, run: 0, time: 0, size: 1, extra: 0, ball: -1, mode: 0 }; // prettier-ignore
   const cutters: { x: number; z: number; r: number }[] = [];
   const cutterRoom = Array.from({ length: 2 }, () => ({ x: 0, z: 0, r: 0 }));
@@ -222,6 +241,17 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
     // prettier-ignore
     const a = r(0, TAU);
     effects.plume(what, x, y, z, Math.cos(a) * speed, up, Math.sin(a) * speed, n, garden ? garden.lie.y(garden.lie.cx(x), garden.lie.cy(z)) : 0, thick); // prettier-ignore
+  };
+
+  let pressers: Float32Array = new Float32Array(0);
+  let pressing = 0;
+  const press = (x: number, z: number, reach: number, strength: number): void => {
+    if (pressing >= PRESSERS) return;
+    const o = pressing++ * 4;
+    pressers[o] = x;
+    pressers[o + 1] = z;
+    pressers[o + 2] = reach;
+    pressers[o + 3] = strength;
   };
 
   const scene: Scene = {
@@ -286,7 +316,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       const m = built?.mowers[who] ?? built?.mowers[0];
       if (!m || !garden) return;
       const { lie } = garden;
-      const [cx, cy] = [m.px + (m.x - m.px) * sim.alpha, m.py + (m.y - m.py) * sim.alpha];
+      const cx = m.px + (m.x - m.px) * sim.alpha;
+      const cy = m.py + (m.y - m.py) * sim.alpha;
       out.x = lie.x(cx);
       out.z = lie.z(cy);
       out.y = lie.y(cx, cy);
@@ -372,6 +403,17 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         case "see":
           flash(x, y + 1.7, z, 0.1, 0.7, 0.5, tints.heron, 8);
           break;
+        case "vanish":
+          cloud(Puff.leaf, x, y + 0.7, z, lean ? 5 : 12, 1.4, 1, 0.6);
+          flash(x, y + 0.95, z, 1.9, 0.9, 0.5, HUSH, 3);
+          break;
+        case "lose":
+          flash(x, y + 1.1, z, 1, 0.3, 0.7, HUSH, 3);
+          break;
+        case "pass":
+          flash(x, y + 0.95, z, 0.6, 1.4, 0.6, HUSH, 4);
+          cloud(Puff.leaf, x, y + 0.6, z, lean ? 6 : 14, 1.6, 1, 0.8);
+          break;
         case "smell":
           flash(x, y + 0.5, z, 0.2, 0.9, 0.5, tints.fox, 5);
           break;
@@ -434,25 +476,29 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       if (!garden || !grass || built !== world) return;
       const { lie } = garden;
       const ease = 1 - Math.exp(-13 * dt);
-      const { pressers } = grass;
-      let pressing = 0;
-      const press = (x: number, z: number, reach: number, strength: number): void => {
-        if (pressing >= PRESSERS) return;
-        pressers.set([x, z, reach, strength], pressing++ * 4);
-      };
+      pressers = grass.pressers;
+      pressing = 0;
       cutters.length = 0;
 
       // Who rides.
       for (let i = 0; i < 2; i++) {
         const m = world.mowers[i];
-        const [body, reel, wheel, rider] = riders[i]! as [number, number, number, number];
+        const parts = riders[i]!;
+        const body = parts[0]!;
+        const reel = parts[1]!;
+        const wheel = parts[2]!;
+        const rider = parts[3]!;
         if (!m) {
-          for (const s of [body, reel, rider, wheel, wheel + 1, wheel + 2, wheel + 3]) kit.hide(s);
+          kit.hide(body);
+          kit.hide(reel);
+          kit.hide(rider);
+          for (let k = 0; k < 4; k++) kit.hide(wheel + k);
           shine(beamsOfLight[i]!, 0, -50, 0, WHITE, 0);
           shine(aura[i]!, 0, -50, 0, WHITE, 0);
           continue;
         }
-        const [cx, cy] = [m.px + (m.x - m.px) * alpha, m.py + (m.y - m.py) * alpha];
+        const cx = m.px + (m.x - m.px) * alpha;
+        const cy = m.py + (m.y - m.py) * alpha;
         const x = lie.x(cx);
         const z = lie.z(cy);
         const y = lie.y(cx, cy);
@@ -468,43 +514,61 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         lifts[i] = lifts[i]! + (Number(m.up) - lifts[i]!) * ease;
         const mows = m.mowing || (run > 0 && world.long[m.next]);
         const shake = mows ? Math.sin(time * 71) * 0.012 : Math.sin(time * 47) * 0.004;
-        const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+        const c = Math.cos(yaw);
+        const s = Math.sin(yaw);
         const slope = (lie.y(cx + s * 0.14, cy + c * 0.14) - lie.y(cx - s * 0.14, cy - c * 0.14)) / (0.28 * CELL); // prettier-ignore
         const pitch = -Math.atan(slope) - lifts[i]! * 0.06;
         const up = y + 0.02 + shake + parked[i]! * 0.25 * Math.sin(parked[i]! * 3);
-        const size = 1.36;
+        const size = SIZE;
         const blink = m.spared > 0 && Math.floor(time * 9) % 2 === 0;
         const roll = leans[i]! + parked[i]! * 0.5;
-        if (blink) for (const k of [body, rider]) kit.hide(k);
-        else {
+        if (blink) {
+          kit.hide(body);
+          kit.hide(rider);
+        } else {
           kit.put(body, x, up, z, yaw, pitch, roll, size);
-          const [ry, rz] = [0.34 * size, -0.22 * size];
+          const ry = 0.34 * size;
+          const rz = -0.22 * size;
           kit.put(rider, x + s * rz, up + ry - Math.sin(pitch) * rz, z + c * rz, yaw, pitch + shake * 3 - lifts[i]! * 0.08, roll * 1.9, size * 0.95); // prettier-ignore
         }
-        const part = (slot: number, px: number, py: number, pz: number, spin: number): void =>
-          kit.put(slot, x + (c * px + s * pz) * size, up + (py - Math.sin(pitch) * pz) * size, z + (c * pz - s * px) * size, yaw, spin, 0, size); // prettier-ignore
-        part(reel, 0, 0.15 + lifts[i]! * 0.16, 0.56, m.up ? time * 2 : time * (run > 0 ? 26 : 6));
+        part(reel, x, up, z, c, s, pitch, 0, 0.15 + lifts[i]! * 0.16, 0.56, m.up ? time * 2 : time * (run > 0 ? 26 : 6)); // prettier-ignore
+        if (blink) kit.hide(reel);
         const roll2 = (spins[i]! / 0.19) % TAU;
-        for (let k = 0; k < 4; k++) part(wheel + k, k % 2 ? 0.33 : -0.33, 0.19, k < 2 ? 0.26 : -0.3, roll2); // prettier-ignore
+        for (let k = 0; k < 4; k++) part(wheel + k, x, up, z, c, s, pitch, k % 2 ? 0.33 : -0.33, 0.19, k < 2 ? 0.26 : -0.3, roll2); // prettier-ignore
+        if (blink) for (let k = 0; k < 4; k++) kit.hide(wheel + k);
+        // Whoever vanishes puts out the lamp.
+        under[i] = under[i]! + (Number(m.deep) - under[i]!) * (1 - Math.exp(-10 * dt));
         const dim = world.phase === "won" ? 0.5 : 1;
         const lamp = beamsOfLight[i]!;
-        shine(lamp, x + s * 0.8, y + 0.85, z + c * 0.8, [1, 0.86, 0.6], (m.up ? 16 : 46) * dim);
+        shine(
+          lamp,
+          x + s * 0.8,
+          y + 0.85,
+          z + c * 0.8,
+          LAMP,
+          (46 - 30 * lifts[i]!) * (1 - under[i]!) * dim,
+        );
         const d = lights.data;
-        const [dx, dz, dl] = [s, c, Math.hypot(1, 0.24)];
+        const dx = s;
+        const dz = c;
+        const dl = Math.hypot(1, 0.24);
         d[lamp + 8] = dx / dl;
         d[lamp + 9] = -0.24 / dl;
         d[lamp + 10] = dz / dl;
         // Sharp blades burn golden.
         const sharp = m.sharp > 0 ? (m.sharp < sec(2) && Math.floor(time * 8) % 2 ? 0.25 : 1) : 0;
-        shine(aura[i]!, x, y + 1.3, z, sharp ? GOLD : [1, 0.9, 0.75], sharp ? 9 * sharp : 2.6);
+        shine(aura[i]!, x + s * 0.7, y + 2.7, z + c * 0.7 + 1.2, sharp ? GOLD : FILL, sharp ? 11 * sharp : 9 - 4 * under[i]!); // prettier-ignore
+        if (scene.marks && under[i]! > 0.05) circle(x, y + 0.95, z, 1.75 - 0.75 * under[i]! + 0.04 * Math.sin(time * 2.2), 20, 0.035, HUSH, 1.5 * under[i]!, time * 0.25, 0.55); // prettier-ignore
         if (sharp > 0) {
-          const [bx, bz] = [x + s * 0.7, z + c * 0.7];
+          const bx = x + s * 0.7;
+          const bz = z + c * 0.7;
           circle(bx, y + 0.24, bz, 0.5, 9, 0.03, GOLD, 6 * sharp, time * 9, 0.55);
           if (scene.marks) {
             const left = m.sharp / (BLADES.sharp + sec(2) * world.fitted.stone);
             const n = Math.ceil(left * 24);
             for (let k = 0; k < n; k++) {
-              const [a, b] = [(k / 24) * TAU - 1.57, ((k + 0.8) / 24) * TAU - 1.57];
+              const a = (k / 24) * TAU - 1.57;
+              const b = ((k + 0.8) / 24) * TAU - 1.57;
               line(x + Math.cos(a) * 1.05, y + 0.12, z + Math.sin(a) * 1.05, x + Math.cos(b) * 1.05, y + 0.12, z + Math.sin(b) * 1.05, 0.03, GOLD, 2.4); // prettier-ignore
             }
           }
@@ -530,14 +594,18 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       // Who hunts.
       animals.begin();
       let lamp = 0;
-      world.beasts.forEach((b, i) => {
-        const [cx, cy] = [b.px + (b.x - b.px) * alpha, b.py + (b.y - b.py) * alpha];
+      for (let i = 0; i < world.beasts.length; i++) {
+        const b = world.beasts[i]!;
+        const cx = b.px + (b.x - b.px) * alpha;
+        const cy = b.py + (b.y - b.py) * alpha;
         const x = lie.x(cx);
         const z = lie.z(cy);
         const y = lie.y(cx, cy);
         const stands = b.kind === "heron" && (b.mode === Mode.ready || b.mode === Mode.look);
         let want = YAW[b.face]!;
         if (world.glow > 0) want = 0;
+        // Has lost somebody: looks to both sides.
+        if (b.mode === Mode.look && (b.kind === "fox" || b.kind === "goose")) want += Math.sin(time * 6) * 0.9; // prettier-ignore
         yaws[i] = turn(yaws[i]!, want, 1 - Math.exp(-11 * dt));
         const speed = b.dir < 0 || world.phase !== "ride" || world.glow > 0 || b.ball > 0 ? 0 : b.hurry ? 2 : b.mode === Mode.hunt ? 1.2 : 0.8; // prettier-ignore
         runs[i] = runs[i]! + (Math.min(1, speed) - runs[i]!) * (1 - Math.exp(-8 * dt));
@@ -582,7 +650,7 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
           const hot = b.mode === Mode.hunt || b.mode === Mode.ready || b.hurry;
           shine(glows[lamp++]!, x, y + 1.5, z, c, hot ? 5.5 : 2);
         }
-        if (!scene.marks || world.phase === "won") return;
+        if (!scene.marks || world.phase === "won") continue;
         // What it knows, as one can see it.
         if (b.kind === "goose" && b.ball === 0) {
           let loud = 0;
@@ -594,9 +662,10 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         if (b.kind === "heron" && b.ball === 0) {
           const d = stands ? b.gaze : b.dir < 0 ? b.face : b.dir;
           const far = sight(world, b.at, d, HERON.sees) * CELL + 0.8;
-          const [ux, uz] = [Math.sin(YAW[d]!), Math.cos(YAW[d]!)];
+          const ux = Math.sin(YAW[d]!);
+          const uz = Math.cos(YAW[d]!);
           const gain = b.mode === Mode.hunt ? 1.6 : 0.75;
-          for (const k of [-1, 1]) line(x + ux * 0.6 + uz * 0.12 * k, y + 0.16, z + uz * 0.6 - ux * 0.12 * k, x + ux * far + uz * 0.62 * k, y + 0.16, z + uz * far - ux * 0.62 * k, 0.035, c, gain); // prettier-ignore
+          for (const k of BOTH) line(x + ux * 0.6 + uz * 0.12 * k, y + 0.16, z + uz * 0.6 - ux * 0.12 * k, x + ux * far + uz * 0.62 * k, y + 0.16, z + uz * far - ux * 0.62 * k, 0.035, c, gain); // prettier-ignore
           for (let k = 0; k < 4; k++) {
             const t = ((k / 4 + time * 0.35) % 1) * far;
             const w = 0.12 + (0.5 * t) / far;
@@ -604,24 +673,21 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
           }
         }
         if (b.kind === "boar" && b.mode === Mode.ready) {
-          const [ux, uz] = [Math.sin(YAW[b.face]!), Math.cos(YAW[b.face]!)];
+          const ux = Math.sin(YAW[b.face]!);
+          const uz = Math.cos(YAW[b.face]!);
           for (let k = 0; k < 5; k++) {
             const t = 1 + k * 1.1 + ((time * 5) % 1.1);
-            for (const q of [-1, 1]) line(x + ux * t, y + 0.2, z + uz * t, x + ux * (t - 0.4) + uz * 0.4 * q, y + 0.2, z + uz * (t - 0.4) - ux * 0.4 * q, 0.05, RED, 3 * (1 - k / 6)); // prettier-ignore
+            for (const q of BOTH) line(x + ux * t, y + 0.2, z + uz * t, x + ux * (t - 0.4) + uz * 0.4 * q, y + 0.2, z + uz * (t - 0.4) - ux * 0.4 * q, 0.05, RED, 3 * (1 - k / 6)); // prettier-ignore
           }
         }
         if (b.hurry && r() < dt * 30) cloud(Puff.dust, x, y + 0.15, z, 2, 0.5);
         if (b.kind === "mole" && b.mode === Mode.ready) circle(x, y + 0.9, z, 0.85 + Math.sin(time * 14) * 0.08, 14, 0.04, c, 2.6, time, 0.6); // prettier-ignore
-      });
+      }
       animals.end();
       for (; lamp < glows.length; lamp++) shine(glows[lamp]!, 0, -50, 0, WHITE, 0);
 
       // The smell of a track, where somebody has a nose for it.
-      if (
-        scene.marks &&
-        world.beasts.some((b) => b.kind === "fox" && b.ball === 0) &&
-        world.phase === "ride"
-      ) {
+      if (scene.marks && nosy(world) && world.phase === "ride") {
         // prettier-ignore
         const c = tints.fox;
         for (let cell = 0; cell < world.cells; cell++) {
@@ -629,11 +695,15 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
           if (s === 0 || beams.count > MAX_BEAMS - 40) continue;
           const age = (world.tick - s) / world.scentLife;
           if (age >= 1) continue;
-          const [px, py] = [cell % world.maze.w, Math.floor(cell / world.maze.w)];
-          const [x, z, y] = [lie.x(px), lie.z(py), lie.y(px, py) + 0.24];
+          const px = cell % world.maze.w;
+          const py = Math.floor(cell / world.maze.w);
+          const x = lie.x(px);
+          const z = lie.z(py);
+          const y = lie.y(px, py) + 0.24;
           const t = time * 1.4 + cell;
-          for (const k of [0, 1.9]) {
-            const [ax, az] = [Math.sin(t + k) * 0.3, Math.cos(t * 0.8 + k * 2) * 0.3];
+          for (const k of WISPS) {
+            const ax = Math.sin(t + k) * 0.3;
+            const az = Math.cos(t * 0.8 + k * 2) * 0.3;
             line(x + ax, y + 0.1 * Math.sin(t + k), z + az, x + ax + Math.sin(t * 1.3 + k) * 0.22, y + 0.12, z + az + Math.cos(t + k) * 0.22, 0.045, c, 1.1 * (1 - age) ** 1.4); // prettier-ignore
           }
         }
@@ -646,14 +716,17 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         const t = world.dragonStunned > 0 ? 1 : world.dragonT;
         const [hx, hy] = world.dragonHead();
         const next = world.dragon[1] ?? world.dragon[0]!;
-        const [dx, dy] = [(world.dragon[0]! % w) - (next % w), Math.floor(world.dragon[0]! / w) - Math.floor(next / w)]; // prettier-ignore
+        const dx = (world.dragon[0]! % w) - (next % w);
+        const dy = Math.floor(world.dragon[0]! / w) - Math.floor(next / w);
         yaws[15] = turn(yaws[15]!, Math.atan2(dx, dy), 1 - Math.exp(-7 * dt));
-        const [x, z] = [lie.x(hx), lie.z(hy)];
+        const x = lie.x(hx);
+        const z = lie.z(hy);
         const y = Math.abs(Math.sin(time * 2.4)) * 0.1;
         const angry = world.dragonStunned > 0;
         const wag = Math.sin(time * 1.7) * 0.12;
         kit.put(head, x, y, z, yaws[15]! + wag, angry ? -0.35 : Math.sin(time * 2.4) * 0.07, angry ? Math.sin(time * 30) * 0.06 : 0, 1.12); // prettier-ignore
-        const [c, s] = [Math.cos(yaws[15]! + wag), Math.sin(yaws[15]! + wag)];
+        const c = Math.cos(yaws[15]! + wag);
+        const s = Math.sin(yaws[15]! + wag);
         kit.put(jaw, x + s * 0.3, y + 0.52, z + c * 0.3, yaws[15]! + wag, 0.18 + (angry ? 0.35 : 0.12 * Math.abs(Math.sin(time * 1.9))), 0, 1.12); // prettier-ignore
         press(x, z, 1.7, 1);
         for (let k = 0; k < 20; k++) {
@@ -661,16 +734,21 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
             kit.hide(coils + k);
             continue;
           }
-          const [a, b] = [world.dragon[k + 1]!, world.dragon[k + 2] ?? world.dragon[k + 1]!];
-          const [ax, ay, bx, by] = [a % w, Math.floor(a / w), b % w, Math.floor(b / w)];
-          const [qx, qy] = [bx + (ax - bx) * t, by + (ay - by) * t];
+          const a = world.dragon[k + 1]!;
+          const b = world.dragon[k + 2] ?? world.dragon[k + 1]!;
+          const ax = a % w;
+          const ay = Math.floor(a / w);
+          const bx = b % w;
+          const by = Math.floor(b / w);
+          const qx = bx + (ax - bx) * t;
+          const qy = by + (ay - by) * t;
           const f = world.dragon[k]!;
           const yaw = Math.atan2((f % w) - bx || 0.001, Math.floor(f / w) - by || 0.001);
           const slim = 1 - 0.55 * Math.max(0, (k - n * 0.55) / (n * 0.45));
           kit.put(coils + k, lie.x(qx), Math.sin(time * 2.4 - k * 0.7) * 0.05, lie.z(qy), yaw, 0, Math.sin(time * 2 - k * 0.8) * 0.07, slim, slim, 1.02); // prettier-ignore
           if (k % 4 === 0) press(lie.x(qx), lie.z(qy), 1.5, 0.8);
         }
-        shine(sky, x + s * 1.8, 1.4, z + c * 1.8, rgb(0xffa040), 16);
+        shine(sky, x + s * 1.8, 1.4, z + c * 1.8, EMBER, 16);
       } else {
         kit.hide(head);
         kit.hide(jaw);
@@ -679,7 +757,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
 
       // What lies about.
       for (const cell of world.balls) {
-        const [px, py] = [cell % world.maze.w, Math.floor(cell / world.maze.w)];
+        const px = cell % world.maze.w;
+        const py = Math.floor(cell / world.maze.w);
         const slot = balls[cell % balls.length]!.take();
         if (slot < 0) break;
         const hop = Math.abs(Math.sin(time * 2 + cell)) ** 8 * 0.25;
@@ -697,8 +776,11 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       }
       stoneTurn += dt * 3;
       for (const s of world.stones) {
-        const [px, py] = [s.cell % world.maze.w, Math.floor(s.cell / world.maze.w)];
-        const [x, y, z] = [lie.x(px), lie.y(px, py), lie.z(py)];
+        const px = s.cell % world.maze.w;
+        const py = Math.floor(s.cell / world.maze.w);
+        const x = lie.x(px);
+        const y = lie.y(px, py);
+        const z = lie.z(py);
         const ready = s.wait === 0;
         // It stands at the edge: one rides past it.
         const a = stand.take();
@@ -709,42 +791,51 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         if (q >= 0) kit.put(q, x, y + 0.2, z, time * 0.3, 0, 0, ready ? 1 : 0.001);
         if (ready && scene.marks) circle(x, y + 0.24, z, 0.8 + 0.05 * Math.sin(time * 3), 12, 0.035, GOLD, 1.8, -time * 0.5, 0.6); // prettier-ignore
       }
-      world.maze.sprinklers.forEach((cell, i) => {
-        const [px, py] = [cell % world.maze.w, Math.floor(cell / world.maze.w)];
-        const [x, y, z] = [lie.x(px), lie.y(px, py), lie.z(py)];
+      for (let i = 0; i < world.maze.sprinklers.length; i++) {
+        const cell = world.maze.sprinklers[i]!;
+        const px = cell % world.maze.w;
+        const py = Math.floor(cell / world.maze.w);
+        const x = lie.x(px);
+        const y = lie.y(px, py);
+        const z = lie.z(py);
         const on = world.sprinkler(i) >= 0;
         const a = tap.take();
         const b = arm.take();
         const spin = time * (on ? 7 : 0);
         if (a >= 0) kit.put(a, x - 0.7, y, z - 0.7);
         if (b >= 0) kit.put(b, x - 0.7, y + 0.38, z - 0.7, spin);
-        if (!on) return;
+        if (!on) continue;
         for (let k = 0; k < 3; k++) {
           const t = spin + (k * TAU) / 3;
-          const [ux, uz] = [Math.cos(t), Math.sin(t)];
-          for (const q of [2.2, 3.8]) effects.emit(2, x - 0.7 + ux * 0.3, y + 0.5, z - 0.7 + uz * 0.3, ux * q, 3.2, uz * q, dt * (lean ? 25 : 60)); // prettier-ignore
+          const ux = Math.cos(t);
+          const uz = Math.sin(t);
+          for (const q of REELS) effects.emit(2, x - 0.7 + ux * 0.3, y + 0.5, z - 0.7 + uz * 0.3, ux * q, 3.2, uz * q, dt * (lean ? 25 : 60)); // prettier-ignore
           effects.plume(Puff.water, x - 0.7 + ux * 0.4, y + 0.6, z - 0.7 + uz * 0.4, ux * 3.4, 2.4, uz * 3.4, dt * 22, y); // prettier-ignore
         }
-      });
+      }
       const { goal } = world.night;
-      world.maze.gates.forEach((cell) => {
-        const [px, py] = [cell % world.maze.w, Math.floor(cell / world.maze.w)];
-        const [x, y, z] = [lie.x(px), lie.y(px, py), lie.z(py)];
+      for (const cell of world.maze.gates) {
+        const px = cell % world.maze.w;
+        const py = Math.floor(cell / world.maze.w);
+        const x = lie.x(px);
+        const y = lie.y(px, py);
+        const z = lie.z(py);
         if (goal.kind === "hedgehog") {
           kit.put(house, x, y, z - 0.1, 0, 0, 0, 1);
-          return;
+          continue;
         }
         open += ((world.gateOpen ? 1 : 0) - open) * (1 - Math.exp(-3 * dt));
         const a = arch.take();
         const b = door.take();
         if (a >= 0) kit.put(a, x, y, z - 0.78);
         if (b >= 0) kit.put(b, x - 0.84, y, z - 0.78, open * 1.9, 0, 0, 1.9, 1, 1);
-        if (world.gateOpen && scene.marks) for (const k of [0, 1, 2]) circle(x, y + 0.2 + ((time * 0.7 + k / 3) % 1) * 1.2, z, 0.8, 14, 0.03, GOLD, 2 * (1 - ((time * 0.7 + k / 3) % 1))); // prettier-ignore
-      });
+        if (world.gateOpen && scene.marks) for (const k of TRIO) circle(x, y + 0.2 + ((time * 0.7 + k / 3) % 1) * 1.2, z, 0.8, 14, 0.03, GOLD, 2 * (1 - ((time * 0.7 + k / 3) % 1))); // prettier-ignore
+      }
       if (goal.kind !== "hedgehog") kit.hide(house);
       const h = world.hedgehog;
       if (h && !h.safe) {
-        const [cx, cy] = [h.px + (h.x - h.px) * alpha, h.py + (h.y - h.py) * alpha];
+        const cx = h.px + (h.x - h.px) * alpha;
+        const cy = h.py + (h.y - h.py) * alpha;
         const walks = h.dir >= 0 && h.curled === 0;
         hogAt = turn(hogAt, YAW[h.face]!, 1 - Math.exp(-9 * dt));
         const curled = h.curled > 0 || !h.awake;
@@ -752,20 +843,25 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
         kit.hide(hog[curled ? 0 : 1]!);
         if (scene.marks) circle(lie.x(cx), lie.y(cx, cy) + 0.25, lie.z(cy), 0.66, 12, 0.03, GOLD, h.awake ? 0.7 : 2, time, 0.5); // prettier-ignore
       } else for (const s of hog) kit.hide(s);
-      for (const p of [...balls, stand, stone, ring, tap, arm, arch, door]) p.rest();
+      for (const p of pools) p.rest();
 
       // Moths around the headlamp and the nearest lanterns.
       const first = world.mowers[0]!;
-      const [mx, mz] = [lie.x(first.x) + Math.sin(riderYaw[0]!) * 1.6, lie.z(first.y) + Math.cos(riderYaw[0]!) * 1.6]; // prettier-ignore
-      mothAt.forEach((q, i) => {
+      const mx = lie.x(first.x) + Math.sin(riderYaw[0]!) * 1.6;
+      const mz = lie.z(first.y) + Math.cos(riderYaw[0]!) * 1.6;
+      for (let i = 0; i < MOTHS; i++) {
+        const q = mothAt[i]!;
         const l =
           i < 8 || garden!.lamps.length === 0 ? null : garden!.lamps[i % garden!.lamps.length]!;
-        const [x, y, z] = l ? [l.x, l.y - 0.5, l.z] : [mx, lie.y(first.x, first.y) + 0.5, mz];
+        const x = l ? l.x : mx;
+        const y = l ? l.y - 0.5 : lie.y(first.x, first.y) + 0.5;
+        const z = l ? l.z : mz;
         const t = time * q.s;
-        const [ax, az] = [Math.cos(t + q.a) * q.r + Math.sin(t * 2.7) * 0.15, Math.sin(t * 1.1 + q.a) * q.r]; // prettier-ignore
+        const ax = Math.cos(t + q.a) * q.r + Math.sin(t * 2.7) * 0.15;
+        const az = Math.sin(t * 1.1 + q.a) * q.r;
         const flap = Math.sin(time * 34 + i) * 0.9;
-        for (const k of [0, 1]) kit.put(moths + i * 2 + k, x + ax, y + q.h + Math.sin(t * 1.9) * 0.2, z + az, t + q.a + (k ? Math.PI : 0), 0, k ? flap : flap, k ? 1 : 1, 1, k ? -1 : 1); // prettier-ignore
-      });
+        for (const k of PAIR) kit.put(moths + i * 2 + k, x + ax, y + q.h + Math.sin(t * 1.9) * 0.2, z + az, t + q.a + (k ? Math.PI : 0), 0, k ? flap : flap, k ? 1 : 1, 1, k ? -1 : 1); // prettier-ignore
+      }
 
       // Rings that spread.
       for (const f of flashes) {
@@ -781,7 +877,8 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
       mist += dt * (lean ? 1.2 : 3.2) * (name === "kitchen" ? 0.4 : name === "terraces" ? 1.7 : 1);
       while (mist > 1) {
         mist--;
-        const [x, z] = [r(-1.1, 1) * garden.half[0], r(-1, 1) * garden.half[1]];
+        const x = r(-1.1, 1) * garden.half[0];
+        const z = r(-1, 1) * garden.half[1];
         effects.plume(Puff.mist, x, smoothY(lie, x, z) + 0.35, z, 0.35, 0, 0.12, 1, -5);
       }
       if (name === "glasshouse" && r() < dt * 9) {
@@ -796,6 +893,10 @@ export async function createScene(engine: Engine, sim: NightSim, texels?: number
   };
   return scene;
 }
+const nosy = (world: World): boolean => {
+  for (const b of world.beasts) if (b.kind === "fox" && b.ball === 0) return true;
+  return false;
+};
 const smoothY = (lie: GardenLook["lie"], x: number, z: number): number =>
   lie.y(lie.cx(x), lie.cy(z));
 function unit(v: readonly [number, number, number]): [number, number, number] {
