@@ -20,8 +20,8 @@ import { button, check, type Child, clock, el, pressed, select, SKY_NAMES, slide
 import { wrap } from "./display";
 import { type Route, routeOf, stageOf } from "./route";
 import { tierChoices } from "./settings";
-import { SCHOOLS } from "../school/fields";
-import { lessonsFor } from "../school/lessons";
+import { schoolIn } from "../school/fields";
+import { learnPage, type LearnHost } from "../school/page";
 import { allTasks, bestText, needs } from "./tasks";
 import "./menu.css";
 import { QUIET_SIGHTS, SIGHTS } from "./sights";
@@ -48,15 +48,8 @@ export interface MenuHost {
   /** The autopilot flies on. */
   handOver(): void;
   best(id: string): { medal?: number; time?: number; mark?: number };
-  /** The lesson that is flown, or "". */
-  lesson(): string;
-  learned(lesson: string): boolean;
-  /** A lesson by its id; "" ends the one that is flown. */
-  learn(lesson: string): void;
-  /** On the ground with the engine off, without an instructor. */
-  stand(): void;
-  /** Where that is, for the aircraft chosen. */
-  field(): string;
+  /** For the page of the school, see `school/page.ts`. */
+  learn: Omit<LearnHost, "school" | "renew">;
   openMap(): void;
   resume(): void;
   book: Book;
@@ -72,7 +65,7 @@ export interface MenuHost {
 const TABS = ["Aircraft", "Jobs", "Learn", "Place", "Sky", "Tasks", "Logbook", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 /** Lessons need an airfield that is prepared for them. */
-const SHOWN = TABS.filter((name) => name !== "Learn" || HERE.id in SCHOOLS);
+const SHOWN = TABS.filter((name) => name !== "Learn" || schoolIn(HERE.id));
 
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
@@ -193,43 +186,24 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       seat(),
     ],
     Learn: () => {
-      const flown = host.lesson();
-      const go = (id: string) => (): void => {
-        host.learn(id);
-        host.resume();
-      };
-      const count = MACHINES.reduce((n, _, i) => n + lessonsFor(i).length, 0);
-      const done = MACHINES.reduce(
-        (n, _, i) => n + lessonsFor(i).filter((l) => host.learned(l.id)).length,
-        0,
-      );
-      return [
-        el(
-          "p",
-          {},
-          `Learn to fly from the pilot's seat, from turning the key to the landing. Nothing can go wrong for good: a mistake repeats only the last part. ${done} of ${count} done.`,
-        ),
-        ...(flown ? [button("End this lesson", go(""))] : []),
-        check("Hear the instructor", s.voice, (v) => save("voice", v)),
-        ...MACHINES.flatMap((machine, i) => [
-          el("h3", {}, machine),
-          ...lessonsFor(i).map((lesson) => {
-            const b = button("", go(lesson.id));
-            b.className = "hd-lesson";
-            b.append(
-              el("b", {}, lesson.name),
-              el("small", {}, host.learned(lesson.id) ? "Done" : ""),
-              el("span", {}, lesson.about),
-            );
-            return pressed(b, flown === lesson.id);
-          }),
-        ]),
-        el("h3", {}, "On your own"),
-        el("p", {}, `${host.field()}, engine off. Nobody helps, nobody marks.`),
-        button("Stand there", () => {
-          host.stand();
+      const then =
+        <A extends unknown[]>(run: (...of: A) => void) =>
+        (...of: A): void => {
+          run(...of);
           host.resume();
+        };
+      const { learn, end, train, stand } = host.learn;
+      return [
+        ...learnPage({
+          ...host.learn,
+          school: schoolIn(HERE.id)!,
+          learn: then(learn),
+          end: then(end),
+          train: then(train),
+          stand: then(stand),
+          renew: () => show("Learn", true),
         }),
+        check("Hear the instructor", s.voice, (v) => save("voice", v)),
       ];
     },
     Place: () => [

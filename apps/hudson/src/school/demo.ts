@@ -48,9 +48,13 @@ export function turn(d: Doing, s: Seen, off: number, most = 0.5): void {
   if (s.carried) d.rudder = clamp(off * 0.06, -1, 1);
   else d.roll = clamp(off * 0.025, -most, most);
 }
-/** Along the middle of the field. */
+/** Along the middle of the field, in the air with the nose as far into the wind as it needs. */
 export const middle = (d: Doing, s: Seen): void =>
-  turn(d, s, clamp(-s.off * (s.carried ? 0.6 : 0.25), -30, 30) - s.turned);
+  turn(
+    d,
+    s,
+    clamp(-s.off * (s.carried ? 0.6 : 0.25), -30, 30) - s.turned - (s.carried ? 0 : s.drift),
+  );
 
 /** Along a way of frames, two of them ahead so that corners come out round. */
 export function along(d: Doing, s: Seen, way: Follow): void {
@@ -71,6 +75,8 @@ export function land(d: Doing, s: Seen, knots = 65): void {
   } else if (s.up < 20) {
     d.throttle = 0;
     d.pitch = -0.4;
+    // Straight ahead before the wheels touch.
+    if (Math.abs(s.cross) > 3) d.rudder = clamp(-s.turned * 0.12, -1, 1);
   } else {
     const wanted = (glide(s.along) * FEET - s.feet) * 6 - (s.knots / KNOTS) * 0.06 * 60 * FEET;
     rise(d, s, clamp(wanted, -900, 300));
@@ -83,8 +89,8 @@ export function hover(d: Doing, s: Seen, feet: number): void {
   d.throttle = clamp(0.5 + (feet - s.feet) * 0.012, 0.15, 0.95);
 }
 /** To a place of the field, slower and slower. */
-export function go(d: Doing, s: Seen, to: readonly [along: number, off: number]): number {
-  const [a, o] = [to[0] - s.along, to[1] - s.off];
+export function go(d: Doing, s: Seen, there: readonly [along: number, off: number]): number {
+  const [a, o] = [there[0] - s.along, there[1] - s.off];
   const far = Math.hypot(a, o);
   const off = turnOf(Math.atan2(o, a) / RAD - s.turned);
   if (far > 25) {
@@ -97,5 +103,67 @@ export function go(d: Doing, s: Seen, to: readonly [along: number, off: number])
     d.pitch = clamp(-ahead / (ahead > 0 ? 54 : 14), -0.3, 0.3);
     d.roll = clamp((Math.sin(off * RAD) * far * 0.35) / 11, -0.4, 0.4);
   }
+  return far;
+}
+
+/** To a place of the field at a height above it. Returns how far it is. */
+export function to(d: Doing, s: Seen, [a, o]: readonly [number, number], feet: number): number {
+  const [da, dof] = [a - s.along, o - s.off];
+  turn(d, s, turnOf(Math.atan2(dof, da) / RAD - s.turned - s.drift), 0.6);
+  height(d, s, feet);
+  return Math.hypot(da, dof);
+}
+
+/** Without an engine: the best speed for far, a way as long as the height allows, flaps once it is sure. */
+export function glideIn(d: Doing, s: Seen, side: -1 | 1): void {
+  d.throttle = 0;
+  const abeam = Math.abs(s.turned) > 120;
+  const lined = Math.abs(s.off) < 220 && Math.abs(s.turned) < 60;
+  const wanted = 68;
+  if (s.up < 25) {
+    middle(d, s);
+    d.pitch = s.up < 18 ? -0.4 : 0;
+    return;
+  }
+  // Glides about eight to one; turns and wind take their share.
+  const reach = (s.feet / FEET) * 7;
+  const aim = 260;
+  if (lined) {
+    middle(d, s);
+    const spare = reach - (aim - s.along);
+    d.flaps = spare > 250 ? 1 : spare > 60 ? 0.5 : 0;
+  } else if (abeam && s.along > -2600 && reach > Math.abs(s.off) * 1.35 + aim - s.along + 250)
+    // Still high enough to go on beside the runway.
+    turn(d, s, turnOf(180 - s.turned) + clamp((side * 1000 - s.off) * -0.04, -25, 25), 0.6);
+  else {
+    // Towards the runway, and in by a curve.
+    const cut = Math.min(-150, s.along + 500);
+    const near = Math.abs(s.off) < 480;
+    const [a, o] = near ? [aim, 0] : [cut, 0];
+    turn(d, s, turnOf(Math.atan2(o - s.off, a - s.along) / RAD - s.turned - s.drift), 0.8);
+  }
+  d.pitch = clamp(-0.32 + (s.knots - wanted) * 0.06, -0.9, 0.3);
+}
+
+// ---- with the rudders ----
+
+/** Holds the nose at so many degrees, the wings level. */
+export function nose(d: Doing, s: Seen, degrees: number): void {
+  d.pitch = clamp((degrees - s.pitch) * 0.07, -1, 1);
+  d.roll = clamp(-s.bank * 0.03, -0.6, 0.6);
+}
+
+// ---- the helicopter, close to the ground ----
+
+/** Sideways and forward at walking pace, the nose where it is. */
+export function creep(d: Doing, s: Seen, [a, o]: readonly [number, number], feet: number): number {
+  const [da, dof] = [a - s.along, o - s.off];
+  const far = Math.hypot(da, dof);
+  const off = turnOf(Math.atan2(dof, da) / RAD - s.turned) * RAD;
+  const pace = Math.min(2.6, far * 0.35);
+  d.pitch = clamp((-Math.cos(off) * pace) / (Math.cos(off) > 0 ? 54 : 14), -0.3, 0.3);
+  d.roll = clamp((Math.sin(off) * pace) / 11, -0.4, 0.4);
+  d.rudder = clamp(-s.turned * 0.03, -0.5, 0.5);
+  hover(d, s, feet);
   return far;
 }

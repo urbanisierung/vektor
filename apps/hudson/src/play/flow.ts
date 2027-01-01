@@ -28,8 +28,11 @@ import { heavens, settle, turnTo, type Weather } from "../weather";
 import type { Views } from "../aircraft/camera";
 import { type Craft, lampsLit } from "../aircraft/craft";
 import { type Coach, createCoach } from "../school/coach";
-import { fieldOf, placeOn, schoolOf } from "../school/fields";
+import { createAids } from "../school/aids";
+import { fieldOf, placeOn, schoolIn } from "../school/fields";
+import { windOf } from "../school/lesson";
 import { LESSONS } from "../school/lessons";
+import { createLogbook as createSchoolbook } from "../school/logbook";
 import type { Hands } from "../school/seen";
 import { createAir } from "./air";
 import { askedFor } from "./jobs/board";
@@ -71,8 +74,6 @@ const HEARD: readonly AircraftId[] = ["kite", "heron", "wasp"];
 /** Of `Area` in packages/newyork. */
 const [AREA_TOWN, AREA_WATER] = [0, 1];
 
-const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
-
 export interface PlayHost {
   root: HTMLElement;
   sim: Sim;
@@ -104,7 +105,8 @@ export function createPlay({
   const devices = createDevices();
   const controls = createControls(devices, settings);
   const hands: Hands = { roll: 0, pitch: 0, rudder: 0, throttle: 0, brake: false };
-  const school = schoolOf(location.search);
+  const school = schoolIn(HERE.id);
+  const logbook = createSchoolbook();
   const pad = createTouch(root, settings, {
     hide: () => hud.toggle(),
     look: () => {
@@ -130,12 +132,18 @@ export function createPlay({
     weather,
     () => isReal(),
     () => airShare(),
+    (out) => {
+      const wind = tutor?.air;
+      if (wind === undefined || !tutor?.field) return null;
+      windOf(wind, tutor.field, out);
+      return wind?.gusts ?? 0;
+    },
   );
   const book = createLogbook(safeStorage());
   /** `createDesk`, once it is there. */
   let jobs: Desk | null = null;
-  /** Of the sky's wind: a lesson has none, a job its own, else as one likes it. */
-  const airShare = (): number => (tutor?.lesson ? 0 : (jobs?.run?.job.air ?? settings.air));
+  /** Of the sky's wind: a job has its own, else as one likes it. A lesson brings what it is about. */
+  const airShare = (): number => jobs?.run?.job.air ?? settings.air;
   const outcome = createOutcome(progress);
   /** The aircraft chosen; the sim's words follow at the next frame. */
   let machine: number = sim.words[World.aircraft] ?? Aircraft.light;
@@ -192,7 +200,7 @@ export function createPlay({
     camera,
     press: (id) => use(id),
     flaps: (share) => pilot.flaps(share),
-    asked: (id) => coach.ask(id),
+    asked: (id) => coach.look(id),
     asking: () => !!coach.reads,
     paused: () => session.paused,
   });
@@ -207,17 +215,26 @@ export function createPlay({
     pilot,
     city,
     school,
+    place: HERE.name,
     settings,
+    logbook,
     hands,
     throttle: controls.setThrottle,
     touching: () => touch.active || coarse,
+    aircraft: () => machine,
+    task: () =>
+      sim.words[World.taskState] === TaskState.running
+        ? TASK_TEXTS[TASKS[sim.words[World.task]! - 1]!.id]!.name
+        : "",
+    learned: progress.learned,
+    best: (id) => progress.mark(`school.${id}`),
+    landing: (id, mark) => void progress.landing(`school.${id}`, mark),
     board(aircraft) {
       stopTask();
       board(aircraft);
       views.set("cockpit");
       views.glance = "all";
       cockpit.names(false);
-      airborne = false;
       goal = null;
       // Daylight and a sky one can see through.
       if (weather.hour < 8 || weather.hour > 17) weather.hour = 10;
@@ -225,14 +242,24 @@ export function createPlay({
       settle(weather);
     },
     changed() {
-      if (coach.lesson) dropJob();
+      // Help to land somewhere takes no job away.
+      if (coach.lesson && !coach.lesson.free) dropJob();
       root.classList.toggle("learning", !!coach.lesson);
+      if (coach.lesson) hud.box.hidden = false;
       air.say();
     },
     mark: cockpit.mark,
     done: progress.learn,
   });
   tutor = coach;
+  const aids = createAids(root, {
+    sim,
+    camera,
+    aids: () => coach.aids,
+    field: () => coach.field!,
+    ground: () => coach.ground,
+    goal: () => coach.goal,
+  });
 
   const apply = (): void => {
     root.style.setProperty("--text", String(settings.textScale));
@@ -389,27 +416,34 @@ export function createPlay({
       time: progress.best(id),
       mark: progress.mark(id),
     }),
-    lesson: () => coach.lesson?.id ?? "",
-    learned: progress.learned,
-    learn: (id) => (id ? coach.start(id) : coach.stop()),
-    stand: () => {
-      coach.stop();
-      stopTask();
-      const field = fieldOf(school, machine);
-      const [x, z] = placeOn(field, 30, 0);
-      pilot.stand(x, z, field.heading, false);
-      controls.setThrottle(0);
-      hands.brake = machine === Aircraft.light;
-      views.set("cockpit");
-      hud.note(
-        touch.active
-          ? "Tap the key to start the engine."
-          : machine === Aircraft.light
-            ? "I: engine. B: parking brake. N: all names."
-            : "I: engine. N: all names.",
-      );
+    learn: {
+      logbook,
+      aircraft: () => machine,
+      lesson: () => coach.lesson?.id ?? "",
+      learned: progress.learned,
+      best: (id) => progress.mark(`school.${id}`),
+      learn: (id, step) => coach.start(id, step === undefined ? {} : { at: step, only: true }),
+      end: coach.stop,
+      train: coach.train,
+      stand: () => {
+        const field = fieldOf(school, machine);
+        if (!field) return;
+        coach.stop();
+        stopTask();
+        const [x, z] = placeOn(field, 30, 0);
+        pilot.stand(x, z, field.heading, false);
+        controls.setThrottle(0);
+        hands.brake = machine === Aircraft.light;
+        views.set("cockpit");
+        hud.note(
+          touch.active
+            ? "Tap the key to start the engine."
+            : machine === Aircraft.light
+              ? "I: engine. B: parking brake. N: all names. G: ask."
+              : "I: engine. N: all names. G: ask.",
+        );
+      },
     },
-    field: () => fieldOf(school, machine).name,
     openMap,
     resume,
     book,
@@ -446,9 +480,12 @@ export function createPlay({
   });
   const photo = createPhotoPanel(root, { views, weather, press });
   let wasPaused = false;
-  /** The first lesson that is still to be done. */
+  /** The first lesson that is still to be done here; without a school the instructor answers questions. */
   const learn = (): void => {
-    coach.start((LESSONS.find((l) => !progress.learned(l.id)) ?? LESSONS[0]!).id);
+    const here = LESSONS.filter((l) => fieldOf(school, l.aircraft));
+    const next = here.find((l) => !progress.learned(l.id)) ?? here[0];
+    if (next) coach.start(next.id);
+    else coach.ask();
   };
   // Before the flight's own keys: its Esc opens no menu.
   createKeysCard(root, {
@@ -498,6 +535,8 @@ export function createPlay({
     else if (e.code === "KeyN") {
       views.set("cockpit");
       cockpit.names();
+    } else if (e.code === "KeyO" && coach.lesson) {
+      hud.note(aids.toggle() ? "Marks in the picture: on" : "Marks in the picture: off");
     } else if (coach.press(e.code)) {
       // The instructor has heard it.
     } else return;
@@ -589,10 +628,12 @@ export function createPlay({
   };
   const before = { x: 0, z: 0 };
   let ended = false;
-  let airborne = false;
   /** The cockpit's keys have been said. */
   let told = false;
   let waits = true; // the loading picture is still there
+  /** Seconds until somebody who is new here is asked; 0: nobody is. */
+  let offersIn = 0;
+  let glance: "ahead" | "all" | null = null;
 
   const begun = stageIn(location.search);
   const asked = askedFor(location.search, HERE, Date.now());
@@ -602,7 +643,10 @@ export function createPlay({
     hud.note(`Stage ${begun.stage + 1} of ${begun.way.stages.length}: ${HERE.name}`);
   } else if (wantsLesson()) learn();
   else if (asked) desk.take(asked.code, asked.day);
-  else comeBack();
+  else {
+    comeBack();
+    if (!menu.isOpen && !LESSONS.some((l) => progress.learned(l.id))) offersIn = 6;
+  }
 
   return {
     coach,
@@ -612,19 +656,10 @@ export function createPlay({
     save,
     controls(out: Controls): void {
       // The instructor holds the lever: it does not spring back.
-      controls.read(out, machine === Aircraft.heli && !isReal() && !coach.showing);
+      controls.read(out, machine === Aircraft.heli && !isReal() && !coach.levers);
       const { stick } = controls;
       if (coach.showing && controls.held) coach.show(false);
-      if (coach.showing) {
-        const now = coach.fly();
-        stick.roll = now.roll;
-        stick.pitch = now.pitch;
-        stick.rudder = now.rudder;
-        if (now.throttle !== null)
-          controls.setThrottle(stick.throttle + clamp(now.throttle - stick.throttle, 0.02));
-        if (now.flaps !== null) pilot.flaps(now.flaps);
-        if (now.engine !== null) pilot.engine(now.engine);
-        if (now.brake !== null) hands.brake = now.brake;
+      if (coach.fly(stick)) {
         const { buttons } = out;
         toControls(stick, out);
         out.buttons = buttons;
@@ -698,12 +733,17 @@ export function createPlay({
         sight = now;
         hud.sight(now, now !== null && progress.find(now.id));
       }
-      if (!session.paused) coach.update(dt);
-      // A small screen has no room for the controls and the runway at once.
-      const outside = f[Plane.height]! > 6;
-      if (coach.lesson && touch.active && outside !== airborne)
-        views.glance = outside ? "ahead" : "all";
-      airborne = outside;
+      if (!session.paused) {
+        coach.update(dt);
+        if (offersIn > 0 && !waits && (offersIn -= dt) <= 0) coach.offer();
+      }
+      // Out over the nose where a step is about the way, everything in the cockpit where it is about the dials.
+      const wanted = coach.glance;
+      if (wanted !== glance) {
+        glance = wanted;
+        if (wanted && views.view === "cockpit") views.glance = wanted;
+      }
+      aids.update(dt);
       // Once off the ground nobody wants it set.
       if (f[Plane.height]! > 6) hands.brake = false;
       craft.brake = hands.brake;

@@ -31,6 +31,8 @@
 - Tub Thumpers, a sport for toy boats: water that carries ball and boats, five tubs, eight boats, leagues, cups, ten drills, and two players at one screen.
 - Slowacre, a farm on a walking tortoise: seven roads through six countries, ten neighbours whose stories end, and nothing that withers while you are away.
 - Hudson: short jobs in every place, a logbook with ranks, a flight of the day to share, air that rises over slopes and bumps in clouds, landings you can hear, a photo row, keys of your own, and nights that glow.
+- Hudson: a fourth long flight from Karlsruhe, to the Riviera, in four stages past the Eiger and round the Matterhorn to Monte Carlo and Nice. All long flights stand on a map in the menu, with their length and time.
+- Hudson teaches you to fly: a first flight in three minutes, an instructor who lets go as you get better, a landing trainer, and a licence for each aircraft. Lost? Press G anywhere and be talked down.
 - Hue and Cry, a city caper seen from above: a port in the shape of a hand, witnesses who tell only what they could see, 25 jobs, and an errand of the day.
 - Thaw, a jump-and-run with weight: twelve halls of ice that melt minute by minute, duels, seven endings, halls against the clock and a new tower each day.
 - Nightcap, a puzzle with a crowd: sleepwalkers, nine dreams that pass from one to the next, 45 nights that can be wound back, a night of the day and a workshop with links.

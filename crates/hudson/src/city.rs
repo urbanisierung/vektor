@@ -334,6 +334,13 @@ impl City {
         best
     }
 
+    /// The highest solid thing over a place, metres above the sea: roofs, bridges, towers or the ground.
+    pub fn solid(&self, x: f32, z: f32) -> f32 {
+        const SKY: f32 = 700.0;
+        let from = self.ground(x, z) + SKY;
+        from - self.ray(Vec3::new(x, from, z), Vec3::NEG_Y, SKY)
+    }
+
     /// Steps along the ray, shorter near the ground, and halves the last step.
     fn ray_ground(&self, from: Vec3, dir: Vec3, max: f32) -> f32 {
         let over = |t: f32| {
@@ -1196,6 +1203,9 @@ mod tests {
         assert!((sea - 100.0 * 2.0_f32.sqrt()).abs() < 0.1, "{sea}");
         assert_eq!(ray([110.0, 20.0, 210.0], Vec3::X), 0.0, "from inside");
         assert_eq!(city.roof(0.0, 0.0), None, "bridges are not in the tops");
+        assert!((city.solid(0.0, 0.0) - 42.0).abs() < 1e-2, "but solid");
+        assert!((city.solid(110.0, 210.0) - 35.0).abs() < 1e-2);
+        assert!(city.solid(-3000.0, 3000.0).abs() < 1e-2);
     }
 
     #[test]
