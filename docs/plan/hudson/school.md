@@ -17,28 +17,29 @@ Adam's wishes: "a mode to control the machine from inside seeing all the element
   in the air, the wind, or the spot under the helicopter from above. A new mark says for nine seconds what it is. O hides them all.
 - **Landing trainer:** distance, wind, help. Enter puts one on final again. After every landing that is judged: the way from the side and from above against the ideal one, where, how firmly, how fast, how
   straight, and the one thing to do better. A landing that the instructor flew is shown, not counted.
+- **Wind:** a lesson brings its own through `createAir`'s `lesson`, whatever "Air" in the settings says; help to land somewhere keeps the wind of the flight, and the job.
 - **The instructor everywhere:** G (More, Ask on a phone) says the one thing to do now, and offers the nearest runway against the wind, free water or a free lawn. G again: frames and words down to it,
   from wherever one is; nothing is ever flown again there and one is never put anywhere. In a lesson G names what is wrong.
 - **Where:** New York, Karlsruhe, Venice (Lido), Costa Brava (Empuriabrava), Barcelona (El Prat), Cinque Terre (Sarzana), Rome (Fiumicino, Circus Maximus), and Lake Como for the Heron alone. The guide works in every place.
 
 ## Files, in `apps/hudson/src/school`
 
-| File                             | What it does                                                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `fields.ts`                      | runway, water, lawn and two sights per place (`SCHOOLS`, any of the three may be missing); the nearest runway |
-| `lesson.ts`                      | what a lesson and a step are made of                                                                          |
-| `kite.ts`, `heron.ts`, `wasp.ts` | the lessons; `parts.ts` steps and hints that come again; `lessons.ts` the list and the tree                   |
-| `teacher.ts`                     | the course of a lesson without a page: what is said, repeated, held, shown                                    |
-| `helps.ts`, `cabin.ts`           | the instructor's hands on single controls                                                                     |
-| `demo.ts`                        | how the instructor flies, for "Show me", the helps and the tests                                              |
-| `words.ts`                       | what the hands do, for keys, mouse, gamepad and fingers: a lesson writes `{pull} a little`                    |
-| `ways.ts`, `gates.ts`            | circuit, approach, steep approach, hover taxi, the way in from anywhere; their frames in the air              |
-| `aids.ts`, `lamps.ts`            | marks in the picture; lamps, windsock and spot on the ground                                                  |
-| `trainer.ts`, `debrief.ts`       | the landing trainer; the recorded way, its marks, its drawing, its advice                                     |
-| `guide.ts`                       | "what do I do now?", free water, free lawns, the lesson from here to there                                    |
-| `logbook.ts`, `page.ts`          | what was flown, rough parts, licences (browser storage `hudson.school`); the Learn tab                        |
-| `coach.ts`, `inset.ts`           | the one card for all of it; wing, wind and spot in it                                                         |
-| `world.ts`                       | for tests: the sim in a real city, and pupils                                                                 |
+| File                             | What it does                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields.ts`                      | runway, water, lawn and two sights per place (`SCHOOLS`, any of the three may be missing); the nearest runway                             |
+| `lesson.ts`                      | what a lesson and a step are made of                                                                                                      |
+| `kite.ts`, `heron.ts`, `wasp.ts` | the lessons; `parts.ts` steps and hints that come again; `lessons.ts` the list and the tree                                               |
+| `teacher.ts`                     | the course of a lesson without a page: what is said, repeated, held, shown                                                                |
+| `helps.ts`, `cabin.ts`           | the instructor's hands on single controls                                                                                                 |
+| `demo.ts`                        | how the instructor flies, for "Show me", the helps and the tests                                                                          |
+| `words.ts`                       | what the hands do, for keys, mouse, gamepad and fingers: a lesson writes `{pull} a little`; changed keys are named as the player set them |
+| `ways.ts`, `gates.ts`            | circuit, approach, steep approach, hover taxi, the way in from anywhere; their frames in the air                                          |
+| `aids.ts`, `lamps.ts`            | marks in the picture; lamps, windsock and spot on the ground                                                                              |
+| `trainer.ts`, `debrief.ts`       | the landing trainer; the recorded way, its marks, its drawing, its advice                                                                 |
+| `guide.ts`                       | "what do I do now?", free water, free lawns, the lesson from here to there                                                                |
+| `logbook.ts`, `page.ts`          | what was flown, rough parts, licences (browser storage `hudson.school`); the Learn tab                                                    |
+| `coach.ts`, `inset.ts`           | the one card for all of it; wing, wind and spot in it                                                                                     |
+| `world.ts`                       | for tests: the sim in a real city, and pupils                                                                                             |
 
 A new place: one record in `SCHOOLS`, its data folder and number in `PLACES` of `world.ts`, then the tests. A new lesson: into its aircraft's file and into `SKILLS`.
 
