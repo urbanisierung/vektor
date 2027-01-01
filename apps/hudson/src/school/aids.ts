@@ -5,6 +5,7 @@ import type { Sim } from "@vektor/shell";
 import "./aids.css";
 import type { Aid } from "./lesson";
 import { type Field, placeOn } from "./fields";
+import { whites } from "./lamps";
 import { createScreen } from "./screen";
 import { AIM } from "./ways";
 
@@ -12,6 +13,8 @@ import { AIM } from "./ways";
 const NAMED = 9;
 /** The path is shown from this speed on, metres per second. */
 const MOVES = 12;
+/** Nearer than this the lamps themselves are plain to see, metres. */
+const LAMPS = 750;
 
 export interface AidsHost {
   sim: Sim;
@@ -44,6 +47,13 @@ export function createAids(root: HTMLElement, host: AidsHost) {
   };
   const marker = make("sa-marker", `${MARKER}<span>Here you really go</span>`);
   const aim = make("sa-aim", `${BRACKETS}<span>Aim here</span>`);
+  /** The four lamps beside the runway are specks from afar: here they are larger. */
+  const lamps = make(
+    "sa-lamps",
+    "<p><i></i><i></i><i></i><i></i></p><span>The lamps, closer up</span>",
+  );
+  const four = [...lamps.node.querySelectorAll("i")];
+  let lit = -1;
   const mark = make("sa-mark", "<b></b><i></i>");
   const sign = mark.node.querySelector("b")!;
   const at = new Float64Array(3);
@@ -73,13 +83,17 @@ export function createAids(root: HTMLElement, host: AidsHost) {
     },
     /** They say again what they are. */
     renew(): void {
-      marker.since = aim.since = 0;
+      marker.since = aim.since = lamps.since = 0;
     },
     /** Once per frame, after the camera. */
     update(dt: number): void {
       const aids = host.aids();
       const some =
-        shown && (aids.includes("marker") || aids.includes("aim") || aids.includes("mark"));
+        shown &&
+        (aids.includes("lamps") ||
+          aids.includes("marker") ||
+          aids.includes("aim") ||
+          aids.includes("mark"));
       if (box.hidden === some) box.hidden = !some;
       if (!some) return;
       const f = sim.floats;
@@ -95,6 +109,19 @@ export function createAids(root: HTMLElement, host: AidsHost) {
         on = screen.place(at, x, host.ground(), z);
       }
       put(aim, on, dt);
+      on = false;
+      if (aids.includes("lamps") && !carried) {
+        const [x, z] = placeOn(field, AIM, 0);
+        const [dx, dz] = [f[Plane.pos]! - x, f[Plane.pos + 2]! - z];
+        const away = dz * Math.cos(field.heading) - dx * Math.sin(field.heading);
+        on = away > LAMPS && screen.place(at, x, host.ground(), z);
+        const white = whites(f[Plane.pos + 1]! - host.ground(), away);
+        if (on && white !== lit) {
+          lit = white;
+          for (let i = 0; i < 4; i++) four[i]!.className = i < white ? "white" : "";
+        }
+      }
+      put(lamps, on, dt);
       on = false;
       const goal = aids.includes("mark") ? host.goal() : null;
       if (goal) {

@@ -85,13 +85,13 @@ const ACTS = {
   },
   brakes: { keys: "hold Space", mouse: "hold Space", pad: "hold A", touch: "hold Brakes" },
   engine: {
-    keys: "I",
+    keys: "key I",
     mouse: "click the marked key",
     pad: "key I on the keyboard",
     touch: "tap the marked key",
   },
   parking: {
-    keys: "B",
+    keys: "key B",
     mouse: "click the marked handle",
     pad: "key B on the keyboard",
     touch: "tap the marked handle",

@@ -24,6 +24,8 @@ const landing = (more: Partial<Landing> = {}): Landing => {
     marks: [1, 1, 1, 1],
     way,
     air: null,
+    glided: false,
+    shown: false,
     ...more,
   };
 };
@@ -38,6 +40,9 @@ describe("the debrief", () => {
     const high = landing();
     for (let i = 2; i < high.way.length; i += 3) high.way[i]! += 40;
     expect(advice(high)).toContain("high");
+    // Without the engine there is neither an ideal way nor power to take off.
+    expect(advice({ ...high, glided: true })).toBe("");
+    expect(advice({ ...high, glided: true, along: 700 })).toContain("Flaps sooner");
     expect(verdict([1, 1, 1, 1], 0)).toBe("A landing to frame.");
     expect(verdict([0.9, 0.9, 0.1, 0.9], 2)).toContain("still");
   });

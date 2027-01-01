@@ -1089,7 +1089,7 @@ const CROSS: Lesson = {
     },
     {
       ...down,
-      say: "And down. The nose looks past the runway, the ring lies on it. That is right so.",
+      say: "And down. The nose looks past the runway, the ring lies on it. That is how it should be.",
       how: "{steer} for the ring, {power}",
       jump: true,
       from: onFinal(2300, { turned: -8 }),

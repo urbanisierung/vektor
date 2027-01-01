@@ -30,6 +30,15 @@ const [width, height] = (process.env.SIZE ?? "960x540").split("x").map(Number);
 /** Draws and dispatches do nothing while `window.drawing` is false, after the surfaces have been painted. */
 function muteGpu() {
   window.drawing = false;
+  // The land is painted once, page by page, as one comes near: without that it stays black.
+  for (const begin of ["beginRenderPass", "beginComputePass"]) {
+    const real = GPUCommandEncoder.prototype[begin];
+    GPUCommandEncoder.prototype[begin] = function (how) {
+      const pass = real.call(this, how);
+      pass.keeps = /street/.test(how?.label ?? "");
+      return pass;
+    };
+  }
   let loading = true;
   let first = true;
   const settle = (frames) =>
@@ -45,7 +54,7 @@ function muteGpu() {
           first = false;
           settle(3);
         }
-        if (window.drawing || loading) real.apply(this, args);
+        if (window.drawing || loading || this.keeps) real.apply(this, args);
       };
     }
 }

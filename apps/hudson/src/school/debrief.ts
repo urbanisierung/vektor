@@ -24,6 +24,10 @@ export interface Landing {
   /** Metres along, aside and up, `STRIDE` a place. */
   way: Float32Array;
   air: Air | null;
+  /** Without the engine: there is no ideal way down then. */
+  glided: boolean;
+  /** The instructor flew it: looked at, but not counted. */
+  shown: boolean;
 }
 
 /** Watches a flight and keeps the way to its last touch. No allocation while it flies. */
@@ -34,7 +38,7 @@ export function createRecorder() {
   let was = true;
   let air = 0;
   let sink = 0;
-  const touch = { along: 0, off: 0, sink: 0, knots: 0, aside: 0 };
+  const touch = { along: 0, off: 0, sink: 0, knots: 0, aside: 0, glided: false, shown: false };
   let touched = false;
   let last = 0;
   const reset = (): void => {
@@ -48,7 +52,7 @@ export function createRecorder() {
     },
     /** One has been put somewhere: the way begins there. */
     reset,
-    update(s: Seen, dt: number): void {
+    update(s: Seen, dt: number, shown = false): void {
       if (Math.abs(s.along - last) > PUT) reset();
       last = s.along;
       if (s.carried && !was && air > 2) {
@@ -57,6 +61,8 @@ export function createRecorder() {
         touch.sink = sink;
         touch.knots = s.knots;
         touch.aside = turnOf(s.drift);
+        touch.glided = !s.runs;
+        touch.shown = shown;
         touched = true;
       }
       was = s.carried;
@@ -136,6 +142,9 @@ export function verdict(marks: ArrayLike<number>, aircraft: number): string {
   return `${first} ${more}`;
 }
 
+/** Metres above the ideal way that are worth a word. */
+const HIGH = 28;
+
 /** The one thing to do better, by what was flown; "" when there is nothing worth a word. */
 export function advice(l: Landing): string {
   if (l.aircraft === 2) {
@@ -147,31 +156,35 @@ export function advice(l: Landing): string {
   const water = l.aircraft === 1;
   const long = l.along - AIM;
   // The first that is far out, in the order in which one sets things right.
-  const steepest = highest(l);
+  const steepest = l.glided ? 0 : highest(l);
   if (l.sink > 330) return "Pull a little sooner. She came down firmly.";
   if (!water && l.along < 40)
-    return "You came in short. When the lamps turn red, add power at once.";
+    return l.glided
+      ? "You came in short. Without an engine, turn in sooner: height is all you have."
+      : "You came in short. When the lamps turn red, add power at once.";
   if (!water && long > 330)
-    return steepest > 25
-      ? "You were high all the way, so she floated long. Power off when three lamps are white."
-      : l.knots > 66
-        ? "She floated far, for she was fast. Aim for 65 knots over the threshold."
-        : "She floated. Close the throttle a little earlier.";
+    return l.glided
+      ? "She floated long. Flaps sooner: without the engine they are your brake."
+      : steepest > HIGH
+        ? "You were high all the way, so she floated long. Power off when three lamps are white."
+        : l.knots > 66
+          ? "She floated far, for she was fast. Aim for 65 knots over the threshold."
+          : "She floated. Close the throttle a little earlier.";
   if (l.knots > 74) return "Fast. 65 knots on the way down, and the flaps all the way out.";
   if (Math.abs(l.off) > (water ? 40 : 9))
     return `You touched ${Math.round(Math.abs(l.off))} metres ${l.off < 0 ? "left" : "right"} of the middle. Line up early, then only tiny touches.`;
   if (Math.abs(l.aside) > 5)
-    return `The nose looked aside. One ${l.aside < 0 ? "left" : "right"} pedal just before she touches.`;
-  if (steepest > 25) return "A little high on the way down. Take the power off sooner.";
+    return `The nose looked aside. A little ${l.aside < 0 ? "left" : "right"} pedal just before she touches.`;
+  if (steepest > HIGH) return "A little high on the way down. Take the power off sooner.";
   if (steepest < -18) return "A little low on the way down. Two red lamps, not three.";
   return "";
 }
-/** The furthest off the ideal height between 1500 and 300 metres before the field, metres. */
+/** The furthest off the ideal height between 1150 and 300 metres before the field, metres. */
 function highest(l: Landing): number {
   let most = 0;
   for (let i = 0; i < l.way.length; i += STRIDE) {
     const a = l.way[i]!;
-    if (a < -1500 || a > -300) continue;
+    if (a < -1150 || a > -300) continue;
     const off = l.way[i + 2]! - glide(a);
     if (Math.abs(off) > Math.abs(most)) most = off;
   }

@@ -66,3 +66,31 @@
   height: 22px;
   background: #ffd98a;
 }
+/* Left of the runway, as they stand, and clear of the ring. */
+.sa .sa-lamps p {
+  position: absolute;
+  right: 34px;
+  top: 18px;
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgb(14 18 26 / 62%);
+}
+.sa .sa-lamps i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4a3a;
+  box-shadow: 0 0 5px #ff4a3a;
+}
+.sa .sa-lamps i.white {
+  background: #fff;
+  box-shadow: 0 0 5px #fff;
+}
+.sa .sa-lamps span {
+  left: auto;
+  right: 34px;
+  top: 40px;
+}

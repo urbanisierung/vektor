@@ -345,12 +345,17 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
       const mark = points(landing.marks);
       const id = training ? lesson.id : free ? "" : lesson.id;
       const before = id ? host.best(id) : undefined;
-      if (id) host.landing(id, mark);
-      const best = Math.max(mark, before ?? 0);
-      words.push(advice(landing) || verdict(landing.marks, lesson.aircraft));
+      const own = !landing.shown;
+      if (id && own) host.landing(id, mark);
+      const best = own ? Math.max(mark, before ?? 0) : before;
+      words.push(
+        own
+          ? advice(landing) || verdict(landing.marks, lesson.aircraft)
+          : "That landing was mine. The next one is yours.",
+      );
       const top = document.createElement("p");
       top.className = "sc-mark";
-      top.innerHTML = `<b>${stars(mark)}</b> ${mark} of 100${id ? `<small>best ${best}</small>` : ""}`;
+      top.innerHTML = `<b>${stars(mark)}</b> ${mark} of 100${id && best !== undefined ? `<small>best ${best}</small>` : ""}`;
       const drawing = document.createElement("div");
       drawing.innerHTML = picture(landing, field!.long);
       const table = document.createElement("dl");
@@ -361,7 +366,7 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
         table.append(dt, dd);
       }
       debrief.replaceChildren(top, drawing, table);
-      if (training) {
+      if (training && own) {
         const entry = logbook.landings(lesson.aircraft);
         const next = nextLevel(entry.level, entry.last, mark);
         if (training.help < 0 && next !== entry.level)
@@ -588,7 +593,7 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
       if (lesson.free && host.aircraft() !== lesson.aircraft) return stop();
       see(seen, sim.floats, sim.words, field, ground, hands);
       if (teacher.finished) return;
-      recorder.update(seen, dt);
+      recorder.update(seen, dt, teacher.showing);
       if (lesson.free && seen.ended) return stop();
       const { showing, helps: held, real } = teacher;
       const holds = held.size;
