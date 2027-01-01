@@ -184,7 +184,7 @@ export function watch(world: World, cop: Cop): void {
     cop.eyeing = who;
     cop.sure *= 0.3;
   }
-  cop.sure += best * 0.05 * (0.7 + 0.13 * world.stage) * (who === ME && !world.wild ? 0.5 : 1);
+  cop.sure += best * 0.05 * (0.7 + 0.13 * world.stage) * (who === ME && !world.wild ? 0.5 : 1) * (who === ME && me.car?.siren ? 0.4 : 1); // prettier-ignore
   if (cop.sure < 1) return;
   if (who === ME) {
     // Once more, for the reasons.

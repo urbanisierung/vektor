@@ -134,6 +134,30 @@ export function createHud(
     return seat;
   };
 
+  // ---- where the thumbs are: no mark may lie on a button
+  /** Left, top, right, bottom of the small buttons and of the round ones. */
+  const taken = new Float32Array(8);
+  const measure = (): void => {
+    taken.fill(0);
+    const around = (o: number, css: string): void => {
+      for (const b of box.parentElement?.querySelectorAll(css) ?? []) {
+        const r = b.getBoundingClientRect();
+        if (r.width === 0) continue;
+        const first = taken[o + 2] === 0;
+        taken[o] = first ? r.left : Math.min(taken[o]!, r.left);
+        taken[o + 1] = first ? r.top : Math.min(taken[o + 1]!, r.top);
+        taken[o + 2] = Math.max(taken[o + 2]!, r.right);
+        taken[o + 3] = Math.max(taken[o + 3]!, r.bottom);
+      }
+    };
+    around(0, ".sticks .pad-tap");
+    around(4, ".sticks .pad-hold");
+  };
+  /** The point, or left of the buttons at the same height: `half` its width, `up` its height. */
+  const beside = (x: number, y: number, half: number, up: number): number => {
+    for (let o = 0; o < 8; o += 4) if (x + half > taken[o]! - 6 && x - half < taken[o + 2]! + 6 && y > taken[o + 1]! - 6 && y - up < taken[o + 3]! + 6) x = taken[o]! - half - 6; // prettier-ignore
+    return x;
+  };
   const queue: (readonly [Speaker, string])[] = [];
   let left = 0;
   let cryLeft = 0;
@@ -181,6 +205,8 @@ export function createHud(
       patch.hidden = ink < 0;
       paper.replaceChildren(
         ...list.map((e, i) => {
+          // Where they saw one last is what one drives by: in print, and never smaller than the rest.
+          if (e.what === "way") return el("p", { cls: "entry way" }, el("small", {}, "Last seen"), e.text); // prettier-ignore
           const { d, wide: long } = write(e.text, i + 1);
           const row = el("div", { cls: `entry ${e.what} ${e.vague ? "vague" : ""}`, aria: { label: e.text } }); // prettier-ignore
           const s = svg("ink", `-1 -2 ${Math.max(150, long + 4)} 17`, `<path d="${d}" pathLength="1"/>`); // prettier-ignore
@@ -302,6 +328,7 @@ export function createHud(
       shown += dt;
       wide = view.clientWidth;
       high = view.clientHeight;
+      if (phone && frame % 60 === 1) measure();
       if (cryLeft > 0 && (cryLeft -= dt) <= 0) cry.hidden = true;
       if (left > 0) left -= dt;
       if (left <= 0) {
@@ -382,7 +409,7 @@ export function createHud(
           o.text = s.text;
           o.b.textContent = s.text;
         }
-        o.b.style.transform = `translate(${Math.min(wide - 90, Math.max(90, p.x)).toFixed(0)}px,${Math.max(64, p.y).toFixed(0)}px) translate(-50%,-100%)`; // prettier-ignore
+        o.b.style.transform = `translate(${Math.max(90, beside(Math.min(wide - 90, Math.max(90, p.x)), Math.max(64, p.y), 90, 40)).toFixed(0)}px,${Math.max(64, p.y).toFixed(0)}px) translate(-50%,-100%)`; // prettier-ignore
       }
       let n = 0;
       for (const t of w.telling) {
@@ -391,7 +418,7 @@ export function createHud(
         if (p.x < 0 || p.x > wide || p.y < 0 || p.y > high) continue;
         const { s, ring } = calls[n++]!;
         s.style.display = "";
-        s.style.transform = `translate(${(p.x - 22).toFixed(0)}px,${(p.y - 44).toFixed(0)}px)`;
+        s.style.transform = `translate(${(beside(p.x, p.y, 22, 44) - 22).toFixed(0)}px,${(p.y - 44).toFixed(0)}px)`;
         ring.style.strokeDashoffset = String(Math.min(1, Math.max(0, (t.due - w.tick) / HZ / 4.5)));
       }
       for (; n < calls.length; n++) calls[n]!.s.style.display = "none";
@@ -404,7 +431,7 @@ export function createHud(
         s.style.display = seen ? "" : "none";
         if (!seen) continue;
         s.style.color = VOICES[j!.giver].hex;
-        s.style.transform = `translate(${(p.x - 22).toFixed(0)}px,${(p.y - 40).toFixed(0)}px) rotate(${(Math.sin(shown * 34) * (shown % 1.6 < 0.8 ? 11 : 0)).toFixed(1)}deg)`; // prettier-ignore
+        s.style.transform = `translate(${(beside(p.x, p.y, 22, 44) - 22).toFixed(0)}px,${(p.y - 40).toFixed(0)}px) rotate(${(Math.sin(shown * 34) * (shown % 1.6 < 0.8 ? 11 : 0)).toFixed(1)}deg)`; // prettier-ignore
       }
       box.classList.toggle("quick", v !== null && speed(v) > 16 && KINDS[v.kind]!.top > 16);
     },

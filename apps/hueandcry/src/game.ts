@@ -432,7 +432,7 @@ export async function create(
     heard.speed = v ? speed(v) : 0;
     heard.gas = v ? v.gas : 0;
     heard.slip = v && !v.flying ? Math.abs(v.vz * Math.cos(v.yaw) - v.vx * Math.sin(v.yaw)) : 0;
-    heard.siren = 999;
+    heard.siren = me.car?.siren ? 0 : 999;
     for (const c of w.cops) if (c.car?.siren) heard.siren = Math.min(heard.siren, Math.hypot(c.car.x - me.x, c.car.z - me.z)); // prettier-ignore
     heard.copter = air.on ? Math.hypot(air.x - me.x, air.z - me.z) : 999;
     heard.phone = 999;

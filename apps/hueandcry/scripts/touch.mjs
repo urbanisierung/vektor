@@ -1,7 +1,7 @@
 // By fingers only on an emulated phone, and really drawn: the title, the stick on foot and at the wheel, a borrowed car, paint, the map.
 // The phone lies on its side. `phone`: held upright. `desktop`: with the mouse on a wide screen.
 //   pnpm --filter @vektor/hueandcry build && pnpm --filter @vektor/hueandcry touch [out/] [desktop|phone]
-// Some minutes: software rendering is slow.
+// Every card is held against the shell's buttons in the corner. Some minutes: software rendering is slow.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -53,6 +53,28 @@ try {
   const press = (what) => (wide ? what.click() : what.tap());
   const button = (name) => page.getByRole("button", { name, exact: true });
   let shots = 0;
+  /** No card lies under the shell's buttons, and what it is there for can be pressed without scrolling. */
+  const card = async (name) => {
+    await page.waitForFunction(() => document.querySelector(".menu:not([hidden]) .plate .main"));
+    const wrong = await page.evaluate(() => {
+      const bad = [];
+      const plate = document.querySelector(".menu:not([hidden]) .plate").getBoundingClientRect();
+      for (const b of document.querySelectorAll(".game-tools button")) {
+        const r = b.getBoundingClientRect();
+        if (r.width && r.left < plate.right && r.right > plate.left && r.top < plate.bottom && r.bottom > plate.top) bad.push(`${b.textContent} lies on the card`); // prettier-ignore
+      }
+      const main = document.querySelector(".menu:not([hidden]) .plate .main");
+      const m = main.getBoundingClientRect();
+      const top = document.elementFromPoint((m.left + m.right) / 2, (m.top + m.bottom) / 2);
+      if (m.top < 0 || m.bottom > innerHeight || top !== main) bad.push(`${main.textContent} is out of reach`); // prettier-ignore
+      return bad.join(", ");
+    });
+    check(
+      wrong === "",
+      `the card "${name}" keeps its button in sight and the corner free ${wrong}`,
+    );
+    await picture(name);
+  };
   const picture = async (name) => {
     if (!out) return;
     // Some frames with what is new, then the last of them stands.
@@ -134,7 +156,7 @@ try {
   await press(page.locator(".pin.spray").first());
   await page.getByText(/^Marked:/).waitFor();
   check(true, "a place on the map can be marked");
-  await picture("map");
+  await card("map");
   await press(button("Close"));
   await page.waitForFunction(() => !window.tour.session.paused);
   // Somebody has seen it, in the rain at night.
@@ -151,7 +173,58 @@ try {
   await picture("slip");
   await press(page.getByRole("button", { name: "Pause", exact: true }));
   await button("Go on").waitFor();
-  await picture("pause");
+  await card("pause");
+  for (const name of ["Things that help", "Scrapbook"]) {
+    await press(button(name));
+    await page.getByRole("button", { name: "Done", exact: true }).waitFor();
+    await card(name.split(" ")[0].toLowerCase());
+    await press(button("Done"));
+    await button("Go on").waitFor();
+  }
+  // The longest call, and how a job ends.
+  await page.evaluate(() => {
+    const { menu, JOBS } = window.tour;
+    const long = JOBS.toSorted((a, b) => b.call.flat().join("").length - a.call.flat().join("").length)[0]; // prettier-ignore
+    menu.call(long, () => {}, () => {}); // prettier-ignore
+  });
+  await card("call");
+  await page.evaluate(() => {
+    const { menu, JOBS } = window.tour;
+    const job = JOBS.toSorted((a, b) => b.after.flat().join("").length - a.after.flat().join("").length)[0]; // prettier-ignore
+    menu.won({ job, time: 60 * 200, statements: 2, strokes: [true, true, false] }, { opened: ["A new telephone rings"] }); // prettier-ignore
+  });
+  await card("won");
+  await page.evaluate(() => window.tour.menu.pause());
+  if (!wide) {
+    // A telephone rings just where the small buttons are.
+    await press(button("Go on"));
+    await page.waitForFunction(() => !window.tour.session.paused);
+    for (const [dx, dz] of [
+      [-7, -5],
+      [-9, 2],
+      [-6, 6],
+    ]) {
+      // prettier-ignore
+      await page.evaluate(
+        async ([x, z]) => {
+          const { world: w } = window.tour.sim;
+          const p = [...w.city.places.values()].find((o) => o.kind === "phone");
+          w.calm();
+          w.rings = () => [{ phone: p.id, giver: "bruno" }];
+          w.put(p.x + x, p.z + z);
+          for (let k = 0; k < 14; k++) await new Promise(requestAnimationFrame);
+        },
+        [dx, dz],
+      );
+      const on = await page.evaluate(() => {
+        const marks = [...document.querySelectorAll(".ringing")].map((q) => q.getBoundingClientRect()).filter((r) => r.width > 0); // prettier-ignore
+        const buttons = [...document.querySelectorAll(".sticks .pad-tap, .sticks .pad-hold")].map((q) => q.getBoundingClientRect()).filter((r) => r.width > 0); // prettier-ignore
+        return [marks.length, marks.some((m) => buttons.some((b) => m.left < b.right && m.right > b.left && m.top < b.bottom && m.bottom > b.top))]; // prettier-ignore
+      });
+      check(!on[1], `no telephone lies on a button (${on[0]} in sight)`);
+    }
+    await picture("rings");
+  }
 } catch (e) {
   failures.push(String(e));
   if (out) await page?.screenshot({ path: `${out}/${kind}-failed.png` }).catch(() => {});

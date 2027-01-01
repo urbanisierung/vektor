@@ -22,6 +22,9 @@ import { createSky } from "./sky";
 import { street } from "./street";
 
 type V3 = [number, number, number];
+/** How much larger than in life people are, and their heads once more. */
+const BIG = 1.3;
+const HEAD_BIG = 1.35;
 const TAU = Math.PI * 2;
 /** Looks of `plume`: first a cloud for each paint. */
 const P = { smoke: 10, spray: 11, foam: 12, chimney: 13, confetti: 14, spark: 15 } as const;
@@ -67,7 +70,7 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
   const things = await street(kit, city, p);
   await inTurn(() => props(kit, city, p));
   const metal = paints(kit);
-  const light = bits(kit, p).map((m) => new Pool(kit, m, 34));
+  const light = bits(kit, p).map((m) => new Pool(kit, m, 40));
   const cars: Colours[] = [];
   for (const k of KINDS) {
     await breathe();
@@ -89,10 +92,10 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
   // People.
   const parts = body(kit);
   const dyes = COATS.map((c) => cloth(kit, c.hex));
-  const coats = new Colours(kit, kit.shapes(parts.coat), parts.blank, (c) => dyes[c]!, 12);
-  const arms = new Colours(kit, kit.shapes(parts.arm), parts.blank, (c) => dyes[c]!, 24);
-  const legs = new Pool(kit, parts.leg, 180);
-  const heads = parts.heads.map((h, i) => new Pool(kit, h, i === 5 ? 1 : 30));
+  const coats = new Colours(kit, kit.shapes(parts.coat), parts.blank, (c) => dyes[c]!, 16);
+  const arms = new Colours(kit, kit.shapes(parts.arm), parts.blank, (c) => dyes[c]!, 32);
+  const legs = new Pool(kit, parts.leg, lean ? 120 : 420);
+  const heads = parts.heads.map((h, i) => new Pool(kit, h, i === 5 ? 1 : i === 4 ? 16 : 56));
   await breathe();
   const basset = hound(kit);
   const [dogs, tails] = [new Pool(kit, basset.trunk, 1), new Pool(kit, basset.tail, 1)];
@@ -111,7 +114,7 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
     [0, 0, 0],
     "y",
   );
-  const oilskins = new Pool(kit, oilskin, 40);
+  const oilskins = new Pool(kit, oilskin, 130);
   // Pigeons of the square: a body, a tail, wings while they fly.
   const pigeon = new Model();
   const grey = kit.of("cloth", 0x7c8595);
@@ -284,24 +287,30 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
     mood: number,
     time: number,
     seated = false,
+    /** Where they point, a yaw: what they have just seen. */
+    points = NaN,
   ): void => {
     // prettier-ignore
-    const k = 1.18;
+    const k = BIG;
     const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
     const bob = Math.abs(Math.sin(step)) * 0.05 * moving;
     const at = coats.take(coat);
     kit.stand(at, x, y + bob - (seated ? 0.55 : 0), z, yaw, k);
     const h = heads[head]!.take();
-    if (h >= 0) kit.stand(h, x, y + bob - (seated ? 0.55 : 0), z, yaw + (mood === Mood.look ? Math.sin(time * 1.7) * 0.4 : 0), k); // prettier-ignore
+    // Heads larger than in life: from above they are most of a person.
+    if (h >= 0) kit.stand(h, x, y + bob - (seated ? 0.55 : 0) - 1.5 * k * (HEAD_BIG - 1), z, yaw + (mood === Mood.look ? Math.sin(time * 1.7) * 0.4 : 0), k * HEAD_BIG); // prettier-ignore
+    const pointing = !Number.isNaN(points);
     const cross = mood === Mood.scold || mood === Mood.leap;
     for (const side of [-1, 1]) {
       const swing = Math.sin(step + (side > 0 ? 0 : Math.PI)) * 0.6 * moving;
       // Whoever scolds shakes a fist.
-      const lift = cross ? (side > 0 ? 2.3 + Math.sin(time * 14) * 0.35 : 0.5) : seated ? 1.1 : -swing * 0.8; // prettier-ignore
+      const lift = pointing && side > 0 ? 1.5 + Math.sin(time * 9) * 0.08 : cross ? (side > 0 ? 2.3 + Math.sin(time * 14) * 0.35 : 0.5) : seated ? 1.1 : -swing * 0.8; // prettier-ignore
       const a = arms.take(coat);
       const [ox, oz] = [-s * side * 0.31 * k, c * side * 0.31 * k];
       const [cl, sl] = [Math.cos(lift), Math.sin(lift)];
-      kit.pose(a, x + ox, y + bob + (seated ? 0.85 : 1.36) * k, z + oz, c * cl, sl, s * cl, -c * sl, cl, -s * sl, k); // prettier-ignore
+      const to = pointing && side > 0 ? points : yaw;
+      const [ac, as] = [Math.cos(to), Math.sin(to)];
+      kit.pose(a, x + ox, y + bob + (seated ? 0.85 : 1.36) * k, z + oz, ac * cl, sl, as * cl, -ac * sl, cl, -as * sl, pointing && side > 0 ? k * 1.25 : k); // prettier-ignore
       if (seated) continue;
       const l = legs.take();
       if (l < 0) continue;
@@ -464,8 +473,11 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
             [22, 2],
             [14, 1],
             [6, 4],
+            [10, 8],
+            [12, 9],
+            [26, 2],
           ][e.value]!;
-          effects.plume(e.value === 0 || e.value === 3 ? P.confetti : P.spark, e.x, y + 0.7, e.z, sim.world.me.vx * 0.5, 4, sim.world.me.vz * 0.5, n!, y); // prettier-ignore
+          effects.plume(e.value === 0 || e.value === 3 || e.value === 8 ? P.confetti : P.spark, e.x, y + 0.7, e.z, sim.world.me.vx * 0.5, 4, sim.world.me.vz * 0.5, n!, y); // prettier-ignore
           effects.plume(hue!, e.x, y + 0.6, e.z, 0, 1, 0, 5, y, 0.5);
           break;
         }
@@ -509,7 +521,7 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
       const draw = (w: Walker): void => {
         const x = w.px + (w.x - w.px) * a;
         const z = w.pz + (w.z - w.pz) * a;
-        if (Math.hypot(x - cx, z - cz) > 80) return;
+        if (Math.hypot(x - cx, z - cz) > (lean ? 52 : 78)) return;
         const hop = w.hop > 0 ? Math.sin((1 - w.hop / 0.42) * Math.PI) * 0.85 : 0;
         const moving = Math.min(1, Math.hypot(w.x - w.px, w.z - w.pz) * 34);
         if (w.hat === DOG) {
@@ -533,10 +545,12 @@ export async function createScene(engine: Engine, sim: CitySim, texels?: number)
           moving,
           w.mood,
           time,
+          w.sits,
+          w.telling > 0 && w.mood === Mood.look ? Math.atan2(mz - z, mx - x) : NaN,
         );
         if (wetHour && !w.constable && w.id % 3) {
           const b = oilskins.take();
-          if (b >= 0) kit.stand(b, x, w.y + hop, z, w.yaw, 1.15);
+          if (b >= 0) kit.stand(b, x, w.y + hop - (w.sits ? 0.55 : 0), z, w.yaw, BIG);
         }
       };
       for (const w of world.folk) draw(w);

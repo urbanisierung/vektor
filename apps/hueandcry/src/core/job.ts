@@ -2,7 +2,7 @@
 import { type Cop, follow, ME } from "./police";
 import { colour, Driver, speed, spec, type Vehicle } from "./car";
 import { type P2, spread } from "./map";
-import { coat, COATS, DT, HZ, type KindId, kindOf, KINDS, paint, type PaintId } from "./tuning"; // prettier-ignore
+import { coat, COATS, DT, HZ, type KindId, kindOf, KINDS, paint, type PaintId, STAGES } from "./tuning"; // prettier-ignore
 import { Mood, newWalker, type Walker } from "./folk";
 import { send, think } from "./traffic";
 import { nothing, seeCar, seeWalker } from "./sight";
@@ -209,6 +209,9 @@ export class Run {
       Object.assign(v, { ...at, px: at.x, pz: at.z, pyaw: at.yaw, y: w.city.high(at.x, at.z), vx: 0, vz: 0, vy: 0, spin: 0, sunk: 0, wear: 0, driver: Driver.none, hand: true }); // prettier-ignore
       v.py = v.y;
     }
+    // They do not send every car there is for a cat on a nail: that comes with the later acts, and not after many tries.
+    const early = w.done.size < 9 || (w.done.size < 18 && w.mercy > 1);
+    w.heat = Math.min(w.heat, early ? STAGES[2] - 2 : w.done.size < 18 || w.mercy > 2 ? STAGES[3] - 2 : 130); // prettier-ignore
     const step = this.at;
     step.tick?.(this, w);
     const lost = step.lost?.(this, w);
@@ -518,20 +521,25 @@ export const tail = (key: string, route: readonly Spot[], text: string, more: Mo
       const v = r.cars.get(key)!;
       const d = Math.hypot(v.x - w.me.x, v.z - w.me.z);
       // Whoever drives ahead looks at shop windows when nobody keeps up. Nobody is lost by one wrong turning.
-      r.script(key)!.hurry = d > 85 ? 0.35 : d > 55 ? 0.65 : 0.95;
+      r.script(key)!.hurry = d > 92 ? 0.1 : d > 78 ? 0.35 : d > 52 ? 0.65 : 0.95;
       const looks = w.me.car ? colour(w.me.car) * 20 + w.me.car.kind : -1;
       if (looks !== last) {
         if (last >= 0) r.meterValue *= 0.15;
         last = looks;
       }
-      const sees = d < 26 && w.city.clear(v.x, v.z, w.me.x, w.me.z);
-      r.meterValue = Math.max(0, r.meterValue + (sees ? (d < 13 ? 0.2 : 0.055) : -0.045) * DT);
+      // They look back while they drive, not at a red light, and not in the first moments.
+      const calm = (r.since < 9 * HZ || speed(v) < 1 ? 0.25 : 1) / (1 + 0.3 * w.mercy);
+      const sees = d < 24 && w.city.clear(v.x, v.z, w.me.x, w.me.z);
+      r.meterValue = Math.max(
+        0,
+        r.meterValue + (sees ? (d < 12 ? 0.16 : 0.045) * calm : -0.06) * DT,
+      );
     },
     done: (r) => r.script(key)!.arrived,
     lost: (r, w) => {
       const v = r.cars.get(key)!;
       if (r.meterValue >= 1) return "They have looked in the mirror once too often.";
-      return Math.hypot(v.x - w.me.x, v.z - w.me.z) > 120 ? "They are gone." : null;
+      return Math.hypot(v.x - w.me.x, v.z - w.me.z) > 140 ? "They are gone." : null;
     },
     ...more,
   };
@@ -612,38 +620,42 @@ export const lead = (seconds: number, text: string, more: More = {}): Step => ({
   done: (r) => r.n >= 1,
   ...more,
 });
-/** Somebody gets in. */
+/** Where one stops for somebody on the pavement: on the lane at their side. */
+const lane = (w: World, p: Walker): { x: number; z: number } => {
+  const at = w.city.streetAt(p.x, p.z);
+  const e = w.city.edges[at.edge]!;
+  const a = w.city.nodes[e.a]!;
+  const side = Math.sign(at.side) * e.half * 0.5;
+  return { x: a.x + e.dx * at.s - e.dz * side, z: a.z + e.dz * at.s + e.dx * side };
+};
+/** Seconds that somebody tries to reach the door before they climb in over whatever stands between. */
+const PATIENT = 5;
+/** Somebody gets in. They come from wherever in the ring one stops. */
 export const fetch = (key: string, person: string, text: string, more: More = {}): Step => ({
   text,
   goal: (r, w) => {
     const v = key ? r.cars.get(key)! : null;
     if (v && w.me.car !== v) return goal("enter", v.x, v.z, 3, v);
-    const p = r.people.get(person)!;
-    const at = w.city.streetAt(p.x, p.z);
-    const e = w.city.edges[at.edge]!;
-    const a = w.city.nodes[e.a]!;
-    const side = Math.sign(at.side) * e.half * 0.5;
-    return goal("stop", a.x + e.dx * at.s - e.dz * side, a.z + e.dz * at.s + e.dx * side, 7, v);
+    const { x, z } = lane(w, r.people.get(person)!);
+    return goal("stop", x, z, 7, v);
   },
   tick: (r, w) => {
     const p = r.people.get(person)!;
     const { me } = w;
-    if (
-      !me.car ||
-      (key && me.car !== r.cars.get(key)) ||
-      !near(w, p.x, p.z, 11) ||
-      speed(me.car) > 1.5
-    ) {
-      // prettier-ignore
-      if (p.mood === Mood.run) [p.mood, p.vx, p.vz] = [Mood.stand, 0, 0];
+    const wanted = me.car && (!key || me.car === r.cars.get(key)) && speed(me.car) <= 1.5;
+    // Who is already on the way does not turn round because the ring moves with them.
+    const here = p.mood === Mood.run ? near(w, p.x, p.z, 16) : near(w, p.x, p.z, 11) || near(w, lane(w, p).x, lane(w, p).z, 7); // prettier-ignore
+    if (!me.car || !wanted || !here) {
+      // Nor do they stroll off after a leap aside.
+      if (p.mood === Mood.run || p.mood === Mood.walk) [p.mood, p.vx, p.vz] = [Mood.stand, 0, 0];
       return;
     }
     const [dx, dz] = [me.x - p.x, me.z - p.z];
     const d = Math.hypot(dx, dz);
-    p.mood = Mood.run;
+    if (p.mood !== Mood.run) [p.mood, p.left] = [Mood.run, PATIENT];
     p.vx = (dx / d) * 3.4;
     p.vz = (dz / d) * 3.4;
-    if (d > spec(me.car).long / 2 + 0.9) return;
+    if (d > spec(me.car).long / 2 + 0.9 && p.left > 0) return;
     p.gone = true;
     r.n = 1;
   },

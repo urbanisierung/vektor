@@ -1,5 +1,6 @@
 /** Builds Palmouth out of `map.ts`: streets as a graph, what lies where, houses, trees. The same city every time. */
 import { Chance, clamp, smooth } from "./chance";
+import { on, stopsOf, tracks } from "./tram";
 import { CLASSES, type DistrictId, HILLS, LAND, MURALS, OPEN, type P2, PLACES, type PlaceKind, POND, RAMPS, spread, type StreetClass, STREETS, THUMB_BRIDGE } from "./map"; // prettier-ignore
 
 /** The square metres that the city knows about. */
@@ -126,8 +127,8 @@ export interface Bay {
   taken: boolean;
   rank: boolean;
 }
-/** Heaps on the quays and stalls on the square: they stand fast. */
-export type PropKind = "fountain" | "stall" | "crates" | "barrels" | "nets" | "pipes";
+/** Heaps on the quays, stalls on the square, what stands at the kerb: all of it stands fast. */
+export type PropKind = "fountain" | "stall" | "crates" | "barrels" | "nets" | "pipes" | "kiosk" | "column" | "stop"; // prettier-ignore
 export interface Prop {
   kind: PropKind;
   x: number;
@@ -136,7 +137,7 @@ export interface Prop {
   seed: number;
 }
 /** Light things that a car sends flying: nobody is hurt but the oranges. */
-export const BITS = ["oranges", "table", "bin", "flowers", "boxes", "sign"] as const;
+export const BITS = ["oranges", "table", "bin", "flowers", "boxes", "sign", "bench", "bikes", "planter"] as const; // prettier-ignore
 export interface Bit {
   kind: number;
   x: number;
@@ -158,6 +159,17 @@ const at = (x: number, z: number): number => {
   return i < 0 || j < 0 || i >= WIDE || j >= DEEP ? -1 : j * WIDE + i;
 };
 
+/** Where somebody stays for a while: at a table, on a bench, at a stop, on the quay. Each of them has eyes. */
+export interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+  sit: boolean;
+  /** As the police write them down. */
+  name: string;
+}
+/** Whether one of them is within `r` metres. */
+const near = (list: readonly { x: number; z: number }[], x: number, z: number, r: number): boolean => list.some((o) => Math.abs(o.x - x) < r && Math.abs(o.z - z) < r && Math.hypot(o.x - x, o.z - z) < r); // prettier-ignore
 export class City {
   readonly nodes: Node[] = [];
   readonly edges: Edge[] = [];
@@ -172,6 +184,7 @@ export class City {
   readonly murals: Mural[] = [];
   readonly props: Prop[] = [];
   readonly bits: Bit[] = [];
+  readonly spots: Spot[] = [];
   private readonly bitCells = new Map<number, number[]>();
   /** What the ground is, `Ground`. */
   readonly ground = new Uint8Array(WIDE * DEEP);
@@ -199,6 +212,7 @@ export class City {
     this.green();
     this.street();
     this.litter();
+    this.life();
     this.solids.forEach((s, i) => this.index(this.cells, s.x, s.z, Math.hypot(s.hw, s.hd), i));
     this.bits.forEach((b, i) => this.index(this.bitCells, b.x, b.z, 0, i));
     this.lamps.forEach((l, i) => this.index(this.lampCells, l.x, l.z, 0, i));
@@ -764,8 +778,8 @@ export class City {
     for (const b of buildings) {
       if (b.place || b.style === "villa" || b.style === "booth") continue;
       const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
-      const near = this.district(b.x, b.z);
-      const own = near === "fingers" ? (["boxes", "boxes", "oranges", "bin"] as const) : near === "lines" ? (["table", "oranges", "flowers", "sign", "table"] as const) : (["flowers", "bin", "sign", "oranges"] as const); // prettier-ignore
+      const where = this.district(b.x, b.z);
+      const own = where === "fingers" ? (["boxes", "boxes", "oranges", "bin"] as const) : where === "lines" ? (["table", "oranges", "flowers", "sign", "table"] as const) : (["flowers", "bin", "sign", "oranges"] as const); // prettier-ignore
       if (chance.next() < 0.42) continue;
       const kind = chance.of(own);
       const n = kind === "table" ? 2 : kind === "sign" ? 1 : 1 + chance.below(2);
@@ -775,6 +789,136 @@ export class City {
       }
     }
     for (const q of props) if (q.kind === "stall") for (const o of [-1.4, 0, 1.4]) add(chance.next() < 0.5 ? "oranges" : "flowers", q.x + o, q.z + 2.6, chance.next() * 0.4); // prettier-ignore
+  }
+  /** What stands on the pavements, and who stays there: kiosks, pillars, benches, stops of the tram, people who have met. */
+  private life(): void {
+    const chance = new Chance(91);
+    const { nodes, edges, bays, lamps, trees, bits, props, spots } = this;
+    const dry = (x: number, z: number): boolean => { const g = this.groundAt(x, z); return g === Ground.pave || g === Ground.yard || g === Ground.grass; }; // prettier-ignore
+    const free = (x: number, z: number, r: number): boolean => dry(x, z) && !this.coverAt(x, z) && this.apart(x, z, 0) && !near(lamps, x, z, r + 0.3) && !near(trees, x, z, r + 0.3) && !near(bits, x, z, r + 0.7) && !near(props, x, z, r + 1.5); // prettier-ignore
+    const stay = (x: number, z: number, yaw: number, name: string, sit = false): void => { if (dry(x, z) && this.apart(x, z, -3.5)) spots.push({ x, z, yaw, name, sit }); }; // prettier-ignore
+    const bit = (kind: (typeof BITS)[number], x: number, z: number, along: number): void => void bits.push({ kind: BITS.indexOf(kind), x, z, yaw: -along }); // prettier-ignore
+    const fast = (kind: PropKind, x: number, z: number, hw: number, hd: number, yaw: number): void => { this.solid(x, z, hw, hd, -yaw, 0); props.push({ kind, x, z, yaw: -yaw, seed: chance.below(1e6) }); }; // prettier-ignore
+    /** Two or three who have met. */
+    const chat = (x: number, z: number): void => {
+      const n = chance.next() < 0.6 ? 2 : 3;
+      const turn = chance.next() * 6;
+      for (let i = 0; i < n; i++) {
+        const a = turn + (i / n) * Math.PI * 2;
+        stay(x + Math.cos(a) * 0.62, z + Math.sin(a) * 0.62, a + Math.PI, ["A gossip", "Another gossip", "A third gossip"][i]!); // prettier-ignore
+      }
+    };
+    /** `side` and metres off the middle; `yaw` looks at the street. */
+    const beside = (e: Edge, s: number, off: number): { x: number; z: number; yaw: number } => {
+      const a = nodes[e.a]!;
+      return { x: a.x + e.dx * s - e.dz * off, z: a.z + e.dz * s + e.dx * off, yaw: Math.atan2(-e.dx * Math.sign(off), e.dz * Math.sign(off)) }; // prettier-ignore
+    };
+    const clearBay = (x: number, z: number, r: number): void => { for (let i = bays.length - 1; i >= 0; i--) if (!bays[i]!.rank && Math.hypot(bays[i]!.x - x, bays[i]!.z - z) < r) bays.splice(i, 1); }; // prettier-ignore
+    // Stops of the tram: a post, a bench, and whoever believes in the timetable.
+    const p = { x: 0, z: 0 };
+    for (const track of tracks(this))
+      for (const s of stopsOf(track)) {
+        on(track, s, p);
+        const { edge, s: along } = this.streetAt(p.x, p.z);
+        const e = edges[edge]!;
+        for (const side of [-1, 1]) {
+          const post = beside(e, along, side * (e.half + 0.8));
+          if (!dry(post.x, post.z) || !this.apart(post.x, post.z, 0) || near(trees, post.x, post.z, 0.9)) continue; // prettier-ignore
+          clearBay(post.x, post.z, 8);
+          fast("stop", post.x, post.z, 0.14, 0.14, post.yaw);
+          const n = 2 + chance.below(3);
+          for (let i = 0; i < n; i++) {
+            const q = beside(e, along + 1.1 + i * 0.95, side * (e.half + 0.75 + (i % 2) * 0.35));
+            if (dry(q.x, q.z) && !near(trees, q.x, q.z, 0.8) && !near(lamps, q.x, q.z, 0.8)) stay(q.x, q.z, q.yaw + chance.between(-0.4, 0.4), ["Somebody waiting for the tram", "A clerk who waits for the tram", "A lady at the tram stop"][i % 3]!); // prettier-ignore
+          }
+        }
+      }
+    for (const e of edges) {
+      if (e.bridge) continue;
+      const [a, b] = [nodes[e.a]!, nodes[e.b]!];
+      const under = (s: number): boolean => e.tunnel !== null && s > e.tunnel[0] * e.long - 6 && s < e.tunnel[1] * e.long + 6; // prettier-ignore
+      const yaw = Math.atan2(e.dz, e.dx);
+      // At the kerb of an avenue, in the gaps between its trees.
+      if (e.cls === "avenue")
+        for (const side of [-1, 1])
+          for (let s = a.size + 16.75; s < e.long - b.size - 8; s += 11.5) {
+            if (under(s)) continue;
+            const r = chance.next();
+            const q = beside(e, s, side * (e.half + (r < 0.27 ? 0.95 : 0.8)));
+            if (r > 0.72 || !free(q.x, q.z, 1.2)) continue;
+            if (r < 0.12) {
+              clearBay(q.x, q.z, 5.4);
+              fast("kiosk", q.x, q.z, 1.1, 0.6, q.yaw - Math.PI / 2);
+              const k = beside(e, s + 1.75, side * (e.half + 1.1));
+              stay(k.x, k.z, yaw + Math.PI, "A reader of headlines");
+            } else if (r < 0.27) fast("column", q.x, q.z, 0.5, 0.5, 0);
+            else bit("planter", q.x, q.z, yaw);
+          }
+      // Before the houses.
+      for (const side of [-1, 1])
+        for (let s = a.size + 5; s < e.long - b.size - 5; s += chance.between(7, 12)) {
+          if (under(s)) continue;
+          const q = beside(e, s, side * (e.half + e.pave * 0.84));
+          const r = chance.next();
+          if (r > (e.cls === "lane" ? 0.36 : e.district === "mount" ? 0.34 : 0.62) || !free(q.x, q.z, 1.1)) continue; // prettier-ignore
+          if (r < 0.13 && e.cls !== "lane") {
+            bit("bench", q.x, q.z, q.yaw - Math.PI / 2);
+            stay(q.x - e.dx * 0.4, q.z - e.dz * 0.4, q.yaw, "A lady on a bench", true);
+            if (chance.next() < 0.5) stay(q.x + e.dx * 0.42, q.z + e.dz * 0.42, q.yaw, "A gentleman on a bench", true); // prettier-ignore
+          } else if (r < 0.28) bit("bikes", q.x, q.z, yaw);
+          else chat(q.x, q.z);
+        }
+    }
+    // Guests of the cafés, who have all day.
+    const TABLE = BITS.indexOf("table");
+    for (const o of bits) {
+      if (o.kind !== TABLE) continue;
+      const [c, s] = [Math.cos(-o.yaw) * 0.98, Math.sin(-o.yaw) * 0.98];
+      stay(o.x + c, o.z + s, -o.yaw + Math.PI, "A guest at a café table", true);
+      stay(o.x - c, o.z - s, -o.yaw, "Another guest at a café table", true);
+    }
+    for (const q of props)
+      if (q.kind === "stall") {
+        stay(q.x - 3.1, q.z + 0.6, 0.3, "A stallholder");
+        for (let i = 0; i < 2 + (q.seed % 2); i++) stay(q.x - 1.2 + i * 1.2, q.z + 3.8 + (i % 2) * 0.3, -1.57 + chance.between(-0.3, 0.3), ["A customer with exact change", "A lady who only looks", "Somebody who smells a melon"][i]!); // prettier-ignore
+      }
+    // Lines Square: benches in a ring around the fountain, and everybody who has an appointment there.
+    for (let i = 0; i < 8; i++) {
+      const turn = (i / 8) * Math.PI * 2 + 0.2;
+      const [x, z] = [56 + Math.cos(turn) * 9, 22 + Math.sin(turn) * 8];
+      if (!free(x, z, 1)) continue;
+      bit("bench", x, z, turn + Math.PI / 2);
+      if (i % 3) stay(x, z, turn + Math.PI, "Somebody on a bench at the fountain", true);
+    }
+    for (let i = 0, n = 0; i < 200 && n < 11; i++) {
+      const [x, z] = [chance.between(31, 80), chance.between(8, 44)];
+      if (!free(x, z, 1.4) || near(spots, x, z, 4)) continue;
+      chat(x, z);
+      n++;
+    }
+    // On the quays they look at ships, or at a float that has not moved since Tuesday.
+    for (let i = 0, n = 0; i < 9000 && n < 90; i++) {
+      const [x, z] = [chance.between(-260, 270), chance.between(-400, 430)];
+      if (this.groundAt(x, z) !== Ground.yard && this.groundAt(x, z) !== Ground.pave) continue;
+      const turn = chance.below(8) * (Math.PI / 4);
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      if (this.groundAt(x + c * 2.2, z + s * 2.2) !== Ground.water || !free(x, z, 1) || near(spots, x, z, 15)) continue; // prettier-ignore
+      stay(x, z, turn, "An angler");
+      if (chance.next() < 0.5) stay(x - s * 1.5, z + c * 1.5, turn, "A friend of an angler");
+      n++;
+    }
+    // In the park.
+    for (let i = 0, n = 0; i < 400 && n < 16; i++) {
+      const [x, z] = spread([chance.between(-150, -102), chance.between(236, 288)]);
+      if (this.groundAt(x, z) !== Ground.grass || !free(x, z, 1.6)) continue;
+      n++;
+      if (n % 2) chat(x, z);
+      else {
+        const turn = Math.atan2(POND.z - z, POND.x - x);
+        bit("bench", x, z, turn - Math.PI / 2);
+        stay(x, z, turn, "Somebody in the park", true);
+      }
+    }
   }
   private green(): void {
     const chance = new Chance(12);
@@ -799,9 +943,9 @@ export class City {
       const [x, z] = [chance.between(-330, 450), chance.between(-340, 435)];
       const k = at(x, z);
       if (k < 0 || used[k] || this.tall[k]) continue;
-      const on = ground[k] === Ground.grass;
-      if (!on && chance.next() > (this.free[k] ? 0.3 : 0.12)) continue;
-      if (this.free[k] && !on && this.district(x, z) === "fingers") continue;
+      const lawn = ground[k] === Ground.grass;
+      if (!lawn && chance.next() > (this.free[k] ? 0.3 : 0.12)) continue;
+      if (this.free[k] && !lawn && this.district(x, z) === "fingers") continue;
       if (this.district(x, z) === "fingers" && chance.next() > 0.2) continue;
       if (this.district(x, z) === "thumb" && chance.next() > 0.35) continue;
       if (!this.box(x, z, 1.6, 1.6, 0, (o) => used[o] === 0)) continue;
@@ -847,10 +991,10 @@ export class City {
       if (e.cls !== "lane")
         for (const side of [-1, 1])
           for (let s = from + 5; s < to - 4; s += 7) {
-            const off = side * (e.half + (e.cls === "avenue" ? -0.9 : 0.2));
+            const off = side * (e.half + (e.cls === "avenue" ? -0.6 : 0.25));
             const [x, z] = [a.x + e.dx * s - e.dz * off, a.z + e.dz * s + e.dx * off];
             if (under(s) || wet(x, z) || !free(x, z, 6)) continue;
-            bays.push({ x, z, yaw: side > 0 ? yaw : yaw + Math.PI, edge: e.id, taken: chance.next() < 0.34, rank: false }); // prettier-ignore
+            bays.push({ x, z, yaw: side > 0 ? yaw : yaw + Math.PI, edge: e.id, taken: chance.next() < 0.46, rank: false }); // prettier-ignore
           }
     }
     const rank = this.place("rank");

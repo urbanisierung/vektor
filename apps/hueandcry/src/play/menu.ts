@@ -265,10 +265,10 @@ export function createMenu(root: HTMLElement, kept: Kept, acts: Acts): Menu {
         strokes(run),
         spoken(run.job.after),
         ...opened.map((t) => el("p", { cls: "opened" }, t)),
+        said,
         date
           ? row(button("Once more", acts.again, "main"), button("Tell a friend", () => void share()), button("Done", acts.leave, "quiet")) // prettier-ignore
           : row(button("Into town", acts.resume, "main"), button("Once more", acts.again, "quiet")),
-        said,
       );
     },
     lost(run) {

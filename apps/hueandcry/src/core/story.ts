@@ -108,9 +108,10 @@ const OTTILIE: readonly Job[] = [
     call: [
       ["ottilie", "Tonight the whole council sits in the Theatre. Under a chandelier, beside our Vermouth."],
       ["ottilie", "Vermouth, dear. A very minor master. I shall arrive as a countess and leave with it."],
-      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch."],
+      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch. My little blue car is by the telephone."],
     ],
     set: (r, w) => {
+      r.car(w, "mine", "bean", "blue", "p-long", 6);
       r.car(w, "limo", "limousine", "white", "customs", 0);
       r.person(w, "aunt", "The Countess", "lilac", "hotel", 2, 5);
       r.person(w, "usher", "An usher", "red", "theatre", 1, -5);
@@ -156,7 +157,7 @@ const OTTILIE: readonly Job[] = [
     call: [
       ["ottilie", "The Town Hall clock runs eleven minutes fast, so that everybody hurries. Mr. Grout's idea."],
       ["ottilie", "We need a long ladder, a loud reason and a red vehicle."],
-      ["ottilie", "The Fire Station has all three. With the siren on, nobody asks. Hold the horn."],
+      ["ottilie", "The Fire Station has all three. The horn turns on the siren, and with a siren nobody asks."],
     ],
     set: (r, w) => {
       r.car(w, "sink-engine", "engine", "red", "firehouse", 0);
@@ -165,7 +166,7 @@ const OTTILIE: readonly Job[] = [
     },
     steps: [
       ride("sink-engine", "Borrow the fire engine"),
-      bring("sink-engine", "townhall", "To the Town Hall, siren and all", { on: (r, w) => r.alarm(w, "chief", 16) }),
+      bring("sink-engine", "townhall", "To the Town Hall. The horn is the siren", { on: (r, w) => r.alarm(w, "chief", 16) }),
       pause(5, "Up the ladder. Eleven minutes back", { lines: [["someone", "Is it burning?"], ["me", "Only time, madam."]] }),
       { ...bring("sink-engine", "firehouse", "Bring the engine back before they miss it"), on: (r, w) => r.alarm(w, "clerk", 26) },
       foot("p-lines", "Walk away to the telephone on Head Line"),
@@ -284,9 +285,9 @@ const BRUNO: readonly Job[] = [
         // A piano across the road: whoever is behind me has to go round it.
         on: (_, w) => {
           w.heat = Math.min(w.heat, 34);
-          for (const c of w.cops) if (c.target === ME && c.car) c.car.halt = Math.max(c.car.halt, w.tick + 6 * HZ);
+          for (const c of w.cops) if (c.target === ME && c.car) c.car.halt = Math.max(c.car.halt, w.tick + 9 * HZ);
         },
-        lines: [["quill", "Removal van across the road behind you. Two men, one piano, no hurry. You have six seconds."]],
+        lines: [["quill", "Removal van across the road behind you. Two men, one piano, no hurry. You have nine seconds."]],
       }),
     ],
     strokes: [brisk(170), spotless("Bruno's car without a scratch")],

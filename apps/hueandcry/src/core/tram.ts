@@ -45,6 +45,12 @@ export function on(track: Track, s: number, out: { x: number; z: number }): void
   out.x = points[i * 2]! + (points[i * 2 + 2]! - points[i * 2]!) * t;
   out.z = points[i * 2 + 1]! + (points[i * 2 + 3]! - points[i * 2 + 1]!) * t;
 }
+/** Metres along a track at which its trams stop, the same both ways. */
+export function stopsOf(track: Track): number[] {
+  const out: number[] = [];
+  for (let s = track.ends[0] + HALF; s < track.long - track.ends[1] - HALF; s += STOPS) out.push(s); // prettier-ignore
+  return out;
+}
 interface Tram {
   car: Vehicle;
   track: Track;
@@ -64,6 +70,12 @@ const [front, back] = [
   { x: 0, z: 0 },
 ];
 
+/** The next stop on the way; beyond the last one the end of the track comes first. */
+function after(track: Track, s: number, way: 1 | -1): number {
+  const first = track.ends[0] + HALF;
+  const k = (s - first) / STOPS;
+  return first + STOPS * (way > 0 ? Math.floor(k + 0.02) + 1 : Math.ceil(k - 0.02) - 1);
+}
 export class Trams {
   readonly all: Tram[] = [];
   constructor(world: World) {
@@ -72,7 +84,16 @@ export class Trams {
       car.driver = Driver.rail;
       car.kept = "tram";
       const s = track.long * (0.2 + 0.23 * i);
-      const tram: Tram = { car, track, s, way: 1, now: 0, rest: 0, held: 0, next: s + 60 };
+      const tram: Tram = {
+        car,
+        track,
+        s,
+        way: 1,
+        now: 0,
+        rest: 0,
+        held: 0,
+        next: after(track, s, 1),
+      };
       this.pose(world, tram);
       Object.assign(car, { px: car.x, py: car.y, pz: car.z, pyaw: car.yaw });
       this.all.push(tram);
@@ -129,7 +150,7 @@ export class Trams {
             t.way = t.way > 0 ? -1 : 1;
             t.rest = 9;
           }
-          t.next = t.s + t.way * STOPS;
+          t.next = after(track, t.s, t.way);
         }
         const room = this.room(world, t);
         if (room < 9 && t.held < 7) {
