@@ -4,6 +4,7 @@ import { createDevices, isPhone } from "@vektor/engine";
 import {
   Aircraft,
   Button,
+  CueKind,
   type City,
   Flag,
   openPilot,
@@ -14,7 +15,14 @@ import {
   toControls,
   World,
 } from "@vektor/hudson-wasm";
-import { type Controls, createKeysCard, type Session, type Sim, wantsLesson } from "@vektor/shell";
+import {
+  type Controls,
+  createKeysCard,
+  CUE_STRIDE,
+  type Session,
+  type Sim,
+  wantsLesson,
+} from "@vektor/shell";
 import { createSound } from "../sound/sound";
 import { heavens, settle, turnTo, type Weather } from "../weather";
 import type { Views } from "../aircraft/camera";
@@ -24,6 +32,10 @@ import { fieldOf, placeOn, schoolOf } from "../school/fields";
 import { LESSONS } from "../school/lessons";
 import type { Hands } from "../school/seen";
 import { createAir } from "./air";
+import { askedFor } from "./jobs/board";
+import { createCard } from "./jobs/card";
+import { createDesk, type Desk } from "./jobs/desk";
+import { createLogbook } from "./jobs/logbook";
 import { createCockpit } from "./cockpit";
 import type { AircraftId, Hearing, Settings, Sight } from "./api";
 import { createControls, rumble } from "./controls";
@@ -31,9 +43,11 @@ import { HERE } from "../places";
 import { clearOf, keepFlight, readFlight, turnedBack } from "./flight";
 import { createCrossing } from "./crossing";
 import { createHud } from "./hud";
-import { KEYS } from "./keys";
+import { keysFor } from "./keys";
 import { createMap } from "./map";
 import { createMenu } from "./menu";
+import { createPad } from "./pad";
+import { createPhotoPanel } from "./photo-panel";
 import { createProgress } from "./progress";
 import {
   hourAfter,
@@ -45,7 +59,7 @@ import {
   stageOf,
   stageTask,
 } from "./route";
-import { saveSettings } from "./settings";
+import { safeStorage, saveSettings } from "./settings";
 import { nearSight, SIGHTS } from "./sights";
 import { createOutcome, hourFor, TASK_TEXTS } from "./tasks";
 import { createTouch, touch } from "./touch";
@@ -53,6 +67,9 @@ import { createTouch, touch } from "./touch";
 const GLANCES = ["all", "dials", "ahead"] as const;
 /** By `Aircraft`. */
 const HEARD: readonly AircraftId[] = ["kite", "heron", "wasp"];
+
+/** Of `Area` in packages/newyork. */
+const [AREA_TOWN, AREA_WATER] = [0, 1];
 
 const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 
@@ -68,6 +85,11 @@ export interface PlayHost {
   craft: Craft;
 }
 
+/** As if the key had been pressed, for whoever listens. */
+const press = (code: string): void => {
+  for (const type of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(type, { code }));
+};
+
 export function createPlay({
   root,
   sim,
@@ -79,7 +101,8 @@ export function createPlay({
   views,
   craft,
 }: PlayHost) {
-  const controls = createControls(createDevices(), settings);
+  const devices = createDevices();
+  const controls = createControls(devices, settings);
   const hands: Hands = { roll: 0, pitch: 0, rudder: 0, throttle: 0, brake: false };
   const school = schoolOf(location.search);
   const pad = createTouch(root, settings, {
@@ -106,8 +129,13 @@ export function createPlay({
     pilot,
     weather,
     () => isReal(),
-    () => !!tutor?.lesson,
+    () => airShare(),
   );
+  const book = createLogbook(safeStorage());
+  /** `createDesk`, once it is there. */
+  let jobs: Desk | null = null;
+  /** Of the sky's wind: a lesson has none, a job its own, else as one likes it. */
+  const airShare = (): number => (tutor?.lesson ? 0 : (jobs?.run?.job.air ?? settings.air));
   const outcome = createOutcome(progress);
   /** The aircraft chosen; the sim's words follow at the next frame. */
   let machine: number = sim.words[World.aircraft] ?? Aircraft.light;
@@ -126,8 +154,14 @@ export function createPlay({
     touring = false;
     pilot.autopilot(false);
   };
+  const dropJob = (): void => {
+    if (!jobs?.run) return;
+    jobs.drop();
+    air.say();
+  };
   const stopTask = (): void => {
     stopTour();
+    dropJob();
     pilot.task(-1);
   };
   const board = (next: number): void => {
@@ -144,7 +178,12 @@ export function createPlay({
       return f[Plane.pos + 1]! - city.top(f[Plane.pos]!, f[Plane.pos + 2]!);
     },
     // While a task runs, only its own target is shown.
-    goal: () => (sim.words[World.taskState] === TaskState.running ? null : goal),
+    goal: () => (sim.words[World.taskState] === TaskState.running || jobs?.run ? null : goal),
+    job: () => jobs?.run ?? null,
+    air: () => airShare(),
+    camera,
+    marks: () => !tutor?.lesson && !session.paused && views.view !== "photo",
+    ground: city.ground,
     touching: () => touch.active || coarse,
   });
 
@@ -186,6 +225,7 @@ export function createPlay({
       settle(weather);
     },
     changed() {
+      if (coach.lesson) dropJob();
       root.classList.toggle("learning", !!coach.lesson);
       air.say();
     },
@@ -247,9 +287,47 @@ export function createPlay({
     pilot.autopilot(true);
   };
 
+  const desk = createDesk({
+    sim,
+    pilot,
+    city,
+    camera,
+    weather,
+    book,
+    board(aircraft) {
+      coach.stop();
+      stopTask();
+      board(aircraft);
+      hands.brake = false;
+      controls.setThrottle(0.65);
+      goal = null;
+    },
+    begun: () => air.say(),
+    units: () => settings.units,
+    note: (text) => hud.note(text),
+    finished(what) {
+      pause(true);
+      hud.hints.menu();
+      result.open(what);
+    },
+  });
+  jobs = desk;
+  const result = createCard(root, {
+    close: () => pause(false),
+    again(what) {
+      pause(false);
+      desk.take(what.job.code, what.day);
+    },
+    more: () => {
+      pause(true);
+      menu.open("Jobs");
+    },
+  });
+
   /** `daytime`: with the hour that suits it. */
   const startTask = (index: number, daytime = true): void => {
     coach.stop();
+    dropJob();
     stopTour();
     crossingIn = 0;
     const hour = daytime ? hourFor(TASKS[index]!.id, weather) : null;
@@ -269,6 +347,7 @@ export function createPlay({
     changed: () => {
       saveSettings(settings);
       apply();
+      air.say();
       if (settings.assist !== real) {
         real = settings.assist;
         air.say();
@@ -280,6 +359,7 @@ export function createPlay({
     },
     restart: (start) => {
       coach.stop();
+      dropJob();
       hands.brake = false;
       touring = false;
       sim.solo(0, 1, options(start, machine, settings.assist === "real"), 1);
@@ -290,6 +370,7 @@ export function createPlay({
     fly: (next) => {
       if (next === machine) return;
       coach.stop();
+      dropJob();
       const task = TASKS[sim.words[World.task]! - 1];
       if (task && !(task.machines & (1 << next))) stopTask();
       board(next);
@@ -331,6 +412,11 @@ export function createPlay({
     field: () => fieldOf(school, machine).name,
     openMap,
     resume,
+    book,
+    look: desk.look,
+    job: () => desk.run?.job.code ?? "",
+    take: (code, day) => void desk.take(code, day),
+    dropJob,
   });
   const own = { x: 0, z: 0, heading: 0 };
   const map = createMap(root, {
@@ -346,6 +432,7 @@ export function createPlay({
     onTravel: (x, z) => {
       coach.stop();
       stopTour();
+      dropJob();
       pilot.put(x, Math.max(city.top(x, z) + 150, 250), z, sim.floats[Plane.heading]!);
       // Off one goes: not back to the menu.
       fromMenu = false;
@@ -353,6 +440,11 @@ export function createPlay({
     onClose: () => (fromMenu ? openMenu() : resume()),
   });
 
+  const padButtons = createPad(devices.gamepad, {
+    open: () => menu.isOpen || result.isOpen || crossing.isOpen,
+    press,
+  });
+  const photo = createPhotoPanel(root, { views, weather, press });
   let wasPaused = false;
   /** The first lesson that is still to be done. */
   const learn = (): void => {
@@ -360,7 +452,7 @@ export function createPlay({
   };
   // Before the flight's own keys: its Esc opens no menu.
   createKeysCard(root, {
-    groups: () => KEYS,
+    groups: () => keysFor(settings.keys),
     changed(open) {
       if (open) wasPaused = session.paused;
       session.paused = open || wasPaused;
@@ -374,8 +466,20 @@ export function createPlay({
 
   addEventListener("keydown", (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Its own keys, `bindCamera`. Esc leads back as X does.
+    if (views.view === "photo") {
+      if (e.key === "Escape") press("KeyX");
+      // A picture saved is a picture taken, for a task that waits for one.
+      else if (e.key === "Enter" || e.code === "Enter")
+        if (root.classList.contains("picturing") && !desk.run) pilot.picture();
+      return;
+    }
     if (crossing.isOpen) {
       if (e.key === "Escape") crossing.leave();
+      return;
+    }
+    if (result.isOpen) {
+      if (e.key === "Escape") result.leave();
       return;
     }
     // The map keeps its own keys; this is for when it has lost the focus.
@@ -404,8 +508,9 @@ export function createPlay({
     if (!document.hidden || !(touch.active || isPhone())) return;
     pad.away();
     saveSettings(settings);
-    if (!menu.isOpen && !map.isOpen && !crossing.isOpen) openMenu();
+    if (!menu.isOpen && !map.isOpen && !crossing.isOpen && !result.isOpen) openMenu();
   });
+  addEventListener("pagehide", () => book.keep());
   // iOS drops pages and takes the GPU: the flight is kept, and a phone goes on where it was.
   const store = ((): Storage | undefined => {
     try {
@@ -473,6 +578,12 @@ export function createPlay({
     distance: 0,
     closing: 0,
     rain: 0,
+    town: 1,
+    coast: 1,
+    sleepless: HERE.id === "new-york",
+    touch: 0,
+    scrape: 0,
+    shake: 0,
     thud: false,
     paused: false,
   };
@@ -484,15 +595,19 @@ export function createPlay({
   let waits = true; // the loading picture is still there
 
   const begun = stageIn(location.search);
+  const asked = askedFor(location.search, HERE, Date.now());
   if (begun) {
     board(begun.aircraft);
     startTask(stageTask(begun.way, begun.stage, begun.aircraft), false);
     hud.note(`Stage ${begun.stage + 1} of ${begun.way.stages.length}: ${HERE.name}`);
   } else if (wantsLesson()) learn();
+  else if (asked) desk.take(asked.code, asked.day);
   else comeBack();
 
   return {
     coach,
+    /** What a job looks for on the water, or null. */
+    lost: () => (desk.run?.stop.kind === "find" ? desk.run.stop : null),
     /** For a lost GPU, see `GameParts`. */
     save,
     controls(out: Controls): void {
@@ -524,13 +639,16 @@ export function createPlay({
       hud.hints.flown(out.x, out.y, out.pitch / (Math.PI / 2));
     },
     /** `drawn`: a picture is on screen. */
-    update(dt: number, drawn: boolean): void {
+    update(dt: number, drawn: boolean, cues = 0): void {
       if (waits && drawn) {
         waits = false;
         document.getElementById("loading")?.remove();
       }
+      padButtons.update(dt);
+      photo.update();
       if (controls.menuPressed()) {
         if (crossing.isOpen) crossing.leave();
+        else if (result.isOpen) result.leave();
         else if (map.isOpen) map.close();
         else if (menu.isOpen) resume();
         else openMenu();
@@ -539,7 +657,11 @@ export function createPlay({
       const words = sim.words;
       air.update(dt);
       const picture = controls.picturePressed();
-      if (picture && !session.paused && root.classList.contains("picturing")) pilot.picture();
+      if (picture && !session.paused && root.classList.contains("picturing")) {
+        if (!desk.picture()) pilot.picture();
+      }
+      if (!session.paused)
+        desk.update(dt, cues, (words[World.flags]! & Flag.autopilot) === 0 && !coach.showing);
       const state = words[World.taskState]!;
       const ending = outcome(
         words[World.task]!,
@@ -619,6 +741,23 @@ export function createPlay({
       hearing.attack = f[Plane.attack]!;
       hearing.flaps = f[Plane.flaps]!;
       hearing.rain = weather.rain;
+      const below = words[World.surface]!;
+      const slow = Math.min(1, dt * 0.15);
+      // Over a river one still hears the town that lies on it.
+      if (below !== AREA_WATER)
+        hearing.town += ((below === AREA_TOWN ? 1 : 0) - hearing.town) * slow;
+      hearing.coast += ((below === AREA_WATER ? 1 : 0) - hearing.coast) * slow;
+      hearing.shake = f[Plane.shake]!;
+      hearing.touch = hearing.scrape = 0;
+      for (let i = 0; i < cues; i++) {
+        const o = i * CUE_STRIDE;
+        const kind = sim.cues[o]!;
+        const strength = sim.cues[o + 8]!;
+        if (kind === CueKind.touchdown || kind === CueKind.splash)
+          hearing.touch = Math.max(hearing.touch, strength);
+        else if (kind === CueKind.scrape) hearing.scrape = strength;
+      }
+      if (hearing.touch > 0) rumble(0.15 + hearing.touch * 0.15, 90);
       hearing.thud = over && !ended;
       hearing.paused = session.paused;
       ended = over;

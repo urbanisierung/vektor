@@ -464,6 +464,7 @@ export function createSky(
         daylight.data[Day.hazeDepth] = air.hazeDepth;
         daylight.data[Day.lying] = air.lying;
         daylight.data[Day.glow] = air.glow;
+        daylight.data[Day.dome] = air.dome ?? 0;
       } else daylight.data[Day.glow] = daylight.glow();
       daylight.data[Day.mist] = mist.density;
       daylight.data[Day.mist + 1] = mist.height;

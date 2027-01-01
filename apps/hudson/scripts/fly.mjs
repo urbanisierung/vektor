@@ -237,7 +237,8 @@ async function tasks() {
         const from = fly.time;
         let ends = 0;
         let was = 0;
-        while (fly.time - from < 1500) {
+        // By the page's clock: on a busy computer the sim leaves out ticks. The tour takes the sim 850 s.
+        while (fly.time - from < 4000) {
           const w = fly.words(16);
           if (w[0] && !was) ends++;
           was = w[0];

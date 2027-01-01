@@ -58,3 +58,10 @@ test('the tier "phone" is kept and offered on phones only', () => {
   ]);
   expect(tierChoices(false).map(([v]) => v)).not.toContain("phone");
 });
+
+const airFrom = (text: string) => loadSettings({ getItem: () => text }).air;
+test("the air is light until one wants more, also with settings from before", () => {
+  expect(airFrom('{"units":"metric"}')).toBe(0.4);
+  expect(airFrom('{"air":1.2}')).toBe(1.2);
+  expect(airFrom('{"air":9}')).toBe(0.4);
+});

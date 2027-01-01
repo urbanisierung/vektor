@@ -42,6 +42,7 @@ export const Day = {
   lying: 110,
   glow: 111,
   hills: 112,
+  dome: 113,
 } as const;
 export const MAX_CASCADES = 4;
 const WORDS = 116;

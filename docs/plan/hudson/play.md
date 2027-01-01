@@ -12,3 +12,6 @@
 7. **Page** `/hudson/`: `apps/landing/src/lib/game.ts` and a page like Longshadow's: pictures, how to fly, what it needs, the credit. `packages/hosting/_headers`: the city's files may be kept for a day, compressed as they are.
 
 Tone of the README is binding. Tests for logic without a page; a script (`scripts/play.mjs`, see `apps/tag`) that starts, opens each menu, does a sight and a landing on autopilot, and fails on any console error.
+
+- Jobs, logbook, flight of the day, the sign over a goal, the gamepad in menus, keys that can be changed: `better.md`. Played in the page:
+  `PART=jobs pnpm --filter @vektor/hudson play out/`.

@@ -1,6 +1,8 @@
 /** What the parts of `play` and `sound` hand to each other. Types and constants only. */
 import type { Tier } from "@vektor/engine";
 
+import type { Keys } from "./bindings";
+
 export type Units = "aviation" | "metric";
 /** The stick asks for bank and climb, or moves the rudders. */
 export type Assist = "easy" | "real";
@@ -25,6 +27,8 @@ export interface Settings {
   invertY: boolean;
   /** 0.2..3 */
   sensitivity: number;
+  /** How much of the sky's wind, gusts and warm air one wants, 0..1.5; see `AIRS`. */
+  air: number;
   reducedMotion: boolean;
   /** 0.85..1.6 */
   textScale: number;
@@ -33,6 +37,8 @@ export interface Settings {
   cockpit: boolean;
   /** The instructor is heard, too. */
   voice: boolean;
+  /** The keys that the player has changed; a change is a new object. */
+  keys: Keys;
 }
 
 /** What the fingers ask for; `play/controls.ts` adds it to keys and pad. */
@@ -84,6 +90,17 @@ export interface Hearing {
   distance: number;
   closing: number;
   rain: number;
+  /** What lies below and around, shares: houses, water. They change slowly. */
+  town: number;
+  coast: number;
+  /** A city that never sleeps: far sirens instead of church bells. */
+  sleepless: boolean;
+  /** Wheels, skids or floats met the ground or the water this frame: metres per second downwards, 0 if not. */
+  touch: number;
+  /** Something slid over the ground from this frame on: metres per second, 0 if not. */
+  scrape: number;
+  /** Of stall, gusts and rough ground, a share, as `Plane.shake`. */
+  shake: number;
   /** A flight ended this frame: one thud. */
   thud: boolean;
   paused: boolean;

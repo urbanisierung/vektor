@@ -59,7 +59,10 @@ fn open_sky() -> vec3f {
 // What a million lamps send up, strongest over the middle of the city.
 fn city_light(p: vec3f) -> vec3f {
   let away = length(p.xz - vec2f(-1200.0, -1500.0)) / 9000.0;
-  return CITY_GLOW * (day.glow * (0.2 + 1.3 / (1.0 + away * away)));
+  let spread = 0.2 + 1.3 / (1.0 + away * away);
+  // With a dome only the clouds over the city itself are lit from below.
+  let gathered = 0.03 + 0.9 / (1.0 + 3.0 * away * away);
+  return CITY_GLOW * (day.glow * mix(spread, gathered, day.dome));
 }
 
 fn march_clouds(ray: Ray, noise: f32) -> Marched {

@@ -42,6 +42,7 @@ struct Daylight {
   lying: f32, // `Air.lying`, `Air.glow`
   glow: f32,
   hills: f32, // 1: natural land, drawn from afar with triangles that lie well below or above it
+  dome: f32, // `Air.dome`
 }
 @group(0) @binding(10) var<uniform> day: Daylight;
 @group(0) @binding(11) var sun_maps: texture_depth_2d_array; // reversed
@@ -300,7 +301,10 @@ fn sky_radiance(r: vec3f, rough: f32) -> vec3f {
   let b = textureSampleLevel(sky_map, linear_clamp, r, low + 1.0).rgb;
   // The mip after roughness 1 is something else.
   let sky = day.sky * mix(a, b, select(lod - low, 0.0, low >= day.sky_lod));
-  return sky + CITY_GLOW * (day.glow * (1.2 + 2.6 * pow(1.0 - saturate(r.y), 5.0)));
+  // The dome of light over the horizon is in the water and in far haze, too.
+  let low_down = 1.0 - saturate(r.y);
+  let dome = 4.5 * day.dome * pow(low_down, 13.0);
+  return sky + CITY_GLOW * (day.glow * (1.2 + 2.6 * pow(low_down, 5.0) + dome));
 }
 // Irradiance / PI of the open sky and the ground below it on a surface facing n.
 fn sky_irradiance(n: vec3f) -> vec3f {

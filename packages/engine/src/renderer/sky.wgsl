@@ -825,7 +825,7 @@ fn fs(@builtin(position) position: vec4f) -> @location(0) vec4f {
   var color = sample.rgb * day.sky;
   if day.glow > 0.0 {
     let low = 1.0 - max(dir.y, 0.0);
-    color += CITY_GLOW * (day.glow * (0.16 + 0.84 * pow(low, 7.0)));
+    color += CITY_GLOW * (day.glow * (0.16 + 0.84 * pow(low, 7.0) + 4.5 * day.dome * pow(low, 13.0)));
   }
   if day.night > 0.0 {
     // The sun is the moon then: `night_sky` draws it.
