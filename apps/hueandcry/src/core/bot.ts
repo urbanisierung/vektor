@@ -370,7 +370,13 @@ export class Bot {
         v.id === this.shunned
       )
         continue;
-      const d = Math.hypot(v.x - me.x, v.z - me.z) + (KINDS[v.kind]!.top < 12 ? 40 : 0);
+      let d = Math.hypot(v.x - me.x, v.z - me.z) + (KINDS[v.kind]!.top < 12 ? 40 : 0);
+      // Not under the nose of the police, if there is another one.
+      if (!v.kept && !w.chased)
+        for (const c of w.cops) {
+          const o = c.car ?? c.walker!;
+          if (Math.hypot(o.x - v.x, o.z - v.z) < 34 && w.city.clear(o.x, o.z, v.x, v.z)) d += 45;
+        }
       if (d < least) [best, least] = [v, d];
     }
     if (best) this.enter(w, best, 12);
@@ -412,7 +418,15 @@ export class Bot {
       if (me.car) [input.gas, input.turn] = [0, 0];
       return;
     }
-    if (d < 30 && v.driver === Driver.none) {
+    if (me.car && d < 24 && v.driver !== Driver.none && speed(v) < 2) {
+      // It waits beside me, and my nose points elsewhere: back a little, and turn.
+      if (++this.round > 3 * HZ) {
+        input.gas = -0.8;
+        input.turn = -Math.sign(turnTo(yaw, Math.atan2(v.z - me.z, v.x - me.x)));
+        if (this.round > 4.4 * HZ) this.round = 0;
+        return;
+      }
+    } else if (d < 30 && v.driver === Driver.none) {
       // On foot one points at it at once.
       if (me.car && ++this.round > 8 * HZ) {
         input.hand = true;

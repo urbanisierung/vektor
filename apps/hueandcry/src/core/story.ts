@@ -108,16 +108,16 @@ const OTTILIE: readonly Job[] = [
     call: [
       ["ottilie", "Tonight the whole council sits in the Theatre. Under a chandelier, beside our Vermouth."],
       ["ottilie", "Vermouth, dear. A very minor master. I shall arrive as a countess and leave with it."],
-      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch. My little blue car is by the telephone."],
+      ["ottilie", "You are the chauffeur. Black coat, white limousine, not one scratch. My little blue car is at the Seamen's Mission, where the coats are."],
     ],
     set: (r, w) => {
-      r.car(w, "mine", "bean", "blue", "p-long", 6);
+      r.car(w, "mine", "bean", "blue", "coat-mission", 7);
       r.car(w, "limo", "limousine", "white", "customs", 0);
       r.person(w, "aunt", "The Countess", "lilac", "hotel", 2, 5);
       r.person(w, "usher", "An usher", "red", "theatre", 1, -5);
     },
     steps: [
-      dress("black", "A chauffeur wears black. Find a coat"),
+      dress("black", "A chauffeur wears black. The Mission has coats"),
       ride("limo", "The limousine waits at the Custom House"),
       fetch("limo", "aunt", "Fetch the Countess at the Grand Hotel"),
       bring("limo", "theatre", "To the Theatre Royal, in style"),
