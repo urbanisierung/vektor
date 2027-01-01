@@ -20,7 +20,7 @@ import shapely
 import shapely.affinity
 import shapely.ops
 from PIL import Image, ImageDraw
-from scipy.ndimage import binary_dilation, gaussian_filter, grey_opening, map_coordinates
+from scipy.ndimage import binary_dilation, binary_opening, gaussian_filter, grey_opening, map_coordinates
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -735,6 +735,9 @@ def main():
         low = np.arange(side) / 2
         above = map_coordinates(high, np.meshgrid(low, low, indexing="ij"), order=1) > PLACE["weirs"]
         water = cover == AREA["water"]
+        # Under a steep bank the land's grid lies high over the river's own edge. That is no water above a weir.
+        wide = binary_opening(water, np.ones((5, 5), bool)) & ~above
+        above &= ~binary_dilation(wide, np.ones((3, 3), bool), iterations=3)
         rim = np.pad(np.zeros((side - 2, side - 2), bool), 1, constant_values=True)
         cover[water & above & (rim | binary_dilation(water & ~above, np.ones((3, 3), bool)))] = AREA["gravel"]
         image = Image.fromarray(cover)

@@ -624,7 +624,7 @@ const table = {
     surface: "lm-dolomite",
     repeat: [85, 150],
     roughness: 1,
-    baseColor: [0.25, 0.232, 0.2],
+    baseColor: [0.15, 0.143, 0.13],
   },
   rockPale: { ...plain("lm-granite", 9), baseColor: [0.36, 0.31, 0.23] },
   /** Barcelona: the stone of the Sagrada Família, dark on the oldest front, pale on the last towers; Montserrat; the panes of Torre Glòries. */
