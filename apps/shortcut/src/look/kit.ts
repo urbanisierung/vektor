@@ -108,7 +108,12 @@ export function place(
   sz = sx,
 ): void {
   // prettier-ignore
-  const [cy, sny, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)]; // prettier-ignore
+  const cy = Math.cos(yaw);
+  const sny = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const cr = Math.cos(roll);
+  const sr = Math.sin(roll);
   const o = slot * 16;
   m[o] = (cy * cr + sny * sp * sr) * sx;
   m[o + 1] = cp * sr * sx;

@@ -1,15 +1,15 @@
 # Landing page: the Vektor site
 
 Astro 7 static site with cascivo, from the hull piece `astro-site`. `/` shows the engine and one card for each of the
-twenty-one games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/`, `/kettlerun/`, `/plumb/`, `/secondhand/`, `/tidewright/`, `/knell/`, `/fairshare/`, `/tubthumpers/` and `/slowacre/` are their pages (`layouts/GamePage.astro`, colours per
+twenty-six games and the museum; `/deck9/`, `/tag/`, `/heist/`, `/longshadow/`, `/crashloop/`, `/formula/`, `/hudson/`, `/gallery/`, `/football/`, `/wayleave/`, `/greenwave/`, `/rugrailway/`, `/happypath/`, `/keeplight/`, `/kettlerun/`, `/plumb/`, `/secondhand/`, `/tidewright/`, `/knell/`, `/fairshare/`, `/tubthumpers/`, `/slowacre/`, `/hueandcry/`, `/thaw/`, `/nightcap/`, `/lostproperty/` and `/shortcut/` are their pages (`layouts/GamePage.astro`, colours per
 `data-mood` in `styles/page.css`; `tag` and `rugrailway` are light). The pages are static HTML; the only
 hydrated island is `Play` (`src/components/play.tsx`). `pnpm build` writes everything a static host
 needs to `dist/`, the game included.
 
 - **The list of games** is `src/lib/shelf.ts`: kind, two short sentences, still and colour of each, in the order shown. The front page's cards
   and the bar's "All games" (a `popover`, no script) both come from it. A new game: an entry there and in `GAMES`; the count follows.
-- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight`, `kettlerun`, `plumb`, `secondhand`, `tidewright`, `knell`, `fairshare`, `tubthumpers` and `slowacre`, copied to
-  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/,plumb/,secondhand/,tidewright/,knell/,fairshare/,tubthumpers/,slowacre/}play/`
+- **The games** are the builds of `client`, `tag`, `heist`, `longshadow`, `crashloop`, `formula`, `hudson`, `gallery`, `football`, `wayleave`, `greenwave`, `rugrailway`, `happypath`, `keeplight`, `kettlerun`, `plumb`, `secondhand`, `tidewright`, `knell`, `fairshare`, `tubthumpers`, `slowacre`, `hueandcry`, `thaw`, `nightcap`, `lostproperty` and `shortcut`, copied to
+  `public/{,tag/,heist/,longshadow/,crashloop/,formula/,hudson/,gallery/,football/,wayleave/,greenwave/,rugrailway/,happypath/,keeplight/,kettlerun/,plumb/,secondhand/,tidewright/,knell/,fairshare/,tubthumpers/,slowacre/,hueandcry/,thaw/,nightcap/,lostproperty/,shortcut/}play/`
   by `scripts/game.mjs`. A page
   loads one into an iframe when somebody presses a play button and removes it when they leave. Links
   with `data-play="solo"` or `"online"` open it anywhere on the page, `data-game` names which (`/` has
@@ -56,6 +56,7 @@ needs to `dist/`, the game included.
 - `rugrailway-*` come from `apps/rugrailway` `shot`: commands in `docs/plan/rugrailway.md`.
 - `happypath-*` come from `apps/happypath` `shot`: commands in `docs/plan/happypath.md`.
 - `tidewright-*`, `knell-*`, `fairshare-*`, `tubthumpers-*` and `slowacre-*` come from those games' `shot`, 1600x900, `hud=0`: commands in `docs/plan/legends/`.
+- `hueandcry-*`, `thaw-*`, `nightcap-*`, `lostproperty-*` and `shortcut-*` likewise: commands in `docs/plan/classics/`.
 - `gallery-*` come from `apps/gallery` (`pnpm --filter @vektor/gallery shot`): hero `shot=hall`, `long`, `gold`, `valley`.
 - A game with `soloOnly` in `GAMES` (all but Deck 9, Parkour Tag and Drone Heist) gets no online button and no server probe.
 - No `wrangler.jsonc` on purpose: the preview workflow deploys every app that has one. Hosting is in

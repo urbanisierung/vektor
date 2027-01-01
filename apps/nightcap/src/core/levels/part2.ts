@@ -39,54 +39,62 @@ export const PART2: Recipe[] = [
     id: "cats",
     name: "Two Cats",
     says: "Who hears the song walks with the singer, and nothing can wake them. Cats like it, too.",
-    stock: { song: 2 },
-    par: 1,
+    stock: { song: 1, mason: 1 },
+    par: 2,
     draw(t) {
       t.house(0, 40, 26, { roof: "flat", style: "timber", hue: 5 })
         .house(40, 40, 26, { roof: "gable", style: "plaster", hue: 0 })
-        .house(80, 48, 26, { roof: "flat", style: "timber", hue: 2 })
+        .house(80, 30, 26, { roof: "flat", style: "timber", hue: 2 })
+        .house(110, 18, 37, { roof: "flat", style: "plaster", hue: 3 })
         .cat(48, 30)
-        .cat(90, 26)
+        .cat(98, 26)
         .door(6, 26, 1, 12, 18)
-        .bed(118, 26);
+        .bed(120, 37);
     },
-    plan: ["song 6 r20"],
+    plan: ["song 6 r20", "mason 0 r88"],
   },
   {
     id: "aunt",
     name: "Aunt Philomena",
     says: "She comes from the other side, and she is hard to overhear.",
-    stock: { song: 1 },
-    par: 1,
+    stock: { song: 1, feather: 1 },
+    par: 2,
     draw(t) {
-      t.house(0, 26, 22, { roof: "flat", style: "plaster", hue: 3 })
-        .house(26, 40, 30, { roof: "flat", style: "timber", hue: 4 })
-        .house(66, 22, 30, { roof: "flat", style: "brick", hue: 1 })
+      t.house(0, 26, 12, { roof: "flat", style: "plaster", hue: 3 })
+        .house(26, 40, 40, { roof: "flat", style: "timber", hue: 4 })
+        .house(66, 22, 40, { roof: "flat", style: "brick", hue: 1 })
         .wall(88, 0, 10, 3)
-        .house(98, 30, 42, { roof: "flat", style: "plaster", hue: 0 })
-        .wall(72, 37, 26, 5, "wood")
-        .door(34, 30, 1, 10, 30, 60)
-        .door(110, 42, -1, 1, 60, 60)
-        .bed(8, 22);
+        .house(98, 30, 52, { roof: "flat", style: "plaster", hue: 0 })
+        .wall(72, 47, 26, 5, "wood")
+        .door(34, 40, 1, 10, 30, 60)
+        .door(110, 52, -1, 1, 60, 60)
+        .bed(8, 12);
     },
-    plan: ["song 1 l105"],
+    plan: ["song 1 l105", "feather any l28 fall"],
   },
   {
     id: "stork",
     name: "The Stork's Shift",
-    says: "The stork takes whoever steps into its nest, one at a time.",
-    stock: { statue: 1 },
-    par: 1,
+    says: "The stork takes whoever steps into its nest, one at a time. Over there, somebody has to be first.",
+    stock: { statue: 1, mole: 1 },
+    par: 2,
     draw(t) {
       t.house(0, 34, 44, { roof: "gable", style: "timber", hue: 2 })
         .house(34, 44, 34, { roof: "flat", style: "brick", hue: 5 })
-        .wall(78, 0, 22, 3)
-        .house(100, 28, 24, { roof: "flat", style: "plaster", hue: 1 })
-        .stork(56, 34, 106, 24, 1)
+        .wall(78, 0, 18, 3)
+        .house(96, 32, 24, { roof: "flat", style: "plaster", hue: 1 })
+        .poly(M.snow, [
+          [105, 24],
+          [120, 24],
+          [118, 34],
+          [112, 39],
+          [107, 33],
+        ]) // prettier-ignore
+        .stork(56, 34, 100, 24, 1)
         .door(38, 34, 1, 8, 110)
-        .bed(120, 24);
+        .bed(124, 24);
     },
-    plan: ["statue 1 r66", "take 1 t4200"],
+    plan: ["mole 0 r46", "statue 1 r66", "take 1 t4200"],
   },
   {
     id: "slowfirst",
@@ -140,34 +148,37 @@ export const PART2: Recipe[] = [
   {
     id: "choir",
     name: "Rehearsal",
-    says: "Two groups, one singer, and a cat in the middle.",
-    stock: { song: 1, statue: 1 },
-    par: 1,
+    says: "Out, round and back again, and a cat sleeps at the edge.",
+    stock: { song: 1, statue: 1, feather: 1 },
+    par: 3,
     draw(t) {
-      t.house(0, 44, 30, { roof: "flat", style: "brick", hue: 2 })
-        .house(44, 40, 30, { roof: "step", style: "plaster", hue: 4 })
-        .house(84, 44, 30, { roof: "flat", style: "timber", hue: 3 })
-        .cat(64, 42)
-        .cat(76, 34)
-        .door(6, 30, 1, 14, 14)
-        .bed(118, 30);
+      t.house(0, 16, 8, { roof: "flat", style: "timber", hue: 3 })
+        .house(16, 40, 36, { roof: "flat", style: "brick", hue: 2 })
+        .house(56, 40, 36, { roof: "step", style: "plaster", hue: 4 })
+        .wall(96, 0, 32, 3)
+        .cat(24, 36)
+        .cat(76, 46)
+        .door(40, 36, 1, 12, 16)
+        .bed(5, 8);
     },
-    plan: ["song 6 r20"],
+    plan: ["song 6 r51", "statue 0 r80", "take 0 t471", "feather any l18"],
   },
   {
     id: "everybodyup",
     name: "Everybody Up",
     says: "The whole choir lives at the very top.",
     stock: { goat: 1, mason: 1, feather: 1 },
-    par: 2,
+    par: 3,
     draw(t) {
-      t.house(0, 34, 12, { roof: "flat", style: "timber", hue: 1 })
-        .house(34, 30, 34, { roof: "flat", style: "plaster", hue: 0 })
-        .house(64, 30, 46, { roof: "flat", style: "brick", hue: 5 })
-        .house(94, 34, 46, { roof: "flat", style: "timber", hue: 2 })
-        .door(4, 12, 1, 45, 24)
-        .bed(118, 46);
+      t.house(0, 32, 10, { roof: "flat", style: "timber", hue: 1 })
+        .house(32, 28, 30, { roof: "flat", style: "plaster", hue: 0 })
+        .house(60, 28, 42, { roof: "flat", style: "brick", hue: 5 })
+        .wall(88, 0, 9, 4)
+        .house(97, 31, 57, { roof: "flat", style: "timber", hue: 2 })
+        .draught(88, 96, 4, 60)
+        .door(4, 10, 1, 45, 24)
+        .bed(118, 57);
     },
-    plan: ["goat 0 r20", "mason any r40 y>30"],
+    plan: ["goat 0 r20", "mason any r36 y>28", "feather any r80 y>40", "take 44 r50 y>28"],
   },
 ];

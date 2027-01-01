@@ -787,6 +787,20 @@ const HALLS: Readonly<Record<HallId, (b: Builder) => void>> = {
     b.lamp(o + 57, 9.5, -2.4, [6, 14, 24], 20, { flicker: 0.02, always: true });
     b.lamp(o + 57, 7, 2.6, [2, 5, 8], 9, { flicker: 0.02, always: true });
     for (const [x, c] of [[9, [7, 3, 9]], [24, [2, 9, 6]], [36, [8, 3, 5]], [47, [2, 8, 8]]] as const) b.lamp(o + x, 7, -5, c, 13, { flicker: 0, always: true });
+    // Behind it all a round window, petal by petal in another colour.
+    const [wx, wy, wz] = [o + 53.4, 12.2, BACK - 1.6];
+    const spoke = (a: number, r: number, z = wz): V3 => [wx + sin(a) * r, wy + cos(a) * r, z];
+    for (const [r0, r1, n, mats] of [[0.9, 2.7, 8, [s.paneGold, s.paneRose]], [2.95, 5.1, 16, [s.paneViolet, s.paneRose, s.paneGreen, s.paneRose]], [5.35, 6.5, 24, [s.paneGold, s.paneViolet, s.paneViolet]]] as const) {
+      for (let i = 0; i < n; i++) {
+        const [a, w] = [(i / n) * TAU, (0.88 * PI) / n];
+        m.flat(mats[i % mats.length]!).face([spoke(a - w, r0), spoke(a - w, r1 - 0.24 * (r1 - r0)), spoke(a - w * 0.55, r1 - 0.07 * (r1 - r0)), spoke(a, r1), spoke(a + w * 0.55, r1 - 0.07 * (r1 - r0)), spoke(a + w, r1 - 0.24 * (r1 - r0)), spoke(a + w, r0)], [0, 0, 1]);
+        m.round(s.iceBright).pipe([spoke(a + w * 1.13, r0, wz + 0.05), spoke(a + w * 1.13, r1, wz + 0.05)], 0.07, 5);
+      }
+      m.round(s.gold).pipe(Array.from({ length: 49 }, (_, i) => spoke((i / 48) * TAU, r1 + 0.12, wz + 0.08)), 0.09, 6);
+    }
+    lathe(m.round(s.pearl), [[0, 0.7], [0.12, 0.6], [0.2, 0]], 18, ([x, y, z]) => [wx + x, wy + z, wz + y]);
+    b.lamp(wx, wy - 2, -5.2, [15, 6, 9], 16, { flicker: 0, always: true });
+    b.lamp(o + 56.2, 8.8, 1.6, [6, 3.6, 2], 4.5, { flicker: 0.02, always: true });
     // A seat that nobody ever left first.
     const seat = o + 49.5;
     const z = -2.2;

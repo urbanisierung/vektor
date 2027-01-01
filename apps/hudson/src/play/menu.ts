@@ -1,8 +1,22 @@
 /** The menu: plain DOM, driven by mouse, touch and keys alone. It pauses the flight, see `flow.ts`. */
 import { isPhone, type Tier } from "@vektor/engine";
+import { AIRS, airOf, airText } from "./air";
+import {
+  KIND_NAMES,
+  dailyAddress,
+  dailyCode,
+  dayText,
+  jobAddress,
+  offers,
+  stars,
+} from "./jobs/board";
+import { type Job, readCode } from "./jobs/job";
+import { AWARDS, type Award, type Book, dateOf, dayOf, RANKS, rankOf } from "./jobs/logbook";
 import { SKIES, settle, type SkyKind, turnTo, type Weather } from "../weather";
 import { addressOf, HERE, PLACES } from "../places";
 import type { Settings, Volumes } from "./api";
+import { ACTION_NAMES, ACTIONS, bind, canBind, keyFor, keyName } from "./bindings";
+import { button, check, type Child, clock, el, pressed, select, SKY_NAMES, slider } from "./forms";
 import { wrap } from "./display";
 import { type Route, routeOf, ROUTES, stageOf } from "./route";
 import { tierChoices } from "./settings";
@@ -37,98 +51,36 @@ export interface MenuHost {
   learn: Omit<LearnHost, "school" | "renew">;
   openMap(): void;
   resume(): void;
+  book: Book;
+  /** What a job of this place is. */
+  look(code: string): Job | null;
+  /** Code of the one that is flown, or "". */
+  job(): string;
+  /** Takes it; `day`: as the flight of that day. */
+  take(code: string, day: number | null): void;
+  dropJob(): void;
 }
 
-const TABS = ["Aircraft", "Learn", "Place", "Hour", "Weather", "Tasks", "Settings"] as const;
+const TABS = ["Aircraft", "Jobs", "Learn", "Place", "Sky", "Tasks", "Logbook", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 /** Lessons need an airfield that is prepared for them. */
 const SHOWN = TABS.filter((name) => name !== "Learn" || schoolIn(HERE.id));
 
 const MACHINES = ["Kite, light aircraft", "Heron, seaplane", "Wasp, small helicopter"];
 
-const SKY_NAMES: Readonly<Record<SkyKind, string>> = {
-  clear: "Clear",
-  scattered: "Scattered clouds",
-  overcast: "Overcast",
-  fog: HERE.fog,
-  rain: "Rain",
-  snow: "Snow",
-};
-
 const FOCUSABLE = "button:not(:disabled), input, select, a[href]";
 
-type Child = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-const button = (label: string, press: () => void, disabled = false): HTMLButtonElement => {
-  const b = el("button", { type: "button", textContent: label, disabled });
-  b.addEventListener("click", press);
-  return b;
-};
-const pressed = (b: HTMLButtonElement, on: boolean): HTMLButtonElement => {
-  b.setAttribute("aria-pressed", String(on));
-  return b;
-};
+/** What a setting does, under it. */
+const hint = (text: string): HTMLElement => el("small", {}, text);
 
-const clock = (hour: number): string => {
-  const minutes = Math.round(hour * 60) % 1440;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-};
-
-const slider = (
-  label: string,
-  value: number,
-  min: number,
-  max: number,
-  step: number,
-  say: (v: number) => string,
-  set: (v: number) => void,
-): HTMLLabelElement => {
-  const input = el("input", { type: "range" });
-  Object.assign(input, { min: String(min), max: String(max), step: String(step) });
-  input.value = String(value);
-  const out = el("output", { textContent: say(value) });
-  input.addEventListener("input", () => {
-    set(Number(input.value));
-    out.textContent = say(Number(input.value));
-  });
-  // A finger that turns out to scroll has moved the slider on its way: put it back.
-  let before = input.value;
-  input.addEventListener("pointerdown", () => (before = input.value));
-  input.addEventListener("pointercancel", () => {
-    input.value = before;
-    input.dispatchEvent(new Event("input"));
-  });
-  return el("label", {}, el("span", {}, label), input, out);
-};
-
-const select = <T extends string>(
-  label: string,
-  value: T,
-  options: readonly (readonly [T, string])[],
-  set: (v: T) => void,
-): HTMLLabelElement => {
-  const box = el("select");
-  for (const [v, text] of options) box.append(el("option", { value: v, textContent: text }));
-  box.value = value;
-  box.addEventListener("change", () => set(box.value as T));
-  return el("label", {}, el("span", {}, label), box);
-};
-
-const check = (label: string, value: boolean, set: (v: boolean) => void): HTMLLabelElement => {
-  const input = el("input", { type: "checkbox", checked: value });
-  input.addEventListener("change", () => set(input.checked));
-  return el("label", {}, el("span", {}, label), input);
+const hours = (seconds: number): string => {
+  const m = Math.floor(seconds / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 };
 
 const percent = (v: number): string => `${Math.round(v * 100)} %`;
+
+const fact = (what: string, says: string): Child[] => [el("dt", {}, what), el("dd", {}, says)];
 
 export function createMenu(root: HTMLElement, host: MenuHost) {
   const box = el("div", { className: "hd-menu", hidden: true });
@@ -153,6 +105,10 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   root.append(box);
 
   let tab: Tab = "Aircraft";
+  /** How often other jobs were asked for. */
+  let turn = 0;
+  /** Takes the next key for an action; false: another one, please. */
+  let waiting: ((code: string) => boolean) | null = null;
   const s = host.settings;
   const tabButtons = SHOWN.map((name) => {
     const b = button(name, () => show(name));
@@ -181,6 +137,35 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       ],
       (v) => save("cockpit", v === "inside"),
     );
+
+  /** Which key does what, each one to be changed. */
+  const keys = (): Child[] => [
+    el("h3", {}, "Keys"),
+    hint("Press a button, then the key you want. All keys at a glance: ?"),
+    ...ACTION_NAMES.map((action) => {
+      const b = button(keyFor(s.keys, action), () => {
+        b.textContent = "Press a key";
+        waiting = (code) => {
+          if (code === "Escape") b.textContent = keyFor(s.keys, action);
+          else if (!canBind(code)) {
+            b.textContent = `${keyName(code)} is taken`;
+            return false;
+          } else {
+            save("keys", bind(s.keys, action, code));
+            show("Settings", true);
+            panel.querySelector<HTMLElement>(`[aria-label="${ACTIONS[action].what}"]`)?.focus();
+          }
+          return true;
+        };
+      });
+      b.setAttribute("aria-label", ACTIONS[action].what);
+      return el("label", {}, el("span", {}, ACTIONS[action].what), b);
+    }),
+    button("All keys as they were", () => {
+      save("keys", {});
+      show("Settings", true);
+    }),
+  ];
 
   const content: Record<Tab, () => Child[]> = {
     Aircraft: () => [
@@ -255,9 +240,170 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
         }),
       ]),
     ],
-    Hour: () => {
-      const w = host.weather;
+    Jobs: () => {
+      const { data } = host.book;
+      const today = dayOf(Date.now());
+      const rank = rankOf(data.points);
+      const next = RANKS[rank + 1];
+      const flown = host.job();
+      const entry = (code: string, day: number | null): HTMLElement => {
+        const says = readCode(code)!;
+        const here = says.place === HERE;
+        // Another place's land is not here: it only says what kind of job it is.
+        const job = here ? host.look(code) : null;
+        const b = button("", () => {
+          if (here) {
+            host.take(code, day);
+            host.resume();
+          } else
+            location.assign(
+              day === null ? jobAddress(code, location.href) : dailyAddress(day, location.href),
+            );
+        });
+        b.className = "hd-lesson";
+        const best = day === null ? undefined : data.days[day];
+        b.append(
+          el("b", {}, job?.title ?? `${KIND_NAMES[says.kind]} at ${says.place.name}`),
+          el("small", {}, best ? stars(best.medal) : `Level ${says.level}`),
+          el(
+            "span",
+            {},
+            `${job?.about ?? `Opens ${says.place.name}.`} ${MACHINES[says.aircraft]!.split(",")[0]}${
+              job ? `, ${SKY_NAMES[job.sky].toLowerCase()}, ${clock(job.hour)}` : ""
+            }${best ? `. Your best: ${best.score} of 100` : ""}`,
+          ),
+        );
+        return pressed(b, flown === code);
+      };
       return [
+        el(
+          "p",
+          {},
+          `${RANKS[rank]!.name}, ${data.points} points.${
+            next ? ` ${next.name} from ${next.from}, with harder jobs.` : ""
+          }`,
+        ),
+        ...(flown
+          ? [
+              button("Give this job back", () => {
+                host.dropJob();
+                host.resume();
+              }),
+            ]
+          : []),
+        el("h3", {}, `Flight of the day, ${dayText(today)}`),
+        el("p", {}, "The same for everybody today. The result can be passed on as text."),
+        entry(dailyCode(today), today),
+        el("h3", {}, "On the board"),
+        ...offers(HERE, host.aircraft(), data, turn).map((code) => entry(code, null)),
+        button("Other jobs", () => {
+          turn++;
+          show("Jobs", true);
+        }),
+      ];
+    },
+    Logbook: () => {
+      const { data } = host.book;
+      const all = data.seconds[0] + data.seconds[1] + data.seconds[2];
+      const metric = s.units === "metric";
+      const facts = el(
+        "dl",
+        {},
+        ...fact("Rank", `${RANKS[rankOf(data.points)]!.name}, ${data.points} points`),
+        ...fact("In the air", hours(all)),
+        ...MACHINES.flatMap((name, i) =>
+          fact(
+            name.split(",")[0]!,
+            `${hours(data.seconds[i as 0 | 1 | 2])}, ${data.landings[i as 0 | 1 | 2]} landings`,
+          ),
+        ),
+        ...fact(
+          "Way flown",
+          metric ? `${Math.round(data.metres / 1000)} km` : `${Math.round(data.metres / 1852)} NM`,
+        ),
+        ...fact(
+          "Softest touch-down",
+          data.softest > 0
+            ? metric
+              ? `${data.softest.toFixed(2)} m/s`
+              : `${Math.round(data.softest * 196.85)} ft/min`
+            : "none yet",
+        ),
+        ...fact(
+          "Landed at",
+          PLACES.filter((p) => data.places.includes(p.id))
+            .map((p) => p.name)
+            .join(", ") || "nowhere yet",
+        ),
+        ...fact("Jobs", String(data.jobs)),
+        ...fact("Flights of the day", String(Object.keys(data.days).length)),
+      );
+      return [
+        facts,
+        el("h3", {}, "Awards"),
+        ...(Object.keys(AWARDS) as Award[]).map((id) => {
+          const row = el(
+            "p",
+            { className: host.book.has(id) ? "hd-award won" : "hd-award" },
+            el("b", {}, AWARDS[id].name),
+            ` ${AWARDS[id].rule}`,
+          );
+          if (host.book.has(id)) row.append(" ", el("small", {}, "Yours"));
+          return row;
+        }),
+        ...(data.lines.length > 0 ? [el("h3", {}, "Last jobs")] : []),
+        ...data.lines.map((line) =>
+          el(
+            "p",
+            {},
+            `${dateOf(line.day)} · ${line.title} · ${PLACES.find((p) => p.id === line.place)!.name} · ${stars(line.medal)} ${line.score}`,
+          ),
+        ),
+        hint("The logbook is kept in this browser only."),
+      ];
+    },
+    Sky: () => {
+      const w = host.weather;
+      const says = el("p", {}, airText(w, s.air, s.units));
+      const about = hint(airOf(s.air).about);
+      const air = (v: number): void => {
+        save("air", v);
+        says.textContent = airText(w, v, s.units);
+        about.textContent = airOf(v).about;
+      };
+      const level = slider("Wind and bumps", s.air, 0, 1.5, 0.05, percent, (v) => {
+        air(v);
+        mark();
+      });
+      const presets = AIRS.map(({ name, share }) =>
+        button(name, () => {
+          air(share);
+          const input = level.querySelector("input")!;
+          input.value = String(share);
+          level.querySelector("output")!.textContent = percent(share);
+          mark();
+        }),
+      );
+      const mark = (): void =>
+        presets.forEach((b, i) => pressed(b, Math.abs(AIRS[i]!.share - s.air) < 0.01));
+      mark();
+      return [
+        el(
+          "div",
+          { className: "hd-row" },
+          ...(Object.keys(SKIES) as SkyKind[]).map((sky) =>
+            pressed(
+              button(SKY_NAMES[sky], () => {
+                turnTo(w, sky);
+                // At once, also while the flight rests.
+                settle(w);
+                show("Sky");
+                panel.querySelector<HTMLElement>(".hd-row [aria-pressed=true]")?.focus();
+              }),
+              w.sky === sky,
+            ),
+          ),
+        ),
         slider(`Time in ${HERE.name}`, w.hour, 0, 23.75, 0.25, clock, (v) => {
           w.hour = v;
           settle(w);
@@ -271,20 +417,13 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           ],
           (v) => (w.pace = Number(v)),
         ),
+        el("h3", {}, "Air"),
+        el("div", { className: "hd-row" }, ...presets),
+        level,
+        says,
+        about,
       ];
     },
-    Weather: () =>
-      (Object.keys(SKIES) as SkyKind[]).map((sky) =>
-        pressed(
-          button(SKY_NAMES[sky], () => {
-            turnTo(host.weather, sky);
-            // At once, also while the flight rests.
-            settle(host.weather);
-            show("Weather", true);
-          }),
-          host.weather.sky === sky,
-        ),
-      ),
     Tasks: () => {
       const found = SIGHTS.filter((sight) => host.found(sight.id));
       const running = host.running();
@@ -350,6 +489,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           },
         ),
         reload,
+        hint("Automatic measures this device. A step lower if the picture stutters."),
         select(
           "Units",
           s.units,
@@ -368,17 +508,23 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
           ],
           (v) => save("assist", v),
         ),
+        hint(
+          "Easy: the stick asks for bank and climb, and the aircraft keeps itself out of a stall. Real: the stick moves the rudders.",
+        ),
         seat(),
         check("Tilt the phone to steer", s.tilt, (v) => save("tilt", v)),
         check("Invert up and down", s.invertY, (v) => save("invertY", v)),
         slider("Sensitivity", s.sensitivity, 0.2, 3, 0.1, percent, (v) => save("sensitivity", v)),
+        hint("How far the aircraft answers to the same push of stick, key or thumb."),
         check("Reduced motion", s.reducedMotion, (v) => save("reducedMotion", v)),
+        hint("No shaking or leaning of the picture."),
         slider("Text size", s.textScale, 0.85, 1.6, 0.05, percent, (v) => save("textScale", v)),
         volume("Volume", "master"),
         volume("Engine", "engine"),
         volume("Wind and city", "world"),
         volume("Music volume", "music"),
         check("Music", s.music, (v) => save("music", v)),
+        ...(touch.active ? [] : keys()),
       ];
     },
   };
@@ -401,6 +547,25 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
     [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
       (n) => n.offsetParent !== null && n.tabIndex >= 0,
     );
+  // Before everything else that listens, the page's own keys, too.
+  box.addEventListener(
+    "keydown",
+    (e) => {
+      if (!waiting) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (waiting(e.code)) waiting = null;
+    },
+    { capture: true },
+  );
+  box.addEventListener(
+    "pointerdown",
+    () => {
+      waiting?.("Escape");
+      waiting = null;
+    },
+    { capture: true },
+  );
   box.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement;
     const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -419,7 +584,8 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
   });
 
   return {
-    open(): void {
+    open(at: Tab = tab): void {
+      tab = at;
       box.hidden = false;
       map.textContent = touch.active ? "Map" : "Map (M)";
       show(tab);
@@ -428,6 +594,7 @@ export function createMenu(root: HTMLElement, host: MenuHost) {
       if (touch.active) tabButtons[SHOWN.indexOf(tab)]!.scrollIntoView({ block: "nearest" });
     },
     close(): void {
+      waiting = null;
       box.hidden = true;
     },
     get isOpen(): boolean {

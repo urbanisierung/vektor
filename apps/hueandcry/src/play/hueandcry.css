@@ -55,6 +55,23 @@
   background: rgb(22 24 44 / 0.5);
   pointer-events: auto;
 }
+/* The shell's buttons to stop the game and for the graphics stand in the lower right corner: cards leave it to them. */
+.menu:not(.home) {
+  padding-bottom: calc(var(--bottom) + 52px);
+}
+/* What a card is there for stays in sight, however long the card is. */
+.menu:not(.home) .plate {
+  --foot: clamp(16px, 3.4vh, 30px);
+  padding-bottom: 0;
+}
+.menu:not(.home) .plate > .row:last-child {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  margin: 0 calc(var(--side) * -1);
+  padding: 10px var(--side) var(--foot);
+  background: linear-gradient(transparent, var(--paper) 9px);
+}
 .menu.home {
   place-items: stretch start;
   padding: 0;
@@ -67,7 +84,8 @@
   overflow: auto;
   display: grid;
   gap: clamp(9px, 1.9vh, 16px);
-  padding: clamp(16px, 3.4vh, 30px) clamp(18px, 3.8vw, 36px);
+  --side: clamp(18px, 3.8vw, 36px);
+  padding: clamp(16px, 3.4vh, 30px) var(--side);
   background: var(--paper);
   font-size: 17px;
   line-height: 1.42;
@@ -435,12 +453,15 @@
   padding: 14px 18px 14px 14px;
   overflow: hidden;
 }
+.menu.chart:not(.home) .plate {
+  padding-bottom: 14px;
+}
 .atlas {
   position: relative;
 }
 .sheet {
   position: relative;
-  height: min(calc(100vh - 76px), 860px);
+  height: min(calc(100vh - 128px), 860px);
   aspect-ratio: 740 / 900;
   overflow: hidden;
 }
@@ -772,6 +793,21 @@ button.pin::after {
     stroke-dashoffset: 0;
   }
 }
+.entry.way {
+  height: auto;
+  padding-top: 3px;
+  border-top: 1px solid rgb(32 38 63 / 0.25);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.entry.way small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #58627e;
+}
 /* Fits you: underlined in red. Does not: struck through in green. */
 .entry::after {
   content: "";
@@ -1074,6 +1110,9 @@ button.pin::after {
   .ink {
     height: 16px;
   }
+  .entry.way {
+    font-size: 14.5px;
+  }
   .lines {
     gap: 4px;
     margin: 4px 0 2px;
@@ -1144,12 +1183,21 @@ button.pin::after {
     top: calc(var(--top) + 66px);
     left: calc(var(--left) + 114px);
   }
+  /* Low screens have room beside the card, not below it. */
+  .menu:not(.home) {
+    padding-right: calc(var(--right) + 142px);
+    padding-bottom: var(--bottom);
+  }
+  .menu:not(.home) .plate {
+    --foot: 10px;
+    padding-top: 12px;
+  }
   .menu.chart .plate {
     gap: 12px;
   }
   .atlas {
-    width: min(58vw, 460px);
-    max-height: calc(100dvh - 56px);
+    width: min(46vw, 460px);
+    max-height: calc(100dvh - 58px);
     overflow: auto;
   }
   .sheet {
@@ -1220,7 +1268,14 @@ button.pin::after {
   }
   .menu.chart .plate {
     grid-template-columns: 1fr;
+    gap: 10px;
     overflow: auto;
+  }
+  .menu.chart aside h2 {
+    font-size: 20px;
+  }
+  .menu.chart aside h2 small {
+    display: none;
   }
   .atlas {
     max-height: 62dvh;

@@ -13,6 +13,14 @@ export interface Eye {
   zoom: number;
   /** Share of the picture at its lower edge that the dreams need: there the theatre shows its front. */
   foot: number;
+  /** Share at its upper edge that the numbers need. Only where the picture is higher than wide. */
+  head: number;
+  /** Higher than wide, a phone that is held upright: there one sees a part of the stage at a time. */
+  readonly narrow: boolean;
+  /** Cells of the stage from the ground up that matter, and what one sees of it, metres. */
+  readonly used: number;
+  readonly left: number;
+  readonly right: number;
   /** Middle of the picture, metres. */
   x: number;
   y: number;
@@ -22,13 +30,19 @@ export interface Eye {
   drag(du: number, dv: number): void;
   /** Keeps this place in sight when one is near. */
   follow(x: number, y: number): void;
+  /** Goes along with somebody, a little ahead of them. */
+  along(x: number, y: number, dir: number, dt: number): void;
   whole(): void;
+  /** So near that a finger meets one of them, if the picture is narrow. */
+  near(): void;
   /** From the picture into the lane, and back. */
   lane(u: number, v: number, out: { x: number; y: number }): void;
   picture(x: number, y: number, out: { x: number; y: number }): void;
   update(dt: number, time: number, aspect: number): void;
 }
 export const MOST_ZOOM = 5;
+/** Metres that a narrow picture shows at first. */
+const NARROW = 11.5;
 /** Cells from the ground to a little above everything that one has to see: a wide screen need not show the empty sky. */
 function reach({ w, h, cells, beds, doors, hands, storks, lifts }: Level): number {
   let top = cells.length - 1;
@@ -49,20 +63,32 @@ export function createEye(engine: Engine, sim: NightSim): Eye {
   camera.near = 0.5;
   /** Height of the picture in the lane when all is in it. */
   let [round, used] = [-1, 0];
-  const all = (): number => {
-    const { level } = sim.night.world;
+  const high0 = (): number => {
     if (round !== sim.round) {
       round = sim.round;
-      used = reach(level);
+      used = reach(sim.night.world.level);
     }
-    const { w } = level;
-    const h = used;
-    return Math.max((h * CELL + 1) / (1 - eye.foot), (w * CELL + 1.2) / aspect);
+    return used;
   };
+  const all = (): number =>
+    Math.max((high0() * CELL + 1) / (1 - eye.foot - eye.head), (sim.night.world.level.w * CELL + 1.2) / aspect); // prettier-ignore
   const eye: Eye = {
     home: true,
     zoom: 1,
     foot: 0.03,
+    head: 0,
+    get narrow() {
+      return aspect < 0.8;
+    },
+    get used() {
+      return high0();
+    },
+    get left() {
+      return x - (high * aspect) / 2;
+    },
+    get right() {
+      return x + (high * aspect) / 2;
+    },
     x: 16,
     y: 9,
     shake(strength) {
@@ -87,6 +113,20 @@ export function createEye(engine: Engine, sim: NightSim): Eye {
       eye.x = Math.min(px + w, Math.max(px - w, eye.x));
       eye.y = Math.min(py + h, Math.max(py - h, eye.y));
     },
+    along(px, py, dir, dt) {
+      const now = all() / eye.zoom;
+      const ease = 1 - Math.exp(-2.5 * dt);
+      eye.x += (px + dir * now * aspect * 0.16 - eye.x) * ease;
+      // In the middle of what the numbers and the dreams leave free.
+      eye.y += (py - ((eye.foot - eye.head) / 2) * now - eye.y) * ease;
+    },
+    near() {
+      eye.whole();
+      if (!eye.narrow) return;
+      const [door] = sim.night.world.level.doors;
+      if (door) [eye.x, eye.y] = [door.x * CELL, door.y * CELL];
+      eye.zoom = Math.min(MOST_ZOOM, Math.max(1, (all() * aspect) / NARROW));
+    },
     whole() {
       eye.zoom = 1;
       eye.y = 0;
@@ -110,11 +150,14 @@ export function createEye(engine: Engine, sim: NightSim): Eye {
         -1.5 + rx,
         wide + 1.5 - rx,
         -0.4 - now * eye.foot + ry,
-        tall + 0.7 - ry,
+        (eye.narrow ? high0() * CELL : tall) +
+          0.7 +
+          now * (eye.head + (eye.narrow ? 0.18 : 0)) -
+          ry,
       ];
       eye.x = x0 > x1 ? wide / 2 : Math.min(x1, Math.max(x0, eye.x));
       if (eye.home) eye.y = tall / 2;
-      eye.y = y0 > y1 ? (y0 + y1) / 2 : Math.min(y1, Math.max(y0, eye.y));
+      eye.y = y0 > y1 ? (eye.narrow ? y0 : (y0 + y1) / 2) : Math.min(y1, Math.max(y0, eye.y));
       home += ((eye.home ? 1 : 0) - home) * (1 - Math.exp(-2.2 * dt));
       const ease = 1 - Math.exp(-10 * dt);
       x += (eye.x - x) * ease;

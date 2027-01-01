@@ -10,15 +10,20 @@ import greenwave from "../stills/greenwave-hero.webp";
 import happypath from "../stills/happypath-hero.webp";
 import heist from "../stills/heist-drone.webp";
 import hudson from "../stills/hudson-hero.webp";
+import hueandcry from "../stills/hueandcry-hero.webp";
 import keeplight from "../stills/keeplight-hero.webp";
 import kettlerun from "../stills/kettlerun-hero.webp";
 import knell from "../stills/knell-hero.webp";
 import longshadow from "../stills/longshadow-haverley.webp";
+import lostproperty from "../stills/lostproperty-hero.webp";
+import nightcap from "../stills/nightcap-hero.webp";
 import plumb from "../stills/plumb-hero.webp";
 import rugrailway from "../stills/rugrailway-hero.webp";
 import secondhand from "../stills/secondhand-hero.webp";
+import shortcut from "../stills/shortcut-hero.webp";
 import slowacre from "../stills/slowacre-hero.webp";
 import tag from "../stills/tag-runner.webp";
+import thaw from "../stills/thaw-hero.webp";
 import tidewright from "../stills/tidewright-hero.webp";
 import tubthumpers from "../stills/tubthumpers-hero.webp";
 import wayleave from "../stills/wayleave-hero.webp";
@@ -123,6 +128,46 @@ export const SHELF: readonly Card[] = [
     still: kettlerun,
     alt: "Tilly, a young otter in a yellow raincoat and blue rubber boots, runs through the grass with a kettle on her back",
     stripe: "#e8894a",
+  },
+  {
+    game: "hueandcry",
+    kind: "City caper from above",
+    text: "The police only know what somebody saw. Paint the car, change your coat, and it was somebody else.",
+    still: hueandcry,
+    alt: "A red sports car squeezed between two police cars beside a sprayer's with a colour wheel on its roof, seen from above",
+    stripe: "#d8412f",
+  },
+  {
+    game: "thaw",
+    kind: "Cinematic platformer",
+    text: "A palace of ice stands for one hour. Run, climb and fence to its heart before the sun has it.",
+    still: thaw,
+    alt: "Sunniva in a red coat, her blade glowing, crosses it with a guard of ice in a gallery full of rose light at dawn",
+    stripe: "#7fc4ee",
+  },
+  {
+    game: "nightcap",
+    kind: "Crowd puzzle",
+    text: "A whole town sleepwalks over the roofs. Lead it to bed with dreams that pass on like a yawn, and wake nobody.",
+    still: nightcap,
+    alt: "Sleepwalkers in nightshirts and nightcaps walk in a line over a snowy roof before a huge full moon, the first one steps off the edge dreaming of a feather",
+    stripe: "#ffcf6e",
+  },
+  {
+    game: "lostproperty",
+    kind: "Point-and-click comedy",
+    text: "First day at the office where all that is lost arrives: tempers, voices, the thread. Somebody lost tomorrow.",
+    still: lostproperty,
+    alt: "A small green office with a long wooden counter reading Lost Property, a clerk in a blue coat on a red rug, and a black boiler with a glowing face",
+    stripe: "#b5362d",
+  },
+  {
+    game: "shortcut",
+    kind: "A maze to be mown",
+    text: "Mow a hedge maze by night while its topiary animals hunt you. Long grass hides you, short grass is quick.",
+    still: shortcut,
+    alt: "A gnome with a white beard and a tall red hat rides a small red mower through high grass by moonlight, a fox clipped from rust-red hedge close beside",
+    stripe: "#c23a26",
   },
   {
     game: "tidewright",

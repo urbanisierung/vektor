@@ -210,7 +210,7 @@ try {
   await tap('.hd-menu [role=tab]:text-is("Aircraft")');
   await picture("menu");
   await tap(button("Heron, seaplane"));
-  await page.waitForFunction(() => document.querySelector(".hd-menu").hidden);
+  await page.waitForFunction(() => document.querySelector('.hd-menu[aria-label="Menu"]').hidden);
   await page.waitForTimeout(300);
   check((await read()).aircraft === 1, "menu: the Heron flies");
 
@@ -390,7 +390,7 @@ try {
   const away = (await read()).tick;
   await page.waitForTimeout(500);
   check(
-    (await read()).tick === away && (await page.locator(".hd-menu").isVisible()),
+    (await read()).tick === away && (await page.locator('.hd-menu[aria-label="Menu"]').isVisible()),
     "hidden tab: paused, the menu is there",
   );
   // oxlint-disable-next-line eslint/no-underscore-dangle

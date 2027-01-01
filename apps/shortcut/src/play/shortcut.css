@@ -480,6 +480,14 @@
   background: #2f6b3c;
   font-size: 16px;
 }
+.pill.deep {
+  background: #146b63;
+  color: #d6fff6;
+  outline: 2px solid #7fe8d8;
+}
+.pill.seen {
+  background: #a8321f;
+}
 .time {
   position: absolute;
   top: 0;
@@ -585,6 +593,14 @@
 .riser.clip {
   color: #b9f08d;
   font-size: 23px;
+}
+.riser.lost {
+  color: #8ff0e0;
+  font-size: 40px;
+}
+.riser.found {
+  color: #ff7a5a;
+  font-size: 40px;
 }
 .riser.bad {
   color: #ff9a86;

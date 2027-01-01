@@ -210,6 +210,7 @@ export function createMenu(
         btn("Back", home, "plain", !isOpen),
       ),
     );
+    document.querySelector(".tabs [aria-selected=true]")?.scrollIntoView({ inline: "center", block: "nearest" }); // prettier-ignore
   };
 
   const slider = (name: string, key: "sound" | "music"): HTMLElement => {

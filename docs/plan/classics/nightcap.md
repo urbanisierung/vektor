@@ -16,23 +16,26 @@ The night watch leads them to their beds with dreams, and a dream passes on to w
 - Every level carries a plan that wins it with all three marks. A new one without does not pass the test.
 - The night of the day is built from the date and offered only when a program has won it. Its plan is what "Show me a way" plays.
 - A link and a save are read as a stranger's text (`link.ts`, `keep.ts`): only what a level can really hold gets through, names lose everything but letters, digits and a few marks.
+- From the second part on at most two nights of a part are won with one dream, and the last three need three or more. A night that is won by giving dreams at random is no night:
+  the first part teaches, there it may happen.
+- Upright, a phone shows a part of the stage: near enough that a finger meets one sleeper, going along with the chosen one, and all of it as a strip (`strip.ts`) that one can tap.
 - One's own level can be sent only after one has won it. No streaks, nothing to buy.
 
 ## Where things are
 
-| Folder             | What                                                                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Folder             | What                                                                                                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/core/`        | the game without a picture. `tuning.ts` numbers, `world.ts` rules, `night.ts` winding, `build.ts` the words that levels are drawn with, `plan.ts` plans and who follows them, `search.ts` a program that looks for ways, `folk.ts` the people |
-| `src/core/levels/` | the forty-five levels, nine to each part of the town                                                                                                                                                                                       |
-| `src/look/`        | ground that can be dug (`ground.ts`), houses and backdrop (`town.ts`), people, things, dream pictures, surfaces (`paint.wgsl`), all by code                                                                                                |
-| `src/play/`        | `desk.ts` what the player has in hand (keys, thumbs, pad and the lesson all go through it), camera, hands, display, menu, builder, lesson, sound                                                                                          |
-| `src/`             | `scene.ts` shows a night, `game.ts` joins everything, `still.ts` pictures                                                                                                                                                                  |
+| `src/core/levels/` | the forty-five levels, nine to each part of the town                                                                                                                                                                                          |
+| `src/look/`        | ground that can be dug (`ground.ts`), houses and backdrop (`town.ts`), water and quays (`canal.ts`), people, things, dream pictures, surfaces (`paint.wgsl`), all by code                                                                     |
+| `src/play/`        | `desk.ts` what the player has in hand (keys, thumbs, pad and the lesson all go through it), camera, hands, display, menu, builder, lesson, sound                                                                                              |
+| `src/`             | `scene.ts` shows a night, `game.ts` joins everything, `still.ts` pictures                                                                                                                                                                     |
 
 ## How to add
 
 - A level: an entry in `levels/part*.ts`. `draw` builds it from houses, polygons of snow or thatch and things; a cell is 25 cm, the stage 128 by 72. The plan is a
-  list of orders, `"mole 0 r33"`: this dream, to number 0 (or `any`, whoever gets there first), when they walk to the right past 33. `take`, `t` (step), `y>`,
-  `home`: `plan.ts`. The test plays it. Look for cheaper ways, with fewer dreams than `par`: `SEARCH=700 ONLY=<id>`, see below.
+  list of orders, `"mole 0 r33"`: this dream, to number 0 (or `any`, whoever gets there first), when they walk to the right past 33. `take`, `t` (step), `l`, `y>`,
+  `y<`, `fall`: `plan.ts`. The test plays it. Look for cheaper ways, with fewer dreams than `par`: `SEARCH=700 ONLY=<id>`, see below.
 - A dream: its number and stock in `tuning.ts`, what it does in `world.ts`, a picture and colour in `look/icons.ts`, a word in `play/words.ts`.
 - A person: `folk.ts`. Sixty is the number of people in the largest level, and the test counts them.
 

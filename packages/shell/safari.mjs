@@ -34,6 +34,11 @@ const GAMES = {
   fairshare: "/fairshare/play/",
   tubthumpers: "/tubthumpers/play/",
   slowacre: "/slowacre/play/",
+  hueandcry: "/hueandcry/play/",
+  thaw: "/thaw/play/",
+  nightcap: "/nightcap/play/",
+  lostproperty: "/lostproperty/play/",
+  shortcut: "/shortcut/play/",
 };
 /** `PART=2/3`: every third game, beginning with the second, so that several Macs can share the work. */
 const [turn, turns] = (process.env.PART ?? "1/1").split("/").map(Number);

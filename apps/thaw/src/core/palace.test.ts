@@ -32,8 +32,7 @@ test("no minute leaves a place from which there is no way out", () => {
 
 test("out of every hall by the real rules, at any time", () => {
   for (const id of ORDER) {
-    const step = FULL ? 1 : 30;
-    for (let minute = FULL ? 0 : 12; minute < 60; minute += step) {
+    for (const minute of FULL ? Array.from({ length: 60 }, (_, m) => m) : [12, 42, 58]) {
       const ways = goalsOf(id).filter((g) => cross(enter(hallOf(id), minute), g));
       expect(ways.length, `${id} at ${minute}`).toBeGreaterThan(0);
     }
@@ -65,6 +64,7 @@ test("the computer reaches the heart by the real rules: early, late, by either w
     [30, 1],
     [45, 0],
   ] as const) {
+    if (!FULL && (began === 45 || (began === 0 && door === 1))) continue;
     const { journey, end } = through(began, door);
     const ending = endingOf(end.run, true);
     expect(journey.arrivals.length).toBeGreaterThanOrEqual(10);

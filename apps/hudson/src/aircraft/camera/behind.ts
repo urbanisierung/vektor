@@ -26,6 +26,9 @@ export function createBehind(seeing: Seeing): Viewpoint {
   let surge = 0;
   let reach = 1;
   let lift = 0;
+  /** Metres that the camera stays behind when the aircraft is pushed up or drops, and how it trembles. */
+  const heave = new Spring(5);
+  let clock = 0;
   let wantReach = 1;
   let wantLift = 0;
 
@@ -69,6 +72,7 @@ export function createBehind(seeing: Seeing): Viewpoint {
         pitch.cut(climb);
         tilt.cut(bank);
         turn.cut(rate);
+        heave.cut(0);
         speed = whole;
         surge = 0;
       } else if (dt > 0) {
@@ -76,6 +80,8 @@ export function createBehind(seeing: Seeing): Viewpoint {
         pitch.step(climb, dt);
         tilt.step(bank, dt);
         turn.step(rate, dt);
+        heave.step(clamp((craft.floats[Plane.load]! - 1) * 0.5, -0.5, 0.7), dt);
+        clock += dt;
         surge += ((whole - speed) / dt - surge) * ease(2, dt);
         speed = whole;
       }
@@ -117,6 +123,10 @@ export function createBehind(seeing: Seeing): Viewpoint {
       eye[0] = x + boom[0]! * reach;
       eye[1] = y + (boom[1]! + lift) * reach;
       eye[2] = z + boom[2]! * reach;
+      if (!seeing.reducedMotion) {
+        const shake = craft.floats[Plane.shake]! * 0.05 * reach;
+        eye[1] += shake * (Math.sin(clock * 71) + Math.sin(clock * 47)) - heave.value * reach;
+      }
       eye[1] = Math.max(eye[1], floorAt(city, eye[0], eye[2]));
 
       // Look ahead of the aircraft; less far when close or high, so that it stays in the picture.

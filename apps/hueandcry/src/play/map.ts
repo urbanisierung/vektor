@@ -47,9 +47,14 @@ export function mapPage(
     }
     says.textContent = mark ? `Marked: ${mark.what}` : "The mark is gone.";
   };
+  /** What it is, and still that it is marked, if it is. */
+  const tell = (p: { x: number; z: number }, text: string): void => {
+    const here = mark && Math.hypot(mark.x - p.x, mark.z - p.z) < 2;
+    says.textContent = here ? `Marked: ${text}` : text;
+  };
   const pins: { b: HTMLElement; x: number; z: number }[] = [];
   const pin = (cls: string, text: string, p: { x: number; z: number }, colour = ""): void => {
-    const b = el("button", { type: "button", cls: `pin ${cls}`, title: text, aria: { label: text }, onclick: () => choose({ x: p.x, z: p.z, what: text }), onpointerenter: () => void (says.textContent = text), onfocus: () => void (says.textContent = text) }); // prettier-ignore
+    const b = el("button", { type: "button", cls: `pin ${cls}`, title: text, aria: { label: text }, onclick: () => choose({ x: p.x, z: p.z, what: text }), onpointerenter: () => tell(p, text), onfocus: () => tell(p, text) }); // prettier-ignore
     if (colour) b.style.setProperty("--pin", colour);
     pins.push({ b, x: p.x, z: p.z });
   };

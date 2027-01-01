@@ -25,7 +25,7 @@ export function entries(w: World): Entry[] {
   }
   if (slip.coat !== ALL_COATS) out.push({ what: "coat", text: `${COATS[31 - Math.clz32(slip.coat)]!.id} coat`, me: slip.coat & (1 << me.coat) ? 1 : 0, vague: false }); // prettier-ignore
   const { way } = slip;
-  out.push({ what: "way", text: way >= 0 ? `${WAYS[way]}, ${slip.street}` : slip.street, me: -1, vague: way < 0 }); // prettier-ignore
+  out.push({ what: "way", text: way >= 0 ? `${slip.street}, going ${WAYS[way]}` : slip.street, me: -1, vague: way < 0 }); // prettier-ignore
   return out;
 }
 /** The paint of the slip as a colour, -1 when it is not one. */

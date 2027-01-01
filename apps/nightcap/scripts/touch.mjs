@@ -65,12 +65,45 @@ try {
       const box = document.getElementById("view").getBoundingClientRect();
       return { x: box.left + at.x * box.width, y: box.top + at.y * box.height };
     }, who);
+  /** Until the picture has stopped gliding, or a finger comes down where the sleeper was. Counted in pictures: seconds can go by without one here. */
+  const still = () =>
+    page.evaluate(async () => {
+      const { eye } = window.tour;
+      for (let calm = 0, was = NaN; calm < 4;) {
+        await new Promise(requestAnimationFrame);
+        const now = eye.x + eye.y * 7 + eye.right - eye.left;
+        calm = Math.abs(now - was) < 0.01 ? calm + 1 : 0;
+        was = now;
+      }
+    });
   await picture("title");
   await press(page.getByRole("button", { name: /^Begin: / }));
   await pass("w.active(0) && w.s[0] > 28");
+  if (kind === "phone") {
+    // Upright one begins near enough for a finger, goes along with the first of them, and has the whole stage as a strip.
+    await page.waitForTimeout(3000);
+    const first = await place(0);
+    const { width } = page.viewportSize();
+    check(first.x > 0 && first.x < width, "the picture goes along with the first sleeper");
+    // The picture comes nearer by and by, and few are drawn in a second here.
+    await until(`(1.25 / (t.eye.right - t.eye.left)) * ${width} > 34`);
+    check(true, "a sleeper is tall enough for a finger");
+    const strip = await page.locator(".strip").boundingBox();
+    const here = await read("t.eye.x");
+    await page.touchscreen.tap(strip.x + strip.width * 0.8, strip.y + strip.height / 2);
+    await until(`t.eye.x > ${here} + 5`);
+    await page.waitForTimeout(1200);
+    check((await read("t.eye.x")) > here + 5, "a tap on the strip looks at another part of the stage, and stays there"); // prettier-ignore
+    await picture("strip");
+    await press(button("The whole town"));
+    await until("t.eye.zoom === 1");
+    await press(button("The whole town"));
+    await until("t.eye.zoom > 1.5");
+    check(true, "one button shows the whole town and goes back to the sleepers");
+  }
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
-  await page.waitForTimeout(600);
+  await still();
   const at = await place(0);
   if (wide) await page.mouse.click(at.x, at.y);
   else await page.touchscreen.tap(at.x, at.y);
@@ -125,11 +158,12 @@ try {
   await press(page.locator(".dreams button").first());
   await press(button("Plan: time stands still"));
   await until("t.desk.plan");
-  await page.waitForTimeout(600);
+  await still();
   const again = await place(0);
   if (wide) await page.mouse.click(again.x, again.y);
   else await page.touchscreen.tap(again.x, again.y);
   await until("w.used >= 1");
+  check((await read("w.s[4]")) === 4, "the one in front has the mole");
   await press(button("Plan: time stands still"));
   await press(button("Fast"));
   check((await read("t.desk.speed")) === 3, "the double arrow lets it run");
@@ -150,6 +184,8 @@ try {
   await picture("town");
 } catch (e) {
   failures.push(String(e));
+  // How far the night is, for whoever has to find out why it did not end.
+  console.log(await read("JSON.stringify({ used: w.used, home: w.home, count: w.count, tick: t.sim.night.tick, speed: t.desk.speed, plan: t.desk.plan, held: t.desk.held, x: [...w.s].filter((_, i) => i % 19 === 0) })").catch(String)); // prettier-ignore
   if (out) await page?.screenshot({ path: `${out}/${kind}-failed.png` }).catch(() => {});
 } finally {
   await browser.close();

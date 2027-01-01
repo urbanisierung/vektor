@@ -12,7 +12,7 @@ export interface Persona {
   /** From and to which hour they are out. */
   hours: readonly [number, number];
   coat: number;
-  hat: 0 | 1 | 2 | 3;
+  hat: number;
   /** When they have just leapt aside. */
   jump: string;
   /** When they see whoever it was again. */
@@ -66,8 +66,11 @@ export interface Walker {
   s: number;
   vx: number;
   vz: number;
-  /** Belongs to a job. */
+  /** Belongs to a job; "idle": to a spot where they stay. */
   kept: string | null;
+  /** Index in `City.spots`, -1: goes about. */
+  spot: number;
+  sits: boolean;
   /** What was seen, on its way to the police. */
   telling: number;
   greeted: boolean;
@@ -81,11 +84,18 @@ export const nameOf = (chance: Chance): string => chance.of(GENERIC);
 function line(city: City, w: Walker, out: { x: number; z: number }): void {
   const e = city.edges[w.edge]!;
   const a = city.nodes[e.a]!;
-  const off = w.side * (e.half + e.pave * 0.62);
+  // Not all in one file.
+  const off = w.side * (e.half + e.pave * (0.47 + ((w.id * 7) % 5) * 0.038));
   out.x = a.x + e.dx * w.s - e.dz * off;
   out.z = a.z + e.dz * w.s + e.dx * off;
 }
 const p = { x: 0, z: 0 };
+/** In the place of a hat: goes on four legs. */
+export const DOG = 9;
+/** So many kinds of hats `people.ts` can draw. */
+export const HATS = 9;
+/** What people wear who are nobody in particular. */
+const WORN = [0, 1, 1, 2, 2, 3, 6, 7, 7, 8] as const;
 export function newWalker(world: World, id: number, edge: number, s: number): Walker {
   const { chance, city, hour } = world;
   const e = city.edges[edge]!;
@@ -96,7 +106,7 @@ export function newWalker(world: World, id: number, edge: number, s: number): Wa
     if (one.home === e.district && hour >= one.hours[0] && hour < one.hours[1] && world.folk.every((f) => f.who !== some)) who = some; // prettier-ignore
   }
   const persona = PERSONAS[who];
-  const w: Walker = { id, who, name: persona?.name ?? nameOf(chance), constable: false, x: 0, z: 0, px: 0, pz: 0, y: 0, hop: 0, yaw: 0, coat: persona?.coat ?? chance.below(COATS.length), hat: persona?.hat ?? chance.below(4), pace: chance.between(1.1, 1.7), mood: Mood.walk, left: 0, edge, side: chance.next() < 0.5 ? 1 : -1, dir: chance.next() < 0.5 ? 1 : -1, s, vx: 0, vz: 0, kept: null, telling: 0, greeted: false, step: chance.next() * 6, gone: false }; // prettier-ignore
+  const w: Walker = { id, who, name: persona?.name ?? nameOf(chance), constable: false, x: 0, z: 0, px: 0, pz: 0, y: 0, hop: 0, yaw: 0, coat: persona?.coat ?? chance.below(COATS.length), hat: persona?.hat ?? chance.of(WORN), pace: chance.between(1.1, 1.7), mood: Mood.walk, left: 0, edge, side: chance.next() < 0.5 ? 1 : -1, dir: chance.next() < 0.5 ? 1 : -1, s, vx: 0, vz: 0, kept: null, spot: -1, sits: false, telling: 0, greeted: false, step: chance.next() * 6, gone: false }; // prettier-ignore
   line(city, w, p);
   w.x = w.px = p.x;
   w.z = w.pz = p.z;
@@ -111,6 +121,7 @@ export function leap(world: World, w: Walker, v: Vehicle): void {
   w.vx = -s * side * quick + c * 0.8;
   w.vz = c * side * quick + s * 0.8;
   w.mood = Mood.leap;
+  w.sits = false;
   w.left = 0.42;
   w.hop = 0.42;
   w.yaw = Math.atan2(v.z - w.z, v.x - w.x);
@@ -137,8 +148,12 @@ export function walk(world: World, w: Walker): void {
     case Mood.look:
     case Mood.stand:
       w.vx = w.vz = 0;
-      if (w.left <= 0 && w.mood !== Mood.stand)
-        w.mood = w.kept === "market" ? Mood.stand : Mood.walk;
+      if (w.left <= 0 && w.mood !== Mood.stand) {
+        w.mood = w.kept === "idle" ? Mood.stand : Mood.walk;
+        // Back to what they were looking at.
+        const spot = city.spots[w.spot];
+        if (spot && Math.hypot(spot.x - w.x, spot.z - w.z) < 0.5) w.yaw = spot.yaw;
+      }
       break;
     case Mood.run:
       // Who runs is steered from elsewhere.
@@ -185,13 +200,17 @@ export function walk(world: World, w: Walker): void {
       }
     }
   }
+  if (w.mood === Mood.stand && w.spot >= 0) return;
   if (w.mood !== Mood.stand) keepOut(city, w, 0.3);
   w.y = city.high(w.x, w.z);
 }
 /** Leaps before anything can touch them. */
 export function heed(world: World, w: Walker): void {
   for (const v of world.vehicles) {
-    const [dx, dz] = [w.x - v.x, w.z - v.z];
+    const dx = w.x - v.x;
+    const dz = w.z - v.z;
+    // Most are far away.
+    if (dx > 16 || dx < -16 || dz > 16 || dz < -16) continue;
     const k = KINDS[v.kind]!;
     const reach = k.long / 2 + 9;
     if (dx * dx + dz * dz > reach * reach || v.sunk > 0) continue;
@@ -209,7 +228,8 @@ export function heed(world: World, w: Walker): void {
       if (Math.abs(along) > 1.5 && w.mood !== Mood.leap) leap(world, w, v);
       continue;
     }
-    if (w.mood === Mood.leap || w.mood === Mood.stand || Math.abs(along) < 3) continue;
+    if (w.mood === Mood.leap || (w.mood === Mood.stand && w.kept !== "idle") || Math.abs(along) < 3)
+      continue;
     const time = ((along > 0 ? ahead : -ahead) - k.long / 2) / Math.abs(along);
     if (time > 0 && time < 0.55 && Math.abs(side) < wide + 0.25) leap(world, w, v);
   }

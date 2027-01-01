@@ -58,9 +58,9 @@ export const PALETTES: Readonly<Record<GardenName, Palette>> = {
     saturation: 0.08,
   },
   kitchen: {
-    long: [0.3, 0.5, 0.26],
-    light: [0.8, 1.5, 0.48],
-    dark: [0.46, 0.85, 0.24],
+    long: [0.16, 0.31, 0.2],
+    light: [1.05, 1.75, 0.5],
+    dark: [0.62, 1.1, 0.3],
     petal: [1, 0.72, 0.95],
     hedge: [1.2, 1.7, 1.0],
     heart: 0x141a0a,

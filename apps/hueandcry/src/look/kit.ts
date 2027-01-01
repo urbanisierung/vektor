@@ -75,7 +75,7 @@ export class Model {
 }
 
 /** Most things with a matrix of their own. */
-const MOVING = 2600;
+const MOVING = 4400;
 
 export class Kit {
   readonly still: Transforms;

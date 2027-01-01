@@ -76,8 +76,9 @@ const parterre: Draft[] = [
   {
     name: "Something Rustles",
     goal: MOW,
+    pace: 0.9,
     says: "Mow every path. The fox follows your track.",
-    tip: "The fox has a nose, no eyes to speak of. Your track smells for nine seconds: don't mow yourself into a corner.",
+    tip: "The fox has a nose, no eyes to speak of. Your track smells for nine seconds: get ahead of it, hold the blades up in long grass, and it has lost you.",
     maze: mirrored(`
 ##########
 #. . .|. f
@@ -94,6 +95,7 @@ const parterre: Draft[] = [
   {
     name: "The Whetstone",
     goal: MOW,
+    pace: 0.94,
     says: "Mow every path. The shed sharpens your blades.",
     tip: "Over the whetstone, and for nine seconds you clip whoever comes too near. Every clip makes the blades blunter.",
     maze: mirrored(`
@@ -113,7 +115,7 @@ const parterre: Draft[] = [
     name: "Lost Balls",
     goal: { kind: "balls" },
     says: "Find the six croquet balls in the long grass.",
-    tip: "They only want the balls. What you leave standing keeps hiding you.",
+    tip: "You only want the balls. Every patch that you leave standing is a place to vanish in.",
     maze: `
 #######################
 #. . . . .|. . . .|. .#
@@ -159,7 +161,7 @@ const parterre: Draft[] = [
     name: "Daisies",
     goal: { kind: "picture", spare: 2 },
     says: "Mow around the daisies. Two may go, no more.",
-    tip: "Hold the blades up and you ride over grass and flowers without cutting them. Slower, and very quiet.",
+    tip: "Hold the blades up and you ride over grass and flowers without cutting them. And whoever does that has vanished.",
     maze: mirrored(`
 ##############
 #. . .|. . . .
@@ -234,7 +236,7 @@ const kitchen: Draft[] = [
     name: "Beans",
     goal: MOW,
     says: "Mow between the rows. The goose has good ears.",
-    tip: "The ring around the goose is how far she hears you. Mowing is loud. Blades up is a whisper.",
+    tip: "The ring around the goose is how far she hears you. Mowing is loud. Blades up in long grass, and she hears nothing.",
     maze: mirrored(`
 ##############
 #. . . . . . .
@@ -932,7 +934,7 @@ const lawn: Draft[] = [
     name: "Everybody",
     goal: MOW,
     rockets: true,
-    pace: 0.94,
+    pace: 0.98,
     says: "Mow every path. All of them came.",
     maze: mirrored(`
 ##################
@@ -1046,46 +1048,46 @@ const lawn: Draft[] = [
 
 /** Seconds that the computer player needs without any tuning, times what a person may take. Written by `balance.test.ts`. */
 const PARS: Readonly<Record<string, number>> = {
-  "parterre-1": 17,
-  "parterre-2": 47,
-  "parterre-3": 53,
-  "parterre-4": 25,
-  "parterre-5": 61,
-  "parterre-6": 86,
-  "parterre-7": 45,
-  "parterre-8": 35,
-  "kitchen-1": 87,
-  "kitchen-2": 86,
-  "kitchen-3": 31,
-  "kitchen-4": 35,
-  "kitchen-5": 129,
-  "kitchen-6": 112,
-  "kitchen-7": 70,
-  "kitchen-8": 37,
-  "terraces-1": 68,
-  "terraces-2": 69,
-  "terraces-3": 49,
-  "terraces-4": 84,
-  "terraces-5": 88,
-  "terraces-6": 78,
-  "terraces-7": 34,
-  "terraces-8": 32,
-  "glasshouse-1": 42,
-  "glasshouse-2": 49,
-  "glasshouse-3": 105,
-  "glasshouse-4": 42,
-  "glasshouse-5": 112,
-  "glasshouse-6": 61,
-  "glasshouse-7": 89,
-  "glasshouse-8": 53,
-  "lawn-1": 86,
-  "lawn-2": 32,
-  "lawn-3": 120,
-  "lawn-4": 35,
-  "lawn-5": 166,
-  "lawn-6": 86,
-  "lawn-7": 134,
-  "lawn-8": 98,
+  "parterre-1": 15,
+  "parterre-2": 40,
+  "parterre-3": 40,
+  "parterre-4": 26,
+  "parterre-5": 59,
+  "parterre-6": 71,
+  "parterre-7": 44,
+  "parterre-8": 45,
+  "kitchen-1": 71,
+  "kitchen-2": 73,
+  "kitchen-3": 35,
+  "kitchen-4": 32,
+  "kitchen-5": 142,
+  "kitchen-6": 93,
+  "kitchen-7": 81,
+  "kitchen-8": 42,
+  "terraces-1": 59,
+  "terraces-2": 61,
+  "terraces-3": 99,
+  "terraces-4": 78,
+  "terraces-5": 77,
+  "terraces-6": 67,
+  "terraces-7": 29,
+  "terraces-8": 34,
+  "glasshouse-1": 33,
+  "glasshouse-2": 43,
+  "glasshouse-3": 92,
+  "glasshouse-4": 39,
+  "glasshouse-5": 82,
+  "glasshouse-6": 56,
+  "glasshouse-7": 81,
+  "glasshouse-8": 41,
+  "lawn-1": 76,
+  "lawn-2": 36,
+  "lawn-3": 103,
+  "lawn-4": 26,
+  "lawn-5": 197,
+  "lawn-6": 132,
+  "lawn-7": 126,
+  "lawn-8": 77,
 };
 
 const of = (garden: GardenName, drafts: Draft[]): Level[] =>

@@ -1,5 +1,6 @@
 import type { Tier } from "@vektor/engine";
 import type { Settings } from "./api";
+import { parseKeys } from "./bindings";
 
 const KEY = "hudson.settings";
 const TIERS = [
@@ -23,11 +24,13 @@ export function defaultSettings(): Settings {
     tilt: false,
     invertY: false,
     sensitivity: 1,
+    air: 0.4,
     reducedMotion: false,
     textScale: 1,
     music: true,
     cockpit: false,
     voice: false,
+    keys: {},
   };
 }
 
@@ -56,6 +59,8 @@ export function loadSettings(storage: Pick<Storage, "getItem"> | null = safeStor
     if (typeof r[k] === "boolean") out[k] = r[k];
   }
   if (within(r["sensitivity"], 0.2, 3)) out.sensitivity = r["sensitivity"];
+  out.keys = parseKeys(r["keys"]);
+  if (within(r["air"], 0, 1.5)) out.air = r["air"];
   if (within(r["textScale"], 0.85, 1.6)) out.textScale = r["textScale"];
   return out;
 }

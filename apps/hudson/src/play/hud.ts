@@ -1,10 +1,12 @@
 /** Next to nothing on screen: numbers that fade, quiet signs, hints, a sight, and the map's credit. */
+import type { Camera } from "@vektor/engine";
 import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vektor/hudson-wasm";
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import { HERE } from "../places";
 import { schoolIn } from "../school/fields";
 import type { Settings, Sight } from "./api";
+import { keyFor } from "./bindings";
 import {
   climbText,
   createFader,
@@ -18,6 +20,9 @@ import {
   warnings,
 } from "./display";
 import "./hud.css";
+import { createMarker } from "./marker";
+import type { JobRun } from "./jobs/run";
+import { minutes, moodText } from "./jobs/run";
 import { TASK_TEXTS, taskLine } from "./tasks";
 
 const LESSONS = schoolIn(HERE.id) !== null;
@@ -28,6 +33,15 @@ export interface HudState {
   /** Metres above the ground or the roofs under the aircraft. */
   clearance(): number;
   goal(): { x: number; z: number } | null;
+  /** The job that is flown. */
+  job(): JobRun | null;
+  /** Of the sky's wind, the share that blows here. */
+  air(): number;
+  camera: Camera;
+  /** Signs over what one flies to. */
+  marks(): boolean;
+  /** Metres above the sea: the ground, at a goal of the map. */
+  ground(x: number, z: number): number;
   touching(): boolean;
 }
 
@@ -113,8 +127,104 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
   let jobHold = NaN;
   let jobUnits = "";
 
+  const marker = createMarker(hud, state.camera);
+  /** Whole seconds left and tenths of the guests' mood that are on screen. */
+  let jobLeft = NaN;
+  let jobMood = NaN;
+  let jobStep = -1;
+  let shownRun: JobRun | null = null;
+
+  /** The line of a job, `jobs/run.ts`. */
+  const updateRun = (run: JobRun, units: Settings["units"]): void => {
+    const f = sim.floats;
+    const { stop } = run;
+    if (run !== shownRun || run.step !== jobStep) {
+      shownRun = run;
+      jobStep = run.step;
+      jobFar = NaN;
+      jobTask = 0;
+      jobName.textContent = run.job.title;
+      jobKey =
+        stop.kind !== "photo"
+          ? ""
+          : state.touching()
+            ? "Photo button when it is large and in the middle"
+            : `${keyFor(state.settings.keys, "picture")} when it is large and in the middle`;
+      jobPhoto.textContent = jobKey;
+      root.classList.toggle("picturing", stop.kind === "photo");
+    }
+    job.hidden = false;
+    const at = run.seen ? stop : stop.area!;
+    toGoal(to, f[Plane.pos]!, f[Plane.pos + 2]!, at.x, at.z);
+    const far = Math.round(to.distance / 100);
+    const bearing = Math.round(to.bearing) % 360;
+    const left = run.job.seconds > 0 ? Math.ceil(run.job.seconds - run.seconds) : NaN;
+    const mood = run.job.comfort > 0 ? Math.ceil(run.comfort * 20) : NaN;
+    if (
+      far === jobFar &&
+      bearing === jobBearing &&
+      Object.is(left, jobLeft) &&
+      Object.is(mood, jobMood) &&
+      units === jobUnits
+    )
+      return;
+    jobFar = far;
+    jobBearing = bearing;
+    jobLeft = left;
+    jobMood = mood;
+    jobUnits = units;
+    const within = !run.seen && to.distance < stop.area!.radius;
+    jobLine.textContent =
+      (within
+        ? `${stop.name}: somewhere around here`
+        : `${stop.name[0]!.toUpperCase()}${stop.name.slice(1)}, ${distanceText(to.distance, units)}, ${String(bearing).padStart(3, "0")}°`) +
+      (Number.isNaN(left)
+        ? ""
+        : left >= 0
+          ? ` · ${minutes(left)} left`
+          : ` · ${minutes(-left)} late`) +
+      (Number.isNaN(mood) ? "" : ` · guests ${moodText(run.comfort)}`);
+  };
+  /** The sign in the picture, over whatever is flown to. */
+  const updateMark = (run: JobRun | null, aim: { x: number; z: number } | null): void => {
+    const f = sim.floats;
+    if (!state.marks()) return marker.hide();
+    if (run) {
+      const { stop } = run;
+      if (!run.seen) {
+        const { area } = stop;
+        if (Math.hypot(f[Plane.pos]! - area!.x, f[Plane.pos + 2]! - area!.z) < area!.radius)
+          return marker.hide();
+        return marker.show(area!.x, stop.y, area!.z);
+      }
+      return marker.show(stop.x, stop.y + (stop.kind === "land" ? 4 : 0), stop.z);
+    }
+    if (sim.words[World.taskState] === TaskState.running) {
+      const { kind } = TASKS[sim.words[World.task]! - 1]!;
+      if (kind === "tour" || kind === "route") return marker.hide();
+      return marker.show(f[Plane.target]!, f[Plane.target + 1]!, f[Plane.target + 2]!);
+    }
+    if (aim) marker.show(aim.x, state.ground(aim.x, aim.z) + 20, aim.z);
+    else marker.hide();
+  };
+
+  let readyKeys: Settings["keys"] | null = null;
+  let ready = "";
+  const whenReady = (): string => {
+    const { keys } = state.settings;
+    if (keys !== readyKeys) ready = `${keyFor((readyKeys = keys), "picture")} when ready`;
+    return ready;
+  };
+
   const updateJob = (units: Settings["units"]): void => {
     const f = sim.floats;
+    const run = state.job();
+    if (run) return updateRun(run, units);
+    if (shownRun) {
+      shownRun = null;
+      jobStep = -1;
+      jobTask = 0;
+    }
     const running = sim.words[World.taskState] === TaskState.running;
     const index = running ? sim.words[World.task]! : 0;
     const task = TASKS[index - 1];
@@ -131,7 +241,7 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       jobKey = "";
       jobFar = NaN;
     }
-    const press = !look ? "" : state.touching() ? "Photo button when ready" : "C when ready";
+    const press = !look ? "" : state.touching() ? "Photo button when ready" : whenReady();
     if (press !== jobKey) jobPhoto.textContent = jobKey = press;
     if (task.kind === "tour" || task.kind === "route") {
       const flying = (sim.words[World.flags]! & Flag.autopilot) !== 0;
@@ -222,13 +332,14 @@ export function createHud(root: HTMLElement, sim: Sim, state: HudState) {
       }
       shownUnits = units;
       updateJob(units);
+      updateMark(state.job(), aim);
       if (!note.hidden && (noteLeft -= dt) <= 0) note.hidden = true;
 
       windAt(state.weather, f[Plane.pos + 1]!, air);
       const bits = signsFor(
         warnings(
           f[Plane.attack]!,
-          Math.hypot(air[0], air[1]),
+          Math.hypot(air[0], air[1]) * state.air(),
           state.clearance(),
           f[Plane.vel + 1]!,
         ),

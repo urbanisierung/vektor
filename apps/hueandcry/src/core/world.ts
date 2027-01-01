@@ -33,7 +33,7 @@ import { Slip } from "./slip";
 import { ringing } from "./story";
 import { Trams } from "./tram";
 import { addTraffic, lights, park, think, tidy } from "./traffic";
-import { COATS, coat, DEEDS, type Deed, DT, HZ, KINDS, PAINT_FAR, paint, PAINTS, POLICE, PRICE, RUNS, STAGES, TANK } from "./tuning"; // prettier-ignore
+import { COATS, coat, DEEDS, type Deed, DT, ENGINE, HZ, KINDS, PAINT_FAR, paint, PAINTS, POLICE, PRICE, RUNS, SMALL, STAGES, TANK } from "./tuning"; // prettier-ignore
 
 export interface Input {
   /** Driving by wheel: -1..1 each. On foot, or by compass: where to on the map, x east, z south. */
@@ -146,7 +146,9 @@ export interface Owned {
 }
 export const SHUT = 250;
 export const TRAFFIC = 24;
-export const FOLK = 60;
+export const FOLK = 130;
+/** Metres of a street, counted by how lively they are. */
+const busy = (e: Edge): number => e.long * (e.cls === "avenue" ? 2.6 : e.cls === "street" ? 1.6 : 0.9) * (e.district === "lines" ? 1.5 : e.district === "mount" ? 0.5 : 1); // prettier-ignore
 const NONE: readonly Job[] = [];
 
 export class World {
@@ -295,7 +297,13 @@ export class World {
   /** I have done something. Only who truly saw it can tell of it. */
   deed(deed: Deed, officers = false): number {
     const { me } = this;
-    const { heat, far } = DEEDS[deed];
+    const { far } = DEEDS[deed];
+    const small = SMALL.has(deed);
+    // The fire brigade is in a hurry: that is what the siren says.
+    if (small && me.car?.siren) return 0;
+    // The same small thing again is hardly news.
+    const since = (this.tick - (this.lately.get(deed) ?? -1e9)) / HZ;
+    const heat = DEEDS[deed].heat * (small && since < 20 ? 0.3 : 1);
     let n = 0;
     for (const cop of this.cops) {
       if (cop.target === ME || Math.hypot((cop.car ?? cop.walker!).x - me.x, (cop.car ?? cop.walker!).z - me.z) > far + 15) continue; // prettier-ignore
@@ -305,7 +313,9 @@ export class World {
       this.tell({ due: this.tick + 20, by: cop.walker, who: cop.name, from: "police", deed, heat });
       if (heat >= 6 && deed !== "light") follow(this, cop, ME);
     }
-    if (!officers) {
+    let onLine = 0;
+    if (small) for (const t of this.telling) if (t.from === "walker") onLine++;
+    if (!officers && onLine < 2) {
       this.eyes.wide = Math.PI;
       this.eyes.lamp = this.eyes.above = false;
       for (const w of this.folk) {
@@ -313,7 +323,7 @@ export class World {
           n >= 3 ||
           w.constable ||
           w.telling > 0 ||
-          (w.kept && w.kept !== "market" && deed !== "escape")
+          (w.kept && w.kept !== "idle" && deed !== "escape")
         )
           continue;
         const d = Math.hypot(w.x - me.x, w.z - me.z);
@@ -322,17 +332,25 @@ export class World {
         this.eyes.z = w.z;
         if (!this.seeMe(this.eyes)) continue;
         // Not everybody finds it worth a call.
-        if (deed !== "job" && deed !== "borrow" && !w.kept && this.chance.next() < 0.35) continue;
+        if (
+          deed !== "job" &&
+          deed !== "borrow" &&
+          (!w.kept || w.spot >= 0) &&
+          this.chance.next() < 0.6
+        )
+          continue;
         const wait = this.chance.between(2.5, 4.8);
         w.telling = wait;
-        if (w.mood === Mood.walk) [w.mood, w.left, w.yaw] = [Mood.look, wait, Math.atan2(me.z - w.z, me.x - w.x)]; // prettier-ignore
-        this.tell({ due: this.tick + Math.round(wait * HZ), by: w, who: w.name, from: "walker", deed, heat: n === 0 ? heat : heat * 0.3 }); // prettier-ignore
+        if (w.mood === Mood.walk || w.spot >= 0) [w.mood, w.left, w.yaw] = [Mood.look, wait, Math.atan2(me.z - w.z, me.x - w.x)]; // prettier-ignore
+        this.tell({ due: this.tick + Math.round(wait * HZ), by: w, who: w.name, from: "walker", deed, heat: n === 0 ? heat : heat * 0.15 }); // prettier-ignore
         n++;
       }
     }
-    if (n === 0 && !officers && heat > 5) this.happen("unseen", me.x, me.z);
+    if (n > 0) this.lately.set(deed, this.tick);
+    if (n === 0 && onLine === 0 && !officers && heat > 5) this.happen("unseen", me.x, me.z);
     return n;
   }
+  private readonly lately = new Map<Deed, number>();
   private tell(t: Omit<Telling, "seen" | "x" | "z" | "street">, seen: Seen = this.seen): void {
     const { me, city } = this;
     this.telling.push({ ...t, seen: { ...seen }, x: me.x, z: me.z, street: city.nameAt(me.x, me.z) }); // prettier-ignore
@@ -452,6 +470,8 @@ export class World {
     if (input.horn && me.car && !before.horn) this.happen("horn", me.x, me.z, me.car.kind);
     if (input.horn && me.car) {
       me.car.horn = 0.15;
+      // Where there is a siren the horn turns it on and off.
+      if (!before.horn && (me.car.kind === POLICE || me.car.kind === ENGINE)) me.car.siren = !me.car.siren; // prettier-ignore
       // A horn moves people on, and lets cars go.
       for (const v of this.vehicles) if (v.driver === Driver.traffic && Math.hypot(v.x - me.x, v.z - me.z) < 16 && v.wait > 1) v.wait = 8.5; // prettier-ignore
     }
@@ -1100,7 +1120,7 @@ export class World {
     }
     const now = speed(v);
     const ground = city.groundAt(v.x, v.z);
-    this.wild = now > 14.5 || (now > 4 && ground !== Ground.road) || v.siren;
+    this.wild = now > 14.5 || (now > 4 && ground !== Ground.road && !v.siren);
     this.leaps(v);
     if (now > 2.5 && !v.flying) this.scatter(v);
     if (this.tick % 6 === 0) this.reds(v, now);
@@ -1194,7 +1214,8 @@ export class World {
     const { me } = this;
     if (this.matches() < 3) return;
     for (const w of this.folk) {
-      if (w.kept || w.telling > 0 || Math.hypot(w.x - me.x, w.z - me.z) > 38) continue;
+      if ((w.kept && w.spot < 0) || w.telling > 0 || Math.hypot(w.x - me.x, w.z - me.z) > 38)
+        continue;
       Object.assign(this.eyes, {
         x: w.x,
         z: w.z,
@@ -1257,11 +1278,12 @@ export class World {
     }
     let grip = 0;
     for (const c of this.cops) {
-      if (c.target !== ME || tick - c.seen > 40) continue;
+      // Whoever has paint on the windscreen gets hold of nobody.
+      if (c.target !== ME || tick - c.seen > 40 || (c.car && c.car.halt > tick)) continue;
       const o = c.car ?? c.walker!;
       const d = Math.hypot(o.x - me.x, o.z - me.z);
       if (me.car) {
-        if (speed(me.car) < 2.2 && d < (c.car ? 6.4 : 3.4)) grip = Math.max(grip, 1 / 3.2);
+        if (speed(me.car) < 2.2 && d < (c.car ? 6.4 : 3.4)) grip = Math.max(grip, 1 / 4);
       } else if (c.walker && d < 1.7) grip = 1 / 0.75;
       else if (c.car && d < 17 && speed(c.car) < 9 && c.car.halt < tick) {
         // One gets out and runs.
@@ -1275,7 +1297,7 @@ export class World {
       }
     }
     // In the first act they are still a little sleepy.
-    const early = this.done.size < 7 ? 0.6 : 0;
+    const early = this.done.size < 7 ? 0.9 : this.done.size < 16 ? 0.4 : 0;
     me.grabbed = clamp(
       me.grabbed + (grip > 0 ? grip / (1 + 0.45 * this.mercy + early) : -1.2) * DT,
       0,
@@ -1341,8 +1363,9 @@ export class World {
   around(): void {
     for (let i = 0; i < 30; i++) park(this);
     for (let i = 0; i < 400 && this.moving() < TRAFFIC; i++) addTraffic(this, 14, 150);
-    for (let i = 0; i < 300 && this.folk.length < this.people(); i++) this.addFolk(0, 80);
-    this.market(0);
+    const most = this.people();
+    for (let i = 0, n = this.strolling(); i < 9000 && n < most; i++) if (this.addFolk(0, 84)) n++;
+    this.idle(0);
     for (let i = 0; i < 3; i++) muster(this);
     this.fresh = false;
   }
@@ -1351,40 +1374,65 @@ export class World {
     for (const v of this.vehicles) if (v.driver === Driver.traffic) n++;
     return n;
   }
-  /** Behind every stall somebody sells, and before it somebody cannot decide. */
-  private market(near: number): void {
-    const { me, folk, city, chance } = this;
-    const open = this.hour > 7 && this.hour < 20;
-    for (const w of folk) if (w.kept === "market" && (!open || w.mood !== Mood.stand || Math.hypot(w.x - me.x, w.z - me.z) > 90) && Math.hypot(w.x - me.x, w.z - me.z) > 58) w.gone = true; // prettier-ignore
-    if (!open) return;
-    for (const p of city.props) {
-      if (p.kind !== "stall") continue;
+  /** Who stays at the spots of the city: the same people for some hours, fewer at night and in the rain. */
+  private idle(near: number): void {
+    const { me, folk, city, chance, held } = this;
+    const share = 0.82 * this.awake();
+    const turn = this.day * 12 + Math.floor(this.hour / 2);
+    const wants = (i: number): boolean => ((Math.imul(i + 11, 2654435761) + turn * 40503) >>> 8) % 1000 < share * 1000; // prettier-ignore
+    held.clear();
+    for (const w of folk) {
+      if (w.spot < 0 || w.gone) continue;
+      const d = Math.hypot(w.x - me.x, w.z - me.z);
+      if (d > 88 || (d > 58 && !wants(w.spot))) w.gone = true;
+      else held.add(w.spot);
+    }
+    for (let i = 0; i < city.spots.length; i++) {
+      const p = city.spots[i]!;
       const d = Math.hypot(p.x - me.x, p.z - me.z);
-      if (d < near || d > 84 || folk.some((w) => w.kept === "market" && Math.hypot(w.x - p.x, w.z - p.z) < 5)) continue; // prettier-ignore
-      this.folk.push(this.seller(p.x - 3.1, p.z + 0.6, 0.3, "A stallholder"));
-      this.folk.push(this.seller(p.x + (p.seed % 3) - 1, p.z + 3.9, -1.57, chance.of(["A customer with exact change", "A lady who only looks"]))); // prettier-ignore
+      if (d < near || d > 84 || held.has(i) || !wants(i)) continue;
+      const { edge, s } = city.streetAt(p.x, p.z);
+      const w = newWalker(this, this.nextId++, edge, s);
+      w.coat = chance.below(COATS.length);
+      folk.push(Object.assign(w, { who: -1, name: p.name, x: p.x, z: p.z, px: p.x, pz: p.z, y: city.high(p.x, p.z), yaw: p.yaw, mood: Mood.stand, kept: "idle", spot: i, sits: p.sit })); // prettier-ignore
     }
   }
-  private seller(x: number, z: number, yaw: number, name: string): Walker {
-    const { edge, s } = this.city.streetAt(x, z);
-    const w = newWalker(this, this.nextId++, edge, s);
-    return Object.assign(w, { who: -1, name, x, z, px: x, pz: z, y: this.city.high(x, z), yaw, mood: Mood.stand, kept: "market" }); // prettier-ignore
-  }
-  /** How many are out at this hour. */
-  private people(): number {
+  private readonly held = new Set<number>();
+  /** 0..1: how many are out at this hour and in this weather. */
+  private awake(): number {
     const { hour } = this;
-    const awake = 0.16 + 0.84 * smooth(5, 8.5, hour) * (1 - 0.62 * smooth(20, 24, hour));
-    return Math.round(FOLK * awake * (1 - 0.35 * this.rain));
+    return (0.16 + 0.84 * smooth(5, 8.5, hour) * (1 - 0.62 * smooth(20, 24, hour))) * (1 - 0.35 * this.rain); // prettier-ignore
   }
-  private addFolk(near: number, far: number): void {
+  /** How many go about near me: by the metres of pavement there, more where the shops are. */
+  private people(): number {
+    const { me, city } = this;
+    if (this.fresh || this.tick % 30 === 0) {
+      let room = 0;
+      for (const e of city.edges) {
+        const a = city.nodes[e.a]!;
+        const half = e.long / 2;
+        if (Math.hypot(a.x + e.dx * half - me.x, a.z + e.dz * half - me.z) < 74) room += busy(e);
+      }
+      this.crowd = Math.min(FOLK, room * 0.085);
+    }
+    return Math.round(this.crowd * this.awake());
+  }
+  private crowd = 0;
+  private strolling(): number {
+    let n = 0;
+    for (const w of this.folk) if (!w.kept) n++;
+    return n;
+  }
+  private addFolk(near: number, far: number): boolean {
     const { city, chance, me } = this;
     const e = chance.of(city.edges);
-    if (this.closed(e)) return;
     const a = city.nodes[e.a]!;
     const s = chance.between(0.1, 0.9) * e.long;
     const d = Math.hypot(a.x + e.dx * s - me.x, a.z + e.dz * s - me.z);
-    if (d < near || d > far) return;
+    // Long and lively streets have more of them.
+    if (d < near || d > far || this.closed(e) || chance.next() * 170 > busy(e)) return false;
     this.folk.push(newWalker(this, this.nextId++, e.id, s));
+    return true;
   }
   private sweep(): void {
     const { vehicles, folk, cops, posts } = this;
@@ -1418,8 +1466,11 @@ export class World {
     this.sweep();
     if (this.moving() < (this.hour < 5 || this.hour > 23 ? TRAFFIC * 0.55 : TRAFFIC)) for (let i = 0; i < 6; i++) if (addTraffic(this, 88, 150)) break; // prettier-ignore
     park(this);
-    if (folk.length < this.people()) this.addFolk(58, 82);
-    this.market(58);
+    if (tick % 4 === 0) {
+      const most = this.people();
+      if (this.strolling() < most) for (let i = 0; i < 24; i++) if (this.addFolk(58, 84)) break;
+    }
+    if (tick % 20 === 0) this.idle(58);
     if (tick % 60 === 0) muster(this);
   }
   private fly(): void {

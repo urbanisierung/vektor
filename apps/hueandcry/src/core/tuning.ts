@@ -25,14 +25,14 @@ export const toneMask = PAINTS.map((p) => maskOf((o) => o.tone === p.tone));
 export const familyMask = PAINTS.map((p) => maskOf((o) => o.family === p.family));
 
 export const COATS = [
-  { id: "green", hex: 0x3f6b45 },
-  { id: "red", hex: 0xb33a2e },
-  { id: "blue", hex: 0x2f5788 },
-  { id: "mustard", hex: 0xd29a2c },
-  { id: "white", hex: 0xe9e4d6 },
-  { id: "black", hex: 0x23242a },
-  { id: "brown", hex: 0x7a5638 },
-  { id: "lilac", hex: 0xa48bc0 },
+  { id: "green", hex: 0x35964c },
+  { id: "red", hex: 0xd6362a },
+  { id: "blue", hex: 0x2a6cc4 },
+  { id: "mustard", hex: 0xf0ae22 },
+  { id: "white", hex: 0xfaf6ea },
+  { id: "black", hex: 0x1d1e26 },
+  { id: "brown", hex: 0x9c5a30 },
+  { id: "lilac", hex: 0xb68ae0 },
 ] as const;
 export const ALL_COATS = (1 << COATS.length) - 1;
 export const coat = (id: (typeof COATS)[number]["id"]): number => COATS.findIndex((c) => c.id === id); // prettier-ignore
@@ -87,6 +87,7 @@ export const sizeMask = KINDS.map((k) =>
   KINDS.reduce((m, o, i) => (o.size === k.size ? m | (1 << i) : m), 0),
 );
 export const VAN = kindOf("van");
+export const ENGINE = kindOf("engine");
 export const TAXI = kindOf("taxi");
 export const POLICE = kindOf("police");
 export const SCOOTER = kindOf("scooter");
@@ -107,6 +108,8 @@ export const DEEDS = {
   job: { heat: 38, says: "driving off with it", far: 60 },
 } as const;
 export type Deed = keyof typeof DEEDS;
+/** What nobody minds when it has a siren, and what people leave to whoever telephones already. */
+export const SMALL: ReadonlySet<Deed> = new Set(["bump", "close", "mess", "light", "paint", "take"]); // prettier-ignore
 /** Heat at which more police come. */
 export const STAGES = [0.5, 22, 50, 82] as const;
 export const STAGE_NAMES = ["", "Noted", "Wanted", "All cars", "Hue and cry"] as const;

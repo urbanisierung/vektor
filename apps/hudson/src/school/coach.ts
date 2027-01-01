@@ -327,7 +327,16 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
     card.hidden = false;
     where.textContent = "Your instructor";
     write(say, answer.say);
-    write(keys, howFor(answer.how, handNow(host.touching()), host.aircraft(), settings.invertY));
+    write(
+      keys,
+      howFor(
+        answer.how,
+        handNow(host.touching()),
+        host.aircraft(),
+        settings.invertY,
+        settings.keys,
+      ),
+    );
     write(hint, "");
     bar.hidden = helps.hidden = third.hidden = true;
     main.hidden = second.hidden = false;
@@ -455,7 +464,7 @@ export function createCoach(parent: HTMLElement, host: CoachHost) {
         ? teaches
           ? "Watch my hands. You take over by moving yours."
           : "Watch. Move the stick to take over."
-        : howFor(now.how ?? "", hand, lesson.aircraft, settings.invertY),
+        : howFor(now.how ?? "", hand, lesson.aircraft, settings.invertY, settings.keys),
     );
     write(hint, "");
     main.hidden = !now.read;

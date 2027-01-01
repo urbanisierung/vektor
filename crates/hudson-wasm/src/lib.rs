@@ -65,6 +65,12 @@ pub extern "C" fn runway(index: usize, part: usize) -> f32 {
         })
     })
 }
+/// Where a task of `TASKS` lands: x, y, z, radius, heading in degrees (-1: any); then where it begins: x, y, z, heading. Any place's,
+/// also without its land. NaN if it does not end with a landing.
+#[unsafe(no_mangle)]
+pub extern "C" fn site(index: usize, field: usize) -> f32 {
+    hudson::tasks::site(index).map_or(f32::NAN, |s| s.get(field).copied().unwrap_or(f32::NAN))
+}
 /// See `Command::from_raw`. Unknown ones do nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn command(kind: u32, a: f32, b: f32, c: f32, d: f32) {

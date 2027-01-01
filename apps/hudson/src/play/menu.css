@@ -20,7 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: min(38em, 100%);
+  width: min(43em, 100%);
   max-height: 100%;
   box-sizing: border-box;
   padding: 16px;
@@ -161,7 +161,7 @@
     visibility: hidden;
   }
 }
-/* A phone on its side: the tabs stand beside the panel, two in a row for all seven to fit, so that the panel has the height. */
+/* A phone on its side: the tabs stand beside the panel, two in a row for all eight to fit, so that the panel has the height. */
 @media (pointer: coarse) and (hover: none) and (max-height: 500px) {
   .hd-panel {
     display: grid;
@@ -182,4 +182,44 @@
 .in-menu .touchpad,
 .in-menu .hd-hud {
   visibility: hidden;
+}
+.hd-lesson {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1em;
+  padding: 0.5em 0.8em !important;
+  text-align: left;
+}
+.hd-lesson span {
+  grid-column: 1 / -1;
+  opacity: 0.75;
+}
+.hd-lesson small {
+  color: #9fd3a5;
+}
+.hd-panel section > small {
+  margin-top: -4px;
+  opacity: 0.75;
+}
+.hd-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hd-panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 1.2em;
+}
+.hd-panel dt {
+  opacity: 0.75;
+}
+.hd-panel dd {
+  margin: 0;
+}
+.hd-award:not(.won) {
+  opacity: 0.65;
+}
+.hd-award small {
+  color: #f0cd7a;
 }

@@ -2,6 +2,7 @@ import type { Devices } from "@vektor/engine";
 import { Button, type Stick, toControls } from "@vektor/hudson-wasm";
 import type { Controls } from "@vektor/shell";
 import type { Settings } from "./api";
+import { type Action, codesOf } from "./bindings";
 import { defaultSettings } from "./settings";
 import { lever, touch } from "./touch";
 
@@ -37,7 +38,7 @@ export function rumble(strength: number, ms: number): void {
 }
 
 /**
- * Arrows or WASD: stick. Q and E: pedals. Shift and Ctrl: throttle. F and R: flaps. Space: brakes.
+ * As long as the player has changed nothing (`bindings.ts`): arrows or WASD: stick. Q and E: pedals. Shift and Ctrl: throttle. F and R: flaps. Space: brakes.
  * C: photograph. Gamepad and touch too. `settings` is read each frame, so changes count at once.
  */
 export function createControls(devices: Devices, settings: Settings = defaultSettings()) {
@@ -50,8 +51,15 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
   let pictureWas = false;
   let held = false;
   let last = performance.now();
-  const down = (code: string, other?: string): number =>
-    keys.has(code) || (other !== undefined && keys.has(other)) ? 1 : 0;
+  /** Worked out anew only when the player has changed one. */
+  let chosen = settings.keys;
+  let codes = codesOf(chosen);
+  const down = (action: Action): number => {
+    if (settings.keys !== chosen) codes = codesOf((chosen = settings.keys));
+    const all = codes[action];
+    for (let i = 0; i < all.length; i++) if (keys.has(all[i]!)) return 1;
+    return 0;
+  };
   return {
     /** A key, stick, trigger or thumb is at work, as of the last `read`. */
     get held(): boolean {
@@ -70,9 +78,9 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
       const pad = devices.gamepad();
-      const roll = down("ArrowRight", "KeyD") - down("ArrowLeft", "KeyA");
-      const pitch = down("ArrowDown", "KeyS") - down("ArrowUp", "KeyW");
-      const rudder = down("KeyE") - down("KeyQ");
+      const roll = down("right") - down("left");
+      const pitch = down("up") - down("down");
+      const rudder = down("rudderRight") - down("rudderLeft");
       hand.roll = toward(hand.roll, roll * 0.7, HAND * dt);
       hand.pitch = toward(hand.pitch, pitch * 0.55, HAND * dt);
       hand.rudder = toward(hand.rudder, rudder * 0.7, HAND * dt);
@@ -82,8 +90,8 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
       if (settings.invertY) stick.pitch = -stick.pitch;
       stick.rudder = clamp((axis(pad, 2) || touch.rudder || hand.rudder) * gain, -1);
 
-      const more = down("ShiftLeft", "ShiftRight") + (pad?.buttons[7]?.value ?? 0);
-      const less = down("ControlLeft", "ControlRight") + (pad?.buttons[6]?.value ?? 0);
+      const more = down("more") + (pad?.buttons[7]?.value ?? 0);
+      const less = down("less") + (pad?.buttons[6]?.value ?? 0);
       // A thumb sets the lever once; keys and triggers move it on from there.
       throttle = clamp((touch.throttle ?? throttle) + (more - less) * 0.5 * dt, 0);
       if (spring && more === 0 && less === 0 && !lever.held && touch.throttle === null)
@@ -102,17 +110,17 @@ export function createControls(devices: Devices, settings: Settings = defaultSet
       stick.throttle = lever.throttle = throttle;
 
       toControls(stick, out);
-      const brakes = down("Space") || pad?.buttons[PAD_BRAKES]?.pressed;
+      const brakes = down("brakes") || pad?.buttons[PAD_BRAKES]?.pressed;
       out.buttons =
         touch.buttons |
         (brakes ? Button.brakes : 0) |
-        (down("KeyF") || pad?.buttons[5]?.pressed ? Button.flapsDown : 0) |
-        (down("KeyR") || pad?.buttons[4]?.pressed ? Button.flapsUp : 0);
+        (down("flapsOut") || pad?.buttons[5]?.pressed ? Button.flapsDown : 0) |
+        (down("flapsIn") || pad?.buttons[4]?.pressed ? Button.flapsUp : 0);
     },
     /** Call once per frame: true once per press of C, the pad's "Y" or the touch photo button. */
     picturePressed(): boolean {
       const pressing =
-        keys.has("KeyC") || (devices.gamepad()?.buttons[PAD_PICTURE]?.pressed ?? false);
+        down("picture") > 0 || (devices.gamepad()?.buttons[PAD_PICTURE]?.pressed ?? false);
       const hit = (pressing && !pictureWas) || touch.photo;
       pictureWas = pressing;
       touch.photo = false;

@@ -1,6 +1,6 @@
 /**
  * Pictures without a player: `at=x,z` on the map, `hour=21`, `rain=1`, `ticks=300` of the city by itself, `car=van&paint=red`, `yaw=0..360`,
- * `coat=red`, `high=60`, `heat=60` for police on one's heels, `job=piano&play=900` played by the computer, `from=x,y,z&to=x,y,z` beside me.
+ * `coat=red`, `high=60`, `heat=60` for police on one's heels, `seen=3` for witnesses who point, `job=piano&play=900` played by the computer, `from=x,y,z&to=x,y,z` beside me.
  */
 import type { Engine } from "@vektor/engine";
 import type { GameParts } from "@vektor/shell";
@@ -50,6 +50,11 @@ export async function createStill(engine: Engine, sim: CitySim): Promise<GamePar
       v.siren = params.has("siren");
     }
     for (let i = 0; i < n("ticks", 240); i++) world.step(input);
+  }
+  // Everybody near has just seen it, and points.
+  if (params.has("seen")) {
+    for (let i = 0; i < n("seen", 2); i++) world.deed("job");
+    for (let i = 0; i < 30; i++) world.step(input);
   }
   if (params.has("coat")) me.coat = coat(params.get("coat") as (typeof COATS)[number]["id"]);
   if (params.has("heat")) world.heat = n("heat", 60);

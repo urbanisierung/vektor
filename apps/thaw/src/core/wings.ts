@@ -129,6 +129,11 @@ export const WINGS: Readonly<Partial<Record<PlanId, Wing>>> = {
       r("#", 12, 1, 3, 2);
       r("a", 19, 1, 4, 2);
       r("b", 23, 1, 4, 4);
+      // What broke off drifts on the water, higher by and by: nobody can swim from one end to the other without getting out.
+      r("c", 27, 2, 2, 1);
+      r("d", 41, 2, 3, 1);
+      r("e", 29, 4, 3, 1);
+      r("g", 44, 4, 3, 1);
       r("#", 32, 6, 9, 1);
       r("k", 33, 1, 1, 5);
       r("l", 38, 1, 1, 5);
@@ -140,6 +145,10 @@ export const WINGS: Readonly<Partial<Record<PlanId, Wing>>> = {
     legend: {
       a: { kind: "ice", to: 44, look: "block" },
       b: { kind: "ice", to: 30, look: "block" },
+      c: { kind: "ice", from: 32, to: 42, look: "wreck" },
+      d: { kind: "ice", from: 32, to: 42, look: "wreck" },
+      e: { kind: "ice", from: 42, look: "wreck" },
+      g: { kind: "ice", from: 42, look: "wreck" },
       k: { kind: "piston", beat: 3, down: 1, to: 34 },
       l: { kind: "piston", beat: 3, down: 1, at: 0.5, to: 34 },
       P: { kind: "foe", foe: "porter" },

@@ -10,6 +10,7 @@ import { landmarksOf } from "./landmarks/sets";
 import { createAir } from "./life/air";
 import { createLife } from "./life";
 import { createPlay } from "./play/flow";
+import { createDrift } from "./play/jobs/drift";
 import { loadSettings } from "./play/settings";
 import { createGates } from "./school/gates";
 import { createLamps } from "./school/lamps";
@@ -93,8 +94,9 @@ export async function create(
       views: aircraft.camera,
       craft: aircraft.craft,
     });
-    const { coach } = play;
+    const { coach, lost } = play;
     parts.push(
+      createDrift(engine, lost),
       createGates(engine, {
         way: () => coach.way,
         field: () => coach.field!,
@@ -109,7 +111,11 @@ export async function create(
         spot: () => coach.lesson?.aircraft === 2 && !coach.finished && !coach.lesson.free,
       }),
     );
-    cameraKeys = bindCamera(aircraft.camera, document.getElementById("view")!);
+    cameraKeys = bindCamera(
+      aircraft.camera,
+      document.getElementById("view")!,
+      () => navigator.getGamepads?.().find((p) => p !== null) ?? null,
+    );
   }
   return {
     // A still has its controls from the query and never asks; the speed test flies by itself.
@@ -121,7 +127,7 @@ export async function create(
       await landmarks.settle();
       await life?.settle();
     },
-    update({ dt, time, drawn }) {
+    update({ dt, time, drawn, cues }) {
       cameraKeys?.(dt);
       aircraft.camera.aspect = innerWidth / innerHeight;
       if (!still) advance(weather, session.paused ? 0 : dt);
@@ -132,7 +138,7 @@ export async function create(
       bench?.fly();
       if (!still) stream?.update(); // `settle` has loaded all that a still shows
       for (const part of parts) part.update(dt, time);
-      play?.update(dt, drawn);
+      play?.update(dt, drawn, cues);
     },
   };
 }

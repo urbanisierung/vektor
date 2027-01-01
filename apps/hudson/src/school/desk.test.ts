@@ -197,6 +197,20 @@ it("the next lesson is the first that is still open", () => {
   expect(nextOf(1, () => true)).toBeNull();
 });
 
+describe("keys that the player has changed", () => {
+  it("are what the card says", () => {
+    const keys = { up: "KeyK", brakes: "KeyZ", more: "KeyW" };
+    expect(howFor("{pull} a little, then {brakes}", "keys", 0, false, keys)).toBe(
+      "K a little, then hold Z",
+    );
+    expect(howFor("{power}", "keys", 0, false, keys)).toBe("W and Ctrl");
+    // W was given away: only the arrow is left to push.
+    expect(howFor("{push}", "keys", 0, false, keys)).toBe("↑");
+    expect(howFor("{push}", "keys", 0)).toBe("↑ or W");
+    expect(howFor("{pull}", "pad", 0, false, keys)).toBe("Left stick back");
+  });
+});
+
 describe("a step that is read", () => {
   it("goes on at Enter though another dial is looked up right after", async () => {
     const { teacher, log } = await practise(

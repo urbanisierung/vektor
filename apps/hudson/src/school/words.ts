@@ -1,5 +1,6 @@
 /** What the hands do, said for the device in use: a lesson writes "{pull} a little", keys, mouse, pad and fingers each read their own. */
 import { deviceNow } from "@vektor/shell";
+import { type Action, ACTIONS, codesOf, keyFor, type Keys } from "../play/bindings";
 
 export type Hand = "keys" | "mouse" | "pad" | "touch";
 
@@ -108,15 +109,56 @@ const PARTS = [
   ["stick", "lever"],
 ] as const;
 
+/** What a player may have put on other keys. */
+const BOUND: Partial<Record<Act, readonly Action[]>> = {
+  pull: ["up"],
+  push: ["down"],
+  left: ["left"],
+  right: ["right"],
+  bank: ["left", "right"],
+  steer: ["left", "right", "up", "down"],
+  pedals: ["rudderLeft", "rudderRight"],
+  leftpedal: ["rudderLeft"],
+  rightpedal: ["rudderRight"],
+  power: ["more", "less"],
+  more: ["more"],
+  less: ["less"],
+  flaps: ["flapsOut"],
+  clean: ["flapsIn"],
+  brakes: ["brakes"],
+};
+/** An act by keys: as written above, or the keys that the player has chosen. */
+function byKeys(act: Act, keys: Keys): string {
+  const said = ACTS[act].keys;
+  const bound = BOUND[act];
+  if (!bound) return said;
+  const now = codesOf(keys);
+  if (bound.every((a) => now[a].length === ACTIONS[a].codes.length && !keys[a])) return said;
+  const names = bound.map((a) => keyFor(keys, a));
+  const text = names.length === 2 ? names.join(" and ") : names.join(" ");
+  return said.startsWith("hold ") ? `hold ${text}` : text;
+}
+
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "{more}, then {pull} a little" for a hand and a machine. An unknown word in braces is a mistake of the lesson. */
-export function howFor(text: string, hand: Hand, aircraft: number, swapped = false): string {
+/**
+ * "{more}, then {pull} a little" for a hand and a machine. An unknown word in braces is a mistake of the lesson.
+ * `swapped`: up and down the other way round; `keys`: what the player has changed.
+ */
+export function howFor(
+  text: string,
+  hand: Hand,
+  aircraft: number,
+  swapped = false,
+  keys: Keys = {},
+): string {
   const [yoke, throttle] = PARTS[aircraft] ?? PARTS[0];
   return capital(
     text.replace(/\{(\w+)\}/g, (_, word: string) => {
-      const act = ACTS[((swapped && SWAPPED[word]) || word) as Act] as Said | undefined;
+      const name = ((swapped && SWAPPED[word]) || word) as Act;
+      const act = ACTS[name] as Said | undefined;
       if (!act) throw new Error(`no act "${word}"`);
+      if (hand === "keys") return byKeys(name, keys);
       return hand === "mouse"
         ? act.mouse.replace("yoke", yoke).replace("throttle", throttle)
         : act[hand];
