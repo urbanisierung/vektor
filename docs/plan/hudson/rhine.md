@@ -34,6 +34,8 @@ Begin it in the menu, "Place", or open `?city=loreley&route=amsterdam&stage=2`.
 - Bridges with a number in the place's file (`kind: "bridge"`, `deck`) get a model that must carry the road: `deckAlong` in `kit/bridge.ts` reads the same numbers.
 
 - Rock with the surface `lm-dolomite` looks red and green where a place has no `peaks`: that layer is loaded only for mountains. `places.test.ts` looks for it.
+- The map may hold a landmark in several buildings (the north tower of Cologne's cathedral, the towers of the Rijksmuseum): each needs its mark, or a tower block
+  stands in the model. `landmarks/clear.test.ts` looks for it in every place.
 - A tile lies in a pack of four in the build but not in the repository: whoever reads tiles in the page does it through `tileAt` (`packages/newyork/src/pack.ts`).
 
 ## See it
