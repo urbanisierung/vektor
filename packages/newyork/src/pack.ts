@@ -30,3 +30,30 @@ export function partOf(pack: Uint8Array<ArrayBuffer>, part: number): Uint8Array<
   for (let i = 0; i < part; i++) at += lengths.getUint32(i * 4, true);
   return pack.subarray(at, at + lengths.getUint32(part * 4, true));
 }
+
+/** The packs asked for last: a neighbour often comes from the same one. */
+const packs = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+export const packAt = (url: string): Promise<Uint8Array<ArrayBuffer>> => {
+  const known = packs.get(url);
+  if (known) return known;
+  const coming = fetch(url).then(async (response) => {
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  });
+  coming.catch(() => packs.delete(url));
+  packs.set(url, coming);
+  if (packs.size > 4) packs.delete(packs.keys().next().value!);
+  return coming;
+};
+
+/** The bytes of one tile of the city at `base`, as they lie there: each in a file, or in packs. */
+export async function tileAt(
+  base: string,
+  column: number,
+  row: number,
+  inPacks: boolean,
+): Promise<Response | Uint8Array<ArrayBuffer>> {
+  if (!inPacks) return fetch(new URL(`tiles/${column}_${row}.bin`, base));
+  const { name, part } = packOf(column, row);
+  return partOf(await packAt(new URL(`tiles/${name}`, base).href), part);
+}

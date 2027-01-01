@@ -63,7 +63,7 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
 
   worker.addEventListener("message", ({ data }: MessageEvent<Delivery>) => {
     busy--;
-    if (data.error) return console.warn(data.error);
+    if (data.error) return console.error(`life: ${data.error}`);
     const tile = held[data.layer][data.id]!;
     if (tile.state !== "ordered") return;
     tile.patch = add(data.records!);
@@ -110,6 +110,7 @@ export function createLife(engine: Engine, weather: Weather, still: boolean) {
       city: HERE.sim,
       row: (best - column) / COLUMNS,
       base: new URL(HERE.base, document.baseURI).href,
+      packs: HERE.base !== "",
     };
     worker.postMessage(order, []);
     busy++;
