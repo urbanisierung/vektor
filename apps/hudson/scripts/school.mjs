@@ -654,19 +654,19 @@ async function shown(s, name, nth) {
       const at = await s.step();
       if (at < last && at > 0) retries++;
       if (at > 0) last = at;
-      const press = await page.evaluate(() => {
-        const labels = [...document.querySelectorAll(".sc-row button")]
-          .filter((b) => !b.hidden)
-          .map((b) => b.textContent);
-        if (labels.some((t) => t.startsWith("Next"))) return "Enter";
-        return labels.some((t) => t.startsWith("Show me")) ? "t" : "";
+      // Looked at and pressed in one go: a lesson that ends in between offers "Next lesson".
+      await page.evaluate(() => {
+        if (document.querySelector(".sc-card").classList.contains("done")) return;
+        const buttons = [...document.querySelectorAll(".sc-row button")].filter((b) => !b.hidden);
+        const named = (text) => buttons.find((b) => b.textContent.startsWith(text));
+        (named("Next") ?? named("Show me"))?.click();
       });
-      if (press) await page.keyboard.press(press);
     },
   );
+  const says = await card.innerText();
   check(
-    done && retries === 0,
-    `${name}: ${(await card.innerText()).split("\n").join(" | ").slice(0, 200)}`,
+    done && retries === 0 && says.startsWith(`${name}: done`),
+    `${name}: ${says.split("\n").join(" | ").slice(0, 200)}`,
   );
 }
 
