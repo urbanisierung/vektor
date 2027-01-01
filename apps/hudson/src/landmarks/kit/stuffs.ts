@@ -642,6 +642,19 @@ const table = {
   crownBlue: { baseColor: [0.03, 0.1, 0.36], roughness: 0.45 },
   nemoGreen: { ...plain("lm-copper", 6), baseColor: [0.13, 0.36, 0.3] },
   eyeWhite: { baseColor: [0.74, 0.75, 0.75], roughness: 0.4 },
+  /** Normandy: the granite of the Mont, its rock and turf; white chalk with bands of flint; the pale stone, zinc and bronze of Paris. */
+  abbeyStone: stucco([0.43, 0.375, 0.29], 0.62, 0.47, 0.3),
+  rockAbbey: { ...plain("lm-granite", 11), baseColor: [0.3, 0.265, 0.21] },
+  bayGrass: { baseColor: [0.085, 0.115, 0.045], roughness: 0.95 },
+  chalk: { ...plain("lm-granite", 26), baseColor: [0.68, 0.65, 0.57] },
+  chalkBand: { ...plain("lm-granite", 9), baseColor: [0.44, 0.41, 0.35] },
+  perret: stucco([0.47, 0.43, 0.37], 0.42, 0.36, 0.28),
+  woodDark: { ...plain("lm-granite", 2), baseColor: [0.1, 0.075, 0.055] },
+  shingleOld: { ...plain("lm-granite", 2.5), baseColor: [0.19, 0.165, 0.14] },
+  craneBlue: { baseColor: [0.05, 0.16, 0.36], roughness: 0.6 },
+  containerBlue: { baseColor: [0.06, 0.13, 0.24], roughness: 0.7 },
+  containerRed: { baseColor: [0.32, 0.075, 0.05], roughness: 0.7 },
+  containerGrey: { baseColor: [0.42, 0.42, 0.4], roughness: 0.7 },
   /** Old painted glass from outside: nearly black by day. */
   domGlass: {
     baseColor: [0.035, 0.04, 0.05],

@@ -24,6 +24,9 @@ import { dress as riviera } from "./riviera";
 import { dress as loreley } from "./loreley";
 import { dress as cologne } from "./cologne";
 import { dress as amsterdam } from "./amsterdam";
+import { dress as iledefrance } from "./iledefrance";
+import { dress as etretat } from "./etretat";
+import { dress as montsaintmichel } from "./montsaintmichel";
 
 /**
  * Changes `kind`, `roof`, `roofHeight`, `colour`, `roofColour` and the like of a tile's buildings in place, by numbers of the building alone, so
@@ -56,4 +59,7 @@ export const FRONTS: Record<NonNullable<Town["front"]>, Dress> = {
   loreley,
   cologne,
   amsterdam,
+  iledefrance,
+  etretat,
+  montsaintmichel,
 };

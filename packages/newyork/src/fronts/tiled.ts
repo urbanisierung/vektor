@@ -58,6 +58,10 @@ export interface Look {
   terraces?: { share: number; colours: readonly number[] };
   /** Share of the houses built of bare brick, and its colours. */
   brick?: { share: number; colours: readonly number[] };
+  /** Roofs of zinc as in Paris: steep below, almost flat above, on deep and crooked houses, too; what is flat is of zinc as well. */
+  mansard?: boolean;
+  /** Share of the houses in closed rows that are built of blocks of `stone`; 0.16 if left out. */
+  ashlar?: number;
   /** Where every small house has a strong colour of its own. */
   bright?: { quarters: readonly Quarter[]; colours: readonly number[] };
 }
@@ -73,6 +77,7 @@ const within = (list: readonly Quarter[], x: number, z: number) =>
 export const tiled = (look: Look): Dress => {
   const { plaster: PLASTER, tiles: TILES, stone: STONE, rows: ROWS, old: OLD } = look;
   const { steep: tilt = 1, boards, brick, bright, clay = false, terraces } = look;
+  const { mansard = false, ashlar = 0.16 } = look;
   return (tile, column, row) => {
     const b = tile.buildings;
     const near = streets(tile.roads);
@@ -209,14 +214,21 @@ export const tiled = (look: Look): Dress => {
         if (young) flat();
         else if (full > 0.5) pitch(own(7) < 0.8 ? Shape.gabled : Shape.hipped, 0.44, 5.5);
         else flat();
-      } else if (rows && high > 8 && high < 26 && area < 1100) {
+      } else if (rows && high > 8 && high < (mansard ? 33 : 26) && area < (mansard ? 4200 : 1100)) {
         b.kind[i] = Kind.block;
-        if (own(4) < 0.16) {
+        if (own(4) < ashlar) {
           b.material[i] = Wall.ashlar;
           if (!known) b.colour[i] = pickOf(STONE, own(8));
         }
         if (terraces && own(11) < terraces.share) {
           if (!b.roofColour[i]) b.roofColour[i] = pickOf(terraces.colours, own(1));
+        } else if (mansard) {
+          if (!b.roofColour[i]) b.roofColour[i] = pickOf(TILES, own(1));
+          if (lone && area < 1500 && full > 0.3) {
+            b.roof[i] = Shape.mansard;
+            b.roofHeight[i] = Math.round(10 * Math.min(5, 2.2 + short * 0.12));
+            b.top[i]! += 12;
+          }
         } else if (short < 24 && full > 0.45)
           pitch(own(7) < 0.75 ? Shape.gabled : Shape.hipped, 0.38, 6);
         else flat();

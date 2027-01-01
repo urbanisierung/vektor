@@ -1,0 +1,45 @@
+import { SIGHTS } from "../landmarks/montsaintmichel/list";
+import { land, type Place, water } from "./place";
+
+export const MONT_SAINT_MICHEL: Place = {
+  id: "montsaintmichel",
+  name: "Bay of the Mont",
+  sim: 19,
+  base: "cities/montsaintmichel/",
+  town: { front: "montsaintmichel", white: true },
+  clock: { latitude: 48.76, longitude: -1.55, behind: -1, summer: [88, 297] },
+  starts: [
+    { index: 51, name: "Across the bay to the Mont" },
+    { index: 52, name: "Past the rock of Granville" },
+    { index: 53, name: "Over the salt meadows from the south" },
+  ],
+  outline:
+    "M0 152H520M110 152L118 136H402L410 152M128 136V122H156V136M176 136V120H204V136M316 136V120H344V136M364 136V122H392V136M140 122L168 104L198 96L206 84H226V60H246L252 50H268V60H292V72H318V96L344 104L380 122M252 50L257 30L260 6L263 30L268 50M226 84H318M234 84V68M246 84V68M258 84V68M270 84V68M282 84V76M300 84V76M206 96H318M160 116L170 106L180 116M196 116L208 104L220 116M238 118L250 106L262 118M284 118L296 106L308 118M326 116L336 108L346 116",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog in the bay",
+  labels: [
+    land("Mont-Saint-Michel", 2860, 13_990),
+    land("Tombelaine", 2680, 11_050),
+    land("Granville", -2790, -8500),
+    land("Saint-Pair", -1250, -6000),
+    land("Jullouville", -1030, -1780),
+    land("Carolles", -220, 1110),
+    land("Sartilly", 6900, 780),
+    land("Genêts", 5430, 8440),
+    land("Avranches", 14_090, 8330),
+    land("Beauvoir", 3010, 18_100),
+    land("Le Vivier", -16_440, 17_550),
+    land("Chausey", -19_960, -12_330),
+    land("Saint-Jean-le-Thomas", 2610, 3320),
+    land("Dragey", 3960, 5400),
+    land("Bréhal", 2710, -15_420),
+    land("La Lucerne", 9040, -2730),
+    land("Roz-sur-Couesnon", -3060, 18_910),
+    land("Saint-Broladre", -7800, 19_210),
+    water("The Channel", -11_000, -6000),
+    water("The bay", -3500, 9500),
+    water("Couesnon", 2700, 17_000),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

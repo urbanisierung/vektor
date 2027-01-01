@@ -22,6 +22,9 @@ const places = [
   "loreley",
   "cologne",
   "amsterdam",
+  "iledefrance",
+  "etretat",
+  "montsaintmichel",
 ];
 for (const [models, data] of [
   ["models.ts", "newyork/data"],

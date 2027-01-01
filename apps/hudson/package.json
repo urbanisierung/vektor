@@ -9,6 +9,7 @@
     "./landmarks": "./src/landmarks/index.ts",
     "./landmarks/bridge": "./src/landmarks/kit/bridge.ts",
     "./landmarks/model": "./src/landmarks/kit/model.ts",
+    "./landmarks/paris": "./src/landmarks/paris/index.ts",
     "./landmarks/parts": "./src/landmarks/kit/parts.ts",
     "./landmarks/rome": "./src/landmarks/rome/index.ts",
     "./landmarks/serve": "./src/landmarks/serve.ts",

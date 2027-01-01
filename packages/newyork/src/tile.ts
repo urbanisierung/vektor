@@ -133,7 +133,10 @@ export interface Town {
     | "riviera"
     | "loreley"
     | "cologne"
-    | "amsterdam";
+    | "amsterdam"
+    | "iledefrance"
+    | "etretat"
+    | "montsaintmichel";
   /** All lines on the streets are white. */
   white?: boolean;
   /** One drives on the left. */

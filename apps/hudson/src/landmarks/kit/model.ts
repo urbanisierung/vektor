@@ -8,6 +8,8 @@ import { STUFFS, type StuffName } from "./stuffs";
 export interface Model {
   /** `id` in list.ts, or a name of its own. */
   id: string;
+  /** A piece of the land or a small thing beside a sight: it is no sight itself. */
+  scenery?: true;
   /** Ids in packages/newyork/landmarks.json it draws instead of the map. Add them to `MODELLED` there too. */
   marks?: readonly number[];
   /** Where its axes begin: metres, y above the sea. */

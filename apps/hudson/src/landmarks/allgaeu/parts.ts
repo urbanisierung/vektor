@@ -26,7 +26,16 @@ export function windows(
   kit: Kit,
   outline: Outline,
   rows: readonly Row[],
-  { least = 4, only }: { least?: number; only?: readonly number[] } = {},
+  {
+    least = 4,
+    only,
+    small = false,
+  }: {
+    least?: number;
+    only?: readonly number[];
+    /** Too small to be seen in the far shape. */
+    small?: boolean;
+  } = {},
 ): void {
   const side = area(outline) > 0 ? 1 : -1;
   outline.forEach((a, i) => {
@@ -68,6 +77,7 @@ export function windows(
         );
         for (const x of r.twin ? [-(r.w + 0.35) / 2, (r.w + 0.35) / 2] : [0])
           draw(pane, ring(x, r.w, r.y, r.h), 0.16);
+        if (small) continue;
         kit
           .far(pane)
           .facing(

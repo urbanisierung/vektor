@@ -169,6 +169,9 @@ const PLACES = [
   "loreley",
   "cologne",
   "amsterdam",
+  "iledefrance",
+  "etretat",
+  "montsaintmichel",
 ];
 const place = city ? PLACES.indexOf(city) : 0;
 const errors = [];

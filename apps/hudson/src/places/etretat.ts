@@ -1,0 +1,46 @@
+import { SIGHTS } from "../landmarks/etretat/list";
+import { land, type Place, water } from "./place";
+
+export const ETRETAT: Place = {
+  id: "etretat",
+  name: "Alabaster Coast",
+  sim: 18,
+  base: "cities/etretat/",
+  town: { front: "etretat", white: true },
+  clock: { latitude: 49.59, longitude: 0.23, behind: -1, summer: [88, 297] },
+  starts: [
+    { index: 48, name: "Along the cliffs to the arches" },
+    { index: 49, name: "Down the Seine to the long bridge" },
+    { index: 50, name: "From Fécamp along the white wall" },
+  ],
+  outline:
+    "M0 152H520M0 58L70 54L150 60L212 66L246 84Q262 92 268 116L272 152M232 152Q234 112 218 110Q200 112 200 152M300 152L304 108L312 74L320 62L328 78L334 112L340 152M0 78H196M0 98H188M0 118H186M0 136H186M306 96H332M303 122H337M390 152L396 120L404 96Q430 78 470 74L520 70M420 152Q422 124 434 124Q446 126 446 152M462 92H520M462 112H520M460 132H520",
+  end: "The map ends here: you were turned round.",
+  fog: "Fog over the Channel",
+  labels: [
+    land("Étretat", -1660, -12_380),
+    land("Le Havre", -8080, 10_830),
+    land("Sainte-Adresse", -10_610, 9660),
+    land("Octeville", -8150, 4660),
+    land("Harfleur", -2310, 9770),
+    land("Montivilliers", -2960, 5440),
+    land("Saint-Jouin", -4830, -5550),
+    land("Criquetot", 2600, -5660),
+    land("Fécamp", 10_530, -17_990),
+    land("Yport", 6130, -15_880),
+    land("Goderville", 9810, -5550),
+    land("Bolbec", 17_530, 2550),
+    land("Saint-Romain", 9160, 7220),
+    land("Tancarville", 16_740, 11_660),
+    land("Honfleur", 510, 19_600),
+    land("Fontaine-la-Mallet", -6020, 6760),
+    land("Cauville", -7160, -40),
+    land("Saint-Vigor", 9400, 11_080),
+    land("Berville-sur-Mer", 9420, 18_530),
+    land("Conteville", 12_030, 19_680),
+    water("The Channel", -13_000, -9000),
+    water("Seine", -4000, 17_600),
+  ],
+  sights: SIGHTS,
+  quiet: [],
+};

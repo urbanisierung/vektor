@@ -70,6 +70,15 @@ const NAMES: Readonly<Record<string, string>> = {
   "land-schiphol": "Schiphol",
   "land-ijmeer": "the IJmeer",
   "land-museumplein": "Museum Square",
+  "land-le-bourget": "Le Bourget",
+  "land-seine": "the Seine at Argenteuil",
+  "land-issy": "the heliport of Issy",
+  "land-octeville": "Octeville",
+  "land-etretat": "the sea at Étretat",
+  "land-aval": "the cliff of Étretat",
+  "land-granville": "Granville",
+  "land-tombelaine": "the bay at Tombelaine",
+  "land-salt-meadow": "the salt meadows",
 };
 const nameOf = (id: string): string =>
   NAMES[id] ?? (TASK_TEXTS[id]?.name ?? id).replace(/^Landing (?:at|on|in) /, "");
