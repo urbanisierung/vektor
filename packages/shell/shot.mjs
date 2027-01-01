@@ -46,7 +46,7 @@ try {
       .catch((e) => errors.push(String(e)));
     console.log(view, await page.evaluate(() => document.documentElement.dataset.stats));
     const path = i === 0 ? out : out.replace(/(\.\w+)$/, `-${view}$1`);
-    await page.screenshot({ path: resolve(process.env.INIT_CWD ?? ".", path) });
+    await page.screenshot({ path: resolve(process.env.INIT_CWD ?? ".", path), timeout: 240_000 });
   }
 } finally {
   await browser.close();
