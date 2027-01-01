@@ -37,6 +37,14 @@ export interface Seen {
   runs: boolean;
   carried: boolean;
   ended: boolean;
+  /** 0 far from it, the horn from 0.7, 1 stalled; and the angle of the air against the wing, degrees. */
+  stall: number;
+  attack: number;
+  /** Knots of wind along the field against its direction, and from its right; below 0 from its left. */
+  head: number;
+  cross: number;
+  /** Degrees by which one goes further right than the nose points. */
+  drift: number;
   /** What the hands ask for, -1..1. */
   roll: number;
   pull: number;
@@ -62,6 +70,11 @@ export const createSeen = (): Seen => ({
   runs: false,
   carried: false,
   ended: false,
+  stall: 0,
+  attack: 0,
+  head: 0,
+  cross: 0,
+  drift: 0,
   roll: 0,
   pull: 0,
   rudder: 0,
@@ -108,6 +121,13 @@ export function see(
   out.runs = (flags & Flag.runs) !== 0;
   out.carried = (flags & (Flag.touches | Flag.floats)) !== 0;
   out.ended = words[World.ended] !== 0;
+  out.stall = f[Plane.stall]!;
+  out.attack = f[Plane.attack]! * DEG;
+  const [wx, wz] = [f[Plane.wind]!, f[Plane.wind + 2]!];
+  out.head = (wz * cos - wx * sin) * KNOTS;
+  out.cross = -(wx * cos + wz * sin) * KNOTS;
+  const [vx, vz] = [f[Plane.vel]!, f[Plane.vel + 2]!];
+  out.drift = out.rolls > 5 ? turnOf(Math.atan2(vx, -vz) * DEG - out.heading) : 0;
   out.roll = hands.roll;
   out.pull = hands.pitch;
   out.rudder = hands.rudder;

@@ -4,7 +4,7 @@ import { Aircraft, Flag, Plane, StepKind, TASKS, TaskState, World } from "@vekto
 import type { Sim } from "@vektor/shell";
 import { type Weather, windAt } from "../weather";
 import { HERE } from "../places";
-import { SCHOOLS } from "../school/fields";
+import { schoolIn } from "../school/fields";
 import type { Settings, Sight } from "./api";
 import { keyFor } from "./bindings";
 import {
@@ -25,7 +25,7 @@ import type { JobRun } from "./jobs/run";
 import { minutes, moodText } from "./jobs/run";
 import { TASK_TEXTS, taskLine } from "./tasks";
 
-const LESSONS = HERE.id in SCHOOLS;
+const LESSONS = schoolIn(HERE.id) !== null;
 
 export interface HudState {
   settings: Settings;

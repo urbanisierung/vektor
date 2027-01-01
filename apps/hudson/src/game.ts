@@ -13,6 +13,7 @@ import { createPlay } from "./play/flow";
 import { createDrift } from "./play/jobs/drift";
 import { loadSettings } from "./play/settings";
 import { createGates } from "./school/gates";
+import { createLamps } from "./school/lamps";
 import { createSky } from "./sky";
 import { HERE } from "./places";
 import { loadSurfaces } from "./surfaces";
@@ -98,9 +99,16 @@ export async function create(
       createDrift(engine, lost),
       createGates(engine, {
         way: () => coach.way,
-        field: () => coach.field,
+        field: () => coach.field!,
         ground: () => coach.ground,
         rotor: () => coach.lesson?.aircraft === 2,
+      }),
+      createLamps(engine, sim, {
+        aids: () => coach.aids,
+        field: () => coach.field!,
+        ground: () => coach.ground,
+        height: city.ground,
+        spot: () => coach.lesson?.aircraft === 2 && !coach.finished && !coach.lesson.free,
       }),
     );
     cameraKeys = bindCamera(

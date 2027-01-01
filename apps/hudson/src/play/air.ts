@@ -63,15 +63,24 @@ export function createAir(
   real: () => boolean,
   /** How much of the sky's wind there is, 0 none, 1 all of it. */
   share: () => number = () => 1,
+  /** The wind of a lesson instead of the city's: writes it to `out` and returns its gusts, or null. */
+  lesson: (out: [number, number]) => number | null = () => null,
 ) {
   let wait = 0;
   const tell = (): void => {
     windAt(weather, 300, wind);
-    const s = share();
-    // Warm ground under a high sun, less under cloud.
-    const thermals = clamp(0.95 * clamp(weather.sun[1]) * (1 - 0.7 * weather.cover) * s);
-    pilot.wind(wind[0] * s, wind[1] * s, gustsOf(weather, s), thermals);
-    pilot.clouds(weather.base, weather.top, weather.cover);
+    const taught = lesson(wind);
+    if (taught !== null) {
+      // What the lesson is about and nothing else: no warm air, no bumps in a cloud.
+      pilot.wind(wind[0], wind[1], taught, 0);
+      pilot.clouds(weather.base, weather.top, 0);
+    } else {
+      const s = share();
+      // Warm ground under a high sun, less under cloud.
+      const thermals = clamp(0.95 * clamp(weather.sun[1]) * (1 - 0.7 * weather.cover) * s);
+      pilot.wind(wind[0] * s, wind[1] * s, gustsOf(weather, s), thermals);
+      pilot.clouds(weather.base, weather.top, weather.cover);
+    }
     pilot.hour(weather.hour);
     wait = EVERY;
   };

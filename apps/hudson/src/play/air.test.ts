@@ -58,3 +58,26 @@ test("the wind is told in words", () => {
   expect(airText(weather, 0.4, "metric")).toMatch(/km\/h from the east, light bumps\.$/);
   expect(airOf(0.5)).toBe(AIRS[1]);
 });
+
+test("a lesson has its own wind, whatever the pilot likes, and no bumps besides", () => {
+  const pilot = ears();
+  let taught = true;
+  const air = createAir(
+    pilot,
+    sky("hour=13&sky=rain"),
+    () => false,
+    () => 1.4,
+    (out) => {
+      if (!taught) return null;
+      [out[0], out[1]] = [3, -4];
+      return 0.2;
+    },
+  );
+  air.say();
+  expect(pilot.wind).toHaveBeenLastCalledWith(3, -4, 0.2, 0);
+  expect(pilot.clouds.mock.lastCall![2]).toBe(0);
+  taught = false;
+  air.say();
+  expect(pilot.wind.mock.lastCall![3]).toBeGreaterThan(0);
+  expect(pilot.clouds.mock.lastCall![2]).toBe(0.96);
+});

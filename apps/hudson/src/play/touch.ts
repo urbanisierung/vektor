@@ -124,6 +124,7 @@ const TEMPLATE = `
 <button type="button" class="hide">Hide text</button>
 <button type="button" class="look">Look</button>
 <button type="button" class="names">Names</button>
+<button type="button" class="guide">Ask</button>
 <button type="button" class="photo">Photo</button>
 <button type="button" class="level" hidden>Level</button>
 <button type="button" class="hold up" data-bit="${Button.flapsUp}">Flaps up</button>
@@ -391,6 +392,10 @@ export function createTouch(root: HTMLElement, settings: Settings, actions: Touc
   tap(".names", () => {
     setMore(false);
     press("KeyN");
+  });
+  tap(".guide", () => {
+    setMore(false);
+    press("KeyG");
   });
   tap(".more", () => setMore(!el.classList.contains("open")));
   tap(".camera", frame);
