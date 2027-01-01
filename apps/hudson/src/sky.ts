@@ -92,7 +92,9 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       environment.wetness = weather.wetness;
       environment.rain = weather.rain;
       const mist = lowSun(height, weather.hour < 12, weather.rain + weather.snow, weather.cover);
-      environment.fogDensity = weather.haze * mist.haze;
+      const glow = smooth(0.02, -0.16, height);
+      // By night the lamps are seen on the haze: more of it, or the far shore is a black line.
+      environment.fogDensity = weather.haze * mist.haze * (1 + 0.8 * glow);
       air.cover = weather.cover;
       air.base = weather.base;
       air.top = weather.top;
@@ -100,7 +102,7 @@ export function createSky(engine: Engine, weather: Weather, params: URLSearchPar
       air.fogTop = weather.fogTop;
       air.snow = weather.snow;
       air.lying = weather.lying;
-      air.glow = smooth(0.02, -0.16, height);
+      air.glow = glow;
       windAt(weather, 10, wind);
       // Painted clouds stand still: every metre would bake the sky again.
       if (!painted) {

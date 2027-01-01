@@ -1,6 +1,7 @@
 # Better: what was weak, and what became of it
 
-An audit of everything outside the school and the new ways, by reading the code and by stills, ordered by what a player notices most.
+An audit of everything outside the school and the new ways, ordered by what a player notices most. By reading the code, and by stills in software at 640x360: the harbour at night, dawn, noon, evening and in
+fog, Midtown and the bridges. The aircraft and cockpits were not looked at again, nor snow, nor any place but New York; nothing was heard, only counted.
 
 | #   | Weak                                                                                       | Now                                                                                         |
 | --- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -18,6 +19,9 @@ An audit of everything outside the school and the new ways, by reading the code 
 | 12  | The keys could not be changed                                                              | Settings, Keys: `bindings.ts`; the lessons still call them by their first names             |
 | 13  | Graphics memory (980 MB on `high`), and milliseconds never measured on a real card         | Open                                                                                        |
 
+Also seen, and open: the evening sky has a greenish yellow band at the horizon around 18:00, and the water under it is dark and without glitter. The bridges that were said to be too white are not, at noon from
+Brooklyn. By night the water stays nearly black where no lamp is mirrored.
+
 ## Jobs, logbook, flight of the day
 
 `apps/hudson/src/play/jobs/`, all of it in the page; the sim knows nothing of it.
@@ -29,9 +33,12 @@ An audit of everything outside the school and the new ways, by reading the code 
 - `logbook.ts`: `hudson.logbook` in the browser: hours, landings, points, ranks, awards. Each rank opens the next level. `progress.ts` stays as it was.
 - `board.ts`: three offers, the flight of the day (`?daily=2026-12-31`, by the day of UTC), the text to pass on.
 - `desk.ts` joins them to sim, sky and camera; `card.ts` shows how it went; `drift.ts` draws what a search looks for.
+- In time: `jobs.test.ts` flies eight express jobs of the hardest level for each aircraft and place by simple hands (bank, climb, over every hill) until low over the goal; at least 45 s are left to
+  land. The landing itself is proven by the autopilot's tasks at the same places, not within the job.
 - No job leads closer than 1150 m to the place that New York keeps quiet: `past` in `job.ts`, tested over some hundred jobs a place.
 
 ## The air
 
 `crates/hudson/src/air.rs`: wind that rises before a slope and sinks behind it, columns of warm air on a grid of 1100 m that lean with the wind and end under the clouds, bumps near rough ground and in
-clouds. The page says how much of it there is: `Settings.air`, 0 in a lesson, a job's own value in a job. `Pilot.clouds` tells the sim where the clouds are.
+clouds. Close to the ground only the level wind is left, or the autopilot is pushed into it. `tests/air.rs` lands it in wind from four sides at Karlsruhe and in the Allgäu; left out there: `land-rhine` against
+two of the winds, where the autopilot flies so low over the bank that it touches it. The page says how much of it there is: `Settings.air`, 0 in a lesson, a job's own value in a job. `Pilot.clouds` tells the sim where the clouds are.

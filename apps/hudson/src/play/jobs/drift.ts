@@ -11,7 +11,7 @@ const APART = 5;
 /** `stop`: the one that is looked for, or null. */
 export function createDrift(engine: Engine, stop: () => Stop | null): Part {
   const transforms = engine.createTransforms(COUNT);
-  engine.addBatch({
+  const batch = engine.addBatch({
     mesh: engine.addMesh(sphere(1.3, 12)),
     material: engine.addMaterial({
       baseColor: [0.9, 0.22, 0.02],
@@ -23,16 +23,12 @@ export function createDrift(engine: Engine, stop: () => Stop | null): Part {
     castsShadow: false,
   });
   const matrices = new Float32Array(COUNT * 16);
-  let shown = false;
+  batch.visible = false;
   return {
     update(_, time): void {
       const at = stop();
-      if (!at) {
-        if (shown) transforms.write(matrices.fill(0));
-        shown = false;
-        return;
-      }
-      shown = true;
+      batch.visible = at !== null;
+      if (!at) return;
       for (let i = 0; i < COUNT; i++) {
         const o = i * 16;
         const along = (i - COUNT / 2) * APART;

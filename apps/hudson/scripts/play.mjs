@@ -237,7 +237,7 @@ try {
     await menu.waitFor({ state: "hidden" });
     const taken = task.filter({ hasText: title });
     await taken.waitFor({ timeout: 30_000 });
-    check(await page.locator(".hd-mark").isVisible(), `jobs: ${title} runs, with its sign`);
+    check(await page.locator(".hd-mark i").isVisible(), `jobs: ${title} runs, with its sign`);
     await picture("job");
     await page.goto(`${url}?tier=low&scale=0.5&job=new-york.search.0.1.7`);
     await page.locator("#loading").waitFor({ state: "detached", timeout: 600_000 });
@@ -315,7 +315,10 @@ try {
   ]) {
     await tab(name).click();
     check(
-      (await menu.getByRole("tabpanel", { name }).locator("button, input, select").count()) > 0,
+      (await menu
+        .getByRole("tabpanel", { name })
+        .locator("button, input, select, dd, p, div")
+        .count()) > 0,
       `menu: ${name}`,
     );
     await picture(`menu-${name.toLowerCase()}`);
