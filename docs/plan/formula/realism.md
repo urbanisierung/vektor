@@ -117,15 +117,15 @@ Measured on 2027-01-02 with the physics of 04612457, the computer driving five l
 
 The three ready setups, seconds against Balanced on a flying lap by the same driver who leaves little on the road, dry and rain:
 
-| Circuit          | Straights    | Corners      |
-| ---------------- | ------------ | ------------ |
-| Lombardy (fast)  | -0.59, +0.27 | +0.49, -0.30 |
-| Paulista (mixed) | +0.35, +0.59 | +0.07, -0.55 |
-| Riviera (walls)  | +0.02, +0.20 | -0.13, -0.35 |
+| Circuit           | Straights    | Corners      |
+| ----------------- | ------------ | ------------ |
+| Mojave (fast)     | -0.59, +0.27 | +0.47, -0.37 |
+| North Sea (bends) | +0.22, +0.54 | +0.08, -0.48 |
+| Riviera (walls)   | +0.08, +0.12 | -0.16, -0.30 |
 
-So: small wings on 11 of 15 dry circuits, big ones on all 15 in the rain and dry between walls (and by 0.05 s at Styria),
-the middle where a long straight meets many bends (Paulista by 0.07 s and North Sea by 0.04, the thinnest of the margins). `play/setup.test.ts` holds six of these and what brakes, differential and fuel do. A change of the drag or the wings may turn
-Paulista round: then change the numbers in `READY` or the words, not the test's claim alone. One step of fuel is 0.6 kg there, 0.01 s a lap.
+So, with the physics of 61d3f1a1: dry, small wings on 11 of 15 circuits, the middle at Styria, Ise Bay and North Sea (by 0.04 to 0.08 s), big ones between the walls of Riviera;
+in the rain big ones on all 15. `play/setup.test.ts` holds six of these and what brakes, differential and fuel do. A change of the drag or the wings may turn
+North Sea round: then change the numbers in `READY` or the words, not the test's claim alone. One step of fuel is 0.6 kg there, 0.01 s a lap.
 
 Without any help a practised driver with a controller or a wheel gets round (`play/bare.test.ts`: a tenth of a second late, gears by hand, at 0.85 of the
 ideal speed no spin on six circuits, at 0.95 a spin). With arrow keys nobody does: a key gives all or nothing. The menu says so.

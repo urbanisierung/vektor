@@ -95,7 +95,7 @@ export const ROWS: readonly Row[] = [
 ];
 
 export const READY: readonly (readonly [name: string, hint: string, setup: Readonly<Setup>])[] = [
-  ["Balanced", "Safe everywhere. The fastest where a long straight meets many bends.", MIDDLE],
+  ["Balanced", "Safe everywhere, and never far from the fastest.", MIDDLE],
   [
     "Straights",
     "Small wings: the fastest on most dry circuits. Slow in the rain, and it slides more.",

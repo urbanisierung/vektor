@@ -78,12 +78,12 @@ async function lap(track: number, sky: number, setup: Setup): Promise<number> {
 }
 
 test.each([
-  // By crates/formula/tracks: a fast one, a long climb with a tight middle, walls; then the same in the rain.
-  ["Lombardy, dry", 11, 0, 1],
-  ["Paulista, dry", 7, 0, 0],
+  // By the order in crates/formula/src/track.rs: a fast one, one of many bends, one between walls; then the same in the rain.
+  ["Mojave, dry", 11, 0, 1],
+  ["North Sea, dry", 7, 0, 0],
   ["Riviera, dry", 10, 0, 2],
-  ["Lombardy, rain", 11, 2, 2],
-  ["Paulista, rain", 7, 2, 2],
+  ["Mojave, rain", 11, 2, 2],
+  ["North Sea, rain", 7, 2, 2],
   ["Riviera, rain", 10, 2, 2],
 ])("the ready setup that says so is the fastest: %s", async (_, track, sky, best) => {
   const times: number[] = [];
