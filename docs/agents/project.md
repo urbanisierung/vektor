@@ -106,6 +106,9 @@ Two more games, Parkour Tag (`tag`) and Drone Heist (`heist`), share `crates/{so
   in a browser: `docs/plan/kettlerun.md`.
 - Plumb, the balance puzzle on a hanging mobile (`apps/plumb`, `packages/physics`, no server): rules, proof that it can be finished, stills and how to play it in a browser: `docs/plan/plumb.md`.
 - Second Hand, the time-loop defence (`apps/secondhand`, no wasm, no server): rules, folders, balance by a computer player, stills and how to play it in a browser: `docs/plan/secondhand.md`.
+- Five games after five legends, asked for as "similar, no copy": what that means and who their ancestors are `docs/plan/legends/README.md`, there one doc each with rules, folders, proof by a
+  computer player, stills and how to play it in a browser. No wasm, no server: Tidewright (`apps/tidewright`, islands against the tide), Knell (`apps/knell`, duels to bells), Fair Share
+  (`apps/fairshare`, sharing size), Tub Thumpers (`apps/tubthumpers`, toy boats and a ball), Slowacre (`apps/slowacre`, a farm on a tortoise; it uses `packages/plants`).
 - What a page may load: `packages/hosting/scripts/headers.mjs` writes the policy at the build. A game that needs another host, or a new part of the engine (`parts` in `main.ts`,
   checked by `scripts/engine-parts.mjs`), says so there.
 - The graphics check at a game's first start (`packages/shell/src/ability.ts`, `speed.ts`): `docs/plan/ability.md`. `?check` runs it again; a new game sets its `cost` in `main.ts`.

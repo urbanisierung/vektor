@@ -1,0 +1,468 @@
+/* Office paper, ink, one red pencil and a little brass. */
+#hud {
+  --paper: #f7efdc;
+  --edge: #d9c9a3;
+  --ink: #2b2620;
+  --dim: #6d6250;
+  --red: #b3271c;
+  --green: #2c6b46;
+  --blue: #1f5c93;
+  --brass: #b98232;
+  --left: max(18px, env(safe-area-inset-left, 0px));
+  --right: max(18px, env(safe-area-inset-right, 0px));
+  --top: max(14px, env(safe-area-inset-top, 0px));
+  --bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  color: var(--ink);
+  --coach-ink: var(--ink);
+  --coach-dim: var(--dim);
+  --coach-plate: rgb(250 243 226 / 0.97);
+  --coach-accent: var(--green);
+  --coach-font: inherit;
+}
+#hud .coach {
+  bottom: var(--bottom);
+  left: var(--left);
+  translate: none;
+  width: min(360px, 34vw);
+}
+#hud .coach[data-device="touch"] {
+  top: var(--top);
+  left: 50%;
+  bottom: auto;
+  translate: -50% 0;
+  width: min(330px, 40vw);
+}
+:where(#hud) :where(h1, h2, h3, p, ul, ol, figure) {
+  margin: 0;
+  padding: 0;
+}
+:where(#hud) :where(ul, ol) {
+  list-style: none;
+}
+#hud :focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sheet {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  min-width: 172px;
+  padding: 9px 13px 8px;
+  background:
+    repeating-linear-gradient(transparent 0 23px, rgb(31 92 147 / 0.16) 23px 24px) 0 34px,
+    var(--paper);
+  border-radius: 3px;
+  box-shadow:
+    0 1px 0 var(--edge),
+    0 6px 18px rgb(40 25 5 / 0.3);
+  font-size: 15px;
+  line-height: 24px;
+}
+.sheet h2 {
+  font-size: 13px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.sheet li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.sheet li i {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+.sheet li b {
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+}
+.sheet li.red b {
+  color: var(--red);
+}
+.sheet li.hook span {
+  text-decoration: underline 2px var(--blue);
+  text-underline-offset: 3px;
+}
+.sheet li.aim span {
+  font-weight: 700;
+}
+.sheet .rose {
+  animation: rose 0.45s;
+}
+.sheet .fell {
+  animation: fell 0.45s;
+}
+@keyframes rose {
+  30% {
+    transform: scale(1.7);
+    color: var(--green);
+  }
+}
+@keyframes fell {
+  30% {
+    transform: scale(0.6);
+    color: var(--red);
+  }
+}
+.sheet .sum {
+  border-top: 2px solid var(--ink);
+  text-align: right;
+}
+.sheet .used {
+  font-size: 13px;
+  color: var(--dim);
+}
+.cross {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+.cross i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 0 0 1.5px rgb(30 20 10 / 0.75);
+  transition: scale 0.12s;
+}
+.cross.on i {
+  scale: 1.7;
+}
+.cross span {
+  position: absolute;
+  top: 18px;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: 3px;
+  background: rgb(250 243 226 / 0.94);
+  font-size: 14px;
+}
+.cross span:empty {
+  display: none;
+}
+.cross .from {
+  right: 12px;
+  border-bottom: 2px solid #4fb4ff;
+}
+.cross .to {
+  left: 12px;
+  border-bottom: 2px solid #ffa52e;
+}
+.why {
+  position: absolute;
+  top: calc(50% + 54px);
+  left: 50%;
+  translate: -50% 0;
+  max-width: 80vw;
+  padding: 5px 14px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--red);
+  font-size: 16px;
+}
+.why:empty {
+  display: none;
+}
+.why.again {
+  animation: no 0.28s;
+}
+@keyframes no {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+.slips {
+  position: absolute;
+  right: var(--right);
+  bottom: calc(var(--bottom) + 50px);
+  width: min(300px, 34vw);
+  display: grid;
+  gap: 9px;
+}
+.slip {
+  padding: 8px 13px 10px;
+  background: var(--paper);
+  border-left: 4px solid var(--who);
+  border-radius: 2px;
+  box-shadow: 0 5px 16px rgb(40 25 5 / 0.3);
+  font-size: 16px;
+  line-height: 1.36;
+}
+.slip.halm {
+  --who: var(--blue);
+}
+.slip.varga {
+  --who: var(--green);
+}
+.slip figcaption {
+  font-size: 13px;
+  color: var(--who);
+}
+.slips .slip {
+  animation: out 0.35s cubic-bezier(0.2, 1.3, 0.5, 1);
+}
+.slips .slip:nth-child(even) {
+  rotate: -0.8deg;
+}
+@keyframes out {
+  from {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+.stop {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  width: 38px;
+  height: 38px;
+  pointer-events: auto;
+}
+.menu {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: rgb(48 32 14 / 0.42);
+  pointer-events: auto;
+}
+.menu[hidden],
+.hud[hidden],
+.sticks[hidden] {
+  display: none;
+}
+.menu.home {
+  place-items: center start;
+  padding-left: max(var(--left), 6vw);
+  background: linear-gradient(
+    90deg,
+    rgb(250 241 220 / 0.95) calc(6vw + 490px),
+    rgb(250 241 220 / 0) calc(32vw + 490px)
+  );
+}
+.plate {
+  box-sizing: border-box;
+  width: min(480px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  gap: clamp(9px, 2vh, 16px);
+  font-size: 17px;
+  line-height: 1.42;
+}
+.menu:not(.home) .plate {
+  padding: clamp(16px, 3.4vh, 30px) clamp(18px, 4vw, 36px);
+  background: var(--paper);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 var(--edge),
+    0 22px 60px rgb(40 25 5 / 0.5);
+}
+.menu.wide .plate {
+  width: min(840px, 100%);
+}
+.plate h1 {
+  font-size: clamp(46px, 13vh, 92px);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+}
+.plate h2 {
+  font-size: clamp(23px, 5vh, 34px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.house {
+  color: var(--green);
+}
+.small {
+  font-size: 15px;
+  color: var(--dim);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.btn,
+.stop {
+  font: inherit;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.btn {
+  min-height: 44px;
+  padding: 6px 18px;
+}
+.btn:hover:not(:disabled) {
+  background: #fff;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.btn:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: none;
+}
+.btn.play {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fffaf0;
+}
+.btn.quiet {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+  padding: 6px 10px;
+}
+.wing h3 {
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  border-bottom: 1.5px solid var(--ink);
+}
+.wing small {
+  font-weight: 400;
+  color: var(--dim);
+}
+.wing ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 14px;
+  padding-top: 4px;
+}
+.btn.room {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: none;
+}
+.btn.room.play {
+  background: var(--green);
+}
+.btn.room:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.btn.room em {
+  font-size: 14px;
+  color: var(--red);
+}
+.btn.room.play em {
+  color: inherit;
+}
+.file {
+  display: grid;
+  gap: 8px;
+}
+.file .slip {
+  box-shadow: none;
+  background: #fffaf0;
+}
+.stamp {
+  justify-self: end;
+  padding: 2px 14px;
+  border: 3px double var(--blue);
+  border-radius: 5px;
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 24px;
+  rotate: 6deg;
+  animation: stamp 0.3s 0.15s both cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.stamp.even {
+  color: var(--red);
+  border-color: var(--red);
+}
+@keyframes stamp {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.slider,
+.flip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+.slider {
+  justify-content: space-between;
+}
+.slider input {
+  width: 55%;
+  accent-color: var(--green);
+}
+.flip input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+/* A sheet of paper that is drawn over the picture between two rooms. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 6px;
+  background: var(--paper);
+  transition: translate 0.38s cubic-bezier(0.6, 0, 0.3, 1);
+}
+.cover.away {
+  translate: 0 -102%;
+}
+.cover b {
+  font-size: clamp(26px, 6vh, 44px);
+}
+.cover span {
+  color: var(--dim);
+}
+.shell-touch .slips {
+  bottom: auto;
+  top: calc(var(--top) + 46px);
+  width: min(250px, 34vw);
+}
+@media (max-width: 620px) {
+  .cross span {
+    font-size: 13px;
+  }
+  .sheet {
+    min-width: 140px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

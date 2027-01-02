@@ -1,0 +1,97 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/knell-1.webp";
+import hero from "../../stills/knell-hero.webp";
+import second from "../../stills/knell-2.webp";
+import third from "../../stills/knell-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Walk", ["W", "A", "S", "D"], "Left stick"],
+  ["Look around", ["Mouse"], "Right stick"],
+  ["Dodge", ["Space"], "B"],
+  ["Run", ["Shift"], "B, held"],
+  ["Strike", ["Left click", "J"], "RB"],
+  ["Heavy blow", ["Right click", "K"], "RT"],
+  ["Still a bell on its toll", ["E", "L"], "LB"],
+  ["Draught", ["R"], "X"],
+  ["Open, rest, talk", ["F"], "A"],
+  ["Hold a foe in view", ["Tab"], "R3"],
+  ["Your own bell", ["Q", "C"], "LT, Y"],
+];
+const questions: Question[] = [
+  [
+    "How hard is it?",
+    "Hard, and fair: every blow is announced three ways, and you can learn all of them. Softer bells warn longer and hurt less. You may switch at any time, and nothing is closed off.",
+  ],
+  [
+    "Can I play without sound?",
+    "Yes. A ring of light closes on the toll, and the way a foe stands says the same.",
+  ],
+  [
+    "What do I lose when I fall?",
+    "Only the bronze you carried. It hangs in a bell where you fell. Ring it, and it is yours again.",
+  ],
+  [
+    "What comes after the end?",
+    "A second, deeper descent, all great bells in a row, and a toll of the day that is the same for everybody.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. No accounts either: your descent is kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="knell"
+  title="Knell: hard duels to the toll of bells, in your browser"
+  description="Third-person duels in a drowned cathedral city. Every foe counts its blow in with a bell, and whoever listens can still it on the last stroke. Five great bells, three endings, free, no account."
+  color="#050f0e"
+  hero={{ src: hero, alt: "A bell-founder with a long hammer faces a blindfolded giant who swings a church bell, under a ceiling of sea" }}
+  name={["", "Knell"]}
+  lead="The bells of Tolmere hold up the sea, and have rung themselves mad. You cast bells. Go down, listen, and still them."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, the left thumb walks, the right one looks around, and round buttons strike, still and dodge."
+  questionsTitle="Before you go down"
+  questions={questions}
+>
+  <Deck level={2} id="bells" title="Listen first">
+    <div class="modes">
+      <p><b>Every foe carries a bell.</b> It strikes twice, or three times, or late, and on its last stroke the blow falls. Hit the bell exactly then and it is still. A ring of light and the way they stand say the same as the sound, so it can all be played in silence.</p>
+      <p><b>A city that leads back to itself.</b> Quays, cisterns, a cloister, a nave and a bell tower above the water. Doors that open from one side, lifts, walls that give way to a heavy blow, and fires at which you rest.</p>
+      <p><b>Five great bells.</b> A tenor on the church steps, an eel that swallowed a storm bell, two sisters who answer each other, a choir of nine and your own old master. Each is a different duel, and each changes halfway through.</p>
+      <p><b>Bronze becomes what you need.</b> Life, breath, a stronger arm, five hammer heads and six tones for your own bell. If you fall, a bell hangs where you fell, with everything you carried in it.</p>
+      <p><b>Hard, or softer.</b> Softer bells warn longer and hurt less, and may be switched at any time. Afterwards there are a second, deeper descent, all great bells in a row, and a toll of the day that is the same for everybody.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="A narrow lane of leaning houses with lit windows, daylight falling through the water above" {...wide} />
+        <figcaption>The quays, just below the stair. The daylight comes through the sea.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="A canon in red with a hand bell and a bronze shield in a high nave, green light falling through the windows onto wet flagstones" {...wide} />
+        <figcaption>The nave. The canon still keeps the hours.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="Two people with long hammers in low evening sun on a belfry above the sea, under the great First Bell" {...wide} />
+        <figcaption>The belfry stands above the water. Somebody is waiting there.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Knell runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

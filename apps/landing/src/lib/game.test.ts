@@ -156,3 +156,12 @@ test("Kettle Run is played alone, from its own folder", () => {
   expect(gameUrl("/", "solo", "", "", "kettlerun")).toBe("/kettlerun/play/index.html?offline=");
   expect(soloOnly("kettlerun")).toBe(true);
 });
+
+test.each(["tidewright", "knell", "fairshare", "tubthumpers", "slowacre"] as const)(
+  "%s is played alone, from its own folder",
+  (game) => {
+    expect(pageUrl("/", game)).toBe(`/${game}/`);
+    expect(gameUrl("/", "solo", "", "", game)).toBe(`/${game}/play/index.html?offline=`);
+    expect(soloOnly(game)).toBe(true);
+  },
+);

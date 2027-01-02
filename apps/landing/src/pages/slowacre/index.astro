@@ -1,0 +1,95 @@
+---
+import "@cascivo/themes/dark.css";
+import { Picture } from "astro:assets";
+import Deck from "../../components/Deck.astro";
+import type { Question } from "../../components/questions";
+import GamePage from "../../layouts/GamePage.astro";
+import { wide } from "../../lib/pictures";
+import first from "../../stills/slowacre-1.webp";
+import hero from "../../stills/slowacre-hero.webp";
+import second from "../../stills/slowacre-2.webp";
+import third from "../../stills/slowacre-3.webp";
+
+const moves: [string, string[], string][] = [
+  ["Walk", ["W", "A", "S", "D"], "Left stick"],
+  ["Do what the line at the bottom says", ["Space"], "A"],
+  ["Look around", ["Mouse", "Q", "R"], "Right stick"],
+  ["From your boots to all of her", ["Wheel", "Z", "X"], "Right stick"],
+  ["Choose a seed", ["1", "…", "9"], "LB, RB"],
+  ["The book", ["B"], "Y"],
+  ["A postcard", ["T"], "View"],
+  ["A break", ["Esc"], "Start"],
+];
+const questions: Question[] = [
+  [
+    "Do I have to come back every day?",
+    "No. When you close the page, she sleeps. When you come back, it is the same morning, and nothing has withered.",
+  ],
+  [
+    "Is there an end?",
+    "Yes. Seven roads lead to it, fifty to seventy days of a few minutes each. After that the roads are others, and the farm is still yours.",
+  ],
+  [
+    "Can I do something wrong?",
+    "Not for good. If everything stands on one side, she leans and complains, and you can move it.",
+  ],
+  [
+    "Do I have to fight anything?",
+    "No. There is nobody to fight.",
+  ],
+  [
+    "Is there anything to buy?",
+    "No. No accounts either: the farm is kept in your browser.",
+  ],
+  [
+    "What does it need?",
+    "A browser with WebGPU: a current Chrome or Edge on a computer, Safari 26 or later, or Firefox 141 or later on Windows. Phones work too.",
+  ],
+];
+---
+
+<GamePage
+  game="slowacre"
+  title="Slowacre: a small farm on the back of a walking tortoise, in your browser"
+  description="Keep a small farm on the back of a very old tortoise who is on her way somewhere. Places instead of seasons, ten neighbours with stories that end, and nothing that runs out. Free, no account."
+  color="#16110c"
+  hero={{ src: hero, alt: "Evening on a lake: a giant tortoise wades through it with lit houses on her shell, and lanterns float on the water" }}
+  name={["Slow", "acre"]}
+  joined
+  lead="You lay down on a small hill to wait for the ferry. The hill got up. Her name is Marrow, she is very old, and she has room for a farm."
+  level={1}
+  controls={[{ rows: moves }]}
+  controlsNote="On a phone, the left thumb walks, one button does the work, and the other thumb looks around."
+  questionsTitle="Before the hill gets up"
+  questions={questions}
+>
+  <Deck level={2} id="road" title="She walks, you farm">
+    <div class="modes">
+      <p><b>The country is your calendar.</b> There are no seasons, there are places: salt marsh, birch hills, a red canyon, a snow pass, a lake of lanterns and a coast in blossom. What thrives in one of them sulks in the next. Where the road parts, you choose, by what is known about each way.</p>
+      <p><b>She is more than the ground.</b> Marrow gets tired and thirsty, stops to graze, leans if you build everything on one side, and itches where she can't reach. Water, scratches, a song and a decent supper make her trust you, and then she opens another plate of her shell.</p>
+      <p><b>Ten people who might stay.</b> Villages pass, a basket comes up, and sometimes a suitcase is in it. A ferrywoman without a ferry, a mapmaker with a complaint, a baker who can't taste, a mayor who is a goat: each has a wish, a house of their own and a story that takes a few meetings and then really ends.</p>
+      <p><b>Somewhere to go.</b> She has walked this way for longer than anybody can say, and always the same way. What is at the end of it you learn letter by letter. After a great round the roads are others, and the farm is still yours.</p>
+      <p><b>Nothing waits angrily.</b> No streaks, no withered fields, nothing to buy. When you close the page, she sleeps. When you come back, it is the same morning.</p>
+    </div>
+  </Deck>
+
+  <Deck level={3} id="views" title="Have a look around">
+    <div class="views">
+      <figure>
+        <Picture src={first} alt="A red-roofed hut, a cooking fire and fenced beds on the shell, blossoming trees passing below" {...wide} />
+        <figcaption>The hut, the fire and the first beds. The country goes by below.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={second} alt="The farm on the shell in the snow: she has turned her head and looks back at it" {...wide} />
+        <figcaption>The snow pass. She looks back to see whether you are well.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={third} alt="The tortoise from the front between golden birches, with small houses on her back" {...wide} />
+        <figcaption>Birch hills, on the way to somewhere.</figcaption>
+      </figure>
+    </div>
+  </Deck>
+  <Fragment slot="footer">
+    Slowacre runs on Vektor, a WebGPU engine. Models, surfaces and sounds are generated by code.
+  </Fragment>
+</GamePage>

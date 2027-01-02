@@ -339,6 +339,116 @@
     --cascivo-color-accent-active: #f8ddab;
   }
 
+  /* Deep teal, sand and wet clay. */
+  [data-mood="tidewright"] {
+    --deck-blue: #1f6f7c;
+    --deck-yellow: #f0c27a;
+    --deck-dark: #061a20;
+    --deck-pillar: linear-gradient(90deg, #0a242b, #14424d 35%, #061a20);
+    --deck-pillar-edge: #4a7f86;
+    --deck-number: #fff;
+    --deck-scrim: rgb(4 20 25 / 78%);
+    --cascivo-color-background: #051519;
+    --cascivo-color-surface: #0c242b;
+    --cascivo-color-surface-2: #14353e;
+    --cascivo-color-foreground: #f5ecd8;
+    --cascivo-color-foreground-muted: #b4cbcb;
+    --cascivo-color-border: #2a5560;
+    --cascivo-color-accent: #f0c27a;
+    --cascivo-color-accent-foreground: #201404;
+    --cascivo-color-text-on-accent: #201404;
+    --cascivo-color-accent-hover: #f5d099;
+    --cascivo-color-accent-active: #fae0b8;
+  }
+
+  /* Green water and old bronze. */
+  [data-mood="knell"] {
+    --deck-blue: #1e5b52;
+    --deck-yellow: #e2a04a;
+    --deck-dark: #071614;
+    --deck-pillar: linear-gradient(90deg, #0b211e, #17423b 35%, #071614);
+    --deck-pillar-edge: #8a6232;
+    --deck-number: #fff;
+    --deck-scrim: rgb(5 18 16 / 78%);
+    --cascivo-color-background: #050f0e;
+    --cascivo-color-surface: #0c1f1c;
+    --cascivo-color-surface-2: #15312c;
+    --cascivo-color-foreground: #f3ead6;
+    --cascivo-color-foreground-muted: #aec4bb;
+    --cascivo-color-border: #2c514a;
+    --cascivo-color-accent: #e2a04a;
+    --cascivo-color-accent-foreground: #1a0f03;
+    --cascivo-color-text-on-accent: #1a0f03;
+    --cascivo-color-accent-hover: #edb86f;
+    --cascivo-color-accent-active: #f6d29e;
+  }
+
+  /* Green tiles, evening sun, a red stamp. */
+  [data-mood="fairshare"] {
+    --deck-blue: #1f6b52;
+    --deck-yellow: #f0b84e;
+    --deck-dark: #0d1c17;
+    --deck-pillar: linear-gradient(90deg, #122a22, #1f5241 35%, #0d1c17);
+    --deck-pillar-edge: #9a7434;
+    --deck-number: #fff;
+    --deck-scrim: rgb(9 24 19 / 78%);
+    --cascivo-color-background: #0a1612;
+    --cascivo-color-surface: #122620;
+    --cascivo-color-surface-2: #1b392f;
+    --cascivo-color-foreground: #f9f0dc;
+    --cascivo-color-foreground-muted: #b9cbbd;
+    --cascivo-color-border: #335c4c;
+    --cascivo-color-accent: #f0b84e;
+    --cascivo-color-accent-foreground: #1b1003;
+    --cascivo-color-text-on-accent: #1b1003;
+    --cascivo-color-accent-hover: #f5cb78;
+    --cascivo-color-accent-active: #fae0ab;
+  }
+
+  /* Enamel, water and signal red. */
+  [data-mood="tubthumpers"] {
+    --deck-blue: #1b8a94;
+    --deck-yellow: #ffcf4a;
+    --deck-dark: #08222c;
+    --deck-pillar: linear-gradient(90deg, #0d303c, #17586a 35%, #08222c);
+    --deck-pillar-edge: #c2432d;
+    --deck-number: #fff;
+    --deck-scrim: rgb(6 26 34 / 78%);
+    --cascivo-color-background: #061a22;
+    --cascivo-color-surface: #0c2a35;
+    --cascivo-color-surface-2: #143d4b;
+    --cascivo-color-foreground: #fbf3e0;
+    --cascivo-color-foreground-muted: #b2cfd3;
+    --cascivo-color-border: #28596a;
+    --cascivo-color-accent: #ffcf4a;
+    --cascivo-color-accent-foreground: #1c1202;
+    --cascivo-color-text-on-accent: #1c1202;
+    --cascivo-color-accent-hover: #ffdb78;
+    --cascivo-color-accent-active: #ffe9ae;
+  }
+
+  /* Evening lake, clay roofs, moss. */
+  [data-mood="slowacre"] {
+    --deck-blue: #4f7a3a;
+    --deck-yellow: #f2a65a;
+    --deck-dark: #1d1610;
+    --deck-pillar: linear-gradient(90deg, #2a2117, #4d3d26 35%, #1d1610);
+    --deck-pillar-edge: #8a5a34;
+    --deck-number: #fff;
+    --deck-scrim: rgb(28 20 13 / 78%);
+    --cascivo-color-background: #16110c;
+    --cascivo-color-surface: #241b13;
+    --cascivo-color-surface-2: #352a1d;
+    --cascivo-color-foreground: #fbf0dc;
+    --cascivo-color-foreground-muted: #d0c0a6;
+    --cascivo-color-border: #5a4731;
+    --cascivo-color-accent: #f2a65a;
+    --cascivo-color-accent-foreground: #1f1004;
+    --cascivo-color-text-on-accent: #1f1004;
+    --cascivo-color-accent-hover: #f6bd82;
+    --cascivo-color-accent-active: #fad8b0;
+  }
+
   /* Evening light over clouds, brass and rust. */
   [data-mood="plumb"] {
     --deck-blue: #24697f;
@@ -572,7 +682,10 @@
       [data-mood="heist"],
       [data-mood="formula"],
       [data-mood="rugrailway"],
-      [data-mood="kettlerun"]
+      [data-mood="kettlerun"],
+      [data-mood="secondhand"],
+      [data-mood="fairshare"],
+      [data-mood="tubthumpers"]
     )
     h1 {
     font-size: clamp(4.5rem, 10vw, 9rem);
@@ -581,7 +694,7 @@
   }
 
   /* One long word. */
-  [data-mood="longshadow"] h1 {
+  :is([data-mood="longshadow"], [data-mood="tidewright"], [data-mood="slowacre"]) h1 {
     font-size: clamp(3.5rem, 11vw, 9rem);
   }
 
@@ -595,7 +708,10 @@
       [data-mood="heist"],
       [data-mood="formula"],
       [data-mood="rugrailway"],
-      [data-mood="kettlerun"]
+      [data-mood="kettlerun"],
+      [data-mood="secondhand"],
+      [data-mood="fairshare"],
+      [data-mood="tubthumpers"]
     )
     h1
     b {

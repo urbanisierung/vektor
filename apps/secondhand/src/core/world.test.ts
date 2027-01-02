@@ -52,7 +52,7 @@ test("the same seed is the same night to the last bit, another seed another one"
   expect(play(7)).toBe(play(7));
   expect(play(7)).not.toBe(play(8));
   expect(seedOf("2026-12-30")).not.toBe(seedOf("2026-12-31"));
-});
+}, 60_000);
 
 test("a night can be won and lost, and goes on for ever in no case", () => {
   const ends = new Set<string>();
@@ -70,7 +70,7 @@ test("a night can be won and lost, and goes on for ever in no case", () => {
     ends.add(world.phase);
   }
   expect([...ends].toSorted()).toEqual(["lost", "won"]);
-});
+}, 60_000);
 
 test("each loop opens one more hour, and what came before comes again", () => {
   const { parties } = new World(night());

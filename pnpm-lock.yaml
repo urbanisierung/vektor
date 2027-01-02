@@ -350,6 +350,28 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/fairshare:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/football:
     dependencies:
       '@vektor/engine':
@@ -623,6 +645,28 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/knell:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/landing:
     dependencies:
       '@astrojs/react':
@@ -680,6 +724,9 @@ importers:
       '@vektor/engine':
         specifier: workspace:vektorama@*
         version: link:../../packages/engine
+      '@vektor/fairshare':
+        specifier: workspace:*
+        version: link:../fairshare
       '@vektor/football':
         specifier: workspace:*
         version: link:../football
@@ -707,6 +754,9 @@ importers:
       '@vektor/kettlerun':
         specifier: workspace:*
         version: link:../kettlerun
+      '@vektor/knell':
+        specifier: workspace:*
+        version: link:../knell
       '@vektor/longshadow':
         specifier: workspace:*
         version: link:../longshadow
@@ -719,9 +769,18 @@ importers:
       '@vektor/secondhand':
         specifier: workspace:*
         version: link:../secondhand
+      '@vektor/slowacre':
+        specifier: workspace:*
+        version: link:../slowacre
       '@vektor/tag':
         specifier: workspace:*
         version: link:../tag
+      '@vektor/tidewright':
+        specifier: workspace:*
+        version: link:../tidewright
+      '@vektor/tubthumpers':
+        specifier: workspace:*
+        version: link:../tubthumpers
       '@vektor/wayleave':
         specifier: workspace:*
         version: link:../wayleave
@@ -841,6 +900,31 @@ importers:
         specifier: 'catalog:'
         version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
 
+  apps/slowacre:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/plants':
+        specifier: workspace:*
+        version: link:../../packages/plants
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+
   apps/tag:
     dependencies:
       '@vektor/engine':
@@ -853,6 +937,50 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tag-wasm
     devDependencies:
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/tidewright:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@webgpu/types':
+        specifier: 'catalog:'
+        version: 0.1.74
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.10.0(@arethetypeswrong/core@0.18.5)(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+
+  apps/tubthumpers:
+    dependencies:
+      '@vektor/engine':
+        specifier: workspace:vektorama@*
+        version: link:../../packages/engine
+      '@vektor/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74

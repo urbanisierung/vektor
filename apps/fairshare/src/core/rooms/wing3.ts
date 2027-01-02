@@ -1,0 +1,140 @@
+/** Personnel: one's own size is on the sheet. */
+import type { RoomData } from "../room";
+
+export const WING3: readonly RoomData[] = [
+  {
+    id: "small",
+    name: "Personal File",
+    wing: 3,
+    size: [14, 11, 20],
+    start: { x: 7, z: 17.5 },
+    self: true,
+    solids: [
+      { kind: "bars", at: [0, 0, 11], by: [14, 11, 0.4] },
+      { kind: "wall", at: [0, 0, 0], by: [14, 2, 4.5] },
+    ],
+    things: [{ id: "blue", kind: "parcel", s: 2, at: [11, 0, 15], tint: "blue", bolted: true }],
+    exit: { side: "n", at: 7, y: 2 },
+    par: 5,
+    slips: [
+      ["halm", "Your own size has been entered in the sheet. A formality."],
+      [
+        "varga",
+        "It is not a formality. Go carefully with that one. One can give away more than one meant to.",
+      ],
+    ],
+    solve: ["flow me blue 3", "go 7 13", "go 7 8", "flow blue me 2", "go 7 7.5", "hop 7 3", "exit"],
+    shut: [
+      ["flow me blue 2", "go 7 13", "go 7 8", "exit"],
+      ["flow me blue 3", "go 7 13", "go 7 6", "hop 7 3", "exit"],
+    ],
+  },
+  {
+    id: "tall",
+    name: "Above One's Station",
+    wing: 3,
+    size: [16, 15, 20],
+    start: { x: 8, z: 16.5 },
+    self: true,
+    solids: [{ kind: "wall", at: [0, 0, 0], by: [16, 4, 7] }],
+    things: [{ id: "red", kind: "parcel", s: 6, at: [3.6, 0, 12], tint: "red", bolted: true }],
+    exit: { side: "n", at: 8, y: 4 },
+    par: 5,
+    slips: [
+      ["varga", "Take it. Go on. It is quite something, up there."],
+      ["halm", "The doors, however, are the same for everybody."],
+    ],
+    solve: ["flow red me 3", "go 8 11", "hop 8 4", "flow me red 2", "exit"],
+    shut: [
+      ["flow red me 2", "go 8 11", "hop 8 4", "exit"],
+      ["flow red me 4", "go 8 11", "hop 8 4", "exit"],
+    ],
+  },
+  {
+    id: "grip",
+    name: "What You Can Carry",
+    wing: 3,
+    size: [16, 12, 19],
+    start: { x: 8, z: 16.5 },
+    self: true,
+    pits: [[0, 5.5, 5.5, 4]],
+    things: [
+      { id: "red", kind: "parcel", s: 3, at: [12.5, 0, 12.5], tint: "red", min: 3, max: 3 },
+      { id: "blue", kind: "parcel", s: 3, at: [3.5, 0, 13], tint: "blue", bolted: true },
+    ],
+    plates: [{ id: "scale", at: [12, 0, 4], needs: 3 }],
+    exit: { side: "n", at: 6, needs: ["scale"], h: 7 },
+    par: 2,
+    slips: [
+      [
+        "halm",
+        "The red one is sealed. It stays at three. Somebody will have to be big enough for it.",
+      ],
+      ["varga", "Being larger is not always taking. Sometimes there is something to be carried."],
+    ],
+    solve: [
+      "flow blue me 2",
+      "go 10 14.5",
+      "pick red",
+      "go 10 9.5",
+      "put 12 0 4",
+      "until exit",
+      "go 7.5 8",
+      "go 7 4",
+      "exit",
+    ],
+    shut: [["flow blue me 1", "go 10 14.5", "pick red", "exit"]],
+  },
+  {
+    id: "legs",
+    name: "Long Legs",
+    wing: 3,
+    size: [14, 13, 28],
+    start: { x: 7, z: 25.5 },
+    self: true,
+    pits: [[0, 7, 14, 10]],
+    things: [{ id: "red", kind: "parcel", s: 5, at: [2.8, 0, 22], tint: "red", bolted: true }],
+    exit: { side: "n", at: 7, h: 8 },
+    par: 3,
+    slips: [
+      [
+        "varga",
+        "The larger one is, the further one gets with the same effort. It is not fair. It is only how it goes.",
+      ],
+      ["halm", "For once we agree."],
+    ],
+    solve: ["flow red me 3", "go 7 18", "hop 7 5", "exit"],
+    shut: [
+      ["flow red me 1", "go 7 19.8", "hop 7 5", "exit"],
+      ["go 7 19", "hop 7 5", "exit"],
+    ],
+  },
+  {
+    id: "light",
+    name: "Light Luggage",
+    wing: 3,
+    size: [14, 16, 18],
+    start: { x: 7, z: 7.1, y: 2.5 },
+    self: true,
+    solids: [{ kind: "wall", at: [0, 0, 0], by: [14, 6.2, 5] }],
+    things: [
+      { id: "balloon", kind: "balloon", s: 6, at: [7, 5, 7], tint: "yellow", min: 6, max: 6 },
+      { id: "blue", kind: "parcel", s: 3, at: [2.5, 0, 12], tint: "blue", bolted: true },
+    ],
+    lifts: [{ id: "lift", at: [7, 7.1], w: 4, balloon: "balloon", lo: 0.5, hi: 7 }],
+    exit: { side: "n", at: 7, y: 6.2 },
+    par: 3,
+    slips: [
+      [
+        "varga",
+        "I took this basket every morning for years. A little higher each time. One gets used to it.",
+      ],
+      ["halm", "She never entered that. Why did you never enter that?"],
+    ],
+    solve: ["flow me blue 3", "wait 2", "hop 7 3.5", "exit"],
+    shut: [
+      ["flow me blue 2", "wait 2", "hop 7 3.5", "exit"],
+      ["hop 7 3.5", "exit"],
+    ],
+  },
+];
