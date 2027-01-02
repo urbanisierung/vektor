@@ -410,7 +410,7 @@ def rays(lines, middle):
 
 
 # --- buildings ---
-DECK = 3.5  # metres of a houseboat over the water
+DECK = 3  # metres of a houseboat over the water
 KIND = dict(house=0, row=1, masonry=2, tower=3, glass=4, stone=5, shed=6, civic=7, garage=8)
 ROOF = dict(flat=0, gabled=1, hipped=2, pyramidal=3, round=4, dome=5, onion=5, skillion=6, saltbox=1, gambrel=1, half_hipped=2, mansard=2)
 
@@ -546,6 +546,8 @@ def buildings():
     kinds = np.array([kind_of(s, c, *q) for s, c, *q in zip(a["subtype"], a["class"], h, area, roll)])
     shapes = np.array([ROOF.get(r, 0) for r in a["roof_shape"]])
     tops = np.nan_to_num(floats(a["roof_height"]))
+    # Plain and flat: the houses' styles would put tiled gables on them.
+    kinds[boat], shapes[boat], tops[boat] = KIND["garage"], ROOF["flat"], 0
 
     ph = floats(b["height"])
     pf = floats(b["num_floors"])
