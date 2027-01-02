@@ -23,6 +23,7 @@ import {
 import { planOf } from "@vektor/racing";
 import { COMPOUNDS as TYRES, TEAMS as LIVERIES } from "../cars/teams";
 import { DRIVERS, TEAMS, teamOf } from "../names";
+import { tap } from "./input";
 import type { Stage } from "../part";
 import { clock } from "./clock";
 import "./hud.css";
@@ -151,6 +152,13 @@ export interface Heard {
   /** Seconds. */
   penalty: number;
   warnings: number;
+  /** A tyre has no air; where a bent arm pulls, -1..1. */
+  flat: boolean;
+  bent: number;
+  /** What is left of the floor. */
+  under: number;
+  /** Laps that the fuel lacks to the flag; 0: it lasts. */
+  dry: number;
   /** A piece of the front wing is missing. */
   broken: boolean;
   lastLap: boolean;
@@ -236,8 +244,13 @@ export function createMessages() {
       if (pit && (time < pitUntil || pit === Pit.in || pit === Pit.standing)) return PIT_SAYS[pit]!;
       if (time < greenUntil) return "Green flag";
       if (time < wetUntil) return "Rain: the track is wet";
+      if (heard.flat) return "Puncture: box for new tyres";
+      if (heard.bent)
+        return `Suspension bent: it pulls to the ${heard.bent > 0 ? "right" : "left"}`;
+      if (heard.dry) return `Fuel is ${heard.dry.toFixed(1)} laps short: lift early`;
       if (heard.broken) return "Front wing broken: box for a new one";
       if (heard.aero < 0.95) return "Front wing damaged";
+      if (heard.under < 0.9) return "Floor damaged: less grip in fast bends";
       return heard.wear > 0.7 ? "Tyres are going off" : "";
     },
     reset(): void {
@@ -332,10 +345,23 @@ const TEMPLATE = `
 <div class="set"><u data-compound></u><span data-set></span><span data-age></span></div>
 <div class="heat">${'<span data-state="good"></span>'.repeat(4)}</div>
 </div>
+<div class="car" hidden>
+<div class="four">${["Front left", "Front right", "Rear left", "Rear right"].map((name) => `<div title="${name}"><b></b><span></span><i><b></b></i><em></em></div>`).join("")}</div>
+<div class="balance"><button type="button" data-brakes="-1" aria-label="More brake at the rear">\u2212</button><span>Front brakes <b data-balance></b></span><button type="button" data-brakes="1" aria-label="More brake at the front">+</button></div>
+<div class="fuel"><small>Fuel</small><span data-fuel></span></div>
+</div>
 <div class="tyres"><small>Tyres</small><i><b></b></i><span data-tyres></span></div>
 <div class="sky"><span data-rain></span><div class="forecast">${[2, 4, 6, 8, 10, 12].map((m) => `<i><b></b><small>${m}</small></i>`).join("")}</div></div>
 <div class="chips"><span class="wing" data-wing></span><span class="damage" data-damage></span></div>
 </div>`;
+
+/** Laps that the fuel lacks to the flag, in tenths; 0: enough, or nobody knows what a lap takes. */
+export const shortBy = (fuel: number, lap: number, toGo: number): number =>
+  lap > 0.05 ? Math.max(0, Math.ceil((toGo - fuel / lap) * 10) / 10) : 0;
+
+/** The tread of one tyre beside its core: a glance that says which bend was too much for it. */
+export const tyreSays = (air: number, flat: number, dirt: number): string =>
+  air < 0.3 ? "No air" : flat > 0.1 ? "Flat spot" : dirt > 0.4 ? "Dirty" : "";
 
 const svg = (tag: string): SVGElement =>
   document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -343,6 +369,7 @@ const svg = (tag: string): SVGElement =>
 export function createHud(
   stage: Stage,
   root: HTMLElement,
+  press: { page(): void; brakes(by: number): void } = { page() {}, brakes() {} },
 ): { update(dt: number, settings: Settings): void; show(on: boolean): void } {
   const { sim, road, still } = stage;
   const box = document.createElement("div");
@@ -388,6 +415,39 @@ export function createHud(
       had = degrees;
       write(`${degrees}°`);
     };
+  });
+  const details = find(".car");
+  const four = [...box.querySelectorAll<HTMLElement>(".four > div")].map((node) => {
+    const [skin, core, wear, says] = [...node.children] as HTMLElement[];
+    const [writeSkin, writeCore, say] = [writer(skin!), writer(core!), writer(says!)];
+    const bar = wear!.firstElementChild as HTMLElement;
+    let had = -1;
+    return (o: number, w: number, compound: number): void => {
+      const { floats } = sim;
+      const degrees = Math.round(floats[o + Car.skin + w]!);
+      const inside = Math.round(floats[o + Car.heat + w]!);
+      const worn = Math.round(floats[o + Car.worn + w]! * 100);
+      say(tyreSays(floats[o + Car.air + w]!, floats[o + Car.flat + w]!, floats[o + Car.dirt + w]!));
+      const now = (degrees + 300) * 1e6 + (inside + 300) * 1e3 + worn;
+      if (now === had) return;
+      had = now;
+      const state = heatState(degrees, compound);
+      if (node.dataset["state"] !== state) node.dataset["state"] = state;
+      writeSkin(`${degrees}°`);
+      writeCore(`core ${inside}°`);
+      bar.style.transform = `scaleX(${1 - worn / 100})`;
+    };
+  });
+  const balance = number("balance", (v) => `${(v / 10).toFixed(1)} %`);
+  const fuel = number("fuel", (v) => {
+    const toGo = (v % 1000) / 10;
+    return `${Math.floor(v / 1000) / 10} kg${toGo < 99 ? `, ${toGo.toFixed(1)} laps` : ""}`;
+  });
+  const dash = find(".dash");
+  tap(dash, (e) => {
+    const by = (e.target as HTMLElement).closest<HTMLElement>("[data-brakes]");
+    if (by) press.brakes(Number(by.dataset["brakes"]));
+    else press.page();
   });
   const boostRow = find(".boost");
   const boostBar = find(".boost b");
@@ -499,12 +559,17 @@ export function createHud(
     broken: false,
     lastLap: false,
     chequered: false,
+    flat: false,
+    bent: 0,
+    under: 1,
+    dry: 0,
     pit: Pit.none,
     wet: 0,
     wear: 0,
     aero: 1,
   };
   const shown: number[] = [];
+  let detailed: boolean | null = null;
   let beat = 1;
   let slow = 1;
   let before = 0;
@@ -518,6 +583,11 @@ export function createHud(
     if (settings.text !== size) {
       size = settings.text;
       box.style.setProperty("--k", String(size));
+    }
+    if (settings.details !== detailed) {
+      detailed = settings.details;
+      details.hidden = !detailed;
+      box.classList.toggle("detailed", detailed);
     }
     if (settings.reduced === reduced && settings.colourBlind === blind) return;
     reduced = settings.reduced;
@@ -661,6 +731,15 @@ export function createHud(
       }
       age(ageOf(status));
       for (let w = 0; w < 4; w++) heats[w]!(Math.round(floats[o + Car.heat + w]!), compound);
+      const tank = floats[o + Car.fuel]!;
+      const perLap = floats[OWN_AT + Own.fuelLap]!;
+      if (settings.details) {
+        for (let w = 0; w < 4; w++) four[w]!(o, w, compound);
+        balance(Math.round(floats[OWN_AT + Own.frontBrakes]! * 1000));
+        // Two numbers in one, as below.
+        const lasts = perLap > 0.05 ? Math.min(999, Math.floor((tank / perLap) * 10)) : 999;
+        fuel(Math.round(tank * 10) * 1000 + lasts);
+      }
       const boost = floats[o + Car.boost]!;
       boostRow.hidden = !has(status, Status.boost);
       boostBar.style.transform = `scaleX(${boost})`;
@@ -679,7 +758,20 @@ export function createHud(
       rain(Math.round(wet * 100) * 1000 + Math.round(falling * 100));
       const aero = floats[o + Car.aero]!;
       const broken = has(status, Status.broken);
-      damage(broken ? "Wing broken" : aero < 0.95 ? "Damage" : "");
+      const flat = has(status, Status.puncture);
+      const bent = has(status, Status.bent) ? floats[o + Car.bent]! : 0;
+      const under = floats[o + Car.under]!;
+      damage(
+        flat
+          ? "Puncture"
+          : bent
+            ? "Bent"
+            : broken
+              ? "Wing broken"
+              : aero < 0.95 || under < 0.9
+                ? "Damage"
+                : "",
+      );
 
       const flags = words[Word.flags]!;
       const course = words[Word.course]!;
@@ -695,6 +787,13 @@ export function createHud(
       heard.penalty = floats[o + Car.penalty]!;
       heard.warnings = warningsOf(status);
       heard.broken = broken;
+      heard.flat = flat;
+      heard.bent = bent;
+      heard.under = under;
+      heard.dry =
+        settings.strict && phase === Phase.race && lapOf(word) > 0
+          ? shortBy(tank, perLap, total - lapOf(word) + 1 - floats[o + Car.s]! / road.length)
+          : 0;
       heard.lastLap = !!(course & Course.lastLap);
       heard.chequered = !!(course & Course.chequered);
       heard.pit = pitOf(status);

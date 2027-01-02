@@ -70,7 +70,10 @@ export function prepare(dry = false) {
         if (first && name.startsWith("draw")) {
           first = false;
           let left = 3;
-          const settle = () => (left-- > 0 ? requestAnimationFrame(settle) : (loading = false));
+          // The first draws come while the pipelines are made; the scene is painted once the bar is gone.
+          const made = () => document.querySelector("#start")?.hidden ?? true;
+          const settle = () =>
+            !made() || left-- > 0 ? requestAnimationFrame(settle) : (loading = false);
           settle();
         }
         if (window.drawing || loading) real.apply(this, args);

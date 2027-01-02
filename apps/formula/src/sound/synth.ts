@@ -10,6 +10,21 @@ export function noise(): Samples {
   return seamless(RATE * 3, RATE, () => dice() * 2 - 1);
 }
 
+/** Air that a car ahead has torn up: blows of it, no two alike, over a low rumble. */
+export function buffet(): Samples {
+  const dice = random(6);
+  const low = resonator(RATE, 70, 60);
+  const body = resonator(RATE, 210, 180);
+  const gusts = onePole(RATE, 7);
+  return peakAt(
+    seamless(RATE * 4, RATE, () => {
+      const x = dice() * 2 - 1;
+      return (low(x) + 0.5 * body(x)) * (0.15 + Math.abs(gusts(dice() - 0.5)) * 60);
+    }),
+    0.8,
+  );
+}
+
 /** Drops on the helmet and the bodywork. */
 export function rain(): Samples {
   const dice = random(2);

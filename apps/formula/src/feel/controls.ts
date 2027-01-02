@@ -24,9 +24,10 @@ import {
 import { type Controls, Cue, CUE_STRIDE } from "@vektor/shell";
 import type { Stage } from "../part";
 import { loadPrefs, prefs } from "./prefs";
+import { teacher } from "./teach";
 import { createTouch } from "./touch";
 
-/** `KeyboardEvent.code`s of everything one can press on the road. play/input.ts has the last three. */
+/** `KeyboardEvent.code`s of everything one can press on the road. play/ has those from `recover` on. */
 export const KEYS = {
   go: ["ArrowUp", "KeyW"],
   brake: ["ArrowDown", "KeyS"],
@@ -40,6 +41,9 @@ export const KEYS = {
   camera: ["KeyC"],
   recover: ["KeyR"],
   box: ["KeyF"],
+  brakesRear: ["Digit1"],
+  brakesFront: ["Digit2"],
+  page: ["KeyT"],
   pause: ["KeyP", "Escape"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -50,7 +54,7 @@ export interface Inputs {
   update(out: Controls): void;
   /** The one used last. */
   readonly device: Device;
-  /** For the menu that teaches the pedals: `teach`, then keep the map in `prefs.wheel`. */
+  /** `teach.ts` teaches it, and keeps the map in `prefs.wheel`. */
   readonly wheel: Wheel;
   /** What the followed car runs over and into in this frame, 0..1 each. Written by `rumble`. */
   readonly felt: Readonly<Required<Feeling>>;
@@ -101,6 +105,16 @@ export function feelOf(
     else if (surface === Surface.gravel) rough = 1;
     else if (surface === Surface.grass) rough = Math.max(rough, 0.7);
   }
+  let flat = 0;
+  for (let i = 0; i < 4; i++) {
+    const side = floats[o + Car.air + i]! < 0.3 ? 1 : floats[o + Car.flat + i]!;
+    if (side <= flat) continue;
+    flat = side;
+    out.turns = Math.abs(floats[o + Car.spin + i]!) / (2 * Math.PI);
+  }
+  out.flat = flat;
+  // Standing, nothing pulls.
+  out.front = Math.abs(floats[o + Car.align]!) * share(speed / 15);
   const gear = gearOf(word);
   out.speed = speed;
   out.slip = slip;
@@ -152,6 +166,9 @@ const still = (): Required<Feeling> => ({
   shift: 0,
   floor: 0,
   speed: 0,
+  flat: 0,
+  turns: 0,
+  front: 0,
 });
 
 const on = (pad: Gamepad | null, i: number): number => (pad?.buttons[i]?.pressed ? 1 : 0);
@@ -197,6 +214,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       if (prefs.wheel !== saved) wheel.use((saved = prefs.wheel));
       wheel.read(wheelPad);
     }
+    teacher.read(wheel, wheelPad);
   };
 
   let device: Device = touch?.shown ? "touch" : "keys";
@@ -262,7 +280,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       const speed = sim.floats[view.car * CAR_STRIDE + Car.speed]!;
       if (device === "wheel") {
         // A real wheel needs no help and no curve.
-        hands.steer = wheel.steer;
+        hands.steer = wheel.turned(prefs.turn);
         hands.pedal = wheel.throttle - wheel.brake;
       } else if (device === "gamepad") {
         if (cross) hands.update(cross, pull, true, speed, dt, false);
@@ -297,11 +315,15 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       if (session.paused && !stage.still) {
         memory.car = -1;
         feel.kerb = feel.slip = feel.lock = feel.rough = feel.hit = feel.shift = feel.floor = 0;
+        feel.flat = feel.front = 0;
         rumble.update(dt, gamepad ?? wheelPad, feel, 0);
         return;
       }
       const o = view.car * CAR_STRIDE;
+      // The floor strikes for a tick, a motor needs longer.
+      const struck = memory.car === view.car ? feel.floor * Math.exp(-dt * 12) : 0;
       feelOf(sim.floats, o, sim.words[Word.cars + view.car]!, view.car, memory, feel);
+      feel.floor = Math.max(struck, feel.floor);
       feel.hit = hitOf(sim.cues, cues, view.car);
       rumble.update(dt, at, feel, prefs.rumble);
       // A phone has one motor and no shades: only hits.

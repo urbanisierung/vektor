@@ -80,6 +80,61 @@ Owns `packages/racing/src`, `apps/formula/src/{feel,sound,play,show,names}`. Gre
 
 Tests, lint, types, format, build of every package one touched; the races; `drive.mjs`; `play.mjs` whole by keys and by thumbs; stills looked at. Nothing here was ever on a real graphics card: say so.
 
+## Notes: feel
+
+Where to tune:
+
+- Cameras: shapes in `apps/formula/src/feel/index.ts` (`ride`: hertz, damping, gain of the mount; `neck`), what hubs, floor and blows do to
+  a mount in `packages/racing/src/ride.ts` (top). `Followed.hubs` is `Car.bump`; on a tape it is made from `press`. Calm mode switches ride and neck off.
+- Rumble: `packages/racing/src/rumble.ts`; what is felt: `feelOf` in `apps/formula/src/feel/controls.ts`.
+- Sound: what is heard when in `sound/hear.ts` of the game; the voices in `packages/racing/src/sound/{drive,contact,echo}.ts`, each with its numbers at the top.
+- Setup: words, steps and the three ready ones in `play/setup.ts`. The circuit keeps it; the lesson drives the middle.
+- Lap against the best: `play/trace.ts` (every 10 m), drawn by `play/trace-view.ts`. Words at the first time: `play/tips.ts`, kept as `told` in the store.
+- Page of the car: `T`, d-pad down, a tap on the dials. Brakes `1` and `2`, L3 and R3, minus and plus on the page.
+
+Commands: sounds as files and spectra without speakers `NODE_PATH=$(npm root -g) node src/sound/render.mjs out/ [rubber around lap street ...]` in
+`apps/formula`; menus, setup, lap and page in the real page `PICTURES=0 pnpm --filter @vektor/formula play out/ trial weekend garage`.
+
+Traps:
+
+- All of `packages/racing` that is new is opt-in: a shape without `ride`, `neck` and `weight`, a `Feeling` without `flat`, `turns` and `front` and
+  the old voices do to the last bit what they did. Green Wave uses them so.
+- Help saved before `Help.rack` existed gets that bit once (`helps` in the store says which bits were known). A new bit does the same.
+- A press of a key must come from an event, not from a look once a frame: at few frames a second short presses are lost.
+- The tape has 12 words a car. `along` and `across` in a replay come out of `spin`, `speed` and `slip`; wind and wake are not on it.
+
+Measured on 2027-01-02 with the physics of 04612457, the computer driving five laps and races of 20 at Styria, North Sea and Riviera; gains are set from these ranges:
+
+| Signal                     | Median       | 95 %               | Most       | What it drives                                                                                                                                              |
+| -------------------------- | ------------ | ------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bump`, m/s, road and kerb | 0.001        | 0.04, Riviera 0.07 | 0.4        | Cameras. `SEEN` 4 in `ride.ts`: a good road 0.2 px at 1080 lines, 99 % 1.5, the worst 3 to 5; things in the cockpit 0.5, 5 and 14                           |
+| `floor`                    | 0            | 0                  | 1          | Strikes last one tick, about 12 hard ones a lap at Styria in the middle setup, 50 when low: hands and grind hold them for 50 to 80 ms, the tip adds them up |
+| `slip` of the worst wheel  | 0.16 to 0.33 | 0.6                | 0.7 to 1.2 | The scrub begins at 0.5, a tenth under the hardest bends                                                                                                    |
+| `align`                    | 0.3 to 0.7   | 1                  | 1          | Hum in the hands from 0.35. It is 0.9 and more until the front slips by 0.8 of its most, then 0.7, then 0.4: when the hum goes, the front goes              |
+| `turbo`                    | 1            | 1                  | 1          | Up within 0.7 s, down within 0.4                                                                                                                            |
+| `clutch`                   | 0            | 0                  | 1          | Open on the grid, slips from 7 m/s and shuts at 17, two seconds after the start: plates that rub, louder with the throttle                                  |
+| `wake`, `draft`            | 0            | 0.14 to 0.25, 0.8  | 0.38, 1    | Buffeting at the ears, whole at a wake of 0.45                                                                                                              |
+
+The three ready setups, seconds against Balanced on a flying lap by the same driver who leaves little on the road, dry and rain:
+
+| Circuit          | Straights    | Corners      |
+| ---------------- | ------------ | ------------ |
+| Lombardy (fast)  | -0.59, +0.27 | +0.49, -0.30 |
+| Paulista (mixed) | +0.35, +0.59 | +0.07, -0.55 |
+| Riviera (walls)  | +0.02, +0.20 | -0.13, -0.35 |
+
+So: small wings on 11 of 15 dry circuits, big ones on all 15 in the rain and dry between walls (and by 0.05 s at Styria),
+the middle where a long straight meets many bends (Paulista by 0.07 s and North Sea by 0.04, the thinnest of the margins). `play/setup.test.ts` holds six of these and what brakes, differential and fuel do. A change of the drag or the wings may turn
+Paulista round: then change the numbers in `READY` or the words, not the test's claim alone. One step of fuel is 0.6 kg there, 0.01 s a lap.
+
+Without any help a practised driver with a controller or a wheel gets round (`play/bare.test.ts`: a tenth of a second late, gears by hand, at 0.85 of the
+ideal speed no spin on six circuits, at 0.95 a spin). With arrow keys nobody does: a key gives all or nothing. The menu says so.
+
+Guesses, no published value behind them: `SEEN` and the gains of the cameras' mounts, the neck's hertz, every loudness, the strength of the rumble, when a tip comes.
+
+Open: steering wheels push back in no browser. "Show it your wheel" in the garage (`feel/teach.ts`) is played with a pretended wheel, never with a real
+one, and a wheel whose name `isWheel` does not know is taken for a controller. No help: the rear wheels lock before the front ones at any brake balance.
+
 ## Notes: physics
 
 **How it works.** A `Sheet` may have a part `fine`. `FORMULA` has one, `ROAD` has none and runs the old code to the last bit. With it each of the 6 steps of a tick goes through

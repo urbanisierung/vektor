@@ -125,3 +125,28 @@ test("every camera comes back", () => {
     expect(createStore(disk).settings.camera).toBe(camera);
   }
 });
+
+test("the limit of the steering is added once to what was saved before it had a bit", () => {
+  // Traction was turned off: that stays.
+  const disk = memory('{"v":1,"settings":{"help":190}}');
+  const store = createStore(disk);
+  expect(store.settings.help).toBe(190 + 256);
+  store.settings.help = 190;
+  store.save();
+  expect(createStore(disk).settings.help).toBe(190);
+  expect(createStore(memory('{"v":1,"settings":{"help":0}}')).settings.help).toBe(256);
+});
+
+test("a setup is kept per track, and nonsense is the middle; what was told stays told", () => {
+  const disk = memory();
+  const store = createStore(disk);
+  store.keepSetup("spielberg", { ...store.setup("spielberg"), rear: 0.5 });
+  store.told.add("lock");
+  const again = createStore(disk);
+  expect([again.setup("spielberg").rear, again.setup("monza").rear]).toEqual([0.5, 0]);
+  expect([again.told.has("lock"), again.told.has("flat")]).toEqual([true, false]);
+  const odd = createStore(
+    memory('{"v":1,"setups":{"a":{"rear":7,"entry":"x","exit":1}},"told":5}'),
+  );
+  expect(odd.setup("a")).toMatchObject({ rear: 0, entry: 0, exit: 1 });
+});

@@ -28,6 +28,50 @@ test("a stop is on the tape: how long it has stood, and what it waits for", () =
   expect(floats[CAR_STRIDE + Car.spin]).toBeCloseTo(0);
 });
 
+test("the state of a car is on the tape: tyres one by one, floor, a bent arm, a puncture", () => {
+  const [floats, words] = [new Float32Array(LAYOUT.floats), new Uint32Array(LAYOUT.words)];
+  words[Word.count] = 1;
+  const put = (at: number, ...values: number[]) => floats.set(values, at);
+  put(Car.rot + 3, 1);
+  put(Car.vel + 2, -50);
+  put(Car.speed, 50);
+  put(Car.spin, 50 / 0.355, 0, 50 / 0.355, 50 / 0.355);
+  put(Car.slip, 0.4, 1.8, 0, 0);
+  put(Car.worn, 0.2, 0.8, 0.4, 0.6);
+  put(Car.flat, 0, 1, 0, 0);
+  put(Car.dirt, 1, 0, 0, 1);
+  put(Car.air, 1.6, 0, 1.6, 1.6);
+  put(Car.under, 0.6);
+  put(Car.align, -0.5);
+  put(Car.turbo, 0.8);
+  words[Word.status] = (1 << Status.puncture) | (1 << Status.bent) | 1;
+  const tape = createTape();
+  for (let i = 0; i < 30; i++) {
+    put(Car.pos, 0, 0, (-50 * i) / 30);
+    put(Car.bent, i < 15 ? 0 : -1);
+    tape.record(1 / 30, floats, words);
+  }
+  const near = (at: number, n: number): number[] =>
+    [...floats.subarray(at, at + n)].map((v) => Math.round(v * 10) / 10 + 0);
+  floats.fill(9);
+  tape.read(0.2, floats, words);
+  expect(near(Car.worn, 4)).toEqual([0.2, 0.8, 0.4, 0.6]);
+  expect(near(Car.wear, 1)).toEqual([0.5]);
+  expect(near(Car.flat, 4)).toEqual([0, 1, 0, 0]);
+  expect(near(Car.dirt, 4)).toEqual([1, 0, 0, 1]);
+  expect(near(Car.air, 4).map((v) => v < 0.3)).toEqual([false, true, false, false]);
+  expect([near(Car.under, 1), near(Car.turbo, 1)]).toEqual([[0.6], [0.8]]);
+  expect(floats[Car.align]).toBeCloseTo(-0.5, 1);
+  expect(floats[Car.bent]).toBe(0);
+  // The wheel that stood is told from those that rolled.
+  expect(floats[Car.along + 1]).toBeLessThan(-9);
+  expect(floats[Car.along]).toBeCloseTo(0);
+  expect(floats[Car.headwind]).toBeCloseTo(50, 0);
+  tape.read(0.9, floats, words);
+  expect(floats[Car.bent]).toBe(-1);
+  expect(words[Word.status]).toBe((1 << Status.puncture) | (1 << Status.bent) | 1);
+});
+
 test("puts a race back: finely what was just now, closely what was long ago", async () => {
   const sim = await loadSim(await readFile(file), LAYOUT);
   const desk = openDesk(sim);

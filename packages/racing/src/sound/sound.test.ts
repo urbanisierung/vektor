@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
+import { FLAT_TURNS, flatLoop, grindLoop, lockLoop, scrubLoop } from "./contact";
+import { spool } from "./drive";
+import { answer, REACH } from "./echo";
 import { doppler, heard, layers, loudest, falloff, type Where } from "./mix";
 import { engineLoop, gravelLoop, kerbLoop, squealLoop } from "./synth";
 import { SINGLE_SEATER } from "./sheet";
@@ -17,6 +20,9 @@ function at(data: Float32Array, rate: number, hz: number): number {
 /** How much a signal jumps from sample to sample: its brightness and strength. */
 const rough = (d: Float32Array): number =>
   d.reduce((s, x, i) => s + (x - (d[i - 1] ?? d.at(-1)!)) ** 2, 0);
+
+/** The same without its strength: where the middle of its tones lies. */
+const middle = (d: Float32Array): number => Math.sqrt(rough(d) / d.reduce((s, x) => s + x * x, 0));
 
 describe("layers", () => {
   const anchors = SINGLE_SEATER.anchors;
@@ -97,6 +103,10 @@ describe("loops", () => {
       squealLoop(RATE),
       gravelLoop(RATE),
       kerbLoop(RATE),
+      scrubLoop(RATE),
+      lockLoop(RATE),
+      flatLoop(RATE),
+      grindLoop(RATE),
     ];
     for (const loop of all) {
       let step = 0;
@@ -108,5 +118,39 @@ describe("loops", () => {
       expect(peak).toBeLessThanOrEqual(1);
       expect(Math.abs(loop[0]! - loop.at(-1)!)).toBeLessThanOrEqual(step);
     }
+  });
+
+  it("a scrubbing tyre growls, a sliding one sings, a locked one shrieks", () => {
+    const [scrub, slide, lock] = [scrubLoop, squealLoop, lockLoop].map((of) => middle(of(32_000)));
+    expect(slide).toBeGreaterThan(scrub! * 1.4);
+    expect(lock).toBeGreaterThan(slide! * 1.3);
+  });
+
+  it("a flat side knocks once a turn", () => {
+    const loop = flatLoop(RATE);
+    const turn = RATE / FLAT_TURNS;
+    const loud = (from: number, to: number): number =>
+      loop.subarray(from, to).reduce((s, x) => s + x * x, 0) / (to - from);
+    for (let k = 0; k < FLAT_TURNS; k++) {
+      const start = Math.round(k * turn);
+      expect(loud(start, start + turn / 4)).toBeGreaterThan(
+        4 * loud(start + turn / 2, start + turn),
+      );
+    }
+  });
+});
+
+describe("around the car", () => {
+  it("a wall answers from close by only", () => {
+    expect(answer(2)).toBeGreaterThan(4 * answer(14));
+    expect(answer(REACH)).toBe(0);
+    expect(answer(Infinity)).toBe(0);
+  });
+
+  it("a turbo is up in a second and never past its end", () => {
+    let turbo = 0;
+    for (let i = 0; i < 60; i++) turbo = spool(turbo, 1, 1.2, 1 / 60);
+    expect(turbo).toBeGreaterThan(0.9);
+    expect(turbo).toBeLessThan(1);
   });
 });

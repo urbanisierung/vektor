@@ -5,7 +5,7 @@
 import { Car, CAR_STRIDE, CARS, Own, OWN_AT, Pit, pitOf, Word } from "@vektor/formula-wasm";
 
 /** Words of a car on the tape, and of what is there once: race time, lap time, `HEAD`. */
-const CAR_WORDS = 10;
+const CAR_WORDS = 12;
 const HEAD = [
   Word.phase,
   Word.count,
@@ -36,6 +36,14 @@ const pack = (v: number, most: number, bits: number): number => {
 };
 const unpack = (n: number, most: number, bits: number): number =>
   ((n & (2 ** bits - 1)) * most) / (2 ** bits - 1);
+
+/** All bits of `Status`, and the water above them. */
+const STATUS = 0x7ffffff;
+const WATER = 27;
+/** Bar: less is a puncture. And what a tyre has that is whole. */
+const [EMPTY, WHOLE_AIR] = [0.3, 1.6];
+/** Slip along the road at the peak of the grip, `Tyre::peak` of crates/racing/src/sheet.rs: for `Car.along`. */
+const PEAK = 0.09;
 
 const standing = (status: number): boolean => pitOf(status) === Pit.standing;
 
@@ -89,13 +97,23 @@ function write(out: Uint32Array, at: number, floats: Float32Array, words: Uint32
       (pack(n(Car.wings), 1, 4) << 24) |
       (pack(n(Car.flow) + 1, 2, 4) << 28);
     out[o + 7] = words[Word.cars + car]!;
-    out[o + 8] = (words[Word.status + car]! & 0x1ffffff) | (pack(n(Car.water), 1, 4) << 25);
+    out[o + 8] = (words[Word.status + car]! & STATUS) | (pack(n(Car.water), 1, 4) << WATER);
     out[o + 9] =
       (Math.round(clamp(n(Car.d) * 100, -32767, 32767)) & 0xffff) |
       (pack(n(Car.floor), 1, 4) << 16) |
       (pack(n(Car.aero), 1, 4) << 20) |
       (pack(n(Car.discs), 1200, 4) << 24) |
       (pack(n(Car.discs + 1), 1200, 4) << 28);
+    let [worn, dirt] = [pack(n(Car.turbo), 1, 4) << 28, pack(n(Car.bent) + 1, 2, 4) << 12];
+    dirt |= (pack(n(Car.under), 1, 4) << 16) | (pack(n(Car.align) + 1, 2, 5) << 20);
+    for (let w = 0; w < 4; w++) {
+      worn |= pack(n(Car.worn + w), 1, 4) << (w * 4);
+      worn |= pack(n(Car.flat + w), 1, 3) << (16 + w * 3);
+      dirt |= pack(n(Car.dirt + w), 1, 3) << (w * 3);
+      if (n(Car.air + w) < EMPTY) dirt |= 1 << (25 + w);
+    }
+    out[o + 10] = worn;
+    out[o + 11] = dirt;
   }
   for (const word of HEAD) out[o++] = words[word]!;
   out[o++] = Math.round(floats[OWN_AT + Own.time]! * 1000);
@@ -284,10 +302,39 @@ export function createTape(): Tape {
         floats[f + Car.aero] = unpack(w[m + 9]! >>> 20, 1, 4);
         floats[f + Car.discs] = share(9, 24, 1200);
         floats[f + Car.discs + 1] = share(9, 28, 1200);
-        floats[f + Car.water] = share(8, 25, 1);
+        floats[f + Car.water] = share(8, WATER, 1);
+        const few = (word: number, shift: number, most: number, bits: number): number =>
+          mix(
+            unpack(w[a + word]! >>> shift, most, bits),
+            unpack(w[b + word]! >>> shift, most, bits),
+          );
+        floats[f + Car.turbo] = share(10, 28, 1);
+        // Sixteen steps of two: the middle one is a whole arm.
+        const bent = unpack(w[m + 11]! >>> 12, 2, 4) - 1;
+        floats[f + Car.bent] = Math.abs(bent) < 0.1 ? 0 : bent;
+        floats[f + Car.under] = unpack(w[m + 11]! >>> 16, 1, 4);
+        floats[f + Car.align] = few(11, 20, 2, 5) - 1;
+        // Nobody writes down the wind: in a replay it is the car's own.
+        floats[f + Car.headwind] = Math.max(0, speed);
+        floats[f + Car.wake] = floats[f + Car.draft] = 0;
+        let wear = 0;
+        for (let k = 0; k < 4; k++) {
+          wear += floats[f + Car.worn + k] = share(10, k * 4, 1);
+          floats[f + Car.flat + k] = few(10, 16 + k * 3, 1, 3);
+          floats[f + Car.dirt + k] = few(11, k * 3, 1, 3);
+          floats[f + Car.air + k] = (w[m + 11]! >>> (25 + k)) & 1 ? 0 : WHOLE_AIR;
+          // Out of what is on the tape: how much slower or faster than the road it turns, and the rest of its slip.
+          const along =
+            speed > 1 ? clamp((floats[f + Car.spin + k]! * 0.355) / speed - 1, -1, 1) / PEAK : 0;
+          floats[f + Car.along + k] = along;
+          floats[f + Car.across + k] = Math.sqrt(
+            Math.max(0, floats[f + Car.slip + k]! ** 2 - along ** 2),
+          );
+        }
+        floats[f + Car.wear] = wear / 4;
         const word = w[m + 7]!;
         words[Word.cars + car] = word;
-        words[Word.status + car] = w[m + 8]! & 0x1ffffff;
+        words[Word.status + car] = w[m + 8]! & STATUS;
         words[Word.order + (word & 31)] = car;
       }
       let o = near + CARS * CAR_WORDS;

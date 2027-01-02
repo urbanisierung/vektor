@@ -72,3 +72,13 @@ test("teaching the wheel learns which way is right", async () => {
   wheel.read(pad(0, -0.45));
   expect(wheel.steer).toBeCloseTo(1, 5);
 });
+
+test("the share of the turn that is full lock can be the player's own, up to one to one", () => {
+  const wheel = createWheel();
+  wheel.read(pad(0.3));
+  expect(wheel.turned(1)).toBeCloseTo(0.3, 5);
+  expect(wheel.turned(0.6)).toBeCloseTo(0.5, 5);
+  expect(wheel.turned(0.2)).toBe(1);
+  // The map's own is untouched by it.
+  expect(wheel.steer).toBeCloseTo(0.3 / 0.45, 5);
+});

@@ -9,7 +9,7 @@ const run: Run = {
   level: 0.5,
   weather: 0,
   tyre: 1,
-  wing: 0,
+  fuel: 0,
   qualify: false,
   place: 9,
 };

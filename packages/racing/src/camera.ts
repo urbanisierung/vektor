@@ -1,4 +1,5 @@
 import type { Camera } from "@vektor/engine";
+import { createRide, createSpring, type RideShape } from "./ride";
 import { rotate } from "./rotate";
 import { createShake } from "./shake";
 
@@ -17,9 +18,17 @@ export interface Followed {
   gaze?: number;
   /** The player's wish for shaking, 0..1; 1 without it. */
   shake?: number;
+  /** For cameras with a `ride`: m/s up of each hub over the road, front left to rear right; the floor on the ground, 0..1. */
+  hubs?: ArrayLike<number>;
+  floor?: number;
 }
 
-export interface ChaseShape {
+/** What every camera may have: then it shakes by what hubs and floor do, and not by speed. */
+export interface Carried {
+  ride?: RideShape;
+}
+
+export interface ChaseShape extends Carried {
   /** Metres behind the middle of the car and over it. */
   back: number;
   up: number;
@@ -27,11 +36,15 @@ export interface ChaseShape {
   fov: number;
   fovFast: number;
   fast: number;
+  /** The camera is a thing of its own on a long arm: it swings wide in bends, falls back and runs up. */
+  weight?: boolean;
 }
-export interface CockpitShape {
+export interface CockpitShape extends Carried {
   /** The eye, metres from the centre of mass: right, up, ahead. */
   eye: readonly [number, number, number];
   fov: number;
+  /** The head swings on its neck, looks into the bend, and holds the horizon while the car rolls. */
+  neck?: boolean;
 }
 /** A camera screwed to the car: over the nose, over the driver's head. */
 export interface MountShape extends CockpitShape {
@@ -48,23 +61,78 @@ export interface Watch {
 
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 const JUMP = 12;
+/** The w^2 of the three springs in a head's neck, 1/s^2. */
+const NECK = {
+  across: (2 * Math.PI * 3.2) ** 2,
+  along: (2 * Math.PI * 3) ** 2,
+  lift: (2 * Math.PI * 4.5) ** 2,
+} as const;
 /** m/s at which the air shakes most. */
 const STORM = 90;
 
-const shaken = (shake: ReturnType<typeof createShake>, car: Followed, dt: number, calm: boolean) =>
-  shake.update(
-    dt,
-    Math.min(1, Math.hypot(car.vel[0]!, car.vel[2]!) / STORM),
-    car.rough ?? 0,
-    car.hit ?? 0,
-    calm ? 0 : (car.shake ?? 1),
-  );
+const REST = [0, 0, 0, 0] as const;
+
+/** The small movements of a camera: by springs where it has a `ride`, else by speed. */
+function createTremble(ride?: RideShape) {
+  const shake = createShake();
+  const on = ride && createRide(ride);
+  return {
+    x: 0,
+    y: 0,
+    roll: 0,
+    pitch: 0,
+    update(car: Followed, dt: number, calm: boolean): void {
+      const strength = calm ? 0 : (car.shake ?? 1);
+      const air = on ? 0 : Math.min(1, Math.hypot(car.vel[0]!, car.vel[2]!) / STORM);
+      shake.update(dt, air, car.rough ?? 0, on ? 0 : (car.hit ?? 0), strength);
+      on?.ride(dt, car.hubs ?? REST, car.floor ?? 0, car.hit ?? 0, strength);
+      this.x = shake.x + (on?.x ?? 0);
+      this.y = shake.y + (on?.y ?? 0);
+      this.roll = shake.roll + (on?.roll ?? 0);
+      this.pitch = shake.pitch + (on?.pitch ?? 0);
+    },
+  };
+}
+
+/** m/s^2 that somebody in the car feels, in its own axes: right, ahead, up. More than 8 g is a blow or another place. */
+function createPull() {
+  const before = new Float64Array(3);
+  const gain = new Float64Array(3);
+  const axis = new Float64Array(3);
+  const along = (car: Followed, x: number, y: number, z: number): number => {
+    rotate(car.rot, 0, x, y, z, axis);
+    return gain[0]! * axis[0]! + gain[1]! * axis[1]! + gain[2]! * axis[2]!;
+  };
+  return {
+    right: 0,
+    ahead: 0,
+    up: 0,
+    /** Straight up, whatever the car leans. */
+    world: 0,
+    update(car: Followed, dt: number): void {
+      for (let k = 0; k < 3; k++) {
+        const by = dt > 0 ? (car.vel[k]! - before[k]!) / dt : 0;
+        gain[k] = Math.abs(by) < 80 ? by : 0;
+        before[k] = car.vel[k]!;
+      }
+      this.right = along(car, 1, 0, 0);
+      this.ahead = along(car, 0, 0, -1);
+      this.up = along(car, 0, 1, 0);
+      this.world = gain[1]!;
+    },
+  };
+}
 
 /** From behind, swinging a little towards where the car goes, not where it points: a slide is seen. */
 export function chaseCamera(shape: ChaseShape): Watch {
   const last = new Float64Array(3);
   const ahead = new Float64Array(3);
-  const shake = createShake();
+  const shake = createTremble(shape.ride);
+  const felt = createPull();
+  const swing = createSpring(1.15, 0.8);
+  const arm = createSpring(1, 0.85);
+  const lean = createSpring(1.3, 1);
+  const drop = createSpring(2.4, 0.6);
   let yaw = 0;
   let height = 0;
   let pull = 0;
@@ -96,25 +164,37 @@ export function chaseCamera(shape: ChaseShape): Watch {
       const want = calm ? 0 : Math.max(-0.45, Math.min(0.35, gain * 0.011));
       pull = snap ? 0 : pull + (want - pull) * ease(4, dt);
       const side = back ? -1 : 1;
+      // Its own weight against the arm: metres to the side and back, a hand lower in a dip, and a lean into the bend.
+      if (shape.weight) {
+        felt.update(car, dt);
+        if (snap) for (const it of [swing, arm, lean, drop]) it.reset();
+        const on = calm ? 0 : 1;
+        swing.update(dt, -0.4 * on * felt.right);
+        arm.update(dt, 0.75 * on * felt.ahead);
+        lean.update(dt, 0.05 * on * felt.right);
+        drop.update(dt, -0.9 * on * felt.up);
+        pull = Math.max(-0.7, Math.min(0.7, arm.at));
+      }
+      const wide = side * Math.max(-0.45, Math.min(0.45, swing.at));
       const [dx, dz] = [Math.sin(yaw) * side, Math.cos(yaw) * side];
-      const arm = shape.back + pull;
+      const reach = shape.back + pull;
       // Uphill the camera sinks behind the car, downhill it rises.
       const slope = Math.max(-0.3, Math.min(0.3, ahead[1]!)) * side;
-      camera.position[0] = x - dx * arm;
-      camera.position[1] = height + shape.up - slope * arm * 0.8;
-      camera.position[2] = z - dz * arm;
+      camera.position[0] = x - dx * reach - dz * wide;
+      camera.position[1] = height + shape.up - slope * reach * 0.8 + drop.at;
+      camera.position[2] = z - dz * reach + dx * wide;
       camera.target[0] = x + dx * 6;
       camera.target[1] = height + 0.55 + slope * 6;
       camera.target[2] = z + dz * 6;
       const share = calm ? 0 : Math.min(1, speed / shape.fast) ** 2;
       camera.fov = ((shape.fov + (shape.fovFast - shape.fov) * share) * Math.PI) / 180;
-      shaken(shake, car, dt, calm);
+      shake.update(car, dt, calm);
       const tremble = shake.pitch * 6;
       camera.position[0] = camera.position[0]! - dz * shake.x;
       camera.position[1] = camera.position[1]! + shake.y;
       camera.position[2] = camera.position[2]! + dx * shake.x;
       camera.target[1] = camera.target[1]! - tremble;
-      camera.roll = shake.roll;
+      camera.roll = shake.roll + lean.at * side;
     },
   };
 }
@@ -127,30 +207,38 @@ export function cockpitCamera(shape: CockpitShape): Watch {
   const eye = new Float64Array(3);
   const ahead = new Float64Array(3);
   const right = new Float64Array(3);
-  const before = new Float64Array(3);
-  const pull = new Float64Array(3);
-  const shake = createShake();
+  const pull = createPull();
+  const head = {
+    across: createSpring(3.2, 0.45),
+    along: createSpring(3, 0.5),
+    lift: createSpring(4.5, 0.4),
+    turn: createSpring(1.6, 0.9),
+  };
+  /** What of the car's lean lasts: a banked bend, not a kerb. */
+  let bank = 0;
+  const shake = createTremble(shape.ride);
   let look = 0;
   /** m/s^2 that the head feels, smoothed: to its right, ahead, up. */
   let [across, along, lift] = [0, 0, 0];
   return {
     update(camera, car, dt, back = false, calm = false) {
-      for (let k = 0; k < 3; k++) {
-        const gain = dt > 0 ? (car.vel[k]! - before[k]!) / dt : 0;
-        // More than 8 g is a blow or another place, not driving.
-        pull[k] = Math.abs(gain) < 80 ? gain : 0;
-        before[k] = car.vel[k]!;
-      }
-      rotate(car.rot, 0, 1, 0, 0, right);
-      rotate(car.rot, 0, 0, 0, -1, ahead);
+      pull.update(car, dt);
       const still = calm ? 0 : 1;
-      const g = (axis: Float64Array): number =>
-        still * (pull[0]! * axis[0]! + pull[1]! * axis[1]! + pull[2]! * axis[2]!);
-      across += (g(right) - across) * ease(7, dt);
-      along += (g(ahead) - along) * ease(6, dt);
-      lift += (still * pull[1]! - lift) * ease(16, dt);
+      if (shape.neck) {
+        // A spring answers with push / w^2: times w^2 it says the g again, late and a little too much, as a neck does.
+        head.across.update(dt, still * pull.right);
+        head.along.update(dt, still * pull.ahead);
+        head.lift.update(dt, still * pull.up);
+        across = head.across.at * NECK.across;
+        along = head.along.at * NECK.along;
+        lift = head.lift.at * NECK.lift;
+      } else {
+        across += (still * pull.right - across) * ease(7, dt);
+        along += (still * pull.ahead - along) * ease(6, dt);
+        lift += (still * pull.world - lift) * ease(16, dt);
+      }
 
-      shaken(shake, car, dt, calm);
+      shake.update(car, dt, calm);
       const [ex, ey, ez] = shape.eye;
       // A belt and a neck leave a few centimetres.
       rotate(
@@ -161,8 +249,15 @@ export function cockpitCamera(shape: CockpitShape): Watch {
         -ez + along * 0.0013,
         eye,
       );
-      const want = back ? 0 : car.steer * 0.06 + (car.gaze ?? 0) * 0.45;
-      look += (Math.max(-0.4, Math.min(0.4, still * want)) - look) * ease(5, dt);
+      if (shape.neck) {
+        // The eyes go where the road goes; the head follows with a little weight.
+        const want = back ? 0 : still * Math.max(-0.55, Math.min(0.55, (car.gaze ?? 0) * 0.6));
+        head.turn.update(dt, want * (2 * Math.PI * 1.6) ** 2);
+        look = head.turn.at;
+      } else {
+        const want = back ? 0 : car.steer * 0.06 + (car.gaze ?? 0) * 0.45;
+        look += (Math.max(-0.4, Math.min(0.4, still * want)) - look) * ease(5, dt);
+      }
       const side = back ? -1 : 1;
       const down = 0.035 - along * 0.0006 + shake.pitch;
       rotate(car.rot, 0, Math.sin(look), -down, -Math.cos(look) * side, ahead);
@@ -173,7 +268,9 @@ export function cockpitCamera(shape: CockpitShape): Watch {
       }
       // `roll` 0 is a level horizon: with the car, less what the neck holds against it.
       const tilt = Math.asin(Math.max(-1, Math.min(1, right[1]!)));
-      camera.roll = -tilt * 0.75 + across * 0.0011 * side + shake.roll;
+      bank += (tilt - bank) * ease(1.5, dt);
+      const lean = shape.neck ? 0.5 * bank + 0.12 * (tilt - bank) : tilt * 0.75;
+      camera.roll = -lean + across * 0.0011 * side + shake.roll;
       camera.fov = (shape.fov * Math.PI) / 180;
     },
   };
@@ -184,10 +281,10 @@ export function mountCamera(shape: MountShape): Watch {
   const eye = new Float64Array(3);
   const ahead = new Float64Array(3);
   const right = new Float64Array(3);
-  const shake = createShake();
+  const shake = createTremble(shape.ride);
   return {
     update(camera, car, dt, back = false, calm = false) {
-      shaken(shake, car, dt, calm);
+      shake.update(car, dt, calm);
       const side = back ? -1 : 1;
       const [ex, ey, ez] = shape.eye;
       rotate(car.rot, 0, ex + shake.x, ey + shake.y, -ez, eye);

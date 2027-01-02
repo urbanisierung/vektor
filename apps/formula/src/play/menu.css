@@ -210,9 +210,62 @@ button.ps-row:hover {
   bottom: 0;
   background: #5b2d86;
 }
-/* Two of them share the line, for both stick to the bottom. */
+/* All of them share the line, for all stick to the bottom. */
+.ps-menu:is([data-screen="result"], [data-screen="standings"])
+  .ps-body:has(button.ps-row:nth-of-type(3)) {
+  grid-template-columns: 1fr 1fr 1fr;
+}
 .ps-menu:is([data-screen="result"], [data-screen="standings"]) button.ps-row:only-of-type {
   grid-column: 1 / -1;
+}
+.ps-trace {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 4px 0 8px;
+  background: #14121c;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.ps-trace path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.ps-trace .zero,
+.ps-trace path.bend {
+  stroke: rgb(255 255 255 / 0.14);
+  stroke-width: 1;
+}
+.ps-trace .best {
+  stroke: #c98500;
+}
+.ps-trace .lap {
+  stroke: #a35bff;
+}
+.ps-trace .cursor {
+  stroke: #f4f2f8;
+  stroke-width: 1;
+}
+.ps-trace text {
+  fill: #a9a2b8;
+  font-size: 10px;
+  paint-order: stroke;
+  stroke: #14121c;
+  stroke-width: 3;
+}
+.ps-trace text.bend {
+  font-size: 8px;
+  text-anchor: middle;
+}
+.ps-menu[data-screen="lap"] .ps-panel {
+  width: min(100%, 720px);
+}
+.ps-menu[data-screen="lap"] .ps-line {
+  margin: 0 4px 2px;
+  font-variant-numeric: tabular-nums;
 }
 .ps-trophy {
   width: 56px;
@@ -243,7 +296,10 @@ button.ps-row:hover {
   left: 50%;
   padding: 8px 20px;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  max-width: 86vw;
+  box-sizing: border-box;
+  text-align: center;
   background: var(--glass);
   border-bottom: 3px solid var(--violet);
   font-size: calc(20px * var(--text));
@@ -252,6 +308,29 @@ button.ps-row:hover {
   from {
     opacity: 0;
     transform: translateX(-16px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Beside it is the button that stops the game. */
+  .ps-menu[data-screen="lap"] .ps-panel {
+    width: calc(100% - 136px);
+  }
+  .ps-view {
+    float: left;
+    width: 60%;
+  }
+  .ps-menu .ps-view ~ .ps-row {
+    width: 38.5%;
+    margin-left: 61.5%;
+  }
+  .ps-view ~ .ps-pick {
+    flex-wrap: wrap;
+  }
+  .ps-view ~ .ps-pick .ps-label {
+    flex: 1 0 100%;
+  }
+  .ps-view ~ .ps-pick .ps-value {
+    flex: 1;
   }
 }
 @media (max-height: 500px) {

@@ -2,7 +2,7 @@
 //   pnpm --filter @vektor/formula drive [beginner|casual|quick] [laps] ["query"]    seconds; needs formula-wasm's build
 //   PAGE=1 pnpm --filter @vektor/formula drive ...      the built page, faster than time, nothing drawn; minutes (`SECONDS=20` of the race: one)
 // Prints every lap (time, seconds beyond the edge, spins, hits, whether it counts) and where it went wrong.
-// `help=63` in the query is the usual help, `help=0` none; `wet=0.8`; `trial` alone, else `laps=`, `place=`, `rivals=`,
+// `help=447` in the query is the usual help, `help=0` none; `wet=0.8`; `trial` alone, else `laps=`, `place=`, `rivals=`,
 // `level=`. Exits 1 on an error in the page.
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -99,6 +99,8 @@ async function inPage() {
     await page.addInitScript(prepare, true);
     await page.goto(`${server.resolvedUrls.local[0]}?texels=16&scale=0.5&${query}`);
     await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+    // As play.mjs: the sim's memory still grows before the first frames, and the pilot would read the old one.
+    await page.evaluate(() => window.frames(5));
     return await page.evaluate(pilot, orders);
   } finally {
     await browser.close();

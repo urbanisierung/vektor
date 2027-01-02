@@ -1,4 +1,5 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
+import { teacher } from "../feel/teach";
 import { createDevices } from "@vektor/engine";
 import {
   Car,
@@ -24,20 +25,28 @@ import { CIRCUITS } from "../circuits";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
-import { createHud } from "./hud";
+import { bendsOf, createHud } from "./hud";
 import { createInput, createStuck } from "./input";
 import { createLesson, keyGroups } from "./learn";
 import { createGhost, createStore } from "./store";
+import { createTips } from "./tips";
+import { createTrace } from "./trace";
 import { arrival, travel } from "./travel";
 import type { Finisher, Settings } from "./types";
 
 /** D-pad up: driving has all others of the gamepad (feel/controls.ts), and input.ts the one below. F on the keys. */
 const BOX_BUTTON = 12;
+/** D-pad down, and a press on either stick. */
+const PAGE_BUTTON = 13;
+const [REAR_BUTTON, FRONT_BUTTON] = [10, 11];
 
 export function createPlay(stage: Stage): Part {
   const { sim, desk, view, session, still, show } = stage;
   const root = document.getElementById("hud")!;
-  const hud = createHud(stage, root);
+  const hud = createHud(stage, root, {
+    page: () => page(),
+    brakes: (by) => show?.watching || flow?.brakes(by),
+  });
   const store = createStore();
   let settings: Settings = store.settings;
   let flow: Flow | null = null;
@@ -47,10 +56,18 @@ export function createPlay(stage: Stage): Part {
   let coach: Coach | null = null;
   let card: KeysCard | null = null;
   let greeted = learned("formula");
-  let boxHeld = false;
+  /** What was held in the last frame of the small things that a press does: box, page, brakes. */
+  let held = 0;
+  const trace = createTrace(stage.road.length);
+  let tips: ReturnType<typeof createTips> | null = null;
   /** No menu was open in the last frame. */
   let bare = false;
   let canBox = false;
+  const page = (): void => {
+    if (show?.watching || show?.busy) return;
+    settings.details = !settings.details;
+    store.save();
+  };
   const standing = createStuck();
   let stuck = false;
 
@@ -81,6 +98,11 @@ export function createPlay(stage: Stage): Part {
       pit: () => pitOf(sim.words[Word.status + sim.words[Word.own]!]!),
       show,
       keys: () => card!.show(true),
+      trace: () => trace.last,
+      wheel: teacher,
+      bends: bendsOf(stage.road.nodes).map(
+        (node) => (node / stage.road.nodes.length) * stage.road.length,
+      ),
       lesson(on) {
         coach?.destroy();
         coach = null;
@@ -106,12 +128,15 @@ export function createPlay(stage: Stage): Part {
       },
     });
     const menus = flow;
+    tips = createTips(store.told, menus.say);
     /** The race that nobody drives has the main menu for a pause. */
     const home = (): boolean => !menus.open && show!.watching && (menus.home(), true);
     input = createInput({
       onNav: (n) => show!.busy || home() || menus.nav(n),
       onPause: () => show!.busy || home() || menus.pause(),
       onRecover: () => show!.busy || desk.recover(),
+      onPage: page,
+      onBrakes: (by) => show!.busy || show!.watching || menus.brakes(by),
       onBox: () => show!.busy || home() || menus.box(),
       menuOpen: () => menus.open && !show!.busy,
       covered: () => card!.open,
@@ -150,6 +175,15 @@ export function createPlay(stage: Stage): Part {
     else result();
   };
 
+  /** Of the gamepad, as bits: box, page, brakes to the rear, to the front. The keys are in input.ts. */
+  const small = (): number => {
+    const pad = devices!.gamepad()?.buttons;
+    let bits = pad?.[BOX_BUTTON]?.pressed ? 1 : 0;
+    if (pad?.[PAGE_BUTTON]?.pressed) bits |= 2;
+    if (pad?.[REAR_BUTTON]?.pressed) bits |= 4;
+    if (pad?.[FRONT_BUTTON]?.pressed) bits |= 8;
+    return bits;
+  };
   const finish = createFinish(() => desk.settle(), flag);
 
   return {
@@ -173,9 +207,18 @@ export function createPlay(stage: Stage): Part {
         }
         if (driven) finish(words[Word.phase]!);
         if (driven) ghost?.(view, words[Word.phase] === Phase.trial, floats[OWN_AT + Own.lap]!);
-        const held = devices?.gamepad()?.buttons[BOX_BUTTON]?.pressed ?? false;
-        if (held && !boxHeld && driven) flow.box();
-        boxHeld = held;
+        const now = small();
+        const fresh = driven && !flow.open && !session.paused ? now & ~held : 0;
+        held = now;
+        if (fresh & 1) flow.box();
+        if (fresh & 2) page();
+        if (fresh & 4) flow.brakes(-1);
+        if (fresh & 8) flow.brakes(1);
+        if (driven && !session.paused) {
+          if (trace.update(floats, words)) flow.behind(trace.last!);
+          const going = words[Word.phase] === Phase.race || words[Word.phase] === Phase.trial;
+          if (going && !coach && greeted) tips!(dt, floats, words, settings.help);
+        }
         // Scenes and replays have the picture for themselves.
         bare = !flow.open;
         hud.show(bare && (view.air === "own" || view.air === "watch"));

@@ -439,6 +439,99 @@
 .tv .heat [data-state="hot"]::after {
   content: " ▲";
 }
+/* The page of the car: a tread in the colour of its heat, the core beside it, what is left, and what is wrong. */
+.tv .car[hidden] {
+  display: none;
+}
+.tv .car {
+  margin: 0.3em 0;
+}
+.tv.detailed :is(.heat, .tyres) {
+  display: none;
+}
+.tv .four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+.tv .four > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.4em;
+  align-items: baseline;
+  padding: 0.1em 0.4em 0.25em;
+  border: 1px solid #ffffff55;
+  border-radius: 0.2em;
+}
+.tv .four > div > b {
+  font-size: 1.15em;
+}
+.tv .four span {
+  font-size: 0.8em;
+  text-align: right;
+}
+.tv .four [data-state="cold"] {
+  background: #1d4f8f;
+}
+.tv .four [data-state="cold"] > b::after {
+  content: " ▼";
+  font-size: 0.7em;
+}
+.tv .four [data-state="hot"] {
+  background: #a5340f;
+}
+.tv .four [data-state="hot"] > b::after {
+  content: " ▲";
+  font-size: 0.7em;
+}
+.tv .four i {
+  grid-column: 1 / -1;
+  height: 0.35em;
+  background: #0006;
+}
+.tv .four i b {
+  display: block;
+  height: 100%;
+  background: #f4f6fa;
+  transform-origin: left;
+}
+.tv .four em {
+  grid-column: 1 / -1;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--slower);
+}
+.tv .balance span {
+  text-align: center;
+}
+.tv .balance,
+.tv .fuel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.25em;
+  font-size: 0.9em;
+}
+.tv .balance button {
+  width: 2em;
+  height: 1.7em;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  background: #ffffff1f;
+  border: 0;
+  border-radius: 0.3em;
+}
+.touching .tv .balance button {
+  width: 48px;
+  height: 44px;
+}
+.tv .dash {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
 .tv .sky {
   display: flex;
   justify-content: space-between;
@@ -499,6 +592,7 @@
 .tv.reduced .battery,
 .tv.reduced .boost,
 .tv.reduced .rubber,
+.tv.reduced .car,
 .tv.reduced .sky,
 .tv.reduced .tyres,
 .tv.reduced .chips {
@@ -506,6 +600,7 @@
 }
 .tv.reduced .dash {
   width: 12em;
+  padding-left: 0.8em;
 }
 
 /* Thumbs below and buttons top right: the pad of @vektor/shell. A menu takes it away. */
@@ -522,6 +617,20 @@
   translate: -50%;
   /* Smaller: in the middle it stands before the car. */
   font-size: 0.85em;
+}
+/* On a phone held sideways the page of the car stands beside the dials, between the thumbs. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tv.detailed .dash {
+    width: 35em;
+    min-height: 14.5em;
+    padding-left: calc(18.4em + 0.8em);
+  }
+  .tv.detailed .car {
+    position: absolute;
+    bottom: 0.3em;
+    left: 0.8em;
+    width: 17.8em;
+  }
 }
 @media (orientation: portrait) {
   .tv .tower {

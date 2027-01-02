@@ -28,6 +28,8 @@ export interface Screen {
   lines?: string[];
   table?: Table;
   trophy?: boolean;
+  /** A picture that one can point into: `at` hears how far from its left, 0..1. */
+  chart?: { node: Element; at(share: number): void };
   items: Item[];
   back?(): void;
 }
@@ -104,7 +106,19 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
       if (screen.kicker) header.prepend(el("p", "ps-kicker", screen.kicker));
       body = el("div", "ps-body");
       if (screen.trophy) body.append(el("div", "ps-trophy"));
-      for (const line of screen.lines ?? []) body.append(el("p", "ps-line", line));
+      if (screen.chart) {
+        const { node, at } = screen.chart;
+        const point = (e: Event): void => {
+          const { left, width } = node.getBoundingClientRect();
+          at(Math.max(0, Math.min(1, ((e as PointerEvent).clientX - left) / width)));
+        };
+        node.addEventListener("pointerdown", point);
+        node.addEventListener("pointermove", point);
+      }
+      const lines = (screen.lines ?? []).map((line) => el("p", "ps-line", line));
+      // With its numbers below it: on a low screen they stand beside the buttons.
+      if (screen.chart) body.append(el("div", "ps-view", screen.chart.node, ...lines));
+      else body.append(...lines);
       if (screen.table) body.append(table(screen.table));
       let focused: HTMLElement | null = null;
       screen.items.forEach((item, i) => {

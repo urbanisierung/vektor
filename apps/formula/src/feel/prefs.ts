@@ -14,6 +14,8 @@ export interface FeelPrefs {
   shake: number;
   /** 0..1: how much things that rush by smear at the edges of the picture. */
   blur: number;
+  /** 0.1..1: the share of a steering wheel's turn that is all that the car's has; 1 is one to one. */
+  turn: number;
   /** As taught; null: the usual layout. */
   wheel: WheelMap | null;
 }
@@ -25,6 +27,7 @@ const usual = (): FeelPrefs => ({
   rumble: 1,
   shake: 1,
   blur: 1,
+  turn: 0.45,
   wheel: null,
 });
 
@@ -69,6 +72,7 @@ export function loadPrefs(): void {
     rumble: within(saved.rumble, 0, 1, d.rumble),
     shake: within(saved.shake, 0, 1, d.shake),
     blur: within(saved.blur, 0, 1, d.blur),
+    turn: within(saved.turn, 0.1, 1, d.turn),
     wheel: wheel(saved.wheel),
   } satisfies FeelPrefs);
 }

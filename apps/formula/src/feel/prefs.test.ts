@@ -23,6 +23,7 @@ test("survives a browser without storage", () => {
     rumble: 1,
     shake: 1,
     blur: 1,
+    turn: 0.45,
     wheel: null,
   });
 });

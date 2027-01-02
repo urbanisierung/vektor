@@ -47,6 +47,11 @@ async function sit(context, query = "") {
   const frames = (n) => page.evaluate((k) => window.frames(k), n);
   const seated = async () => {
     await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+    // With pictures the pipelines are made first, and the car waits for them.
+    if (!dry)
+      await page.waitForFunction(() => document.querySelector("#start")?.hidden ?? true, null, {
+        polling: 200,
+      });
     await frames(5);
   };
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);
@@ -85,6 +90,9 @@ async function sit(context, query = "") {
     Enter: () => tap(".coach-skip"),
     KeyC: () => tap(".touchpad .camera"),
     KeyF: () => tap("#hud .box"),
+    KeyT: () => tap(".tv .dash .main"),
+    Digit1: () => tap('.tv [data-brakes="-1"]'),
+    Digit2: () => tap('.tv [data-brakes="1"]'),
   };
   const press = async (code) => {
     if (thumbs) return byThumb[code]();
@@ -314,7 +322,14 @@ const PARTS = {
     await g.set("Opponents", "Amateur");
     await g.set("Weather", "Shower");
     await g.set("Start tyre", "Soft");
-    await g.set("Front wing", "High");
+    await g.ok("Car setup");
+    await g.on("setup", "weekend: the setup");
+    await g.set("Ready-made", "Corners");
+    await g.picture("setup");
+    await g.set("Rear wing", "High");
+    check((await g.value("Ready-made")) === "Your own", "setup: changed, it is one's own");
+    await g.press("Escape");
+    await g.on("weekend", "setup: back to the weekend");
     await g.ok("Start qualifying");
     await g.on("", "qualifying: on the road");
     const lap = await g.drive("casual");
@@ -416,8 +431,32 @@ const PARTS = {
     check(faster.seen.delta, "trial: the difference to the ghost");
     await g.drive("casual", { laps: 9, seconds: 20 });
     await g.picture("trial-ghost");
+    await g.press("KeyT");
+    await g.frames(12);
+    const four = g.page.locator(".tv .four > div");
+    check((await four.first().isVisible()) && (await four.count()) === 4, "trial: page of the car");
+    const before = await g.text("[data-balance]");
+    await g.press("Digit2");
+    await g.frames(12);
+    const after = await g.text("[data-balance]");
+    check(parseFloat(after) > parseFloat(before), `trial: brakes ${before}, then ${after}`);
+    await g.picture("trial-car");
+    await g.press("Digit1");
+    await g.press("KeyT");
+    await g.frames(12);
+    check(!(await four.first().isVisible()), "trial: page of the car put away");
     await g.press("Escape");
     await g.on("pause", "trial: pause");
+    await g.ok("Your last lap");
+    await g.on("lap", "trial: the last lap as lines");
+    const place = await g.text(".ps-pick .ps-value");
+    // The quick lap after the casual one: won somewhere for sure, and maybe lost nowhere.
+    await g.ok("Where you won most");
+    const there = await g.text(".ps-pick .ps-value");
+    check(place !== there, `trial: most won at ${there}`);
+    await g.picture("lap");
+    await g.press("Escape");
+    await g.on("pause", "trial: back from the lap");
     await g.ok("Quit");
     await g.ok("Time trial");
     const says = await g.text(".ps-line");
@@ -448,12 +487,46 @@ const PARTS = {
     await g.set("Car number", 12);
     await g.set("Helmet", "4 of 8");
     await g.picture("garage");
+    await g.set("Kind of driving", "Simulation");
+    check((await g.value("Anti-lock")) === "Off", "garage: simulation takes every help away");
+    check((await g.value("Damage and fuel")) === "Real", "garage: and damage is real");
+    await g.picture("garage-simulation");
+    await g.set("Kind of driving", "Usual help");
+    await g.ok("Show it your wheel");
+    await g.frames(3);
+    check((await g.text(".ps-toast")).includes("No wheel"), "garage: no wheel, and it says so");
+    // One with its steering on axis 3 and its pedals on 0 and 1.
+    await g.page.evaluate(() => {
+      const wheel = { id: "MOZA R9 Base", mapping: "", axes: [1, 1, 0, 0.01], buttons: [] };
+      globalThis.wheel = wheel;
+      navigator.getGamepads = () => [wheel];
+    });
+    await g.frames(3);
+    await g.ok("Show it your wheel");
+    await g.on("wheel", "garage: the wheel is asked for");
+    await g.picture("garage-wheel");
+    for (const [axis, there, rest] of [
+      [3, 0.5, 0.01],
+      [0, -1, 1],
+      [1, -1, 1],
+    ])
+      for (const to of [there, rest]) {
+        await g.page.evaluate(([i, v]) => (globalThis.wheel.axes[i] = v), [axis, to]);
+        await g.frames(3);
+      }
+    await g.on("garage", "garage: wheel and pedals shown, back again");
+    const saved = await g.page.evaluate(() => JSON.parse(localStorage["purple.feel"]).wheel);
+    check(
+      [saved?.steer.axis, saved?.throttle.axis, saved?.brake.axis].join() === "3,0,1",
+      "garage: and the axes are kept",
+    );
+    await g.page.evaluate(() => (navigator.getGamepads = () => []));
     await g.press("Escape");
     await g.ok("Quick race");
     await g.ok("Start");
     await g.drive("casual", { seconds: 6 });
     await g.picture("garage-after");
-    for (const name of ["cockpit", "nose", "pod"]) {
+    for (const name of ["cockpit", "pod", "nose"]) {
       await g.press("KeyC");
       await g.picture(`camera-${name}`);
     }
