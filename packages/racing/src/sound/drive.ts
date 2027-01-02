@@ -95,7 +95,7 @@ export function driveVoice(
       whine.amp(0.015 * works, at);
       const fast = sheet.turbo[0] + (sheet.turbo[1] - sheet.turbo[0]) * s.turbo;
       whistle.hz(fast * s.pitch, at);
-      whistle.amp(0.015 * s.turbo ** 2 * (0.45 + 0.55 * s.load), at);
+      whistle.amp(0.009 * s.turbo ** 2 * (0.45 + 0.55 * s.load), at);
       ring.hz(fast * 1.5 * s.pitch, at);
       ring.amp(0.005 * s.turbo ** 2 * s.load, at);
       // Out of a wheel that still turns while nobody wants its air.
