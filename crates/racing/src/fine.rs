@@ -375,10 +375,11 @@ impl Car {
             * (1.0 + fine.yaw[1] * b * b + 0.05 * hurt + 0.05 * (1.0 - self.aero))
             * (1.0 + front_drag * setup.wings[0] + rear_drag * setup.wings[1]);
         let down = q * area(sheet.lift) * up.y.max(0.0) / (1.0 + fine.yaw[0] * b * b);
-        // The front wing feeds the floor behind it.
+        // The front wing feeds the floor behind it: broken, it costs more in front than behind (shares: guess).
+        let broken = 1.0 - self.aero;
         let share = [
-            sheet.balance * (1.0 + front_wing * setup.wings[0]) * (2.0 * self.aero - 1.0).max(0.1),
-            (1.0 - sheet.balance) * (1.0 + rear_wing * setup.wings[1]) * (0.6 + 0.4 * self.aero),
+            sheet.balance * (1.0 + front_wing * setup.wings[0]) * (1.0 - 0.8 * broken),
+            (1.0 - sheet.balance) * (1.0 + rear_wing * setup.wings[1]) * (1.0 - 0.5 * broken),
         ];
         let mut plank = 0.0_f32;
         for axle in 0..2 {

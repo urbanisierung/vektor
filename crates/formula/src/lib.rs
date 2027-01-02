@@ -669,7 +669,7 @@ impl World {
         let hold = me.car.wheels.iter().map(hold).sum::<f32>() / 4.0;
         // On a flat tyre nobody hurries.
         let limp = me.car.wheels.iter().any(|w| w.air < 0.5);
-        let friction = self.friction() * hold * if limp { 0.5 } else { 1.0 };
+        let friction = self.friction() * hold * if limp { 0.75 } else { 1.0 };
         let others = if blind { 0 } else { usize::from(self.count) };
         let rivals = self.racers[..others]
             .iter()
@@ -685,7 +685,7 @@ impl World {
         let mut mind = me.mind;
         let post = 1 << track.post(me.car.s);
         mind.calm = (self.yellow | self.double) & post != 0;
-        mind.yields = me.blue || me.done;
+        mind.yields = me.blue || me.done || limp;
         let mut skill = me.skill;
         if me.slip > 0 {
             skill.pace *= 1.09;
