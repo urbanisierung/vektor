@@ -97,7 +97,7 @@ impl Compound {
 
 /// Of a tyre: strong at first, then slowly less, then suddenly.
 pub fn worn(wear: f32) -> f32 {
-    1.0 - 0.055 * wear - 0.16 * smooth(0.7, 1.0, wear)
+    1.0 - 0.055 * wear - 0.095 * smooth(0.7, 1.0, wear)
 }
 
 /// J that warm the tread by a degree, and what lies under it: about 3 and 7 kg of rubber (guess).

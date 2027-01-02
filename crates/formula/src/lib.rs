@@ -213,7 +213,7 @@ impl Racer {
             calm: false,
         },
         skill: Skill {
-            pace: 1.04,
+            pace: 0.99,
             nerve: 0.5,
         },
         wear: 0.0,
