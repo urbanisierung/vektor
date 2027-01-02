@@ -633,14 +633,20 @@ impl Car {
         if self.help.traction && c.throttle > 0.0 && !c.handbrake && self.gear > 0 {
             let idle = solve(resist[0], resist[1]);
             let idle = [idle.0, idle.1];
+            let mut fits = [0.0; 2];
             for k in 0..2 {
                 let (m, w) = (&all[k + 2], &self.wheels[k + 2]);
                 let slip = peak[0] * sheet.traction * room(w.lag[1], 0.15);
-                let most = (m.long + slip * m.long.abs().max(3.0)) / radius;
+                // When slow it allows a slip in m/s: in a hairpin the outer wheel has to turn much faster than the inner.
+                let most = (m.long + slip * m.long.abs().max(10.0)) / radius;
                 let each = 0.5 * [b, a][k] / det;
-                let fits = (most - spins[k] - idle[k]) / each;
-                drive = drive.min(fits.max(0.0).max(torque.min(0.0)));
+                fits[k] = (most - spins[k] - idle[k]) / each;
             }
+            // The differential drags the inner wheel over the road in a tight bend: there the axle counts, not the worse wheel.
+            let worse = fits[0].min(fits[1]);
+            let tight = 1.0 - smooth(10.0, 20.0, 0.5 * (all[2].long + all[3].long));
+            let fits = worse + tight * (0.5 * (fits[0] + fits[1]) - worse);
+            drive = drive.min(fits.max(0.0).max(torque.min(0.0)));
         }
         if torque > drive && self.store < sheet.store {
             // What the tyres cannot use goes into the battery instead of up the chimney.

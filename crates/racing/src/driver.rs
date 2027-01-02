@@ -3,7 +3,7 @@
 
 use crate::car::{AIR, Car, Control, GRAVITY};
 use crate::line::Line;
-use crate::maths::{lerp, sqrt};
+use crate::maths::{lerp, smooth, sqrt};
 use crate::ribbon::Ribbon;
 use crate::sheet::Sheet;
 use netplay::glam::{Vec2, Vec3};
@@ -425,7 +425,14 @@ pub fn drive(
         * if squeezed { SHARED } else { 1.0 };
     let may = |far: f32| {
         let (seg, t) = road.seek(car.s + far);
-        less_grip(sheet, line.at(seg, t).1, friction) * careful
+        let best = line.at(seg, t).1;
+        // Who is afraid of fast bends is less so of a hairpin: nobody creeps round it at 30 km/h and holds up the field.
+        let brave = if sheet.fine.is_some() {
+            0.7 * (1.0 - smooth(14.0, 32.0, best)) * (0.85 - careful).max(0.0)
+        } else {
+            0.0
+        };
+        less_grip(sheet, best, friction) * (careful + brave)
     };
     let reach = 2.0 + 0.18 * v;
     let soon = may(reach);
