@@ -180,7 +180,10 @@ fn speeds(
         });
         let [from, to] = sheet.push_fade;
         let fade = 1.0 - ((v - from) / (to - from)).clamp(0.0, 1.0);
-        let push = sheet.push * sheet.fine.map_or(fade, |f| table(f.push, v));
+        let push = sheet.push
+            * sheet
+                .fine
+                .map_or(fade, |f| table(f.push, v) * sheet.efficiency);
         (best * sheet.efficiency / sheet.wheel_radius + push / v.max(12.0)) / m
     };
     let mut v: Vec<f32> = (0..n)

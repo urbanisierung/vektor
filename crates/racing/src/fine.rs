@@ -63,6 +63,8 @@ pub struct Fine {
     /// The store drives only from this speed on, m/s, and by this share above it.
     pub push_from: f32,
     pub push: &'static [(f32, f32)],
+    /// What the front discs, larger than the rear ones, take beyond their share of the pressure, which is what the driver sets.
+    pub discs: f32,
     /// Of `Sheet::harvest` without the brake pedal, and how empty the store must be (a share) until the engine fills it
     /// on a straight.
     pub coast: f32,
@@ -101,6 +103,8 @@ pub struct More {
     pub crank: f32,
     pub turbo: f32,
     pub clutch: f32,
+    /// 0..1 in the brake lines: what the discs feel of the foot.
+    pub pressure: f32,
     /// Floor over the ground front and rear, m, and N with which the plank stands on it.
     pub ride: [f32; 2],
     pub plank: f32,
@@ -132,6 +136,7 @@ impl More {
         crank: 0.0,
         turbo: 0.0,
         clutch: 0.0,
+        pressure: 0.0,
         ride: [0.03; 2],
         plank: 0.0,
         align: 0.0,
@@ -482,7 +487,7 @@ impl Car {
         let (mut torque, mut inertia) = (0.0, 0.0);
         if tied {
             more.clutch = 0.0;
-            torque = (drive - drag) * ratio;
+            torque = (drive * sheet.efficiency - drag) * ratio;
             inertia = fine.crank * ratio * ratio;
             more.crank = gearbox.max(idle);
         } else if gearbox < 0.9 * idle && foot < 0.02 {
@@ -546,7 +551,7 @@ impl Car {
         }
         self.store = self.store.clamp(0.0, sheet.store);
         self.flow += watts / SUBSTEPS as f32;
-        torque += watts / wheel * sheet.wheel_radius;
+        torque += watts.min(watts * sheet.efficiency) / wheel * sheet.wheel_radius;
         if self.help.balance {
             torque *= 1.0 - (self.more.excess.abs() * 2.0).min(1.0);
         }
@@ -563,19 +568,35 @@ impl Car {
         all: &mut [Meets; 4],
     ) {
         let both = sheet.brake[0] + sheet.brake[1];
-        let front = self.more.setup.front;
+        let front = (self.more.setup.front + fine.discs).min(0.95);
+        // The foot needs a moment to build the pressure up, and the calipers one to let go (times: guess).
+        let time = if c.brake > self.more.pressure {
+            0.05
+        } else {
+            0.03
+        };
+        self.more.pressure += (c.brake - self.more.pressure) * (H / time);
+        let pressed = self.more.pressure;
         let mut takes = 0.0;
         if c.throttle < 0.02 && ahead > 12.0 && self.store < sheet.store && self.gear > 0 {
-            let share = (fine.coast + 3.0 * c.brake).min(1.0);
             let mean = 0.5 * (self.wheels[2].spin + self.wheels[3].spin).max(20.0);
-            takes = (sheet.harvest * share / (2.0 * mean)).min(1_400.0);
+            let most = (sheet.harvest / (2.0 * mean)).min(1_400.0);
+            // No more than the foot asks of this axle, beyond the little that it takes without the pedal.
+            takes = most.min(fine.coast * most + pressed * both * (1.0 - front));
         }
+        // Brake by wire: what battery and engine hold back already is a part of what the foot asks of the rear, not more on top.
+        let geared = if self.gear > 0 && self.more.clutch == 0.0 {
+            let ratio = sheet.gears[(self.gear - 1) as usize];
+            0.5 * sheet.engine_brake * (1.0 - c.throttle) * self.rpm / sheet.up_rpm * ratio
+        } else {
+            0.0
+        };
         for (i, m) in all.iter_mut().enumerate() {
             let axle = i / 2;
-            let asked = c.brake * both * [front, 1.0 - front][axle];
+            let asked = pressed * both * [front, 1.0 - front][axle];
             if axle == 1 {
                 m.electric = takes;
-                m.brake = (asked - takes).max(0.0) * self.more.bite[1] + takes;
+                m.brake = (asked - takes - geared).max(0.0) * self.more.bite[1] + takes;
             } else {
                 m.brake = asked * self.more.bite[0];
             }

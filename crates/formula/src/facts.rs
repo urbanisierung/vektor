@@ -114,6 +114,65 @@ fn the_best_computer_laps_within_some_per_cent_of_real_poles() {
     }
 }
 
+/// The braking zones of a computer's third lap, alone: where, from and to what speed, m/s, over how many metres.
+fn zones(track: u32, level: f32, fuel: f32) -> Vec<[f32; 4]> {
+    let tracks = World::level();
+    let mut w = World::new(3, track);
+    let alone = Command::Race {
+        laps: 4,
+        place: 0,
+        rivals: 0,
+        level,
+    };
+    w.command(&tracks, alone);
+    w.command(&tracks, Command::Autopilot(true));
+    let (mut zones, mut last) = (Vec::new(), None::<[f32; 4]>);
+    while w.racers[0].progress.lap < 4 && w.time < 900.0 {
+        w.racers[0].car.more.fuel = fuel;
+        w.step(
+            &tracks,
+            &Turn::new(w.tick + 1, &[Input::default(); MAX_SEATS]),
+        );
+        let car = &w.racers[0].car;
+        let (v, foot) = (car.speed(), car.more.pressure);
+        match &mut last {
+            Some(z) if foot > 0.02 => (z[2], z[3]) = (v, z[3] + v * DT),
+            Some(z) => {
+                zones.push(*z);
+                last = None;
+            }
+            None if foot > 0.02 && w.racers[0].progress.lap == 3 => last = Some([car.s, v, v, 0.0]),
+            None => {}
+        }
+    }
+    zones
+}
+
+#[test]
+fn a_driver_brakes_for_a_bend_over_a_real_distance() {
+    // A maker of brakes gives for these circuits: from and to, km/h, and m. Said of races, so with fuel for half of one.
+    for (track, near, from, to, way) in [
+        (0, 360.0, 312.0, 139.0, 102.0),
+        (8, 371.0, 328.0, 80.0, 131.0),
+        (3, 5057.0, 304.0, 96.0, 105.0),
+    ] {
+        let g = |from: f32, to: f32, way: f32| (from * from - to * to) / (2.0 * way) / 9.81;
+        let real = g(from / 3.6, to / 3.6, way);
+        let ours = zones(track, 0.9, 60.0)
+            .into_iter()
+            .find(|z| (z[0] - near).abs() < 60.0 && z[1] > 70.0)
+            .expect("it brakes there");
+        let mean = g(ours[1], ours[2], ours[3]);
+        let [v, u] = [ours[1], ours[2]].map(|v| 3.6 * v);
+        println!(
+            "circuit {track}: {v:.0} to {u:.0} km/h in {:.0} m, mean {mean:.2} g; real {from:.0} to {to:.0} in {way:.0}, {real:.2} g",
+            ours[3]
+        );
+        // Their speeds differ a little: the mean compares them, and the way is as much shorter as the mean is higher.
+        assert!((real / mean - 1.0).abs() < 0.15, "{track}: {mean} {real}");
+    }
+}
+
 /// A trial with the computer at the wheel, 10 s after its start: fast, straight on, warm.
 fn running(change: impl Fn(&Tracks, &mut World)) -> (Tracks, World) {
     let tracks = World::level();

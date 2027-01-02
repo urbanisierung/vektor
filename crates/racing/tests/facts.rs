@@ -193,7 +193,8 @@ fn it_brakes_like_a_real_one() {
     // Brembo: 4.7 to 6 g at the end of the long straights; slowly about 2 to 3 g, for there is no air to press it down.
     assert!((4.5..6.0).contains(&most) && (1.8..3.0).contains(&slow));
     // And the ways it gives for circuits, km/h and m. Ours are those of a foot that stamps at once and stays at the limit
-    // on a straight road: shorter, by up to 45 %.
+    // on a straight road: shorter, by 29 to 35 %. What a driver
+    // makes of it before a bend is compared in `formula`, `a_driver_brakes_for_a_bend_over_a_real_distance`.
     for (from, to, m) in [
         (312.0, 139.0, 102.0),
         (328.0, 80.0, 131.0),
@@ -368,7 +369,9 @@ fn locks(road: &Ribbon, front: f32) -> [u32; 4] {
 #[test]
 fn too_much_brake_locks_the_wheel_without_load_first() {
     let road = plain();
-    let [front, rear] = [0.66, 0.52].map(|share| locks(&road, share));
+    // Shares of the torque; the driver's dial is that of the pressure.
+    let discs = FORMULA.fine.expect("a detailed sheet").discs;
+    let [front, rear] = [0.66, 0.52].map(|share| locks(&road, share - discs));
     println!("ticks until they stand: {front:?} with much in front, {rear:?} with little");
     // Left and right of the front, then of the rear; the right ones are the inner ones.
     assert!(
@@ -579,6 +582,38 @@ fn it_lands_without_bouncing_like_a_ball() {
         assert!(
             up < 1.0 && (car.pos.y - rest).abs() < 0.02 && car.up().y > 0.99,
             "{name}: {up}"
+        );
+    }
+}
+
+/// Which axle stands first without anti-lock, as the foot comes down within half a second, and at what speed, m/s.
+fn first_to_lock(road: &Ribbon, from: f32, front: f32) -> (usize, f32) {
+    let mut car = rolling(road, from * 3.6, NO_HELP);
+    car.more.setup.front = front;
+    for i in 0..600 {
+        let brake = (i as f32 / 30.0).min(1.0);
+        step(&mut car, road, Control { brake, ..IDLE });
+        let v = car.speed();
+        let stands = |w: &racing::car::Wheel| w.spin * FORMULA.wheel_radius < 0.5 * v;
+        if let Some(k) = car.wheels.iter().position(stands) {
+            return (k / 2, v);
+        }
+    }
+    (9, 0.0)
+}
+
+#[test]
+fn at_the_usual_balance_the_front_locks_first() {
+    let road = plain();
+    for v in [30.0, 50.0, 80.0] {
+        // The garage gives 0.515 to 0.615, 0.565 as usual.
+        let ours = [0.565, 0.515, 0.615].map(|front| first_to_lock(&road, v, front));
+        println!(
+            "from {v} m/s: (axle, at m/s) {ours:.1?} as usual, at the rear end, at the front end"
+        );
+        assert!(
+            ours[0].0 == 0 && ours[1].0 == 1 && ours[2].0 == 0,
+            "{ours:?}"
         );
     }
 }

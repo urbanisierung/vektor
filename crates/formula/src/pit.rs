@@ -86,9 +86,12 @@ impl World {
                 && !o.gone
                 && in_lane
                 && (0.0..60.0).contains(&ahead)
-                && ahead < stop - x + 4.0
+                // Before its own box only who stands before it; on the way out everybody.
+                && (!coming || ahead < stop - x + 4.0)
             {
-                let room = (ahead - 6.5).max(0.0);
+                // Faster, on the way out, a tenth of a second more: the first bend comes at once.
+                let room = ahead - 6.5 - 0.1 * (v - p.limit).max(0.0);
+                let room = room.max(0.0);
                 let other = o.car.speed().max(0.0);
                 speed = speed.min(sqrt(other * other + 2.0 * 8.0 * hold * hold * room));
             }

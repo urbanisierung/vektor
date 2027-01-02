@@ -274,13 +274,19 @@ pub fn drive(
             let at = road.seek(car.s + far);
             line.at(at.0, at.1).2.abs() < 0.004
         };
+        // Wings that open and a battery make more of a slipstream than `pull` says.
+        let (eager, reach) = if sheet.fine.is_some() {
+            (0.2, 1.4)
+        } else {
+            (0.6, 1.0)
+        };
         let chance = slow
             || v > 38.0
                 && straight(0.0)
                 && straight(0.4 * v)
                 && room < 0.45 * v
-                && pull > lerp(1.6, 0.6, skill.nerve)
-                && room + lerp(3.0, 0.5, skill.nerve) < pull * time;
+                && pull > lerp(1.6, eager, skill.nerve)
+                && room + lerp(3.0, 0.5, skill.nerve) < pull * time * reach;
         if mind.side == 0 && chance && mind.firm == 0 && !mind.yields && !mind.calm {
             let first = if bend_in < 260.0 && inside != 0.0 {
                 inside
@@ -380,7 +386,14 @@ pub fn drive(
     // Not into the back of anybody: a speed from which it can still slow down to theirs.
     let mut hold = f32::MAX;
     for r in near.iter().filter(|r| r.ahead > 0.5 * long && !abreast(r)) {
-        let room = r.ahead - long;
+        // On the inside of a hairpin the way is shorter than along the middle of the road, by which `ahead` is measured.
+        let shorter = if sheet.fine.is_some() && r.ahead < 30.0 {
+            let (half, _) = road.seek(car.s + 0.5 * r.ahead);
+            (1.0 - road.curve[half] * 0.5 * (car.d + r.d)).clamp(0.5, 1.0)
+        } else {
+            1.0
+        };
+        let room = r.ahead * shorter - long;
         // Where the two will be when it gets there: in between, both still move across.
         let when = (r.ahead / look).clamp(0.0, 1.0);
         let mine = lerp(car.d, d, when);
@@ -401,8 +414,14 @@ pub fn drive(
         if clear(mine) && clear(car.d) && !shares {
             continue;
         }
-        let calm = lerp(7.0, 15.0, skill.nerve) * friction;
-        let safe = room - 0.6 - lerp(0.07, 0.035, skill.nerve) * v;
+        // Such a car slows down at 20 to 50 m/s^2. Who reckons with 7 creeps towards the bend from 250 m on and is run into from behind.
+        let (least, far) = if sheet.fine.is_some() {
+            (15.0, 0.13)
+        } else {
+            (7.0, 0.07)
+        };
+        let calm = lerp(least, 15.0, skill.nerve) * friction;
+        let safe = room - 0.6 - lerp(far, 0.035, skill.nerve) * v;
         hold = hold.min(if safe > 0.0 {
             sqrt(r.speed.max(0.0) * r.speed.max(0.0) + 2.0 * calm * safe)
         } else {
@@ -469,7 +488,9 @@ pub fn drive(
     } else {
         0.0
     };
-    let brake = (needed + (over - 0.5).max(0.0) * 0.12).clamp(0.0, 1.0);
+    // Brake lines need a moment to build up their pressure, so the foot comes down harder.
+    let firm = if sheet.fine.is_some() { 0.26 } else { 0.12 };
+    let brake = (needed + (over - 0.5).max(0.0) * firm).clamp(0.0, 1.0);
     if brake > 0.02 {
         throttle = 0.0;
     }

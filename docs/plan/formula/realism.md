@@ -92,6 +92,10 @@ remembers sits in `Wheel`, what the car remembers in `Car::more`.
 - **Heat** is the game's part (`rules.rs`, `tyres.rs`): sliding warms the tread, rolling the core, air and road cool. Wear, flat spot, crumbs and air are kept for each tyre.
 - **Battery**: up to 350 kW, less from 290 km/h on, nothing at 355. It fills under braking, on part throttle and from what the tyres cannot use; below a fifth the engine fills it at the end
   of the straights.
+- **Brakes**: pressure builds up within 0.05 s and lets go within 0.03 (guess). By wire: battery and engine drag are a part of what the foot asks of the rear axle, never on top. The front
+  discs take 6 % more than the dial says (`Fine::discs`), so at the usual balance the front locks first at 30, 50 and 80 m/s, at the rear end of the dial the rear.
+- **Computer drivers in a queue** reckon with 15 m/s² of braking and more distance, measured along the inside of a bend, where the way is shorter than along the middle of the road.
+  Before, they crept towards a bend from 250 m on and were run into. On the way out of the pits they now see who is ahead beyond the last box, too.
 - **Help** acts on steering, throttle and brakes only. `help::RACK` (256) limits the angle of the front wheels. All off: nothing is left but the rack's own stop; a test holds that.
 - **Strict** (`Command::Strict`): 0 only wings and blows; 1 floor, punctures, bent arms and an empty tank, too.
 - **The line** knows of the detail only what `Fine::holds` says, and crests. `it_holds_more_the_faster_it_goes` compares both: after a change to grip or downforce set `holds` until it passes.
@@ -119,12 +123,29 @@ TRACK=all cargo run --release -p formula --example races -- 6 4 0.7           # 
 - One bad race among twelve hides in no mean but spoils it: when `nearly standing` or `hard` jumps, print the seeds one by one.
 - A world is nearly 20 kB now; the module asks for 2 MiB of stack in `crates/formula-wasm/build.rs`, or it ends with "memory access out of bounds".
 
+**From 0 to 300 on paper.** 776 kg, 400 kW engine and 350 kW battery through a drive of 96 %, drag area 1.24 m² closed and 0.79 open, the thrust bounded by the grip of the rear axle:
+
+| grip of the rear tyres | to 100 | to 200 | to 300 |
+| ---------------------- | ------ | ------ | ------ |
+| 2.0                    | 2.15 s | 3.92 s | 6.95 s |
+| 1.8                    | 2.45 s | 4.42 s | 7.45 s |
+| ours in the sim        | 2.70 s | 4.47 s | 7.62 s |
+
+10.6 s, which one reads, belongs to older cars with 120 kW of electric power and more drag. No published time for a car of 2026 was found. Top speed from the same numbers: the engine
+alone pushes the closed car to 277 km/h and the open one to 328, with the battery 342. The 340 to 350 that one reads are open and with the battery, which is silent at 345.
+
+**Braking like with like.** A stamped foot on a straight plain is the limit of the car, not a driver. The computer's own braking zones at level 0.9 with 60 kg of fuel average 3.4, 3.3 and
+3.2 g where a maker of brakes gives 3.0, 3.0 and 3.1: 11, 9 and 4 % shorter. Fuel for half a race costs 0.17 g, a level from 1 to 0.9 another 0.07 to 0.1, from 0.9 to 0.7 0.2 to 0.3.
+
 **Guesses** (the word stands beside each): mass of the discs, heat of rubber, roughness of circuits, teeth of kerbs, what a broken floor or wing costs, what a blow breaks, camber thrust,
 the loss in a tyre pressed flat and in the stop of the spring, how fast a flat spot comes, wind.
 
 **Open.**
 
-- Riviera and Saint Lawrence are 5 to 6 % quicker than real poles, North Sea and Port Phillip 5 % slower. Probably width and kerbs of the maps; not looked into.
+- Laps against real poles beyond 4 %: Port Phillip +7.6, North Sea +7.7, Midlands +4.9 %. The maps make that, not the car: Port Phillip has its old tight layout (first bend 31 m of radius,
+  since rebuilt wider) and one width throughout; North Sea is cut to 5.0 m each side and its tight bends are at 83 to 113 km/h; the slowest bend of Midlands has 11 m of radius. Better maps
+  need data from the network.
+- Passes in short races at level 0 and 0.9 to 1 stay at 10 to 14 instead of 19 to 30. The old ones at level 1 came with 65 touches a race, now it is about one. The field starts in the order of its speed, and a bolder driver
+  (tried: twice the worth of a slipstream) finds no more.
 - 10 kg of fuel cost 0.17 s at Styria; the rule of thumb for a longer lap is 0.3.
-- Braking distances are those of a foot that stamps at once: 33 to 40 % shorter than published ones for circuits.
 - Published numbers were read as summaries of web searches, some are from memory; nobody has compared them with the sources.
