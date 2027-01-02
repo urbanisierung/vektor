@@ -14,6 +14,8 @@ import {
   markOf,
   revs,
   towerRows,
+  shortBy,
+  tyreSays,
   type Heard,
 } from "./hud";
 
@@ -112,6 +114,10 @@ describe("race control", () => {
     wet: 0,
     wear: 0,
     aero: 1,
+    flat: false,
+    bent: 0,
+    under: 1,
+    dry: 0,
   };
   const posts = [40, 330, 520, 800];
   it("knows the post of a place, round the lap", () => {
@@ -180,5 +186,19 @@ describe("map", () => {
     const bends = bendsOf(nodes);
     expect(bends).toHaveLength(4);
     bends.forEach((at, k) => expect(Math.abs(at - (k * 76 + 68))).toBeLessThan(6));
+  });
+});
+
+describe("the page of the car", () => {
+  it("knows how many laps the fuel lacks, and says nothing where nobody knows", () => {
+    expect(shortBy(10, 1.5, 5)).toBe(0);
+    expect(shortBy(6, 1.5, 5)).toBe(1);
+    expect(shortBy(6, 0, 5)).toBe(0);
+  });
+  it("names what is wrong with a tyre, the worst first", () => {
+    expect(tyreSays(0, 1, 1)).toBe("No air");
+    expect(tyreSays(1.6, 0.5, 1)).toBe("Flat spot");
+    expect(tyreSays(1.6, 0, 0.6)).toBe("Dirty");
+    expect(tyreSays(1.6, 0, 0)).toBe("");
   });
 });

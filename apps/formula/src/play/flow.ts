@@ -1,5 +1,14 @@
 /** Which screen is on and what every press does. Draws nothing itself: see `menu.ts`. */
-import { Compound, type Desk, Help, Phase, Pit, Plan, QUALIFIED } from "@vektor/formula-wasm";
+import {
+  Compound,
+  type Desk,
+  Help,
+  Phase,
+  Pit,
+  Plan,
+  QUALIFIED,
+  USUAL_HELP,
+} from "@vektor/formula-wasm";
 import { learned, type Session } from "@vektor/shell";
 import { CIRCUITS, type Circuit } from "../circuits";
 import { DRIVERS, TEAMS, TROPHY, teamOf } from "../names";
@@ -9,7 +18,20 @@ import { clock } from "./clock";
 import { prefs, savePrefs } from "../feel/prefs";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
+import {
+  BRAKE_STEP,
+  fit,
+  frontShare,
+  MIDDLE,
+  READY,
+  readyOf,
+  ROWS,
+  type Setup,
+  turned,
+} from "./setup";
 import { CAMERA_NAMES, HELMETS, medalFor, type Store, TEXT_SIZES } from "./store";
+import { type Compared, EVERY, most } from "./trace";
+import { drawTrace, readAt } from "./trace-view";
 import type { Finisher, Mode, Nav, Settings } from "./types";
 
 export interface FlowDeps {
@@ -36,6 +58,9 @@ export interface FlowDeps {
   lesson?(on: boolean): void;
   /** The page of keys. */
   keys?(): void;
+  /** The last whole lap against the best before it, and where the bends are, in metres. */
+  trace?(): Compared | null;
+  bends?: readonly number[];
   /** What plays under the screen that is on, "off" on the road. */
   music?(theme: Theme): void;
 }
@@ -63,8 +88,12 @@ export interface Flow {
     among(): void;
     without(bits: number): void;
   };
+  /** A whole lap is over: where time went, if it was no better. */
+  behind(it: Compared): void;
+  /** One step of the brakes to the front (1) or to the rear (-1), on the road. */
+  brakes(by: number): void;
   /** A line over the road for a few seconds. */
-  say(text: string): void;
+  say(text: string, seconds?: number): void;
   /** Whether that press does something now. */
   readonly canBox: boolean;
   update(dt: number): void;
@@ -74,7 +103,7 @@ const LAPS = [3, 5, 10, 20];
 const WEEKEND_LAPS = [5, 10, 20];
 const WEATHERS = ["Dry", "Shower", "Rain", "Drying"] as const satisfies readonly string[];
 const TYRES = ["Soft", "Medium", "Hard", "Inter", "Rain"] as const;
-const WINGS = ["Very low", "Low", "Middle", "High", "Very high"] as const;
+const FUEL = ["Less", "Little less", "Just enough", "Little more", "More"] as const;
 const SKILLS = ["Rookie", "Amateur", "Racer", "Pro", "Elite"];
 /** On the grid from 0, and how many others. */
 const GRID = 9;
@@ -89,7 +118,10 @@ export interface Run {
   level: number;
   weather: number;
   tyre: number;
-  wing: number;
+  /** -1..1 as in `Desk`; counts only with `strict`. The rest of the car is in the store, by circuit. */
+  fuel: number;
+  /** The lesson's car: as it came, and kind. */
+  plain?: boolean;
   /** A weekend begins with `qualify` on, for one lap; then its race. */
   qualify: boolean;
   /** On the grid from 0, or as qualified. */
@@ -105,6 +137,14 @@ const HELPS: readonly (readonly [number, string, string])[] = [
   [Help.battery, "Battery", "Spends the battery where it is worth most."],
   [Help.slowing, "Braking", "Brakes for the bends by itself."],
   [Help.steering, "Steering", "Follows the ideal line; your hands add to it."],
+  [Help.rack, "Steering limit", "Turns the front wheels no further than their tyres can use."],
+];
+/** One press for all of the above; `strict` with the last. */
+const ALL_HELP = HELPS.reduce((all, [bit]) => all | bit, 0);
+const KINDS: readonly (readonly [string, number, boolean])[] = [
+  ["All help", ALL_HELP, false],
+  ["Usual help", USUAL_HELP, false],
+  ["Simulation", 0, true],
 ];
 
 const CREDITS = [
@@ -158,7 +198,7 @@ export function createFlow(deps: FlowDeps): Flow {
     level: 0.25,
     weather: Plan.dry,
     tyre: Compound.medium,
-    wing: 0,
+    fuel: 0,
     qualify: false,
     place: GRID,
   };
@@ -167,7 +207,7 @@ export function createFlow(deps: FlowDeps): Flow {
   let toast = 0;
   const quick = { laps: 0, level: 1 };
   /** What the next session is run in; `tyre` null: as the weather asks. */
-  const chosen = { weather: 0, tyre: null as number | null, wing: 2 };
+  const chosen = { weather: 0, tyre: null as number | null, fuel: 0 };
   /** Which circuit the menu is about. */
   let track = here;
   const circuit = (): Circuit => CIRCUITS[track]!;
@@ -175,8 +215,22 @@ export function createFlow(deps: FlowDeps): Flow {
   /** For the next stop, as last chosen. */
   let stop: number = Compound.medium;
 
-  const apply = (): void => {
+  /** The circuit that the setup on the screen is for, and its car. */
+  const setup = (): Setup => store.setup(circuit().folder);
+  const dress = (next: Run): void => {
+    fit(
+      desk,
+      next.plain ? MIDDLE : store.setup(CIRCUITS[next.track]!.folder),
+      next.tyre,
+      settings.strict && !next.plain ? next.fuel : 0,
+    );
+  };
+  const aid = (): void => {
     desk.help(settings.help);
+    desk.strict(settings.strict && !run.plain ? 1 : 0);
+  };
+  const apply = (): void => {
+    aid();
     changed(settings);
   };
 
@@ -203,7 +257,8 @@ export function createFlow(deps: FlowDeps): Flow {
   const endLesson = (): void => {
     if (!lesson) return;
     lesson = false;
-    desk.help(settings.help);
+    run.plain = false;
+    aid();
     deps.lesson?.(false);
   };
   const drive = (): void => {
@@ -218,11 +273,11 @@ export function createFlow(deps: FlowDeps): Flow {
     run = next;
     flagged = false;
     desk.sky(run.weather);
-    desk.setup(run.tyre, run.wing);
+    dress(run);
     if (run.mode === "trial") desk.trial();
     else if (run.qualify) desk.qualify(RIVALS, run.level);
     else desk.race(run.laps, run.place, RIVALS, run.level);
-    desk.help(settings.help);
+    aid();
     drive();
   };
   const tyre = (): number =>
@@ -238,12 +293,12 @@ export function createFlow(deps: FlowDeps): Flow {
       qualify,
       weather: chosen.weather,
       tyre: tyre(),
-      wing: (chosen.wing - 2) / 2,
+      fuel: chosen.fuel,
       place: qualify ? QUALIFIED : GRID,
     });
   };
-  /** Dry, medium tyres, no wing either way: what medals are measured in. */
-  const alone = (where = track): void =>
+  /** Dry, medium tyres, just enough fuel: what medals are measured in. The setup is part of the art. */
+  const alone = (where = track, plain = false): void =>
     start({
       ...run,
       track: where,
@@ -251,7 +306,8 @@ export function createFlow(deps: FlowDeps): Flow {
       qualify: false,
       weather: Plan.dry,
       tyre: 1,
-      wing: 0,
+      fuel: 0,
+      plain,
     });
 
   /** The first step puts the car on the road. */
@@ -336,10 +392,118 @@ export function createFlow(deps: FlowDeps): Flow {
   const carItems = (): Item[] => [
     weather(),
     pick("Start tyre", TYRES[tyre()]!, (n) => (chosen.tyre = wrap(tyre() + n, TYRES.length))),
-    pick("Front wing", WINGS[chosen.wing]!, (n) => {
-      chosen.wing = clamp(chosen.wing + n, 0, WINGS.length - 1);
-    }),
+    ...carSetup(),
   ];
+
+  /** The way to the setup, and back to where it was opened. */
+  const carSetup = (): Item[] => {
+    const from = screen;
+    const ready = READY[readyOf(setup())];
+    return [
+      {
+        ...button("Car setup", () => open(tune(from ?? main))),
+        hint: ready ? ready[0] : "Your own",
+      },
+    ];
+  };
+  const keep = (next: Setup): void => {
+    store.keepSetup(circuit().folder, next);
+    // Brakes and differential hold at once; the sim keeps the rest for the next start.
+    if (track === run.track && !run.plain) dress(run);
+  };
+  const tune = (from: () => Screen) => (): Screen => {
+    const now = setup();
+    const ready = readyOf(now);
+    return {
+      id: "setup",
+      title: "Car setup",
+      kicker: `Kept for ${circuit().name}`,
+      lines:
+        session.paused && from === paused
+          ? ["Brakes and differential change now, the rest with the next start."]
+          : undefined,
+      back: () => open(from),
+      items: [
+        pick(
+          "Ready-made",
+          READY[ready]?.[0] ?? "Your own",
+          (n) => keep({ ...READY[ready < 0 ? 0 : wrap(ready + n, READY.length)]![2] }),
+          { hint: READY[ready]?.[1] ?? "Press for a ready one." },
+        ),
+        ...ROWS.map(({ key, label, hint, step, says }) =>
+          pick(label, says(now[key]), (n) => keep({ ...now, [key]: turned(now[key], n, step) }), {
+            hint,
+          }),
+        ),
+        ...(settings.strict && from !== paused
+          ? [
+              pick(
+                "Fuel",
+                FUEL[Math.round(chosen.fuel * 2) + 2]!,
+                (n) => (chosen.fuel = turned(chosen.fuel, n, 0.5)),
+                { hint: "Less is lighter and faster, but lift before the bends or it runs dry." },
+              ),
+            ]
+          : []),
+        back(from),
+      ],
+    };
+  };
+
+  /** Where in the lap one looks: into the places of `Compared`. */
+  let cursor = 0;
+  const lapScreen = (from: () => Screen) => (): Screen => {
+    const it = deps.trace!()!;
+    const last = it.lap.clock.length - 1;
+    cursor = clamp(cursor, 0, last);
+    const jump = (way: 1 | -1, label: string): Item[] => {
+      const { at, seconds } = most(it, way);
+      if (Math.abs(seconds) < 0.005) return [];
+      return [
+        {
+          ...button(label, () => {
+            cursor = at;
+            draw();
+          }),
+          hint: `${Math.abs(seconds).toFixed(2)} s ${spot(at)}`,
+        },
+      ];
+    };
+    return {
+      id: "lap",
+      title: "Your last lap",
+      kicker: it.best
+        ? `${clock(it.lap.time)}, your best before ${clock(it.best.time)}`
+        : clock(it.lap.time),
+      chart: {
+        node: drawTrace(it, cursor, deps.bends),
+        at(share) {
+          const to = Math.round(share * last);
+          if (to === cursor) return;
+          cursor = to;
+          draw();
+        },
+      },
+      lines: readAt(it, cursor),
+      back: () => open(from),
+      items: [
+        pick("Place in the lap", `${cursor * EVERY} m`, (n) => {
+          cursor = wrap(cursor + n * 2, last + 1);
+        }),
+        ...jump(1, "Where you lost most"),
+        ...jump(-1, "Where you won most"),
+        back(from),
+      ],
+    };
+  };
+  /** The bend that a place is at, in words. */
+  const spot = (at: number): string => {
+    const s = at * EVERY;
+    const near = (deps.bends ?? []).findLastIndex((b) => b <= s + 60);
+    return near < 0 ? "after the start" : `at bend ${near + 1}`;
+  };
+  const lapItem = (from: () => Screen): Item[] =>
+    deps.trace?.() ? [button("Your last lap", () => open(lapScreen(from)))] : [];
 
   /** Before qualifying: a single race weekend, or with `round` one of the championship. */
   const weekend = (): Screen => ({
@@ -396,12 +560,12 @@ export function createFlow(deps: FlowDeps): Flow {
       }),
       skill(quick.level, (v) => (quick.level = v)),
       weather(),
+      ...carSetup(),
       button(
         "Start",
         () => {
-          // Tyre and wing are the weekend's business: here they follow the weather.
+          // The tyre is the weekend's business: here it follows the weather.
           chosen.tyre = null;
-          chosen.wing = 2;
           enter("race", LAPS[quick.laps]!, quick.level / (SKILLS.length - 1));
         },
         true,
@@ -490,6 +654,7 @@ export function createFlow(deps: FlowDeps): Flow {
       back: () => open(main),
       items: [
         where(),
+        ...carSetup(),
         button(
           "Start",
           () => {
@@ -505,6 +670,8 @@ export function createFlow(deps: FlowDeps): Flow {
   const garage = (): Screen => {
     const s = settings;
     const team = TEAMS[s.team]!;
+    const kind = (): number =>
+      KINDS.findIndex(([, help, strict]) => help === s.help && strict === s.strict);
     /** A share of feel/, stepped by tenths. */
     const share = (
       label: string,
@@ -524,6 +691,10 @@ export function createFlow(deps: FlowDeps): Flow {
       );
     const toggle = (label: string, key: "calm" | "colourBlind", hint: string): Item =>
       pick(label, onOff(s[key]), () => set(key, !s[key]), { hint });
+    const toggleDetails = (): Item =>
+      pick("Page of the car", onOff(s.details), () => set("details", !s.details), {
+        hint: "Every tyre, brakes and fuel. On the road: T, D-pad down, or a tap on the dials.",
+      });
     return {
       id: "garage",
       title: "Garage",
@@ -539,12 +710,30 @@ export function createFlow(deps: FlowDeps): Flow {
           (n) => set("helmet", wrap(s.helmet + n, HELMETS.length)),
           { swatch: HELMETS[s.helmet] },
         ),
-        ...HELPS.map(([bit, label, hint], i) =>
+        pick(
+          "Kind of driving",
+          KINDS[kind()]?.[0] ?? "Your own",
+          (n) => {
+            const [, help, strict] = KINDS[kind() < 0 ? 1 : wrap(kind() + n, KINDS.length)]!;
+            s.strict = strict;
+            set("help", help);
+          },
+          {
+            group: "Driving help",
+            hint:
+              kind() === 2
+                ? "No help, all damage, and fuel that can run out."
+                : "All of the lines below at once.",
+          },
+        ),
+        ...HELPS.map(([bit, label, hint]) =>
           pick(label, onOff((s.help & bit) !== 0), () => set("help", s.help ^ bit), {
             hint,
-            group: i === 0 ? "Driving help" : undefined,
           }),
         ),
+        pick("Damage and fuel", s.strict ? "Real" : "Kind", () => set("strict", !s.strict), {
+          hint: "Real: blows cost what they cost the others, and the tank can run dry.",
+        }),
         pick(
           "Camera",
           CAMERA_NAMES.find(([id]) => id === s.camera)![1],
@@ -559,6 +748,15 @@ export function createFlow(deps: FlowDeps): Flow {
         share("Speed blur", "blur", 0, 1),
         share("Steering sensitivity", "sensitivity", 0.5, 1.5, "Hands and feel"),
         share("Rumble", "rumble", 0, 1),
+        pick(
+          "Steering wheel",
+          `${Math.round(prefs.turn * 100)} %`,
+          (n) => {
+            prefs.turn = clamp(Math.round(prefs.turn * 20) + n, 2, 20) / 20;
+            savePrefs();
+          },
+          { hint: "How much of your wheel's turn is all that the car's has." },
+        ),
         pick("Phone steering", prefs.steerBy === "tilt" ? "Tilt" : "Thumb", () => {
           prefs.steerBy = prefs.steerBy === "tilt" ? "thumb" : "tilt";
           savePrefs();
@@ -570,6 +768,7 @@ export function createFlow(deps: FlowDeps): Flow {
         pick("Display", s.reduced ? "Reduced" : "Full", () => set("reduced", !s.reduced), {
           hint: "Reduced shows only speed, gear, place and lap time.",
         }),
+        toggleDetails(),
         toggle("Colour-blind colours", "colourBlind", "Colours that differ without red and green."),
         pick(
           "Text size",
@@ -601,9 +800,9 @@ export function createFlow(deps: FlowDeps): Flow {
     const pit = deps.pit?.() ?? Pit.none;
     return inRace() && (pit === Pit.none || pit === Pit.called) ? pit : null;
   };
-  const say = (text: string): void => {
+  const say = (text: string, seconds = 4): void => {
     view.toast(text);
-    toast = 4;
+    toast = seconds;
   };
   const call = (compound: number | null): void => {
     desk.box(compound);
@@ -636,6 +835,12 @@ export function createFlow(deps: FlowDeps): Flow {
     return items;
   };
 
+  /** Of the circuit that is driven, whatever the menus were about last. */
+  const setupHere = (): Item[] => {
+    track = run.track;
+    return carSetup();
+  };
+
   const paused = (): Screen => ({
     id: "pause",
     title: "Paused",
@@ -655,6 +860,8 @@ export function createFlow(deps: FlowDeps): Flow {
             ...stops(),
             ...again("Replay", "replay"),
             ...again("Photo mode", "photo"),
+            ...lapItem(paused),
+            ...setupHere(),
             button(
               run.mode === "trial" || run.qualify ? "Restart" : "Restart from your grid place",
               () => start(run),
@@ -705,7 +912,16 @@ export function createFlow(deps: FlowDeps): Flow {
     session.paused = true;
     open(run.mode === "championship" ? table : main);
   };
-  const result = (order: Finisher[], own: number, lapBest: number) => (): Screen => {
+  const result = (order: Finisher[], own: number, lapBest: number) => {
+    const shown = (): Screen => classified(order, own, lapBest, shown);
+    return shown;
+  };
+  const classified = (
+    order: Finisher[],
+    own: number,
+    lapBest: number,
+    itself: () => Screen,
+  ): Screen => {
     const place = order.findIndex((f) => f.car === own);
     const out = !(order[place]!.time > 0);
     const leader = order[0]?.time ?? 0;
@@ -730,7 +946,7 @@ export function createFlow(deps: FlowDeps): Flow {
         }),
       },
       back: leave,
-      items: [button("Continue", leave, true), ...again("Replay", "replay")],
+      items: [button("Continue", leave, true), ...again("Replay", "replay"), ...lapItem(itself)],
     };
   };
 
@@ -778,7 +994,7 @@ export function createFlow(deps: FlowDeps): Flow {
       race();
     },
     drill: {
-      alone: () => alone(here),
+      alone: () => alone(here, true),
       among: () =>
         start({
           track: here,
@@ -787,7 +1003,8 @@ export function createFlow(deps: FlowDeps): Flow {
           level: 0,
           weather: Plan.dry,
           tyre: Compound.medium,
-          wing: 0,
+          fuel: 0,
+          plain: true,
           qualify: false,
           place: RIVALS,
         }),
@@ -822,6 +1039,21 @@ export function createFlow(deps: FlowDeps): Flow {
       const { best, medal } = store.record(CIRCUITS[here]!, time);
       if (!best) return;
       say(medal ? `${medal} medal, ${clock(time)}` : `New best lap ${clock(time)}`);
+    },
+    brakes(by) {
+      if (screen || run.plain) return;
+      const { folder } = CIRCUITS[run.track]!;
+      const now = store.setup(folder);
+      now.brakes = turned(now.brakes, by, BRAKE_STEP);
+      store.keepSetup(folder, now);
+      desk.brakes(now.brakes);
+      say(`Brakes ${frontShare(now.brakes)} front`, 1.5);
+    },
+    behind(it) {
+      if (run.mode !== "trial" || lesson || !it.best || it.lap.time <= it.best.time) return;
+      const { at, seconds } = most(it, 1);
+      const by = `+${(it.lap.time - it.best.time).toFixed(3)}`;
+      say(seconds > 0.02 ? `${by}: ${seconds.toFixed(2)} s of it ${spot(at)}` : by);
     },
     box() {
       const pit = screen ? null : stopNow();

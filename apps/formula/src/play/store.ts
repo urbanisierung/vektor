@@ -1,13 +1,17 @@
 /** What the browser keeps: settings, best laps and the championship. Bad data and no storage do no harm. */
 import type { Circuit, Medals } from "../circuits";
-import { USUAL_HELP } from "@vektor/formula-wasm";
+import { Help, USUAL_HELP } from "@vektor/formula-wasm";
 import { type Tape } from "@vektor/formula-wasm/tape";
 import { DRIVERS, TEAMS } from "../names";
 import type { Championship } from "./season";
+import { readSetup, type Setup } from "./setup";
 import type { Settings } from "./types";
 
 const KEY = "purple-sector";
 const VERSION = 1;
+/** All bits of `Help` there are; what was saved without `bits` knew only those below. */
+const ALL_HELP = 511;
+const KNOWN_HELP = 255;
 /** Under keys of their own, so that a full storage loses a ghost and nothing else. */
 const TAPE = `${KEY}.tape.`;
 /** Bytes: the longest tape of tape.ts is 105616. */
@@ -50,6 +54,11 @@ export interface Store {
     time: number,
   ): { best: boolean; medal: Medal | null };
   champ: Championship | null;
+  /** The player's car on this track; changed by `keepSetup` only. */
+  setup(track: string): Setup;
+  keepSetup(track: string, setup: Setup): void;
+  /** Which lines of tips.ts have been said. */
+  readonly told: { has(id: string): boolean; add(id: string): void };
   /** The ghost's tape of a track, or none. */
   tape(track: string): ArrayBuffer | null;
   keepTape(track: string, tape: ArrayBuffer): void;
@@ -70,10 +79,13 @@ const record = (v: unknown): Record<string, unknown> =>
 const whole = (v: unknown, min: number, max: number): v is number =>
   Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 
-function readSettings(raw: unknown): Settings {
+/** `known`: the bits of help that there were when this was saved. */
+function readSettings(raw: unknown, known: number): Settings {
   const from = record(raw);
   const out: Settings = {
     help: USUAL_HELP,
+    strict: false,
+    details: false,
     team: 0,
     number: 7,
     helmet: 0,
@@ -84,13 +96,14 @@ function readSettings(raw: unknown): Settings {
     text: 1,
     volume: 0.8,
   };
-  if (whole(from.help, 0, 255)) out.help = from.help;
+  // The limit of the steering was always on before it had a bit of its own: whoever saved before keeps it, once.
+  if (whole(from.help, 0, ALL_HELP)) out.help = from.help | (Help.rack & ~known);
   if (whole(from.team, 0, TEAMS.length - 1)) out.team = from.team;
   if (whole(from.number, 2, 99)) out.number = from.number;
   if (whole(from.helmet, 0, HELMETS.length - 1)) out.helmet = from.helmet;
   const camera = CAMERA_NAMES.find(([id]) => id === from.camera);
   if (camera) out.camera = camera[0];
-  for (const key of ["calm", "reduced", "colourBlind"] as const) {
+  for (const key of ["calm", "reduced", "colourBlind", "strict", "details"] as const) {
     const v = from[key];
     if (typeof v === "boolean") out[key] = v;
   }
@@ -119,7 +132,16 @@ export function createStore(disk: Disk | undefined = own()): Store {
   } catch {
     // Not ours, or not to be had: start anew.
   }
-  const settings = readSettings(data.settings);
+  const settings = readSettings(
+    data.settings,
+    whole(data.helps, 0, ALL_HELP) ? data.helps : KNOWN_HELP,
+  );
+  const setups = new Map<string, Setup>();
+  for (const [track, setup] of Object.entries(record(data.setups)))
+    setups.set(track, readSetup(setup));
+  const told = new Set(
+    Array.isArray(data.told) ? data.told.filter((id) => typeof id === "string") : [],
+  );
   const best: Record<string, number> = {};
   for (const [track, time] of Object.entries(record(data.best))) {
     if (typeof time === "number" && time > 0 && Number.isFinite(time)) best[track] = time;
@@ -139,7 +161,18 @@ export function createStore(disk: Disk | undefined = own()): Store {
 
   const save = (): void => {
     try {
-      disk?.setItem(KEY, JSON.stringify({ v: VERSION, settings, best, champ }));
+      disk?.setItem(
+        KEY,
+        JSON.stringify({
+          v: VERSION,
+          settings,
+          helps: ALL_HELP,
+          best,
+          champ,
+          setups: Object.fromEntries(setups),
+          told: [...told],
+        }),
+      );
     } catch {
       // Full or forbidden: it lasts as long as the page.
     }
@@ -158,6 +191,18 @@ export function createStore(disk: Disk | undefined = own()): Store {
       } catch {
         // Full or forbidden.
       }
+    },
+    setup: (track) => readSetup(setups.get(track)),
+    keepSetup(track, setup) {
+      setups.set(track, { ...setup });
+      save();
+    },
+    told: {
+      has: (id) => told.has(id),
+      add(id) {
+        told.add(id);
+        save();
+      },
     },
     best: (track) => best[track] ?? 0,
     record({ folder, medals }, time) {

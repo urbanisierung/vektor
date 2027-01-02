@@ -3,6 +3,10 @@
 export interface Settings {
   /** Bits of `Help` in @vektor/formula-wasm. */
   help: number;
+  /** All damage that the others suffer, and a tank that can run dry. */
+  strict: boolean;
+  /** What the display shows more: the page of the car. */
+  details: boolean;
   team: number;
   /** On the car, 2..99. */
   number: number;

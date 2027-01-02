@@ -1,5 +1,5 @@
 import { type Desk, Phase, Pit } from "@vektor/formula-wasm";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { CIRCUITS } from "../circuits";
 import { createFinish, createFlow, type FlowDeps, type Run } from "./flow";
 import type { Theme } from "../sound";
@@ -11,6 +11,9 @@ function set(more: Partial<FlowDeps> = {}) {
   const calls: string[] = [];
   /** Help is told after each new session; kept apart so that the other calls read plainly. */
   const helps: string[] = [];
+  /** The rest of the setup, which goes along with each `setup`, and how much damage. */
+  const fits: string[] = [];
+  const stricts: number[] = [];
   let screen: Screen | null = null;
   let focus = 0;
   const lessons: boolean[] = [];
@@ -38,6 +41,12 @@ function set(more: Partial<FlowDeps> = {}) {
     hold: () => {},
     settle: () => {},
     prop: () => {},
+    brakes: (v) => void fits.push(`brakes ${v}`),
+    differential: (...a) => void fits.push(`differential ${a.join(" ")}`),
+    wings: (...a) => void fits.push(`wings ${a.join(" ")}`),
+    chassis: (...a) => void fits.push(`chassis ${a.join(" ")}`),
+    fuel: (v) => void fits.push(`fuel ${v}`),
+    strict: (v) => void stricts.push(v),
   };
   const session = { paused: false };
   const store = createStore({ getItem: () => null, setItem: () => {} });
@@ -71,6 +80,8 @@ function set(more: Partial<FlowDeps> = {}) {
     flow,
     calls,
     helps,
+    fits,
+    stricts,
     session,
     store,
     go,
@@ -202,8 +213,8 @@ test("the garage changes help bit by bit and tells the car", () => {
   t.choose("Garage");
   t.go("Steering");
   t.flow.nav("right");
-  expect(t.store.settings.help).toBe(63);
-  expect(t.helps.at(-1)).toBe("help 63");
+  expect(t.store.settings.help).toBe(447 - 128);
+  expect(t.helps.at(-1)).toBe("help 319");
   t.flow.nav("back");
   expect(t.labels()).toContain("Garage");
 });
@@ -231,8 +242,11 @@ test("a race weekend: one lap for the grid, then the race from there", () => {
   t.flow.nav("right");
   t.go("Start tyre");
   t.flow.nav("right");
+  t.choose("Car setup");
   t.go("Front wing");
   t.flow.nav("right");
+  t.choose("Back");
+  expect(t.screen()!.id).toBe("weekend");
   t.choose("Start qualifying");
   // Rain picks the inter; one step on is the rain tyre.
   expect(t.calls.slice(-3)).toEqual(["sky 2", "setup 4 0.5", "qualify 19 0.25"]);
@@ -413,4 +427,146 @@ test("times count for the circuit they were driven on", () => {
   t.flow.lap(90);
   expect(t.store.best(CIRCUITS[2]!.folder)).toBe(90);
   expect(t.store.best(CIRCUITS[0].folder)).toBe(0);
+});
+
+test("the setup: a ready one or line by line, kept for its circuit, and on the car at the start", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Time trial");
+  t.choose("Car setup");
+  expect(t.labels()).toEqual([
+    "Ready-made",
+    "Front wing",
+    "Rear wing",
+    "Ride height",
+    "Springs",
+    "Brakes at the front",
+    "Differential, braking",
+    "Differential, throttle",
+    "Back",
+  ]);
+  // Every line says what it does, and what it costs.
+  for (const item of t.screen()!.items.slice(0, -1)) expect(item.hint!.length).toBeGreaterThan(20);
+  t.go("Ready-made");
+  t.flow.nav("right");
+  expect(t.screen()!.items[0]!.value).toBe("Straights");
+  t.go("Brakes at the front");
+  t.flow.nav("right");
+  expect(t.screen()!.items[5]!.value).toBe("58.0 %");
+  expect(t.screen()!.items[0]!.value).toBe("Your own");
+  t.flow.nav("back");
+  t.go("Circuit");
+  t.flow.nav("right");
+  t.choose("Car setup");
+  expect(t.screen()!.items[0]!.value).toBe("Balanced");
+  t.flow.nav("back");
+  t.go("Circuit");
+  t.flow.nav("left");
+  t.fits.length = 0;
+  t.choose("Start");
+  expect(t.calls.slice(-2)).toEqual(["setup 1 -0.5", "trial"]);
+  expect(t.fits).toEqual([
+    "wings -0.5 -1",
+    "chassis -0.5 0.5",
+    "brakes 0.3",
+    "differential 0 0",
+    "fuel 0",
+  ]);
+});
+
+test("the brakes go to the front and back on the road, are said and kept; not in a menu or lesson", () => {
+  const t = set();
+  t.flow.brakes(1);
+  expect([t.fits.at(-1), t.toasts.at(-1)]).toEqual(["brakes 0.1", "Brakes 57.0 % front"]);
+  t.flow.brakes(-1);
+  t.flow.brakes(-1);
+  expect(t.store.setup(CIRCUITS[0]!.folder).brakes).toBe(-0.1);
+  const before = t.fits.length;
+  t.flow.pause();
+  t.flow.brakes(1);
+  t.flow.nav("back");
+  t.flow.learn();
+  t.flow.drill.alone();
+  // The lesson's car is as it came.
+  expect(t.fits.slice(before)).toEqual([
+    "wings 0 0",
+    "chassis 0 0",
+    "brakes 0",
+    "differential 0 0",
+    "fuel 0",
+  ]);
+  t.flow.brakes(1);
+  expect(t.fits.length).toBe(before + 5);
+});
+
+test("the setup in the pause menu holds at once, for the circuit under the wheels", () => {
+  const t = set();
+  t.flow.pause();
+  t.choose("Car setup");
+  expect(t.screen()!.lines![0]).toContain("now");
+  t.go("Differential, throttle");
+  t.flow.nav("right");
+  expect(t.fits).toContain("differential 0 0.5");
+  t.flow.nav("back");
+  expect(t.screen()!.id).toBe("pause");
+});
+
+test("simulation: no help, all damage, and a tank to fill; the lesson stays kind", () => {
+  const t = set();
+  t.flag();
+  t.flow.nav("ok");
+  t.choose("Garage");
+  t.go("Kind of driving");
+  expect(t.screen()!.items.find((i) => i.label === "Kind of driving")!.value).toBe("Usual help");
+  t.flow.nav("right");
+  expect([t.helps.at(-1), t.stricts.at(-1)]).toEqual(["help 0", 1]);
+  // Each help comes back alone, and then it is one's own mixture.
+  t.go("Anti-lock");
+  t.flow.nav("right");
+  expect([t.helps.at(-1), t.stricts.at(-1)]).toEqual(["help 2", 1]);
+  expect(t.screen()!.items.find((i) => i.label === "Kind of driving")!.value).toBe("Your own");
+  t.flow.nav("back");
+  t.choose("Quick race");
+  t.choose("Car setup");
+  t.go("Fuel");
+  t.flow.nav("left");
+  t.flow.nav("back");
+  t.choose("Start");
+  expect(t.fits.at(-1)).toBe("fuel -0.5");
+  t.flow.learn();
+  t.flow.drill.among();
+  expect([t.fits.at(-1), t.stricts.at(-1)]).toEqual(["fuel 0", 0]);
+  t.flow.play();
+  expect([t.fits.at(-1), t.stricts.at(-1)]).toEqual(["fuel -0.5", 1]);
+});
+
+test("the last lap: from the pause menu, walked through place by place", () => {
+  const n = 400;
+  const lap = (time: number, slowFrom: number) => ({
+    time,
+    speed: new Float32Array(n).fill(50),
+    feet: new Float32Array(n).fill(1),
+    steer: new Float32Array(n),
+    clock: Float32Array.from({ length: n }, (_, i) => i / 5 + (i > slowFrom ? 0.5 : 0)),
+  });
+  vi.stubGlobal("document", { createElementNS: () => ({ setAttribute() {}, innerHTML: "" }) });
+  const both = { lap: lap(80.5, 200), best: lap(80, n) };
+  const t = set({ trace: () => both, bends: [500, 1950, 3000] });
+  t.flow.pause();
+  t.choose("Your last lap");
+  expect(t.screen()!.lines).toEqual([
+    "This lap, violet: 180 km/h, throttle 100 %, straight",
+    "Best, amber: 180 km/h, throttle 100 %, straight",
+    "0.00 s ahead here",
+  ]);
+  const lost = t.screen()!.items.find((i) => i.label === "Where you lost most")!;
+  expect(lost.hint).toBe("0.50 s at bend 2");
+  t.choose("Where you lost most");
+  expect(t.screen()!.lines![2]).toBe("0.50 s behind here");
+  t.screen()!.chart!.at(0);
+  expect(t.screen()!.lines![2]).toBe("0.00 s ahead here");
+  t.flow.nav("back");
+  expect(t.screen()!.id).toBe("pause");
+  vi.unstubAllGlobals();
 });

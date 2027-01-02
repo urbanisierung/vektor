@@ -26,7 +26,7 @@ import type { Stage } from "../part";
 import { loadPrefs, prefs } from "./prefs";
 import { createTouch } from "./touch";
 
-/** `KeyboardEvent.code`s of everything one can press on the road. play/input.ts has the last three. */
+/** `KeyboardEvent.code`s of everything one can press on the road. play/ has those from `recover` on. */
 export const KEYS = {
   go: ["ArrowUp", "KeyW"],
   brake: ["ArrowDown", "KeyS"],
@@ -40,6 +40,9 @@ export const KEYS = {
   camera: ["KeyC"],
   recover: ["KeyR"],
   box: ["KeyF"],
+  brakesRear: ["Digit1"],
+  brakesFront: ["Digit2"],
+  page: ["KeyT"],
   pause: ["KeyP", "Escape"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -275,7 +278,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       const speed = sim.floats[view.car * CAR_STRIDE + Car.speed]!;
       if (device === "wheel") {
         // A real wheel needs no help and no curve.
-        hands.steer = wheel.steer;
+        hands.steer = wheel.turned(prefs.turn);
         hands.pedal = wheel.throttle - wheel.brake;
       } else if (device === "gamepad") {
         if (cross) hands.update(cross, pull, true, speed, dt, false);

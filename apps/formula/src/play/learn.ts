@@ -44,6 +44,9 @@ const PAD: Partial<Record<Key, string>> = {
   camera: "View",
   recover: "X",
   box: "D-pad up",
+  brakesRear: "L3",
+  brakesFront: "R3",
+  page: "D-pad down",
   pause: "Start",
 };
 const TOUCH: Partial<Record<Key, string>> = {
@@ -57,6 +60,9 @@ const TOUCH: Partial<Record<Key, string>> = {
   camera: "Camera",
   recover: "Back onto the road",
   box: "Box",
+  brakesRear: "\u2212 on the page of the car",
+  brakesFront: "+ on the page of the car",
+  page: "Tap the dials",
   pause: "II",
 };
 const cap = (key: Key): Cap => ({
@@ -89,6 +95,9 @@ export function keyGroups(): { title: string; rows: Row[] }[] {
       title: "In a race",
       rows: [
         row("box", "Pit stop at the end of this lap, or not after all"),
+        row("page", "Page of the car: every tyre, brakes, fuel"),
+        row("brakesRear", "More brake at the rear: turns in, may step out"),
+        row("brakesFront", "More brake at the front: steady, may lock"),
         row("recover", "Stuck? Puts you back, standing"),
       ],
     },
@@ -314,7 +323,7 @@ export function lessonSteps({ sim, road, desk, hands, session }: LessonDeps): Co
 }
 
 const TOLD =
-  "In a weekend you qualify first, in a season it is about points. Everything that the car does for you can be switched off in the garage.";
+  "In a weekend you qualify first, in a season it is about points. Everything that the car does for you can be switched off in the garage, and the car set up for every circuit.";
 
 export function createLesson(
   root: HTMLElement,

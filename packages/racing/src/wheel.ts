@@ -26,6 +26,8 @@ export interface Wheel {
   throttle: number;
   brake: number;
   readonly map: WheelMap;
+  /** `steer` with this share of the turn as full lock, instead of the map's. */
+  turned(lock: number): number;
   /** Null: the usual layout. */
   use(map: WheelMap | null): void;
   /** Once per frame. */
@@ -81,6 +83,9 @@ export function createWheel(): Wheel {
     done = null;
   };
 
+  /** -1..1 of the device's own turn. */
+  let share = 0;
+
   const pedal = (pad: Gamepad, of: WheelAxis): number => {
     const v = pad.axes[of.axis];
     const seen = first[of.axis];
@@ -91,8 +96,8 @@ export function createWheel(): Wheel {
       from = Math.sign(seen);
       to = -from;
     }
-    const share = (v - from) / (to - from);
-    return share < 0.02 ? 0 : Math.min(1, share);
+    const down = (v - from) / (to - from);
+    return down < 0.02 ? 0 : Math.min(1, down);
   };
 
   const learn = (pad: Gamepad, what: WheelRole): void => {
@@ -127,6 +132,7 @@ export function createWheel(): Wheel {
     get map() {
       return map;
     },
+    turned: (lock) => clamp(share / lock),
     use(next) {
       map = next ?? usual();
     },
@@ -141,7 +147,8 @@ export function createWheel(): Wheel {
       const { steer } = map;
       const turned = ((pad.axes[steer.axis] ?? 0) - steer.rest) / (steer.full - steer.rest);
       const size = Math.abs(turned);
-      this.steer = size < 0.004 ? 0 : clamp(turned / map.lock);
+      share = size < 0.004 ? 0 : turned;
+      this.steer = clamp(share / map.lock);
       this.throttle = pedal(pad, map.throttle);
       this.brake = pedal(pad, map.brake);
     },

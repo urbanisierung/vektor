@@ -85,6 +85,9 @@ async function sit(context, query = "") {
     Enter: () => tap(".coach-skip"),
     KeyC: () => tap(".touchpad .camera"),
     KeyF: () => tap("#hud .box"),
+    KeyT: () => tap(".tv .dash .main"),
+    Digit1: () => tap('.tv [data-brakes="-1"]'),
+    Digit2: () => tap('.tv [data-brakes="1"]'),
   };
   const press = async (code) => {
     if (thumbs) return byThumb[code]();
@@ -314,7 +317,14 @@ const PARTS = {
     await g.set("Opponents", "Amateur");
     await g.set("Weather", "Shower");
     await g.set("Start tyre", "Soft");
-    await g.set("Front wing", "High");
+    await g.ok("Car setup");
+    await g.on("setup", "weekend: the setup");
+    await g.set("Ready-made", "Corners");
+    await g.picture("setup");
+    await g.set("Rear wing", "High");
+    check((await g.value("Ready-made")) === "Your own", "setup: changed, it is one's own");
+    await g.press("Escape");
+    await g.on("weekend", "setup: back to the weekend");
     await g.ok("Start qualifying");
     await g.on("", "qualifying: on the road");
     const lap = await g.drive("casual");
@@ -416,8 +426,31 @@ const PARTS = {
     check(faster.seen.delta, "trial: the difference to the ghost");
     await g.drive("casual", { laps: 9, seconds: 20 });
     await g.picture("trial-ghost");
+    await g.press("KeyT");
+    await g.frames(12);
+    const four = g.page.locator(".tv .four > div");
+    check((await four.first().isVisible()) && (await four.count()) === 4, "trial: page of the car");
+    const before = await g.text("[data-balance]");
+    await g.press("Digit2");
+    await g.frames(12);
+    const after = await g.text("[data-balance]");
+    check(parseFloat(after) > parseFloat(before), `trial: brakes ${before}, then ${after}`);
+    await g.picture("trial-car");
+    await g.press("Digit1");
+    await g.press("KeyT");
+    await g.frames(12);
+    check(!(await four.first().isVisible()), "trial: page of the car put away");
     await g.press("Escape");
     await g.on("pause", "trial: pause");
+    await g.ok("Your last lap");
+    await g.on("lap", "trial: the last lap as lines");
+    const place = await g.text(".ps-pick .ps-value");
+    await g.ok("Where you lost most");
+    const there = await g.text(".ps-pick .ps-value");
+    check(place !== there, `trial: most lost at ${there}`);
+    await g.picture("lap");
+    await g.press("Escape");
+    await g.on("pause", "trial: back from the lap");
     await g.ok("Quit");
     await g.ok("Time trial");
     const says = await g.text(".ps-line");
@@ -448,6 +481,11 @@ const PARTS = {
     await g.set("Car number", 12);
     await g.set("Helmet", "4 of 8");
     await g.picture("garage");
+    await g.set("Kind of driving", "Simulation");
+    check((await g.value("Anti-lock")) === "Off", "garage: simulation takes every help away");
+    check((await g.value("Damage and fuel")) === "Real", "garage: and damage is real");
+    await g.picture("garage-simulation");
+    await g.set("Kind of driving", "Usual help");
     await g.press("Escape");
     await g.ok("Quick race");
     await g.ok("Start");
