@@ -69,6 +69,17 @@ function columnsOf(edge: Edge, cut: number): Column[] {
   return [turn(list[0]!, 1), ...list, turn(list.at(-1)!, -1)];
 }
 
+const quad = (
+  shape: ReturnType<Kit["near"]>,
+  p: readonly V3[],
+  q: readonly V3[],
+  j: number,
+  n: V3,
+): void => {
+  shape.facing([p[j]!, q[j]!, q[j + 1]!], n);
+  shape.facing([p[j]!, q[j + 1]!, p[j + 1]!], n);
+};
+
 function face(
   kit: Kit,
   at: V3,
@@ -122,16 +133,6 @@ function face(
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1]!, points[i]!];
     const o = columns[i]!.out;
-    const quad = (
-      shape: ReturnType<Kit["near"]>,
-      p: readonly V3[],
-      q: readonly V3[],
-      j: number,
-      n: V3,
-    ): void => {
-      shape.facing([p[j]!, q[j]!, q[j + 1]!], n);
-      shape.facing([p[j]!, q[j + 1]!, p[j + 1]!], n);
-    };
     for (let j = 0; j + 1 < levels.length; j++) {
       // The dark beds come and go.
       const thin =
@@ -179,6 +180,15 @@ export interface Gate {
   seed: number;
 }
 
+/** What of a polygon lies above (`up`) or below a height. */
+const clip = (points: V3[], y: number, up: boolean): V3[] =>
+  points.flatMap((a, i) => {
+    const b = points[(i + 1) % points.length]!;
+    const [p, q] = [(a[1] - y) * (up ? 1 : -1), (b[1] - y) * (up ? 1 : -1)];
+    const t = p / (p - q);
+    const cut: V3 = [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
+    return p >= 0 ? (q >= 0 ? [a] : [a, cut]) : q >= 0 ? [cut] : [];
+  });
 /** A triangle of rock with the thin dark beds of flint in it: cut where they run through. */
 function bedded(
   kit: Kit,
@@ -195,14 +205,6 @@ function bedded(
   const BED = 9;
   const low = Math.min(...tri.map((p) => p[1]));
   const high = Math.max(...tri.map((p) => p[1]));
-  const clip = (points: V3[], y: number, up: boolean): V3[] =>
-    points.flatMap((a, i) => {
-      const b = points[(i + 1) % points.length]!;
-      const [p, q] = [(a[1] - y) * (up ? 1 : -1), (b[1] - y) * (up ? 1 : -1)];
-      const t = p / (p - q);
-      const cut: V3 = [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
-      return p >= 0 ? (q >= 0 ? [a] : [a, cut]) : q >= 0 ? [cut] : [];
-    });
   const edges = [low];
   for (let k = Math.ceil(low / BED); k * BED < high; k++) edges.push(k * BED, k * BED + 0.55);
   edges.push(high + 1);

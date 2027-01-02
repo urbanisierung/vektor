@@ -38,7 +38,7 @@ Begin it in the menu, "Place", or open `?city=iledefrance&route=montsaintmichel&
 
 ## See it
 
-- Stills: `notredame`, `cite`, `champdemars`, `trocadero`, `etoile`, `defense`, `montmartre`, `vincennes`, `stade`, `garnier`, `beaubourg`, `jardins`, `argenteuil`; `aval`, `elephant`,
+- Stills: `notredame`, `cite`, `champdemars`, `seine`, `trocadero`, `etoile`, `defense`, `montmartre`, `vincennes`, `stade`, `garnier`, `beaubourg`, `jardins`, `argenteuil`; `aval`, `elephant`,
   `manneporte`, `etretat`, `amont`, `antifer`, `wall`, `lehavre`, `normandie`, `tancarville`, `honfleur`, `port`, `fecamp`; `mont`, `marvel`, `south`, `bay`, `village`, `tombelaine`,
   `causeway`, `granville`, `carolles`, `avranches`, `chausey`.
 - The whole way in the page: `PART=montsaintmichel pnpm --filter @vektor/hudson play out/`.

@@ -53,6 +53,7 @@ const heve: Model = {
   },
 };
 
+const eight = (r: number): P2[] => circle(0, 0, r, 8, Math.PI / 8);
 /** Auguste Perret's church of bare concrete: a tower like a lighthouse, all coloured glass inside. */
 const joseph: Model = {
   id: "saint-joseph",
@@ -66,7 +67,6 @@ const joseph: Model = {
     kit.both(wall).walls(rect(-25, 0, 9, 24), { from: -4, to: 12 });
     kit.both(wall).walls(rect(27, 0, 13, 27), { from: -4, to: 12 });
     kit.both(wall).walls(rect(0, 0, 30, 30), { from: 14, to: 24 });
-    const eight = (r: number): P2[] => circle(0, 0, r, 8, Math.PI / 8);
     kit.both(wall).walls(rect(0, 0, 25, 25), { from: 24, to: 34, into: eight(8.3), top: false });
     // Eight sides, floor after floor of small panes, each a little narrower.
     const floors: readonly (readonly [number, number, number])[] = [

@@ -485,6 +485,23 @@ const pinnacle = (kit: Kit, x: number, y: number, z: number, r: number, high: nu
   });
 };
 
+const box = (x0: number, x1: number, z0: number, z1: number): [P2, P2, P2, P2] => [
+  [x0, z0],
+  [x0, z1],
+  [x1, z1],
+  [x1, z0],
+];
+const apse = (r: number, x = 24): P2[] => [
+  [5, -r],
+  [x, -r],
+  ...Array.from({ length: 6 }, (_, i): P2 => [
+    x + Math.sin(((i + 0.5) / 6) * Math.PI) * r,
+    -Math.cos(((i + 0.5) / 6) * Math.PI) * r,
+  ]),
+  [x, r],
+  [5, r],
+];
+const eight = (r: number): P2[] => circle(0, 0, r, 8, Math.PI / 8);
 function church(kit: Kit): void {
   const F = FLOOR;
   // What carries it on the top of the rock: crypts under the choir, the arms and the front.
@@ -508,12 +525,6 @@ function church(kit: Kit): void {
     { from: 42, to: F },
   );
   // Nave with aisles, 11th century; the front of 1780.
-  const box = (x0: number, x1: number, z0: number, z1: number): [P2, P2, P2, P2] => [
-    [x0, z0],
-    [x0, z1],
-    [x1, z1],
-    [x1, z0],
-  ];
   kit.both(STONE).walls(rect(-18, 0, 24, 19), { from: F - 1, to: F + 8, top: false });
   for (const k of [-1, 1])
     kit.both("slate").facing(
@@ -567,16 +578,6 @@ function church(kit: Kit): void {
     [{ y: F + 8, w: 1.7, h: 5, bay: 3.8 }],
   );
   // The choir of about 1500: higher, all windows and stone lace.
-  const apse = (r: number, x = 24): P2[] => [
-    [5, -r],
-    [x, -r],
-    ...Array.from({ length: 6 }, (_, i): P2 => [
-      x + Math.sin(((i + 0.5) / 6) * Math.PI) * r,
-      -Math.cos(((i + 0.5) / 6) * Math.PI) * r,
-    ]),
-    [x, r],
-    [5, r],
-  ];
   kit.both(STONE).walls(apse(12), { from: F - 2, to: F + 8.5, top: false });
   kit.both("slate").walls(apse(12.3), { from: F + 8.5, to: F + 10.5, into: apse(6.6) });
   kit.both(STONE).walls(apse(6.4), { from: F + 8, to: F + 24, top: false });
@@ -633,7 +634,6 @@ function church(kit: Kit): void {
       buttress(kit, x * 5.2, z * 6.2, F + 16, F + 37, [0, z], 1);
       pinnacle(kit, x * 6, F + 38, z * 6, 1, 8);
     }
-  const eight = (r: number): P2[] => circle(0, 0, r, 8, Math.PI / 8);
   kit
     .both("leadGrey")
     .walls(eight(5.4), { from: F + 38, to: F + 42, into: eight(3.7), top: false });
@@ -687,7 +687,7 @@ function marvel(kit: Kit): void {
     [-28, -14],
     [-30, -24],
   ]);
-  const north = plan([
+  const guests = plan([
     [-3, -43],
     [37, -49],
     [41, -28],
@@ -728,7 +728,7 @@ function marvel(kit: Kit): void {
   });
   kit.both("lawn").flat(roofIn, FLOOR + 0.3);
   // The eastern house: almonry, hall of the guests, and the refectory with its row of narrow windows.
-  gabled(kit, [north[1], north[2], north[3], north[0]], {
+  gabled(kit, [guests[1], guests[2], guests[3], guests[0]], {
     from: 34,
     eaves: FLOOR + 12,
     rise: 9,
@@ -737,7 +737,7 @@ function marvel(kit: Kit): void {
   });
   windows(
     kit,
-    north,
+    guests,
     [
       { y: FLOOR + 3, w: 0.9, h: 6, bay: 2.1 },
       { y: FLOOR - 13, w: 1.5, h: 6.5, bay: 5.4 },

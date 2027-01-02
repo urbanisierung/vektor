@@ -262,6 +262,7 @@ const pantheon: Model = {
   },
 };
 
+const deep = (p: P2, d: number): V3 => [p[0], p[1], d];
 /** A cube of white marble and glass with a hole that Notre-Dame would fit into, on the line that runs from the Louvre through the Arc. */
 const arche: Model = {
   id: "grande-arche",
@@ -297,10 +298,15 @@ const arche: Model = {
       ];
       for (const i of [1, 2, 3]) {
         const j = (i + 1) % 4;
-        const at = (p: P2, d: number): V3 => [p[0], p[1], d];
-        b.facing([at(edge[i]!, z), at(edge[j]!, z), at(mid[j]!, z), at(mid[i]!, z)], [0, 0, k]);
+        b.facing(
+          [deep(edge[i]!, z), deep(edge[j]!, z), deep(mid[j]!, z), deep(mid[i]!, z)],
+          [0, 0, k],
+        );
         const n: V3 = [i === 1 ? -0.6 : i === 3 ? 0.6 : 0, i === 2 ? -0.6 : 0, k];
-        b.facing([at(mid[i]!, z), at(mid[j]!, z), at(lip[j]!, inner), at(lip[i]!, inner)], n);
+        b.facing(
+          [deep(mid[i]!, z), deep(mid[j]!, z), deep(lip[j]!, inner), deep(lip[i]!, inner)],
+          n,
+        );
       }
     }
     for (const k of [-1, 1]) {
