@@ -444,12 +444,13 @@ impl World {
         for i in 1..usize::from(self.count) {
             let skill = self.skill(i, level);
             let luck = 0.004 * dice(self.seed, 400 + i as u32);
-            // What such a driver's qualifying lap is, and where bends are slow the best of them gain more on the ideal one;
+            // What such a driver's qualifying lap is, and where bends are slow the best and the weakest gain more on the ideal
+            // one;
             // measured, see the test `on_paper_a_driver_is_as_fast_as_on_the_road`.
             let share = racing::maths::table(
                 &[
-                    (0.58, 1.500),
-                    (0.657, 1.385),
+                    (0.58, 1.480),
+                    (0.657, 1.372),
                     (0.807, 1.184),
                     (0.927, 1.120),
                     (1.031, 1.086),
@@ -459,8 +460,9 @@ impl World {
                 skill.pace,
             );
             let slow = (65.0 - track.road.length() / track.line.lap_time()) / 12.0;
-            let strong = (skill.pace - 0.85) / 0.25;
-            let share = share - 0.045 * slow.clamp(0.0, 1.0) * strong.clamp(0.0, 1.0);
+            let gain = (0.045 * ((skill.pace - 0.85) / 0.25).clamp(0.0, 1.0))
+                .max(0.035 * ((0.8 - skill.pace) / 0.14).clamp(0.0, 1.0));
+            let share = share - slow.clamp(0.0, 1.0) * gain;
             let best = track.line.lap_time() * (share + luck)
                 / racing::maths::sqrt(racing::maths::sqrt(friction));
             self.racers[i] = Racer {

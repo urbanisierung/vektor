@@ -457,3 +457,99 @@ fn half_a_second_behind_costs_in_a_fast_bend_and_gives_on_a_straight() {
         assert!((0.01..0.12).contains(&lost) && tow.contains(&won));
     }
 }
+
+/// A road with this beside it, 5 m from its middle.
+fn beside(near: Surface) -> Ribbon {
+    let edge = Edge {
+        width: 5.0,
+        wall: 600.0,
+        apron: 300.0,
+        near,
+        far: near,
+        ..Edge::default()
+    };
+    let nodes = (0..1500).map(|i| Node {
+        pos: Vec3::new(0.0, 0.0, -4.0 * i as f32),
+        left: edge,
+        right: edge,
+    });
+    Ribbon::new(nodes.collect(), false)
+}
+
+#[test]
+fn it_slides_sideways_over_grass_and_gravel_and_stays_on_its_wheels() {
+    use racing::glam::Quat;
+    let mut worst = (1.0_f32, String::new());
+    for near in [
+        Surface::Grass,
+        Surface::Gravel,
+        Surface::Kerb,
+        Surface::Asphalt,
+    ] {
+        let road = beside(near);
+        for kmh in [60.0, 90.0, 140.0, 200.0, 280.0] {
+            for yaw in [0.6, 1.2, 1.57, 2.2, 3.0] {
+                for (help, steer, brake) in [
+                    (ALL_HELP, 1.0, 0.0),
+                    (NO_HELP, -1.0, 1.0),
+                    (NO_HELP, 1.0, 0.0),
+                ] {
+                    let mut car = rolling(&road, kmh, help);
+                    // Out to the side at a flat angle.
+                    car.vel = Quat::from_rotation_y(-0.25) * car.vel;
+                    car.rot *= Quat::from_rotation_y(yaw);
+                    let (mut low, mut high) = (1.0_f32, 0.0_f32);
+                    for _ in 0..240 {
+                        step(
+                            &mut car,
+                            &road,
+                            Control {
+                                steer,
+                                brake,
+                                ..IDLE
+                            },
+                        );
+                        low = low.min(car.up().y);
+                        high = high.max(car.pos.y);
+                    }
+                    if low < worst.0 {
+                        worst = (
+                            low,
+                            format!(
+                                "{near:?} {kmh} km/h yaw {yaw} steer {steer} brake {brake}, high {high:.1} m"
+                            ),
+                        );
+                    }
+                    if low < 0.8 {
+                        println!(
+                            "{low:.2} {near:?} {kmh} km/h yaw {yaw} steer {steer} brake {brake}, high {high:.1} m"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    println!("leans most: {worst:?}");
+    assert!(worst.0 > 0.8, "{worst:?}");
+}
+
+#[test]
+fn on_its_roof_it_scrapes_along_the_ground_and_stops() {
+    use racing::glam::Quat;
+    let road = plain();
+    for roll in [1.6, 2.4, 3.1] {
+        let mut car = rolling(&road, 150.0, NO_HELP);
+        car.pos.y += 1.0;
+        car.rot *= Quat::from_rotation_z(roll);
+        for _ in 0..60 * 20 {
+            step(&mut car, &road, IDLE);
+            assert!((-0.3..2.5).contains(&car.pos.y), "{roll}: {}", car.pos);
+        }
+        println!(
+            "rolled by {roll}: {:.1} m/s after 20 s, leans {:.2}",
+            car.vel.length(),
+            car.up().y
+        );
+        assert!(car.vel.length() < 25.0);
+    }
+}

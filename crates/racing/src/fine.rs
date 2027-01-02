@@ -265,6 +265,9 @@ impl Car {
             w.surface = spot.surface;
         }
 
+        if up.y < 0.85 {
+            self.body(sheet, road);
+        }
         self.springs(sheet, fine, &mut all);
         self.air(sheet, fine, weather, &all);
         let torque = self.engine(sheet, fine, c, ahead);
@@ -308,6 +311,37 @@ impl Car {
                 0.95 * sheet.tyre.mu[1] * self.wheels[2].grip * (GRAVITY + 0.85 * air) / ahead;
             let turn = self.spin.dot(up);
             self.more.excess = turn - turn.clamp(-most, most);
+        }
+    }
+
+    /// Turned over by a blow: its corners scrape along the ground instead of falling through it.
+    fn body(&mut self, sheet: &Sheet, road: &Ribbon) {
+        for i in 0..8_u32 {
+            let of = |bit: u32, half: f32| if i >> bit & 1 == 0 { -half } else { half };
+            let (x, y, z) = (
+                of(0, sheet.half.x),
+                of(1, sheet.half.y),
+                of(2, sheet.half.z),
+            );
+            let r = self.rot * Vec3::new(x, y, z);
+            let spot = road.locate(self.pos + r, self.seg);
+            let deep = (spot.y - self.pos.y - r.y) * spot.normal.y;
+            if deep <= 0.0 {
+                continue;
+            }
+            let v = self.speed_at(r);
+            let into = -v.dot(spot.normal);
+            let meets = 1.0 / self.yields(sheet, r, spot.normal);
+            // Out again within a fifth of a second, and no faster: no trampoline.
+            let push = ((into + (5.0 * deep).min(2.0)) * meets * 0.5).max(0.0);
+            let along = v + spot.normal * into;
+            let speed = along.length();
+            let rub = (0.5 * push).min(0.25 * meets * speed);
+            self.push(
+                sheet,
+                r,
+                spot.normal * push - along.normalize_or_zero() * rub,
+            );
         }
     }
 
@@ -586,7 +620,9 @@ impl Car {
         let flat = (1.0 - 0.03 * w.flat) * (0.35 + 0.65 * w.air);
         let grip = sheet.tyre.grip(axle, load, sheet.rest(axle)) * friction * w.grip * flat;
         let leans = 1.0 + 0.3 * lean * n.y.clamp(-1.0, 1.0) - 1.5 * lean * lean;
-        let soft_spring = (1.0 - m.long.abs() / 4.0).max(0.0) * 1_200.0;
+        // Holds a standing car; by the speed over the ground, or it would hold one that slides sideways, too.
+        let still = 1.0 - sqrt(m.long * m.long + m.lat * m.lat) / 4.0;
+        let soft_spring = still.max(0.0) * 1_200.0;
         let secant = grip * (1.0 - 2.0 * lean * lean) * fine.curve(0, rho) / peak[0];
         m.fx = secant * w.lag[0] + soft_spring * (w.spin * radius - m.long);
         m.fy = grip * leans * fine.curve(1, rho) * n.y - soft_spring * m.lat;

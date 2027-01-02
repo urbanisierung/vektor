@@ -328,7 +328,8 @@ impl Car {
             // Never further past the way that the front axle goes than its tyres can use.
             let axle = self.speed_at(self.forward() * sheet.axle[0]);
             let way = atan2(axle.dot(self.right()), axle.dot(self.forward()));
-            let most = 1.05 * sheet.tyre.peak[1];
+            let share = if sheet.fine.is_some() { 0.9 } else { 1.05 };
+            let most = share * sheet.tyre.peak[1];
             // The further the rear has left, the less the front may pull into the bend; at last it steers against.
             let slide = self.slide();
             let [from, over] = sheet.catch;
