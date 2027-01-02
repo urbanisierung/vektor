@@ -502,6 +502,9 @@
   font-weight: 700;
   color: var(--slower);
 }
+.tv .balance span {
+  text-align: center;
+}
 .tv .balance,
 .tv .fuel {
   display: flex;
@@ -597,6 +600,7 @@
 }
 .tv.reduced .dash {
   width: 12em;
+  padding-left: 0.8em;
 }
 
 /* Thumbs below and buttons top right: the pad of @vektor/shell. A menu takes it away. */
@@ -613,6 +617,20 @@
   translate: -50%;
   /* Smaller: in the middle it stands before the car. */
   font-size: 0.85em;
+}
+/* On a phone held sideways the page of the car stands beside the dials, between the thumbs. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tv.detailed .dash {
+    width: 35em;
+    min-height: 14.5em;
+    padding-left: calc(18.4em + 0.8em);
+  }
+  .tv.detailed .car {
+    position: absolute;
+    bottom: 0.3em;
+    left: 0.8em;
+    width: 17.8em;
+  }
 }
 @media (orientation: portrait) {
   .tv .tower {

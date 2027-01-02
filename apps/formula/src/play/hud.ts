@@ -23,6 +23,7 @@ import {
 import { planOf } from "@vektor/racing";
 import { COMPOUNDS as TYRES, TEAMS as LIVERIES } from "../cars/teams";
 import { DRIVERS, TEAMS, teamOf } from "../names";
+import { tap } from "./input";
 import type { Stage } from "../part";
 import { clock } from "./clock";
 import "./hud.css";
@@ -346,7 +347,7 @@ const TEMPLATE = `
 </div>
 <div class="car" hidden>
 <div class="four">${["Front left", "Front right", "Rear left", "Rear right"].map((name) => `<div title="${name}"><b></b><span></span><i><b></b></i><em></em></div>`).join("")}</div>
-<div class="balance"><button type="button" data-brakes="-1" aria-label="More brake at the rear">\u2212</button><span>Brakes <b data-balance></b> front</span><button type="button" data-brakes="1" aria-label="More brake at the front">+</button></div>
+<div class="balance"><button type="button" data-brakes="-1" aria-label="More brake at the rear">\u2212</button><span>Front brakes <b data-balance></b></span><button type="button" data-brakes="1" aria-label="More brake at the front">+</button></div>
 <div class="fuel"><small>Fuel</small><span data-fuel></span></div>
 </div>
 <div class="tyres"><small>Tyres</small><i><b></b></i><span data-tyres></span></div>
@@ -443,7 +444,7 @@ export function createHud(
     return `${Math.floor(v / 1000) / 10} kg${toGo < 99 ? `, ${toGo.toFixed(1)} laps` : ""}`;
   });
   const dash = find(".dash");
-  dash.addEventListener("click", (e) => {
+  tap(dash, (e) => {
     const by = (e.target as HTMLElement).closest<HTMLElement>("[data-brakes]");
     if (by) press.brakes(Number(by.dataset["brakes"]));
     else press.page();

@@ -1047,7 +1047,8 @@ export function createFlow(deps: FlowDeps): Flow {
       now.brakes = turned(now.brakes, by, BRAKE_STEP);
       store.keepSetup(folder, now);
       desk.brakes(now.brakes);
-      say(`Brakes ${frontShare(now.brakes)} front`, 1.5);
+      // The page of the car says it itself.
+      if (!settings.details || settings.reduced) say(`Brakes ${frontShare(now.brakes)} front`, 1.5);
     },
     behind(it) {
       if (run.mode !== "trial" || lesson || !it.best || it.lap.time <= it.best.time) return;

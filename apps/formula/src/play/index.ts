@@ -21,7 +21,6 @@ import {
   wantsLesson,
 } from "@vektor/shell";
 import { CIRCUITS } from "../circuits";
-import { KEYS } from "../feel/controls";
 import type { Part, Stage } from "../part";
 import { music, setVolumes } from "../sound";
 import { createFinish, createFlow, type Flow } from "./flow";
@@ -64,7 +63,7 @@ export function createPlay(stage: Stage): Part {
   let bare = false;
   let canBox = false;
   const page = (): void => {
-    if (show?.watching) return;
+    if (show?.watching || show?.busy) return;
     settings.details = !settings.details;
     store.save();
   };
@@ -134,6 +133,8 @@ export function createPlay(stage: Stage): Part {
       onNav: (n) => show!.busy || home() || menus.nav(n),
       onPause: () => show!.busy || home() || menus.pause(),
       onRecover: () => show!.busy || desk.recover(),
+      onPage: page,
+      onBrakes: (by) => show!.busy || show!.watching || menus.brakes(by),
       onBox: () => show!.busy || home() || menus.box(),
       menuOpen: () => menus.open && !show!.busy,
       covered: () => card!.open,
@@ -172,14 +173,13 @@ export function createPlay(stage: Stage): Part {
     else result();
   };
 
-  /** As bits: box (its key is in input.ts), page, brakes to the rear, to the front. */
+  /** Of the gamepad, as bits: box, page, brakes to the rear, to the front. The keys are in input.ts. */
   const small = (): number => {
     const pad = devices!.gamepad()?.buttons;
-    const { keys } = devices!;
     let bits = pad?.[BOX_BUTTON]?.pressed ? 1 : 0;
-    if (pad?.[PAGE_BUTTON]?.pressed || keys.has(KEYS.page[0])) bits |= 2;
-    if (pad?.[REAR_BUTTON]?.pressed || keys.has(KEYS.brakesRear[0])) bits |= 4;
-    if (pad?.[FRONT_BUTTON]?.pressed || keys.has(KEYS.brakesFront[0])) bits |= 8;
+    if (pad?.[PAGE_BUTTON]?.pressed) bits |= 2;
+    if (pad?.[REAR_BUTTON]?.pressed) bits |= 4;
+    if (pad?.[FRONT_BUTTON]?.pressed) bits |= 8;
     return bits;
   };
   const finish = createFinish(() => desk.settle(), flag);

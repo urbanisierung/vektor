@@ -71,6 +71,8 @@ export interface InputOptions {
   onRecover(): void;
   /** The one press for a stop. */
   onBox(): void;
+  onPage(): void;
+  onBrakes(by: number): void;
   menuOpen(): boolean;
   /** The page of keys lies over everything and takes the presses. */
   covered(): boolean;
@@ -80,14 +82,18 @@ const on = (gamepad: Gamepad | null | undefined, i: number): boolean =>
   gamepad?.buttons[i]?.pressed ?? false;
 
 /** iOS sends no `click` for a second finger, and a thumb is on the wheel: a tap is a finger that came down here and lifts. */
-function tap(button: HTMLElement, run: () => void, signal: AbortSignal): void {
+export function tap(
+  button: HTMLElement,
+  run: (e: PointerEvent) => void,
+  signal?: AbortSignal,
+): void {
   let finger: number | null = null;
   button.addEventListener("pointerdown", (e) => (finger = e.pointerId), { signal });
   button.addEventListener("pointercancel", () => (finger = null), { signal });
   button.addEventListener(
     "pointerup",
     (e) => {
-      if (e.pointerId === finger) run();
+      if (e.pointerId === finger) run(e);
       finger = null;
     },
     { signal },
@@ -116,6 +122,9 @@ export function createInput(opts: InputOptions): { poll(): void; destroy(): void
       if (e.code === "Enter") opts.onNav("ok");
       if (KEYS.recover.some((code) => code === e.code)) opts.onRecover();
       if (KEYS.box.some((code) => code === e.code)) opts.onBox();
+      if (KEYS.page[0] === e.code) opts.onPage();
+      if (KEYS.brakesRear[0] === e.code) opts.onBrakes(-1);
+      if (KEYS.brakesFront[0] === e.code) opts.onBrakes(1);
       if (KEYS.pause.some((code) => code === e.code)) opts.onPause();
       // Space and arrows would otherwise press a focused button or scroll.
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();

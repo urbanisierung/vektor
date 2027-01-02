@@ -210,7 +210,11 @@ button.ps-row:hover {
   bottom: 0;
   background: #5b2d86;
 }
-/* Two of them share the line, for both stick to the bottom. */
+/* All of them share the line, for all stick to the bottom. */
+.ps-menu:is([data-screen="result"], [data-screen="standings"])
+  .ps-body:has(button.ps-row:nth-of-type(3)) {
+  grid-template-columns: 1fr 1fr 1fr;
+}
 .ps-menu:is([data-screen="result"], [data-screen="standings"]) button.ps-row:only-of-type {
   grid-column: 1 / -1;
 }
@@ -304,6 +308,29 @@ button.ps-row:hover {
   from {
     opacity: 0;
     transform: translateX(-16px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Beside it is the button that stops the game. */
+  .ps-menu[data-screen="lap"] .ps-panel {
+    width: calc(100% - 136px);
+  }
+  .ps-view {
+    float: left;
+    width: 60%;
+  }
+  .ps-menu .ps-view ~ .ps-row {
+    width: 38.5%;
+    margin-left: 61.5%;
+  }
+  .ps-view ~ .ps-pick {
+    flex-wrap: wrap;
+  }
+  .ps-view ~ .ps-pick .ps-label {
+    flex: 1 0 100%;
+  }
+  .ps-view ~ .ps-pick .ps-value {
+    flex: 1;
   }
 }
 @media (max-height: 500px) {

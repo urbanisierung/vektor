@@ -114,9 +114,11 @@ export function createMenu(root: HTMLElement, textSize: () => number): MenuView 
         };
         node.addEventListener("pointerdown", point);
         node.addEventListener("pointermove", point);
-        body.append(node);
       }
-      for (const line of screen.lines ?? []) body.append(el("p", "ps-line", line));
+      const lines = (screen.lines ?? []).map((line) => el("p", "ps-line", line));
+      // With its numbers below it: on a low screen they stand beside the buttons.
+      if (screen.chart) body.append(el("div", "ps-view", screen.chart.node, ...lines));
+      else body.append(...lines);
       if (screen.table) body.append(table(screen.table));
       let focused: HTMLElement | null = null;
       screen.items.forEach((item, i) => {
