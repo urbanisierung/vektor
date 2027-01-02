@@ -3,8 +3,8 @@
 //! Everything else of a car is `car.rs`, which a sheet without it drives as ever.
 //!
 //! Books named below: Pacejka, "Tire and Vehicle Dynamics" (slip, relaxation, trail); Milliken, "Race Car Vehicle
-//! Dynamics" (load transfer, anti-dive, ride); Perantoni and Limebeer, "Optimal control for a Formula One car with variable
-//! parameters" (2014): friction 1.8 at 2000 N and 1.45 at 6000 N across, peaks at 0.11 and 9 to 8 degrees, the curve
+//! Dynamics" (load transfer, anti-dive, ride); Perantoni and Limebeer 2014, on optimal control of a single-seater with variable
+//! parameters: friction 1.8 at 2000 N and 1.45 at 6000 N across, peaks at 0.11 and 9 to 8 degrees, the curve
 //! sin(Q atan(S rho)) for both directions together.
 
 use crate::car::{AIR, Car, Control, GRAVITY, H, RPM, SUBSTEPS, Weather};
