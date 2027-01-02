@@ -236,9 +236,31 @@ async function tasks() {
     await page.keyboard.press("Escape");
     await press("Tasks");
     await page.evaluate((i) => {
-      const all = document.querySelectorAll('.hd-menu [aria-label^="Start "]');
+      // A task that runs says "Stop": without it in the list every other one would be counted wrongly.
+      const all = document.querySelectorAll(
+        '.hd-menu [aria-label^="Start "], .hd-menu [aria-label^="Stop "]',
+      );
+      const label = all[i].getAttribute("aria-label");
+      if (!label.startsWith("Start ")) throw new Error(`still running: ${label}`);
       all[i].click();
     }, index);
+    // While the graphics are behind, frames go by without a tick of the sim: only from its first one do its words say anything.
+    const begun = await page.evaluate(
+      async (number) => {
+        const from = Date.now();
+        while (Date.now() - from < 60_000) {
+          const w = window.fly.words(16);
+          if (w[7] === number && w[8] === 1) return true;
+          await new Promise((done) => setTimeout(done, 5));
+        }
+        return false;
+      },
+      TASKS.findIndex((t) => t.id === id) + 1,
+    );
+    if (!begun) {
+      check(false, `${id}, ${machines[aircraft].split(",")[0]}: did not begin within a minute`);
+      continue;
+    }
     if (kind !== "tour") await command(6, 1);
     if (id === "photo-sunset") await page.keyboard.down("c");
     const end = await page.evaluate(
