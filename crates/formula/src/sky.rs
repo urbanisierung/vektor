@@ -109,6 +109,13 @@ impl Sky {
     pub fn under(&self, cell: usize, off: f32) -> f32 {
         lerp(self.line[cell], self.water[cell], smooth(1.0, 2.4, off))
     }
+    /// Degrees of the road and of the air.
+    pub fn road_heat(&self) -> f32 {
+        38.0 - 18.0 * self.mean()
+    }
+    pub fn air_heat(&self) -> f32 {
+        24.0 - 7.0 * self.mean()
+    }
     pub fn mean(&self) -> f32 {
         self.water.iter().sum::<f32>() / CELLS as f32
     }

@@ -61,6 +61,8 @@ fn rolling(road: &Ribbon, kmh: f32, help: Help) -> Car {
         .unwrap_or(8) as i8;
     car.more.crank = spin * FORMULA.gears[car.gear as usize - 1];
     for w in &mut car.wheels {
+        // A medium tyre in its window on a road that is swept and no more.
+        w.grip = 0.97;
         w.spin = spin;
     }
     car

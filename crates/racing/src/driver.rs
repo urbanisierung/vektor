@@ -81,6 +81,22 @@ fn less_grip(sheet: &Sheet, v: f32, friction: f32) -> f32 {
     v * sqrt(friction * GRAVITY / (GRAVITY + air * (1.0 - friction)).max(1.0))
 }
 
+/// Of the speed in a bend, what is left with this much fuel, in this wake, with this floor: 1 for a light car alone.
+fn firm(car: &Car, sheet: &Sheet, v: f32) -> f32 {
+    if sheet.fine.is_none() {
+        return 1.0;
+    }
+    let more = &car.more;
+    let air = 0.5 * AIR * sheet.lift[0] / sheet.mass * v * v;
+    let share = air / (GRAVITY + air);
+    let whole = (1.0 - 0.5 * (more.wake[0] + more.wake[1]))
+        * (0.5 + 0.5 * car.aero)
+        * (0.75 + 0.25 * more.under);
+    let lift = whole * sheet.mass / car.mass(sheet);
+    // Of v^2 k = mu (g + a v^2): less air costs more than its share, for a slower car has less of it again.
+    sqrt(1.0 - 1.2 * share * (1.0 - lift)).clamp(0.6, 1.0)
+}
+
 /// Goes where the rules of a game want it: towards `d` metres right of the centre `look` metres ahead, no faster than `speed`.
 #[allow(clippy::too_many_arguments)]
 pub fn follow(
@@ -403,6 +419,7 @@ pub fn drive(
     // Carried out of the bend: slower with every metre, to have grip left for the way back.
     let out = (car.d - near_right.width).max(-near_left.width - car.d) + sheet.half.x;
     let careful = skill.pace
+        * firm(car, sheet, v)
         * (1.0 - 0.013 * (off - 0.5).clamp(0.0, 7.0))
         * (1.0 - 0.12 * out.clamp(0.0, 3.5))
         * if squeezed { SHARED } else { 1.0 };

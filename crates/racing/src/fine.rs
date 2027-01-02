@@ -489,7 +489,11 @@ impl Car {
             watts = (sheet.push * table(fine.push, ahead) * self.power).min(self.store / H);
             // A share of it stays in the wires.
             self.store -= watts / 0.95 * H;
-        } else if c.throttle > 0.9 && ahead > 55.0 && self.store < fine.fill * sheet.store {
+        } else if c.throttle > 0.9
+            && !c.push
+            && ahead > 72.0
+            && self.store < fine.fill * sheet.store
+        {
             // Nearly empty: the engine fills it at the end of the straights, and the car is slower for it.
             watts = -sheet.charge;
             self.store -= watts * 0.95 * H;
@@ -637,6 +641,13 @@ impl Car {
                 let fits = (most - spins[k] - idle[k]) / each;
                 drive = drive.min(fits.max(0.0).max(torque.min(0.0)));
             }
+        }
+        if torque > drive && self.store < sheet.store {
+            // What the tyres cannot use goes into the battery instead of up the chimney.
+            let spare = 0.5 * (torque - drive) * (spins[0] + spins[1]);
+            let spare = (0.9 * spare).clamp(0.0, sheet.harvest);
+            self.store = (self.store + spare * H).min(sheet.store);
+            self.flow -= spare / SUBSTEPS as f32;
         }
         let half = 0.5 * drive;
         let moved = solve(half + resist[0], half + resist[1]);

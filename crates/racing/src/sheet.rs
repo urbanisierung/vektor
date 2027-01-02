@@ -139,7 +139,7 @@ pub const FORMULA: Sheet = Sheet {
     brake: [3_900.0, 2_700.0],
     tyre: Tyre {
         peak: [0.09, 0.115],
-        mu: [2.36, 2.32],
+        mu: [2.48, 2.44],
         falloff: 0.055,
         floor: 0.72,
         slide: 0.80,
@@ -156,7 +156,7 @@ pub const FORMULA: Sheet = Sheet {
     push_fade: [80.5, 96.0],
     max_steer: 0.40,
     steer_rate: 3.2,
-    traction: 0.62,
+    traction: 0.60,
     yaw_damping: 3.0,
     counter: [0.9, 0.05],
     catch: [0.07, 0.08],
@@ -179,7 +179,7 @@ pub const FORMULA: Sheet = Sheet {
         yaw: [4.0, 3.0],
         wings: [0.10, 0.07, 0.01, 0.06],
         crank: 0.05,
-        clutch: [175.0, 900.0, 200.0],
+        clutch: [150.0, 900.0, 200.0],
         turbo: [0.55, 0.28, 0.18],
         diff: [60.0, 0.22, 0.30],
         fuel: [4.6e-8, 0.0008],
@@ -188,7 +188,7 @@ pub const FORMULA: Sheet = Sheet {
         push_from: 13.9,
         push: &[(80.56, 1.0), (94.44, 0.286), (95.83, 0.0)],
         coast: 0.15,
-        fill: 0.3,
+        fill: 0.2,
     }),
 };
 

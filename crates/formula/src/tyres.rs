@@ -84,20 +84,62 @@ impl Compound {
         let dry = 1.0 - smooth(0.05, 0.25, water);
         self.kind().wear * if self.dry() { 1.0 } else { 1.0 + 2.5 * dry }
     }
-    /// Friction as a share of a new soft tyre on a dry road.
+    /// Friction as a share of a new soft tyre on a dry road, `heat` between skin and core.
     pub fn grip(self, wear: f32, heat: f32, water: f32) -> f32 {
         let k = self.kind();
         let x = water.clamp(0.0, 1.0) * 4.0;
         let i = (x as usize).min(3);
         let wet = k.water[i] + (k.water[i + 1] - k.water[i]) * (x - i as f32);
         let off = ((heat - k.ideal) / 45.0).clamp(-1.4, 1.4);
-        k.grip * wet * worn(wear) * (1.0 - 0.055 * off * off)
+        k.grip * wet * worn(wear) * (1.0 - 0.075 * off * off)
     }
 }
 
 /// Of a tyre: strong at first, then slowly less, then suddenly.
 pub fn worn(wear: f32) -> f32 {
     1.0 - 0.055 * wear - 0.16 * smooth(0.7, 1.0, wear)
+}
+
+/// J that warm the tread by a degree, and what lies under it: about 3 and 7 kg of rubber (guess).
+const SKIN: f32 = 5_000.0;
+const CORE: f32 = 12_000.0;
+
+/// One tick of a tyre's heat, degrees. `rubbed`: W of its sliding that stay in it, `kneaded`: W of its rolling; `v` the
+/// speed of the air.
+pub fn warm(
+    skin: &mut f32,
+    core: &mut f32,
+    rubbed: f32,
+    kneaded: f32,
+    v: f32,
+    water: f32,
+    road: f32,
+) {
+    let between = 420.0 * (*skin - *core);
+    // The air cools, the road, too, and water more.
+    let out = (16.0 + 1.3 * v) * (1.0 + 1.2 * water) * (*skin - (0.6 * road + 8.0));
+    *skin = (*skin + (rubbed - between - out) * netplay::DT / SKIN).clamp(10.0, 240.0);
+    *core = (*core + (kneaded + between - 18.0 * (*core - 30.0)) * netplay::DT / CORE)
+        .clamp(10.0, 180.0);
+}
+
+/// Bar over the air around, of a tyre with this share of its air left.
+pub fn pressure(air: f32, core: f32) -> f32 {
+    (air * (2.5 * (core + 273.0) / 368.0 - 1.0)).max(0.0)
+}
+
+/// How carbon brakes bite at a temperature: weak below 300 degrees, fading above 1000 (from memory).
+pub fn bite(disc: f32) -> f32 {
+    racing::maths::table(
+        &[
+            (50.0, 0.72),
+            (300.0, 0.94),
+            (450.0, 1.0),
+            (900.0, 1.0),
+            (1150.0, 0.82),
+        ],
+        disc,
+    )
 }
 
 #[cfg(test)]

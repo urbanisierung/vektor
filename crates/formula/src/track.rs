@@ -443,6 +443,11 @@ pub const FACTS: [Facts; 15] = [
     },
 ];
 
+/// How uneven the roads are, 1 as most: streets and old ground more (guesses by what one reads about them).
+const ROUGH: [f32; FACTS.len()] = [
+    1.0, 0.9, 1.0, 1.0, 0.9, 1.4, 1.2, 1.0, 1.0, 1.6, 1.6, 1.2, 1.1, 1.1, 1.2,
+];
+
 /// Circuits whose road runs under a roof, and there from where to where.
 const ROOFS: [(&str, [f32; 2]); 1] = [("Riviera", [1478.0, 1962.0])];
 
@@ -497,6 +502,14 @@ impl Track {
             line,
             pit_wall,
         }
+    }
+    pub fn rough(&self) -> f32 {
+        let at = FACTS.iter().position(|f| f.name == self.facts.name);
+        ROUGH[at.unwrap_or(0)]
+    }
+    /// kg that a lap burns in a race. Measured with `examples/races.rs`.
+    pub fn fuel_of_lap(&self) -> f32 {
+        2.75e-4 * self.road.length()
     }
     /// Which of `CELLS` pieces of the lap this is.
     pub fn cell(&self, s: f32) -> usize {
