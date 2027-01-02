@@ -210,7 +210,7 @@ def heights():
 height_at = heights()
 
 # --- areas: everything flat that is not a road ---
-AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, heath=19, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29, ice=30)
+AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29, ice=30)
 # What New York has none of, by class of the map; and what covers the ground where the map says nothing.
 COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vineyard="vineyard", allotments="allotments", farmyard="gravel", quarry="gravel", industrial="forecourt", commercial="forecourt", retail="forecourt", works="forecourt", garages="forecourt")
 COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
@@ -291,7 +291,7 @@ def areas():
     if meadow is not None:
         # Short grass, and mud and pools only along the tide's edge.
         rim = shapely.difference(meadow, meadow.buffer(-110))
-        k[k == AREA["marsh"]] = AREA["heath"]
+        k[k == AREA["marsh"]] = AREA["lawn"]
         rims = shapely.get_parts(shapely.intersection(shapely.union_all(grazed[0][0]), rim))
     guessed = np.zeros(len(k), int)
     guessed[known : known + len(out[4][1]) if len(out) > 4 else known] = -1
@@ -308,10 +308,12 @@ def areas():
         keep &= fine | (shapely.area(g) > 150) & ((k != AREA["water"]) | (slim > 3.5))
     g, k, guessed = shapely.simplify(g[keep], np.where(fine[keep], 0.6, 1.5)), k[keep], guessed[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
-    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "heath", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
+    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
     if PLACE.get("country"):
         # Lawns in a square lie on its stones, squares in a park on its grass: the smaller on the larger.
         rank |= dict.fromkeys((AREA[n] for n in ("grass", "paved", "parking", "gravel")), rank[AREA["paved"]])
+    if meadow is not None:
+        rank[AREA["marsh"]] = rank[AREA["lawn"]] + 0.5
     order = np.lexsort((-shapely.area(g), [rank[v] for v in k], guessed))
     return g[order], k[order]
 

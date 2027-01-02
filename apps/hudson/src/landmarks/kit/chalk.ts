@@ -20,6 +20,10 @@ export interface Coast {
   /** Metres by which its face goes in and out, and how far its foot stands out for every metre of height. */
   rough?: number;
   lean?: number;
+  /** All edges of the coast: on a narrow headland the meadow ends before the other side. */
+  shores?: readonly Edge[];
+  /** Share of their height that the ends have left where they go into the hill: 1, or less where the hill falls away. */
+  ends?: number;
 }
 
 interface Column {
@@ -31,7 +35,7 @@ interface Column {
 }
 
 /** The line cut into pieces, with a normal that does not jump at every corner, and back into the hill at both ends. */
-function columnsOf(edge: Edge, cut: number): Column[] {
+function columnsOf(edge: Edge, cut: number, ends = 1): Column[] {
   const points: [number, number, number, number][] = [];
   let along = 0;
   edge.forEach(([x, z, lip], i) => {
@@ -63,10 +67,28 @@ function columnsOf(edge: Edge, cut: number): Column[] {
   const turn = (c: Column, side: number): Column => ({
     p: [c.p[0] - c.out[0] * 95, c.p[1] - c.out[1] * 95],
     out: [c.out[1] * side, -c.out[0] * side],
-    lip: c.lip,
+    lip: c.lip * ends,
     along: c.along + side * 95,
   });
   return [turn(list[0]!, 1), ...list, turn(list.at(-1)!, -1)];
+}
+
+/** Metres from a point on the edge inland to where the sea is again. */
+function widthOf([x, z]: P2, [ox, oz]: P2, shores: readonly Edge[]): number {
+  let least = Infinity;
+  for (const shore of shores)
+    for (let i = 1; i < shore.length; i++) {
+      const [ax, az] = shore[i - 1]!;
+      const [bx, bz] = shore[i]!;
+      const [dx, dz] = [bx - ax, bz - az];
+      // p - out * t = a + d * u
+      const det = -ox * dz + oz * dx;
+      if (Math.abs(det) < 1e-9) continue;
+      const t = ((ax - x) * dz - (az - z) * dx) / det;
+      const u = ((ax - x) * -oz + (az - z) * ox) / det;
+      if (t > 12 && t < least && u >= 0 && u <= 1) least = t;
+    }
+  return least;
 }
 
 const quad = (
@@ -90,7 +112,7 @@ function face(
   bed: number,
 ): void {
   const { rough = 5, lean = 0.1, seed, band } = c;
-  const columns = columnsOf(edge, cut);
+  const columns = columnsOf(edge, cut, c.ends);
   const most = Math.max(...edge.map((e) => e[2]));
   const beds = Math.max(1, Math.round(most / bed));
   // From the foot up: a bed of rock, then a thin dark one.
@@ -120,11 +142,11 @@ function face(
         scree;
       return [p[0] + out[0] * d - at[0], Math.max(-7, y) - at[1], p[1] + out[1] * d - at[2]];
     });
-    const back = ([d, y]: P2): V3 => [
-      p[0] - out[0] * d - at[0],
-      y - at[1],
-      p[1] - out[1] * d - at[2],
-    ];
+    const deep = c.shores ? widthOf(p, out, c.shores) - 3 : Infinity;
+    const back = ([far, y]: P2): V3 => {
+      const d = Math.min(far, deep);
+      return [p[0] - out[0] * d - at[0], y - at[1], p[1] - out[1] * d - at[2]];
+    };
     return {
       wall,
       top: [wall.at(-1)!, back([22, lip + 0.9]), back([80, lip + 0.7]), back([122, lip - 9])],

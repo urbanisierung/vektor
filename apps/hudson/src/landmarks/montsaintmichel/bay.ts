@@ -28,6 +28,7 @@ const CLIFFS: readonly Model[] = EDGES.filter((edge) => edge.some((e) => e[2] > 
           bed: 10,
           rough: 11,
           lean: 0.55,
+          ends: 0.15,
         }),
     };
   },

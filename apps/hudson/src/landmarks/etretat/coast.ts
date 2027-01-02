@@ -41,6 +41,7 @@ const WALLS: readonly Model[] = EDGES.flatMap((edge, run) =>
           bed: 9,
           rough: 7,
           lean: 0.07,
+          shores: EDGES,
         }),
     };
   }),
