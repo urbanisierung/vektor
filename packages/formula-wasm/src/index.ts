@@ -3,14 +3,17 @@ import type { Layout, Sim } from "@vektor/shell";
 
 /** `CARS`, `CAR` and `own::COUNT` in crates/formula/src/draw.rs. */
 export const CARS = 20;
-export const CAR_STRIDE = 56;
+export const CAR_STRIDE = 98;
 export const OWN_AT = CARS * CAR_STRIDE;
 /** Pieces of the lap, evenly from the start line: water on it beside the ideal line, then on it, 0 dry .. 1 standing. */
 export const CELLS = 64;
-export const WATER_AT = OWN_AT + 31;
+export const WATER_AT = OWN_AT + 42;
 export const LINE_WATER_AT = WATER_AT + CELLS;
+/** The same pieces: rubber on the ideal line, and crumbs of it beside, 0 none .. 1 as after a long race. Rain washes both away. */
+export const RUBBER_AT = LINE_WATER_AT + CELLS;
+export const CRUMBS_AT = RUBBER_AT + CELLS;
 /** `Host` in draw.rs. */
-export const LAYOUT: Layout = { abi: 803, floats: WATER_AT + 2 * CELLS, words: 74 };
+export const LAYOUT: Layout = { abi: 804, floats: WATER_AT + 4 * CELLS, words: 74 };
 
 /** Of one car, at `car * CAR_STRIDE`: `at` in draw.rs. Metres, seconds, radians; shares are 0..1. Wheels: front left, front right, rear left, rear right. */
 export const Car = {
@@ -71,6 +74,40 @@ export const Car = {
   load: 51,
   /** How hard the floor strikes the ground, 0..1: sparks. */
   floor: 55,
+  /**
+   * What the front tyres do to the steering, a share of the most they can, -1..1: the sign of the way the wheel wants to turn,
+   * positive right. In a bend it pulls back to the middle, most well before the peak of the grip, and goes light as the front slides.
+   */
+  align: 56,
+  /** The floor over the ground at the front and at the rear axle, metres; below about 0.01 the plank touches. */
+  ride: 57,
+  /** Four tyres, degrees of the tread: changes within a bend. `heat` is the core, which takes laps. */
+  skin: 59,
+  /** Four tyres: wear of each, 0 new .. 1 done (`wear` is their mean); flat spot, 0 round .. 1; bar, below 0.3 a puncture. */
+  worn: 63,
+  flat: 67,
+  air: 71,
+  /** Crumbs and dust on the tread, 0..1, after a way beside the line. */
+  dirt: 75,
+  /** Four hubs, m/s up against the body: bumps, kerb teeth, landings. */
+  bump: 79,
+  /** Four wheels, 1 at the peak: along, negative when it turns too slowly (about -9 locked), positive when it spins; and across, positive when it slides to the left. */
+  along: 83,
+  across: 87,
+  /** Pressure of the turbo, 0..1: later than the throttle. */
+  turbo: 91,
+  /** How much the clutch slips, 0 closed .. 1: at the start. */
+  clutch: 92,
+  /** kg. */
+  fuel: 93,
+  /** A bent arm pulls the steering, -1 left .. 1 right, 0 whole. */
+  bent: 94,
+  /** What is left of the floor. */
+  under: 95,
+  /** Share of the front's downforce that the car ahead takes away, 0..about 0.5. */
+  wake: 96,
+  /** Air against it, m/s: its speed plus the wind, less in the wake of others. */
+  headwind: 97,
 } as const;
 
 /** The player's, from `OWN_AT` on: `own` in draw.rs. Times in seconds, 0 where there is none yet. */
@@ -105,6 +142,19 @@ export const Own = {
   pitLoss: 29,
   /** The front wing as set, -1 little .. 1 much. */
   wing: 30,
+  /** Share of the brakes at the front now, about 0.56; then everything as it was set, -1..1 (`Desk`). */
+  frontBrakes: 31,
+  brakesSet: 32,
+  diffEntry: 33,
+  diffExit: 34,
+  rearWing: 35,
+  height: 36,
+  springs: 37,
+  fuelSet: 38,
+  /** Where the wind blows to, gusts included: m/s along x and along z. */
+  wind: 39,
+  /** kg that a lap takes. */
+  fuelLap: 41,
 } as const;
 
 /** `word` in draw.rs. */
@@ -166,6 +216,10 @@ export const Status = {
   done: 23,
   /** The rear light blinks. */
   lamp: 24,
+  /** A tyre has no air. */
+  puncture: 25,
+  /** An arm of the suspension is bent, see `Car.bent`. */
+  bent: 26,
 } as const;
 /** Out of `Word.status`. */
 export const compoundOf = (word: number): number => word & 7;
@@ -178,7 +232,7 @@ export const has = (word: number, bit: number): boolean => ((word >> bit) & 1) =
 /** Bits of `Word.flags`: beyond the edge now, this lap does not count, wrong way, the computer drives, all laps run. */
 export const Flag = { wide: 1, cut: 2, wrong: 4, autopilot: 8, done: 16 } as const;
 /** `cue` in crates/formula/src/lib.rs. Strength: lights on; -; m/s; seconds; sector just begun; place; gear; -;
- * m/s; -; warnings so far; seconds; -; -; seconds stood; post; post; -; -; new place; seconds; -. */
+ * m/s; -; warnings so far; seconds; -; -; seconds stood; post; post; -; -; new place; seconds; -; -; to which side it pulls. */
 export const CueKind = {
   light: 1,
   go: 2,
@@ -204,6 +258,8 @@ export const CueKind = {
   place: 20,
   fastest: 21,
   rain: 22,
+  puncture: 23,
+  bent: 24,
 } as const;
 /** Bits of `Controls.buttons`. The stick: x steers, y drives and brakes. */
 export const Button = { push: 1, wings: 2, up: 4, down: 8, reverse: 16 } as const;
@@ -217,8 +273,10 @@ export const Help = {
   battery: 32,
   slowing: 64,
   steering: 128,
+  /** New: turns the front wheels no further than their tyres can use at this speed. Without it the rack alone is the limit. */
+  rack: 256,
 } as const;
-export const USUAL_HELP = 191;
+export const USUAL_HELP = 447;
 export const Surface = {
   asphalt: 0,
   kerb: 1,
@@ -414,12 +472,37 @@ export interface Desk {
   settle(): void;
   /** For pictures: `Prop`. */
   prop(kind: number, value: number): void;
+  /**
+   * The player's car, each -1..1, 0 is the good middle. At once, also while driving: brakes (1 more at the front), differential on
+   * entry and on the throttle (1 locks more). With the next session: wings (1 more downforce and drag), height over the ground (1 higher),
+   * springs (1 stiffer), fuel (0 just enough, 1 more, -1 less).
+   */
+  brakes(front: number): void;
+  differential(entry: number, exit: number): void;
+  wings(front: number, rear: number): void;
+  chassis(height: number, springs: number): void;
+  fuel(amount: number): void;
+  /** 0, as ever: blows are kind to the player and the tank never runs dry. 1: everything that the others suffer. */
+  strict(share: number): void;
 }
 /** The place on the grid that says: as the last qualifying ended. */
 export const QUALIFIED = 255;
 export const Plan = { dry: 0, shower: 1, rain: 2, drying: 3 } as const;
-/** `prop` in command.rs: wear of all tyres; what is left of the front wing; turns a yellow post on or off; seconds; blue flag; this car is out. */
-export const Prop = { wear: 0, wing: 1, yellow: 2, penalty: 3, blue: 4, out: 5 } as const;
+/** `prop` in command.rs: wear of all tyres; what is left of the front wing; turns a yellow post on or off; seconds; blue flag; this car is out;
+ * the player's: flat spots on all tyres, which tyre loses its air, rubber on the line, what is left of the floor, a bent arm -1..1. */
+export const Prop = {
+  wear: 0,
+  wing: 1,
+  yellow: 2,
+  penalty: 3,
+  blue: 4,
+  out: 5,
+  flat: 6,
+  puncture: 7,
+  rubber: 8,
+  under: 9,
+  bent: 10,
+} as const;
 export function openDesk(sim: Pick<Sim, "exports">): Desk {
   const { command } = sim.exports as unknown as Exports;
   return {
@@ -437,5 +520,11 @@ export function openDesk(sim: Pick<Sim, "exports">): Desk {
     hold: (on) => command(11, on ? 1 : 0, 0, 0, 0),
     settle: () => command(12, 0, 0, 0, 0),
     prop: (kind, value) => command(13, kind, value, 0, 0),
+    brakes: (front) => command(14, front, 0, 0, 0),
+    differential: (entry, exit) => command(15, entry, exit, 0, 0),
+    wings: (front, rear) => command(16, front, rear, 0, 0),
+    chassis: (height, springs) => command(17, height, springs, 0, 0),
+    fuel: (amount) => command(18, amount, 0, 0, 0),
+    strict: (share) => command(19, share, 0, 0, 0),
   };
 }

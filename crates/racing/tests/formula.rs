@@ -24,6 +24,7 @@ const NO_HELP: Help = Help {
     traction: false,
     brakes: false,
     balance: false,
+    rack: false,
 };
 
 /// Flat asphalt, 400 m wide.

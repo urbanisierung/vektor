@@ -43,6 +43,7 @@ impl World {
         }
         if self.phase != Phase::Lights {
             self.sky.step(self.time);
+            self.ground.wash(self.sky.rain(self.time));
         }
         for cell in (0..CELLS).filter(|c| track.roofed(*c)) {
             (self.sky.water[cell], self.sky.line[cell]) = (0.0, 0.0);
@@ -83,6 +84,7 @@ impl World {
         let way = car.speed().max(0.0) * DT / track.road.length();
         let wear = self.wear_of_lap * racer.compound.wears(water) * (0.8 + 0.5 * slides) * hot;
         racer.wear = (racer.wear + way * wear).min(1.2);
+        (racer.worn, racer.skin) = ([racer.wear; 4], racer.heat);
         let brake = racer.pedals[1];
         for (disc, share) in racer.discs.iter_mut().zip([1.0, 0.7]) {
             let cool = (*disc - 60.0) * (0.03 + 0.0035 * v);
@@ -94,10 +96,14 @@ impl World {
             racer.boost -= back;
             car.store = (car.store + back).min(FORMULA.store);
         }
-        if water > 0.0 && car.speed() > 10.0 {
+        if car.speed() > 10.0 {
             let (seg, t) = track.road.seek(car.s);
             if (car.d - track.line.at(seg, t).0).abs() < 1.6 {
-                self.sky.pass(track.cell(car.s));
+                if water > 0.0 {
+                    self.sky.pass(track.cell(car.s));
+                }
+                self.ground
+                    .pass(track.cell(car.s), (0.25 * slides).min(1.5));
             }
         }
     }

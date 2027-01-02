@@ -38,11 +38,14 @@ pub struct Help {
     pub traction: bool,
     pub brakes: bool,
     pub balance: bool,
+    /// The front wheels turn no further than their tyres can use at this speed. Off: as far as the rack goes.
+    pub rack: bool,
 }
 pub const ALL_HELP: Help = Help {
     traction: true,
     brakes: true,
     balance: true,
+    rack: true,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -63,6 +66,9 @@ pub struct Wheel {
     pub load: f32,
     /// 1 at the peak of the grip.
     pub slip: f32,
+    /// The two parts of it: along (negative: it turns too slowly, -1/peak when locked) and across (positive to the right).
+    pub along: f32,
+    pub across: f32,
     pub surface: Surface,
     pub grounded: bool,
     /// The rules of a game set it: wear, temperature, a puncture. 1 as new.
@@ -125,6 +131,8 @@ impl Car {
             press: 0.0,
             load: 0.0,
             slip: 0.0,
+            along: 0.0,
+            across: 0.0,
             surface: Surface::Asphalt,
             grounded: true,
             grip: 1.0,
@@ -265,7 +273,11 @@ impl Car {
         let v = self.vel.length();
         let hold = sheet.tyre.mu[0] * (GRAVITY + 0.5 * AIR * sheet.lift[0] * v * v / sheet.mass);
         let needed = sheet.wheelbase() * hold / (v * v).max(1.0);
-        let limit = (needed + 1.15 * sheet.tyre.peak[1]).min(sheet.max_steer);
+        let limit = if self.help.rack {
+            (needed + 1.15 * sheet.tyre.peak[1]).min(sheet.max_steer)
+        } else {
+            sheet.max_steer
+        };
         let mut target = c.steer * limit;
         if self.help.balance && ahead > 8.0 {
             // Into the slide, as far as the rear has left.
@@ -438,7 +450,8 @@ impl Car {
                 spin -= spin.clamp(-stop, stop);
                 let most = 1.03 * sheet.up_rpm / RPM / ratio;
                 self.wheels[i].spin = if locked { 0.0 } else { spin.clamp(-most, most) };
-                self.wheels[i].slip = 0.0;
+                let w = &mut self.wheels[i];
+                (w.slip, w.along, w.across) = (0.0, 0.0, 0.0);
                 continue;
             };
             let heading = if axle == 0 {
@@ -492,6 +505,8 @@ impl Car {
             }
             self.wheels[i].spin = spin;
             self.wheels[i].slip = s;
+            self.wheels[i].along = ratio_at(spin) / sheet.tyre.peak[0];
+            self.wheels[i].across = angle / sheet.tyre.peak[1];
             // Rolling, and digging into what is soft. Gravel is thrown up, the more the faster; a slow car gets out.
             let dig = if self.wheels[i].surface == Surface::Gravel {
                 1.0 + self.vel.length_squared() / 600.0

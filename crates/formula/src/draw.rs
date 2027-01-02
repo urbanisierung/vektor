@@ -5,7 +5,7 @@ use netplay::solid::Solid;
 use netplay::{DT, Host, Input, View};
 
 /// Floats of one car.
-pub const CAR: usize = 56;
+pub const CAR: usize = 98;
 /// Offsets within them. What they mean stands in index.ts.
 pub mod at {
     pub const POS: usize = 0;
@@ -41,6 +41,23 @@ pub mod at {
     pub const POWER: usize = 50;
     pub const LOAD: usize = 51;
     pub const FLOOR: usize = 55;
+    pub const ALIGN: usize = 56;
+    pub const RIDE: usize = 57;
+    pub const SKIN: usize = 59;
+    pub const WORN: usize = 63;
+    pub const FLAT: usize = 67;
+    pub const AIR: usize = 71;
+    pub const DIRT: usize = 75;
+    pub const BUMP: usize = 79;
+    pub const ALONG: usize = 83;
+    pub const ACROSS: usize = 87;
+    pub const TURBO: usize = 91;
+    pub const CLUTCH: usize = 92;
+    pub const FUEL: usize = 93;
+    pub const BENT: usize = 94;
+    pub const UNDER: usize = 95;
+    pub const WAKE: usize = 96;
+    pub const HEADWIND: usize = 97;
 }
 /// Offsets from `CARS * CAR` on, of the player.
 pub mod own {
@@ -64,11 +81,23 @@ pub mod own {
     pub const FASTEST_SECTORS: usize = 26;
     pub const PIT_LOSS: usize = 29;
     pub const WING: usize = 30;
-    pub const COUNT: usize = 31;
+    pub const FRONT_BRAKES: usize = 31;
+    pub const BRAKES_SET: usize = 32;
+    pub const DIFF_ENTRY: usize = 33;
+    pub const DIFF_EXIT: usize = 34;
+    pub const REAR_WING: usize = 35;
+    pub const HEIGHT: usize = 36;
+    pub const SPRINGS: usize = 37;
+    pub const FUEL_SET: usize = 38;
+    pub const WIND: usize = 39;
+    pub const FUEL_LAP: usize = 41;
+    pub const COUNT: usize = 42;
 }
 /// Pieces of the lap for the water on it: beside the ideal line, then on it, after the player's floats.
 pub const CELLS: usize = 64;
 const WATER: usize = CARS * CAR + own::COUNT;
+/// After the two lists of water: rubber on the line, crumbs beside it.
+const LISTS: usize = 4;
 /// Marshal posts: `Facts::posts` in track.rs.
 pub const POSTS: usize = 16;
 /// J that a car within a second may spend more on a lap.
@@ -108,6 +137,8 @@ pub mod status {
     pub const BROKEN: u32 = 22;
     pub const DONE: u32 = 23;
     pub const LAMP: u32 = 24;
+    pub const PUNCTURE: u32 = 25;
+    pub const BENT: u32 = 26;
 }
 /// Bits of `word::COURSE`.
 pub mod course {
@@ -143,8 +174,8 @@ impl World {
 }
 
 impl Host for World {
-    const ABI: u32 = 803;
-    const FLOATS: usize = WATER + 2 * CELLS;
+    const ABI: u32 = 804;
+    const FLOATS: usize = WATER + LISTS * CELLS;
     const WORDS: usize = WORDS;
 
     /// The road is not made of boxes: see the exports of crates/formula-wasm.
@@ -217,8 +248,31 @@ impl Host for World {
                 o[at::LOAD + w] = b.wheels[w].load;
             }
             // The springs that far in: the floor is on the ground.
-            let low = |w: usize| 0.5 * (o[at::PRESS + w] + o[at::PRESS + w + 1]);
-            o[at::FLOOR] = racing::maths::smooth(0.036, 0.056, low(0).max(low(2)));
+            let low = [0, 2].map(|w| 0.5 * (o[at::PRESS + w] + o[at::PRESS + w + 1]));
+            o[at::FLOOR] = racing::maths::smooth(0.036, 0.056, low[0].max(low[1]));
+            // Stand-ins where the car does not know it yet.
+            let (left, right) = (b.wheels[0].across, b.wheels[1].across);
+            let bend = 0.5 * (left + right);
+            o[at::ALIGN] = -bend * (1.0 - bend.abs()).max(-0.1) * 4.0;
+            o[at::RIDE] = 0.030 - low[0];
+            o[at::RIDE + 1] = 0.050 - low[1];
+            o[at::SKIN..at::SKIN + 4].copy_from_slice(&r.skin);
+            o[at::WORN..at::WORN + 4].copy_from_slice(&r.worn);
+            o[at::FLAT..at::FLAT + 4].copy_from_slice(&r.flat);
+            o[at::AIR..at::AIR + 4].copy_from_slice(&r.air);
+            o[at::DIRT..at::DIRT + 4].copy_from_slice(&r.dirt);
+            for w in 0..4 {
+                o[at::BUMP + w] = (b.wheels[w].press - a.wheels[w].press) / DT;
+                o[at::ALONG + w] = b.wheels[w].along;
+                o[at::ACROSS + w] = b.wheels[w].across;
+            }
+            o[at::TURBO] = r.pedals[0];
+            o[at::CLUTCH] = 0.0;
+            o[at::FUEL] = r.fuel;
+            o[at::BENT] = r.bent;
+            o[at::UNDER] = r.under;
+            o[at::WAKE] = FORMULA.draft[1] * b.draft;
+            o[at::HEADWIND] = 0.0;
             let bit = |on: bool, at: u32| u32::from(on) << at;
             words[word::STATUS + i] = (r.compound as u32) << status::COMPOUND
                 | u32::from(r.age.min(127)) << status::AGE
@@ -231,7 +285,9 @@ impl Host for World {
                 | bit(r.blue, status::BLUE)
                 | bit(b.aero < 0.86, status::BROKEN)
                 | bit(r.done, status::DONE)
-                | bit(new.sky.mean() > 0.12 || b.flow < -1e5, status::LAMP);
+                | bit(new.sky.mean() > 0.12 || b.flow < -1e5, status::LAMP)
+                | bit(r.air.iter().any(|a| *a < 0.3), status::PUNCTURE)
+                | bit(r.bent != 0.0, status::BENT);
             let surfaces = b.wheels.iter().rev().fold(0, |all, w| {
                 all << 4 | w.surface as u32 | u32::from(w.grounded) << 3
             });
@@ -272,9 +328,30 @@ impl Host for World {
         o[own::FASTEST_SECTORS..own::PIT_LOSS].copy_from_slice(&new.fastest_sectors);
         o[own::PIT_LOSS] = track.pit_loss();
         o[own::WING] = new.wing;
-        let water = &mut o[own::COUNT..];
-        water[..CELLS].copy_from_slice(&new.sky.water);
-        water[CELLS..].copy_from_slice(&new.sky.line);
+        o[own::FRONT_BRAKES] = crate::garage::front_brakes(new.garage.brakes);
+        o[own::BRAKES_SET] = new.garage.brakes;
+        o[own::DIFF_ENTRY] = new.garage.entry;
+        o[own::DIFF_EXIT] = new.garage.exit;
+        o[own::REAR_WING] = new.garage.rear;
+        o[own::HEIGHT] = new.garage.height;
+        o[own::SPRINGS] = new.garage.springs;
+        o[own::FUEL_SET] = new.garage.fuel;
+        o[own::WIND..own::FUEL_LAP].copy_from_slice(&[0.0; 2]);
+        o[own::FUEL_LAP] = 1.6;
+        let lists = [
+            &new.sky.water,
+            &new.sky.line,
+            &new.ground.rubber,
+            &new.ground.crumbs,
+        ];
+        for (out, list) in o[own::COUNT..]
+            .as_chunks_mut::<CELLS>()
+            .0
+            .iter_mut()
+            .zip(lists)
+        {
+            out.copy_from_slice(list);
+        }
 
         words[word::TICK] = new.tick;
         words[word::PHASE] = new.phase as u32;
