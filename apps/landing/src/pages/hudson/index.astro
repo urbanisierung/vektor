@@ -17,7 +17,9 @@ import pfalz from "../../stills/hudson-pfalz.webp";
 import riviera from "../../stills/hudson-riviera.webp";
 import rome from "../../stills/hudson-rome.webp";
 import venice from "../../stills/hudson-venice.webp";
+import etretat from "../../stills/hudson-etretat.webp";
 import hero from "../../stills/hudson-hero.webp";
+import montsaintmichel from "../../stills/hudson-montsaintmichel.webp";
 import night from "../../stills/hudson-night.webp";
 import wasp from "../../stills/hudson-wasp.webp";
 
@@ -62,11 +64,11 @@ const questions: Question[] = [
 <GamePage
   game="hudson"
   title="Hudson: fly over New York and the Alps in your browser"
-  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to the sea or down the Rhine to Amsterdam, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
+  description="Fly a light aircraft, a seaplane or a small helicopter over New York, or from Karlsruhe over the Alps to the sea, down the Rhine to Amsterdam or west to Mont-Saint-Michel, built from open map data. Find sights, fly under the bridges, practise landings. For one player."
   color="#0b1016"
   hero={{ src: hero, alt: "Lower Manhattan from over the harbour in late afternoon light, under scattered clouds" }}
   name={["", "Hudson"]}
-  lead="New York from a small aircraft, street by street, or from Karlsruhe to Venice, Rome, Barcelona, the Riviera or Amsterdam. Built from open map data. You start in the air over the harbour. For one player."
+  lead="New York from a small aircraft, street by street, or from Karlsruhe to Venice, Rome, Barcelona, the Riviera, Amsterdam or Mont-Saint-Michel. Built from open map data. You start in the air over the harbour. For one player."
   level={5}
   controls={[
     { title: "Flying", rows: flying },
@@ -96,6 +98,7 @@ const questions: Question[] = [
       <p><b>Karlsruhe to Rome.</b> Down Lake Como, low along the Cinque Terre, then in from the sea and up the Tiber to the Colosseum.</p>
       <p><b>Karlsruhe to the Riviera.</b> Along the wall of the Eiger, down a valley of waterfalls, once round the Matterhorn, and then the sea at Monte Carlo and Nice.</p>
       <p><b>Karlsruhe to Amsterdam.</b> Follow one river to the sea: castles and the Loreley, Cologne's cathedral, canals and windmills. About an hour, and it flies by itself until you touch the stick.</p>
+      <p><b>Karlsruhe to Mont-Saint-Michel.</b> Follow the Seine past the Eiffel Tower, fly along the chalk arches of Étretat, and land by the Mont in the evening, with the sea all around it.</p>
       <p><b>Sights.</b> Come near one and learn two things about it.</p>
       <p><b>Bridge run.</b> Under the East River bridges, against the clock.</p>
       <p><b>Landings.</b> From JFK to a heliport on the East River, each with a mark.</p>
@@ -157,6 +160,14 @@ const questions: Question[] = [
       <figure>
         <Picture src={amsterdam} alt="The rings of canals and the red roofs of Amsterdam in evening light" {...wide} />
         <figcaption>Amsterdam, where the river ends.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={etretat} alt="White chalk cliffs with two arches over the sea" {...wide} />
+        <figcaption>Étretat, between Paris and the Mont.</figcaption>
+      </figure>
+      <figure>
+        <Picture src={montsaintmichel} alt="Mont-Saint-Michel in evening light: the abbey above the village and its walls, the sea all around" {...wide} />
+        <figcaption>Mont-Saint-Michel at high water.</figcaption>
       </figure>
       <figure>
         <Picture src={night} alt="Midtown Manhattan by night, lit windows as far as you can see" {...wide} />

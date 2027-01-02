@@ -34,6 +34,7 @@
 - Hudson: a fourth long flight from Karlsruhe, to the Riviera, in four stages past the Eiger and round the Matterhorn to Monte Carlo and Nice. All long flights stand on a map in the menu, with their length and time.
 - Hudson teaches you to fly: a first flight in three minutes, an instructor who lets go as you get better, a landing trainer, and a licence for each aircraft. Lost? Press G anywhere and be talked down.
 - Hudson flies down the Rhine: past the Loreley and its castles, around Cologne's cathedral, to the canals, windmills and beaches of Amsterdam.
+- Hudson flies west: from Karlsruhe over Paris and the white cliffs of Étretat to Mont-Saint-Michel. Boats no longer sail through moles.
 - Hudson: trees, cars and trains are back in every place outside New York, and snow lies softly on rock.
 - Hudson: living water, a soft horizon, clouds without steps, lit windows at night, a new menu and a display readable on snow and at night.
 - Hue and Cry, a city caper seen from above: a port in the shape of a hand, witnesses who tell only what they could see, 25 jobs, and an errand of the day.
