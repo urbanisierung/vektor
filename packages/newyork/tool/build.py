@@ -216,6 +216,8 @@ COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vine
 COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
 if PLACE.get("mountains"):
     COVER |= dict(barren="rock", snow="rock", moss="grass")
+# Classes of the map's water that are none to look at.
+DRY = {"cape", "shoal", "fairway", "bay", "strait", "waterfall", "wastewater"}
 SPORT = dict(baseball="baseball", softball="baseball", tennis="tennis", pickleball="tennis", basketball="basketball")
 # In land.bin, which has room for few kinds.
 COARSE = {14: 6, 15: 5, 16: 5, 17: 5, 26: 6}
@@ -267,8 +269,7 @@ def areas():
     take("land_use", lambda s, c: "grass" if c in grass else "pitch" if c in ("pitch", "track", "playground") else "cemetery" if c in ("cemetery", "grave_yard") else "sand" if c in ("bunker", "beach") else "rail" if c == "railway" else "paved" if c in ("pedestrian", "plaza") else None)
     take("land", lambda s, c: "wood" if s == "forest" else "sand" if s == "sand" else "marsh" if s == "wetland" else "rock" if c in ("bare_rock", "scree", "shingle") else "ice" if s == "glacier" and PLACE.get("ice") else "grass" if s in ("grass", "shrub") else None)
     take("infrastructure", lambda s, c: "pier" if s == "pier" else "runway" if c in ("runway", "taxiway", "helipad") else "parking" if c == "parking" else "paved" if c == "apron" else None)
-    dry = {"swimming_pool", "cape", "shoal", "fairway", "bay", "strait", "waterfall", "wastewater"}
-    take("water", lambda s, c: "pool" if c == "swimming_pool" else None if c in dry else "water")
+    take("water", lambda s, c: "pool" if c == "swimming_pool" else None if c in DRY else "water")
     known = sum(len(o[1]) for o in out)
     if PLACE.get("country"):
         take("land_cover", lambda s, c: COVER.get(s))
@@ -409,6 +410,7 @@ def rays(lines, middle):
 
 
 # --- buildings ---
+DECK = 3  # metres of a houseboat over the water
 KIND = dict(house=0, row=1, masonry=2, tower=3, glass=4, stone=5, shed=6, civic=7, garage=8)
 ROOF = dict(flat=0, gabled=1, hipped=2, pyramidal=3, round=4, dome=5, onion=5, skillion=6, saltbox=1, gambrel=1, half_hipped=2, mansard=2)
 
@@ -486,6 +488,27 @@ def between_parts(g, h, known, owner, p, base, ph, use):
     return np.array(out), np.array(of), np.array(high, float)
 
 
+def afloat(g, cls, known):
+    """What stands on the water, and what of it is a boat: houseboats, pontoons and river baths, which the map has among its houses: on the water, off the piers, and called a houseboat or of no
+    height that anybody knows. They would get that of the houses on the quay. What stands on stilts or in a basin has a height or a name for it."""
+    w, a = load("water", ["class"])
+    w = w[(shapely.get_dimensions(w) == 2) & np.array([c not in DRY | {"swimming_pool"} for c in a["class"]])]
+    p, b = load("infrastructure", ["subtype"])
+    p = p[(shapely.get_dimensions(p) == 2) & np.array([s == "pier" for s in b["subtype"]])]
+    g = shapely.make_valid(g)
+    wet = np.zeros(len(g))
+    for ground, sign in ((w, 1), (p, -1)):
+        ground = shapely.make_valid(ground)
+        i, j = shapely.STRtree(ground).query(g, predicate="intersects")
+        np.add.at(wet, i, sign * shapely.area(shapely.intersection(g[i], ground[j])))
+    boat = np.array([c == "houseboat" for c in cls])
+    stands = np.array([c in ("storage_tank", "stilt_house", "bridge_structure") for c in cls])
+    # A hall larger than any ship there is a pier that the map has not drawn.
+    area = shapely.area(g)
+    wet = (wet > 0.8 * area) & ~stands
+    return wet, wet & (boat | ~known & (area < 3000))
+
+
 def buildings():
     columns = ["id", "subtype", "class", "names", "height", "min_height", "num_floors", "roof_shape", "roof_height", "is_underground", "facade_color", "roof_color", "facade_material", "roof_direction"]
     g, a = load("building", [*columns, "has_parts"])
@@ -510,6 +533,9 @@ def buildings():
     base = np.nan_to_num(floats(a["min_height"]))
     middle = middles(g)
     mark = marked(middle)
+    wet, boat = (v & (mark == 0) for v in afloat(g, a["class"], known))
+    h[boat] = np.minimum(h[boat], DECK)
+    print("afloat", int(boat.sum()), flush=True)
     most = np.full(len(g), np.inf)
     for x, z, high in HEIGHTS:
         i = np.argmin(np.hypot(middle[:, 0] - x, middle[:, 1] - z))
@@ -520,6 +546,8 @@ def buildings():
     kinds = np.array([kind_of(s, c, *q) for s, c, *q in zip(a["subtype"], a["class"], h, area, roll)])
     shapes = np.array([ROOF.get(r, 0) for r in a["roof_shape"]])
     tops = np.nan_to_num(floats(a["roof_height"]))
+    # Plain and flat: the houses' styles would put tiled gables on them.
+    kinds[boat], shapes[boat], tops[boat] = KIND["garage"], ROOF["flat"], 0
 
     ph = floats(b["height"])
     pf = floats(b["num_floors"])
@@ -545,6 +573,7 @@ def buildings():
         np.concatenate([tops[keep], np.nan_to_num(floats(b["roof_height"]))[pk], np.zeros(len(rest))]),
         more(mark, np.maximum(np.where(owner >= 0, mark[owner], 0), marked(shapely.get_coordinates(shapely.centroid(p))) if PLACE.get("country") else 0)),
         *(more(own[:, i], others[:, i]) for i in range(own.shape[1])),
+        more(wet, np.zeros(len(p), bool)),
     ]
     # As high as its highest part, where it has any.
     peak = np.minimum(np.where(highest > 0, highest, h), most)
@@ -556,7 +585,7 @@ def buildings():
     g, *cols = pieces(*cols)
     for x, z, w, d, turn, high in TOWERS:
         g = np.append(g, shapely.affinity.rotate(shapely.box(x - w / 2, z - d / 2, x + w / 2, z + d / 2), turn))
-        cols = [np.append(c, v) for c, v in zip(cols, [high, 0, KIND["glass"], *[0] * 9])]
+        cols = [np.append(c, v) for c, v in zip(cols, [high, 0, KIND["glass"], *[0] * 10])]
     if "detail" in PLACE:
         g, cols = as_rows(shapely.make_valid(g), cols, cols[6])
     ok = shapely.get_dimensions(g) == 2
@@ -704,10 +733,18 @@ def encode(s):
 def main():
     os.makedirs(f"{OUT}/tiles", exist_ok=True)
     tiles = Tiles()
-    g, (top, base, kind, roof, roof_height, mark, *look), marks = buildings()
+    g, (top, base, kind, roof, roof_height, mark, *look, wet), marks = buildings()
     print("buildings", len(g), flush=True)
     c = shapely.get_coordinates(shapely.centroid(g))
     ground = height_at(c[:, 0], c[:, 1])
+    ag, ak = areas()
+    print("areas", len(ag), flush=True)
+    if PLACE.get("country"):
+        # What stands in the water where the game has it at 0 begins there, however high the land's grid has the quay. Lakes keep their height.
+        rivers = [w for w in shapely.get_parts(shapely.union_all(ag[ak == AREA["water"]])) if np.abs(shapely.bounds(w)).max() > HALF - 1]
+        rivers = np.array(rivers, object)
+        there = np.flatnonzero(wet & (ground < PLACE.get("weirs", 30)))
+        ground[there[np.unique(shapely.STRtree(rivers).query(shapely.points(c[there]), predicate="within")[0])]] = 0
     dm = lambda v: np.clip(np.round(v * 10), 0, 65535).astype(np.uint16)
     for tile, i in grouped(tile_of(c[:, 0], c[:, 1])):
         i = i[np.argsort(-top[i], kind="stable")]  # tallest first: far away only the first ones are drawn
@@ -740,8 +777,6 @@ def main():
         wide = np.array([WIDTH[k] * 4 for k in rk[i]], np.uint8)
         tiles.put(tile, "roadWidth", np.where(ray[i], np.maximum(wide, 40), wide).astype(np.uint8))
 
-    ag, ak = areas()
-    print("areas", len(ag), flush=True)
     rows = np.arange(COLUMNS) * TILE - HALF
     tree = shapely.STRtree(ag)
     for j, z in enumerate(rows):
