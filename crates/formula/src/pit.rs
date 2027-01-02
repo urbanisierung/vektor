@@ -205,19 +205,21 @@ impl World {
         })
     }
 
-    /// The best plan with one more stop at most, or none: laps until it, the set for it, and what it all costs.
+    /// The best plan with one more stop at most, or none: laps until it, the set for it, and what it all costs. `sick`:
+    /// seconds that each lap costs until then, by what the stop mends.
     fn plan(
         &self,
         compound: Compound,
         wear: f32,
         left: usize,
         stop: f32,
+        sick: f32,
     ) -> (f32, Option<(usize, Compound)>) {
         let waters = self.waters();
         let water = &waters[..left.min(80)];
-        let mut best = (self.stint(compound, wear, water), None);
+        let mut best = (self.stint(compound, wear, water) + sick * left as f32, None);
         for k in 0..water.len() {
-            let before = self.stint(compound, wear, &water[..k]) + stop;
+            let before = self.stint(compound, wear, &water[..k]) + sick * k as f32 + stop;
             if before > best.0 {
                 break;
             }
@@ -236,7 +238,7 @@ impl World {
         let mut best = (f32::MAX, Compound::Medium);
         for (k, c) in COMPOUNDS.into_iter().enumerate() {
             let taste = 3.5 * (dice(self.seed, 500 + (i * 5 + k) as u32) - 0.5);
-            let (cost, _) = self.plan(c, 0.0, usize::from(self.laps), track.pit_loss());
+            let (cost, _) = self.plan(c, 0.0, usize::from(self.laps), track.pit_loss(), 0.0);
             if cost + taste < best.0 {
                 best = (cost + taste, c);
             }
@@ -260,8 +262,8 @@ impl World {
         let flat = me.flat.iter().fold(0.0_f32, |a, b| a.max(*b));
         let hole = me.car.wheels.iter().any(|w| w.air < 0.9);
         let sick = 0.16 * (1.0 - me.car.aero) + 0.01 * flat + 0.01 * me.bent.abs();
-        let hurt = (sick * self.lap_time + if hole { 30.0 } else { 0.0 }) * left as f32;
-        let (_, plan) = self.plan(me.compound, me.wear, left as usize, stop - hurt);
+        let sick = sick * self.lap_time + if hole { 30.0 } else { 0.0 };
+        let (_, plan) = self.plan(me.compound, me.wear, left as usize, stop, sick);
         if let Some((0, next)) = plan {
             let me = &mut self.racers[i];
             (me.pit, me.next) = (Pit::Called, next);
