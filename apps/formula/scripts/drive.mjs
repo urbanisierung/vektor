@@ -2,7 +2,7 @@
 //   pnpm --filter @vektor/formula drive [beginner|casual|quick] [laps] ["query"]    seconds; needs formula-wasm's build
 //   PAGE=1 pnpm --filter @vektor/formula drive ...      the built page, faster than time, nothing drawn; minutes (`SECONDS=20` of the race: one)
 // Prints every lap (time, seconds beyond the edge, spins, hits, whether it counts) and where it went wrong.
-// `help=63` in the query is the usual help, `help=0` none; `wet=0.8`; `trial` alone, else `laps=`, `place=`, `rivals=`,
+// `help=447` in the query is the usual help, `help=0` none; `wet=0.8`; `trial` alone, else `laps=`, `place=`, `rivals=`,
 // `level=`. Exits 1 on an error in the page.
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";

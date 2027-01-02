@@ -79,3 +79,31 @@ Owns `packages/racing/src`, `apps/formula/src/{feel,sound,play,show,names}`. Gre
 ## Done
 
 Tests, lint, types, format, build of every package one touched; the races; `drive.mjs`; `play.mjs` whole by keys and by thumbs; stills looked at. Nothing here was ever on a real graphics card: say so.
+
+## Notes: feel
+
+Where to tune:
+
+- Cameras: shapes in `apps/formula/src/feel/index.ts` (`ride`: hertz, damping, gain of the mount; `neck`), what hubs, floor and blows do to
+  a mount in `packages/racing/src/ride.ts` (top). `Followed.hubs` is `Car.bump`; on a tape it is made from `press`. Calm mode switches ride and neck off.
+- Rumble: `packages/racing/src/rumble.ts`; what is felt: `feelOf` in `apps/formula/src/feel/controls.ts`.
+- Sound: what is heard when in `sound/hear.ts` of the game; the voices in `packages/racing/src/sound/{drive,contact,echo}.ts`, each with its numbers at the top.
+- Setup: words, steps and the three ready ones in `play/setup.ts`. The circuit keeps it; the lesson drives the middle.
+- Lap against the best: `play/trace.ts` (every 10 m), drawn by `play/trace-view.ts`. Words at the first time: `play/tips.ts`, kept as `told` in the store.
+- Page of the car: `T`, d-pad down, a tap on the dials. Brakes `1` and `2`, L3 and R3, minus and plus on the page.
+
+Commands: sounds as files and spectra without speakers `NODE_PATH=$(npm root -g) node src/sound/render.mjs out/ [rubber around lap street ...]` in
+`apps/formula`; menus, setup, lap and page in the real page `PICTURES=0 pnpm --filter @vektor/formula play out/ trial weekend garage`.
+
+Traps:
+
+- All of `packages/racing` that is new is opt-in: a shape without `ride`, `neck` and `weight`, a `Feeling` without `flat`, `turns` and `front` and
+  the old voices do to the last bit what they did. Green Wave uses them so.
+- Help saved before `Help.rack` existed gets that bit once (`helps` in the store says which bits were known). A new bit does the same.
+- A press of a key must come from an event, not from a look once a frame: at few frames a second short presses are lost.
+- The tape has 12 words a car. `along` and `across` in a replay come out of `spin`, `speed` and `slip`; wind and wake are not on it.
+
+Guesses, no published value behind them: gains of the cameras' mounts, the neck's hertz, every loudness, the strength of the rumble, when a tip comes.
+
+Open: to be tuned once the physics is whole: gains of the cameras, `turbo` and clutch in the sound, fuel and damage on the page, the numbers behind
+the three ready setups (so far only words: nobody has timed them). Steering wheels push back in no browser. The pedals and axes of a wheel can be taught (`feel.inputs.wheel.teach`), but no menu does.

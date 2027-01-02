@@ -47,6 +47,11 @@ async function sit(context, query = "") {
   const frames = (n) => page.evaluate((k) => window.frames(k), n);
   const seated = async () => {
     await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+    // With pictures the pipelines are made first, and the car waits for them.
+    if (!dry)
+      await page.waitForFunction(() => document.querySelector("#start")?.hidden ?? true, null, {
+        polling: 200,
+      });
     await frames(5);
   };
   await page.goto(`${server.resolvedUrls.local[0]}?tier=low&texels=64&scale=0.6&${query}`);

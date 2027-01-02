@@ -71,3 +71,33 @@ test("strength 0, no pad and no actuator are all silent", () => {
   rumble.update(1 / 60, {} as Gamepad, { ...calm(), hit: 1 }, 1);
   expect(it.played).toEqual([]);
 });
+
+const strong = (feel: Partial<Feeling>, seconds = 1): number[] => {
+  const rumble = createRumble();
+  const it = fake();
+  for (let i = 0; i < seconds * 60; i++) rumble.update(1 / 60, it.pad, { ...calm(), ...feel }, 1);
+  return it.played.map((p) => p.params["strongMagnitude"]!);
+};
+
+test("a flat spot knocks with the turns of its wheel", () => {
+  const sent = strong({ flat: 0.5, turns: 2 }, 3);
+  let knocks = 0;
+  for (let i = 1; i < sent.length; i++) if (sent[i]! > 0.3 && sent[i - 1]! < 0.3) knocks++;
+  // Twice a second for three.
+  expect(knocks).toBeGreaterThanOrEqual(5);
+  expect(knocks).toBeLessThanOrEqual(6);
+  expect(strong({ flat: 0 })).toEqual([]);
+});
+
+const weak = (front: number): number => {
+  const rumble = createRumble();
+  const it = fake();
+  rumble.update(1 / 60, it.pad, { ...calm(), front }, 1);
+  return it.played[0]?.params["weakMagnitude"] ?? 0;
+};
+
+test("the front hums as it pulls, and the hum is gone when it lets go", () => {
+  expect(weak(0.9)).toBeGreaterThan(weak(0.5));
+  expect(weak(0.5)).toBeGreaterThan(0);
+  expect(weak(0.2)).toBe(0);
+});
