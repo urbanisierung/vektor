@@ -116,7 +116,7 @@ function face(
     ];
     return {
       wall,
-      top: [wall.at(-1)!, back([22, lip + 0.9]), back([58, lip + 0.7]), back([98, lip - 9])],
+      top: [wall.at(-1)!, back([22, lip + 0.9]), back([80, lip + 0.7]), back([122, lip - 9])],
     };
   });
   for (let i = 1; i < points.length; i++) {

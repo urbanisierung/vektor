@@ -644,10 +644,10 @@ const table = {
   eyeWhite: { baseColor: [0.74, 0.75, 0.75], roughness: 0.4 },
   /** Normandy: the granite of the Mont, its rock and turf; white chalk with bands of flint; the pale stone, zinc and bronze of Paris. */
   abbeyStone: stucco([0.43, 0.375, 0.29], 0.62, 0.47, 0.3),
-  rockAbbey: { ...plain("lm-granite", 11), baseColor: [0.3, 0.265, 0.21] },
+  rockAbbey: { baseColor: [0.2, 0.175, 0.14], roughness: 1 },
   bayGrass: { baseColor: [0.085, 0.115, 0.045], roughness: 0.95 },
-  chalk: { ...plain("lm-granite", 26), baseColor: [0.68, 0.65, 0.57] },
-  chalkBand: { ...plain("lm-granite", 9), baseColor: [0.44, 0.41, 0.35] },
+  chalk: { baseColor: [0.66, 0.635, 0.56], roughness: 1 },
+  chalkBand: { baseColor: [0.43, 0.405, 0.345], roughness: 1 },
   perret: stucco([0.47, 0.43, 0.37], 0.42, 0.36, 0.28),
   woodDark: { ...plain("lm-granite", 2), baseColor: [0.1, 0.075, 0.055] },
   shingleOld: { ...plain("lm-granite", 2.5), baseColor: [0.19, 0.165, 0.14] },

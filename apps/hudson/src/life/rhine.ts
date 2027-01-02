@@ -180,6 +180,8 @@ export interface Low extends Pick<Life, "flocks"> {
   /** Share of wood without trees, of grass without trees. */
   bare: number;
   grass: number;
+  /** Share of marsh without trees. Default 0.55. */
+  marsh?: number;
   cab: Life["looks"]["cab"];
 }
 export const low = (o: Low): Life => ({
@@ -191,7 +193,7 @@ export const low = (o: Low): Life => ({
     { area: Area.orchard, apart: 10, size: 1, bare: 0.12, conifers: 0 },
     { area: Area.allotments, apart: 17, size: 1, bare: 0.3, conifers: 0.08 },
     { area: Area.farm, apart: 38, size: 90, bare: 0.84, conifers: 0 },
-    { area: Area.marsh, apart: 14, size: 50, bare: 0.55, conifers: 0 },
+    { area: Area.marsh, apart: 14, size: 50, bare: o.marsh ?? 0.55, conifers: 0 },
     { area: Area.cemetery, apart: 14, size: 1, bare: 0, conifers: 0.3 },
   ],
   waters: { apart: 42, routes: o.routes },

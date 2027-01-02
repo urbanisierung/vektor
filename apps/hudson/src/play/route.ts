@@ -141,7 +141,7 @@ export const ROUTES: readonly Route[] = [
     about: "Round the Eiffel Tower, along the chalk arches of Étretat, to an abbey in the sea.",
     minutes: 60,
     // Noon over Paris; the cliffs look west and have the sun in the afternoon; the abbey in the last light.
-    hours: [10, 12.5, 16, 17.5],
+    hours: [10, 12.5, 17, 18],
     onTheWay: [
       "",
       "Over the Vosges, Lorraine and the vineyards of Champagne, and then the Marne leads into the city.",

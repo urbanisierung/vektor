@@ -6,6 +6,7 @@ import { streets } from "./paris";
 
 /** Kinds of city_town.wgsl. */
 const Kind = {
+  glass: 73,
   home: 64,
   terrace: 65,
   villa: 66,
@@ -62,6 +63,8 @@ export interface Look {
   mansard?: boolean;
   /** Share of the houses in closed rows that are built of blocks of `stone`; 0.16 if left out. */
   ashlar?: number;
+  /** Where towers are of glass, in these colours. */
+  glass?: { quarters: readonly Quarter[]; colours: readonly number[] };
   /** Where every small house has a strong colour of its own. */
   bright?: { quarters: readonly Quarter[]; colours: readonly number[] };
 }
@@ -155,6 +158,13 @@ export const tiled = (look: Look): Dress => {
         paint(steel ? pickOf(METAL, own(2)) : pickOf(STONE, own(2)));
         if (!steel && full > 0.7) pitch(Shape.gabled, 0.3, 4);
         else flat();
+        continue;
+      }
+      if (high > 38 && look.glass && own(3) < 0.8 && within(look.glass.quarters, cx, cz)) {
+        b.kind[i] = Kind.glass;
+        b.material[i] = Wall.cladding;
+        b.colour[i] = pickOf(look.glass.colours, own(4));
+        flat();
         continue;
       }
       if (high > 38) {

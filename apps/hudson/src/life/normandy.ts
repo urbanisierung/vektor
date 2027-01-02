@@ -264,5 +264,7 @@ export const MONT_SAINT_MICHEL = low({
   trains: [WHITE, BLUE, WHITE],
   bare: 0.16,
   grass: 0.93,
+  // Salt meadow: the tide comes over it, and sheep graze it.
+  marsh: 1,
   cab: CAB,
 });

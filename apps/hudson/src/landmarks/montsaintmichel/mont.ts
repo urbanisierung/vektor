@@ -123,11 +123,27 @@ export function rockAt(x: number, z: number): number {
   return slope(a, Math.min(1, Math.max(0, (r - h) / (s - h))));
 }
 
+/** Metres from the middle to the wall that stands in the sea at this angle: the rock stays behind it. */
+function wallAt(angle: number): number {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  let far = 0;
+  for (const line of [WALLS[0]!.slice(0, 12), WALLS[1]!])
+    line.slice(1).forEach(([bx, bz], i) => {
+      const [ax, az] = line[i]!;
+      const [dx, dz] = [bx - ax, bz - az];
+      const d = c * dz - s * dx;
+      const [t, u] = [(ax * dz - az * dx) / d, (ax * s - az * c) / d];
+      if (t > far && u >= 0 && u <= 1) far = t;
+    });
+  return far || Infinity;
+}
+
 function rock(kit: Kit, level: Level, n: number, rings: number): void {
   const rows = Array.from({ length: rings + 2 }, (_, k) =>
     Array.from({ length: n + 1 }, (__, i): V3 => {
       const a = ((i % n) / n) * Math.PI * 2 - Math.PI;
-      const [h, s] = [reach(ABBEY, a) - 8, reach(SHORE, a)];
+      const wall = wallAt(a) - 2;
+      const [h, s] = [reach(ABBEY, a) - 8, Math.min(wall, reach(SHORE, a))];
       const t = k / rings;
       const wild = (1 - east(a)) * (level === "near" ? 1 : 0.4);
       const [nx, nz] = [Math.cos(a), Math.sin(a)];
@@ -137,10 +153,10 @@ function rock(kit: Kit, level: Level, n: number, rings: number): void {
         0.55 * noise(nx * 19, nz * 19 + t * 9, 8) +
         0.4 * noise(nx * 46 + t * 5, nz * 46 + t * 17, 12);
       if (k > rings) {
-        const r = s - 2 + 5 * wild * (1 + lump);
+        const r = Math.min(wall, s - 2 + 5 * wild * (1 + lump));
         return at(Math.cos(a) * r, -8, Math.sin(a) * r);
       }
-      const r = h + (s - h) * t + wild * 2.5 * lump * t;
+      const r = Math.min(wall, h + (s - h) * t + wild * 2.5 * lump * t);
       return at(
         Math.cos(a) * r,
         slope(a, t) + wild * 4.5 * lump * Math.min(1, t * 3),

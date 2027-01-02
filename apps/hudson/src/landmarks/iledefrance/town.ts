@@ -653,7 +653,8 @@ const stade: Model = {
         return [Math.sign(c) * Math.abs(c) ** 0.9 * a, y, Math.sign(s) * Math.abs(s) ** 0.9 * b];
       });
     const up = (rows: V3[][], stuff: StuffName): void => {
-      kit.both(stuff).grid(rows);
+      // It faces away from cross(along, next row).
+      kit.both(stuff).grid(rows.toReversed());
     };
     // The stands, from the pitch outwards.
     up(

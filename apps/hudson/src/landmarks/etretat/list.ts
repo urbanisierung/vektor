@@ -30,7 +30,7 @@ export const SIGHTS: readonly Sight[] = [
     x: -1722,
     z: -13_264,
     height: 65,
-    view: [-2150, 60, -13_500],
+    view: [-1960, 50, -13_020],
     text: "The smallest of the three arches. People see an elephant in it that dips its trunk into the sea.",
   },
   {

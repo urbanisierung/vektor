@@ -102,7 +102,7 @@ def level_strips(raw):
 
 def sea_cliffs(raw):
     """The land with upright cliffs over the sea, for places with `cliffs`: the measurement lays them down over a hundred metres. Towards the sea
-    it is flat, and behind the cliff it has the height it has further inland. Its grid of 40 m falls behind the map's line, where a model of the
+    it is flat, and that many metres behind the cliff it has the height it has further inland. Its grid of 40 m falls behind the map's line, where a model of the
     cliff with a meadow on top covers it: apps/hudson/src/landmarks/kit/chalk.ts."""
     g, a = load("land", ["class"])
     w, b = load("water", ["class"])
@@ -124,6 +124,7 @@ def sea_cliffs(raw):
     middle = ends.mean(1)
     high = np.max([raw(*(middle + inward * k).T) for k in (30, 60, 90, 120)], axis=0)
     tree = shapely.STRtree(shapely.linestrings(ends))
+    far = PLACE["cliffs"]
 
     def steep(x, z):
         x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
@@ -131,7 +132,7 @@ def sea_cliffs(raw):
         flat, px, pz = h.reshape(-1), x.reshape(-1), z.reshape(-1)
         i, k = tree.query_nearest(shapely.points(px, pz), max_distance=130, all_matches=False)
         off = (px[i] - middle[k, 0]) * inward[k, 0] + (pz[i] - middle[k, 1]) * inward[k, 1]
-        flat[i] = np.where(off > 42, np.maximum(flat[i], high[k]), np.minimum(flat[i], 1.2))
+        flat[i] = np.where(off > far, np.maximum(flat[i], high[k]), np.minimum(flat[i], 1.2))
         return flat.reshape(h.shape)
 
     return steep
@@ -209,7 +210,7 @@ def heights():
 height_at = heights()
 
 # --- areas: everything flat that is not a road ---
-AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29, ice=30)
+AREA = dict(water=1, grass=2, wood=3, sand=4, pitch=5, paved=6, pier=7, marsh=8, cemetery=9, rail=10, rock=11, pool=12, runway=13, parking=14, baseball=15, tennis=16, basketball=17, farm=18, heath=19, lawn=20, gravel=22, forecourt=26, vineyard=27, orchard=28, allotments=29, ice=30)
 # What New York has none of, by class of the map; and what covers the ground where the map says nothing.
 COUNTRY = dict(farmland="farm", orchard="orchard", plant_nursery="orchard", vineyard="vineyard", allotments="allotments", farmyard="gravel", quarry="gravel", industrial="forecourt", commercial="forecourt", retail="forecourt", works="forecourt", garages="forecourt")
 COVER = dict(crop="farm", grass="grass", shrub="grass", forest="wood", wetland="marsh")
@@ -231,6 +232,15 @@ def salt_meadow(high):
     above = binary_opening(height_at(*np.meshgrid(at, at)) > high, np.ones((3, 3), bool))
     cells = [shapely.box(at[a] - 20, z - 20, at[b - 1] + 20, z + 20) for z, row in zip(at, above) for a, b in np.flatnonzero(np.diff(np.pad(row, 1).astype(int))).reshape(-1, 2)]
     return shapely.union_all(cells).buffer(30).buffer(-60).buffer(30).simplify(6)
+
+
+def tide_over():
+    """The sea at high water, without its edge."""
+    g, a = load("water", ["class"])
+    sea = shapely.union_all(shapely.make_valid(g[np.array([c == "ocean" for c in a["class"]])]))
+    sea = shapely.difference(sea, salt_meadow(PLACE["meadow"])).buffer(-8)
+    shapely.prepare(sea)
+    return sea
 
 
 def areas():
@@ -278,8 +288,15 @@ def areas():
         out += grazed
     g = np.concatenate([o[0] for o in out])
     k = np.concatenate([o[1] for o in out])
+    if meadow is not None:
+        # Short grass, and mud and pools only along the tide's edge.
+        rim = shapely.difference(meadow, meadow.buffer(-110))
+        k[k == AREA["marsh"]] = AREA["heath"]
+        rims = shapely.get_parts(shapely.intersection(shapely.union_all(grazed[0][0]), rim))
     guessed = np.zeros(len(k), int)
     guessed[known : known + len(out[4][1]) if len(out) > 4 else known] = -1
+    if meadow is not None:
+        g, k, guessed = np.concatenate([g, rims]), np.concatenate([k, np.full(len(rims), AREA["marsh"])]), np.concatenate([guessed, np.zeros(len(rims), int)])
     keep = (shapely.get_dimensions(g) == 2) & (shapely.area(g) > 30)
     if "river" in PLACE:
         # A scrap of beach under a steep bank would lie in the river at the height of the land's grid.
@@ -291,7 +308,7 @@ def areas():
         keep &= fine | (shapely.area(g) > 150) & ((k != AREA["water"]) | (slim > 3.5))
     g, k, guessed = shapely.simplify(g[keep], np.where(fine[keep], 0.6, 1.5)), k[keep], guessed[keep]
     # Painted in this order: water over parks, piers over water, runways over all.
-    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
+    rank = {v: i for i, v in enumerate(AREA[n] for n in ("farm", "orchard", "forecourt", "grass", "allotments", "vineyard", "gravel", "cemetery", "wood", "heath", "marsh", "rock", "ice", "lawn", "sand", "rail", "paved", "parking", "pitch", "baseball", "tennis", "basketball", "water", "pool", "pier", "runway"))}
     if PLACE.get("country"):
         # Lawns in a square lie on its stones, squares in a park on its grass: the smaller on the larger.
         rank |= dict.fromkeys((AREA[n] for n in ("grass", "paved", "parking", "gravel")), rank[AREA["paved"]])
@@ -330,6 +347,7 @@ def one_way(rule):
 def roads():
     g, a = load("segment", ["subtype", "class", "subclass", "road_flags", "level_rules", "access_restrictions"])
     lines, kinds, levels, ways = [], [], [], []
+    wet = tide_over() if "meadow" in PLACE else None
     for line, _, cls, sub, flags, rules, access in zip(g, *a.values()):
         kind = ROAD.get(cls, 0)
         # Pavements are painted beside their street.
@@ -341,6 +359,9 @@ def roads():
         bridges = list(spans(flags, lambda r: "is_bridge" in r["values"] and 1))
         level = list(spans(rules, lambda r: r["value"]))
         if not (tunnels or bridges or level):
+            # People walk across the sands at low tide.
+            if wet is not None and kind == 9 and wet.intersects(line):
+                line = shapely.difference(line, wet)
             lines.append(line), kinds.append(kind), levels.append(0), ways.append(way)
             continue
         cuts = sorted({0, 1, *(c for s in (tunnels, bridges, level) for a0, b0, _ in s for c in (a0, b0))})
