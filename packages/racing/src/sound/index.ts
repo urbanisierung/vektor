@@ -5,3 +5,6 @@ export * from "./nodes";
 export * from "./sheet";
 export * from "./synth";
 export * from "./tyres";
+export * from "./contact";
+export * from "./drive";
+export * from "./echo";

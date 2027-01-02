@@ -1,6 +1,10 @@
 /** The key moments rendered without speakers, for `render.mjs`. */
+import { Car, CAR_STRIDE, LAYOUT, openDesk, openRoad, Word } from "@vektor/formula-wasm";
+import wasm from "@vektor/formula-wasm/sim.wasm?url";
+import { loadSim } from "@vektor/shell";
+import { CIRCUITS } from "../circuits";
 import { createGraph, type Graph } from "./graph";
-import { createFrame, type Frame } from "./hear";
+import { createFrame, createHearing, type Frame, type Listening } from "./hear";
 
 const volumes = { master: 0.8, cars: 0.85, world: 0.8, music: 0.6 };
 
@@ -10,6 +14,8 @@ interface Moment {
   frame?(f: Frame, t: number, g: Graph): void;
   begin?(g: Graph): void;
   inside?: boolean;
+  /** Out of the real sim instead of `frame`: the computer drives on this circuit, in a race or alone, heard after so many seconds. */
+  driven?: { track: number; after: number; race?: boolean };
 }
 
 /** An own car at full throttle, up through the gears from `gear` for `t` seconds. */
@@ -25,6 +31,16 @@ function pull(f: Frame, t: number, g: Graph, at: number): void {
   f.tyres.level = 0.75;
   f.wind = (speed / 90) ** 2;
   if (gear > 1 && into < 1 / 60) g.shift(at, true);
+  gears(f, speed, Math.min(1, t / 2));
+}
+
+/** What turns and scrubs beside an engine at that speed. */
+function gears(f: Frame, speed: number, turbo: number): void {
+  Object.assign(f.drive, { rpm: f.own.rpm, load: f.own.load, flow: f.own.flow, level: 0.56 });
+  f.drive.wheels = speed / 2.23;
+  f.drive.turbo = turbo;
+  f.contact.speed = speed;
+  f.contact.level = 0.75;
 }
 
 const MOMENTS: Record<string, Moment> = {
@@ -65,7 +81,9 @@ const MOMENTS: Record<string, Moment> = {
       f.own.flow = braking ? -1 : 0.6;
       f.tyres.speed = braking ? 86 - (t - 1.5) * 22 : t <= 1.5 ? 86 : 25 + (t - 4.5) * 12;
       f.tyres.level = 0.75;
-      f.tyres.locked = t > 3.2 && t < 3.8 ? 0.5 : 0;
+      gears(f, f.tyres.speed, braking ? Math.max(0, 1 - (t - 1.5) * 1.2) : 1);
+      f.contact.locked = t > 3.2 && t < 3.8 ? 0.8 : 0;
+      f.contact.scrub = t > 3.8 && t < 4.6 ? 1 : 0;
       f.tyres.slip = t > 3.8 && t < 5.2 ? 1.6 : 0.4;
       f.tyres.kerb = t > 4.4 && t < 5.4 ? 0.5 : 0;
       f.tyres.gravel = t > 5.8 ? 1 : 0;
@@ -104,10 +122,43 @@ const MOMENTS: Record<string, Moment> = {
       f.wind = 0.6;
       f.tyres.speed = 70;
       f.tyres.level = 0.75;
-      f.sparks = t > 2 && t < 2.4 ? 1 : 0;
+      gears(f, 70, 0.7);
+      f.contact.floor = t > 2 && t < 2.4 ? 1 : 0;
       if (Math.abs(t - 4) < 1 / 120) g.hit(t, 9, 1, -0.3);
     },
   },
+  /** One after the other, over a car that only rolls: scrub, slide, a wheel that stands, a flat side from fast to slow, the floor. */
+  rubber: {
+    seconds: 15,
+    frame(f, t) {
+      const speed = t < 9 ? 50 : Math.max(4, 75 - (t - 9) * 17);
+      Object.assign(f.own, { level: 0.25, rpm: 7000, load: 0 });
+      Object.assign(f.tyres, { speed, level: 0.75, slip: t > 3 && t < 5 ? 1.6 : 0 });
+      gears(f, speed, 0);
+      f.contact.scrub = t > 1 && t < 3 ? 1 : 0;
+      f.contact.locked = t > 6 && t < 8 ? 1 : 0;
+      f.contact.flat = t > 9 && t < 13 ? 0.6 : 0;
+      f.contact.turns = speed / 2.23;
+      f.contact.floor = t > 13.5 && t < 14.5 ? 1 : 0;
+    },
+  },
+  /** At full speed: open road, a wall on the left, a tunnel, and then behind another car. */
+  around: {
+    seconds: 10,
+    frame(f, t) {
+      Object.assign(f.own, { level: 0.7, rpm: 11_000, load: 1, flow: 0.5 });
+      Object.assign(f.tyres, { speed: 75, level: 0.75 });
+      gears(f, 75, 1);
+      f.echo.left = t > 2 && t < 4 ? 3 : Infinity;
+      f.echo.roof = t > 4.5 && t < 7 ? 1 : 0;
+      const draft = t > 7.5 ? 1 : 0;
+      f.wind = 0.7 * (1 - 0.6 * draft);
+      f.buffet = 0.7 * draft;
+    },
+  },
+  lap: { seconds: 30, inside: true, driven: { track: 0, after: 20 } },
+  street: { seconds: 30, inside: true, driven: { track: 10, after: 45 } },
+  pack: { seconds: 20, inside: true, driven: { track: 1, after: 22, race: true } },
   finish: {
     seconds: 6,
     frame(f, t, g) {
@@ -130,9 +181,11 @@ const MOMENTS: Record<string, Moment> = {
     frame(f, t, g) {
       pull(f, t, g, t);
       f.own.level = 1;
-      f.crowd = f.rain = f.spray = f.sparks = f.wind = 1;
+      f.crowd = f.rain = f.spray = f.buffet = f.wind = 1;
       f.tyres.slip = 2;
-      f.tyres.locked = f.tyres.kerb = 1;
+      f.tyres.kerb = f.echo.roof = 1;
+      f.echo.left = f.echo.right = 1;
+      Object.assign(f.contact, { scrub: 1, locked: 1, flat: 1, turns: 30, floor: 1, level: 1 });
       f.others.forEach((o, v) => Object.assign(o, { car: v + 1, level: 1, rpm: 11_000, load: 1 }));
       if (t % 0.5 < 1 / 60) g.hit(t, 15, 1, 0);
     },
@@ -141,8 +194,54 @@ const MOMENTS: Record<string, Moment> = {
 
 export const NAMES = Object.keys(MOMENTS);
 
+/** The game without its picture: sim, hearing, and the mix at the time of every frame. */
+async function drive(moment: Moment, graph: Graph, f: Frame): Promise<void> {
+  const { track, after, race } = moment.driven!;
+  const sim = await loadSim(new Uint8Array(await (await fetch(wasm)).arrayBuffer()), LAYOUT);
+  sim.solo(0, 1, track, 1);
+  const desk = openDesk(sim);
+  if (race) desk.race(3, 9, 19, 0.5);
+  else desk.trial();
+  desk.autopilot(true);
+  const { length, nodes } = openRoad(sim, track);
+  const hearing = createHearing(length, undefined, {
+    left: nodes.map((n) => n.left.wall),
+    right: nodes.map((n) => n.right.wall),
+    roof: CIRCUITS[track]!.tunnel,
+  });
+  const ear: Listening = {
+    x: 0,
+    y: 0,
+    z: 0,
+    fx: 0,
+    fz: -1,
+    own: 0,
+    inside: moment.inside ?? false,
+    outside: false,
+  };
+  let gear = 0;
+  for (let i = 0; i < (after + moment.seconds) * 60; i++) {
+    sim.step();
+    sim.view(1);
+    const { floats, words } = sim;
+    const at = i / 60 - after;
+    [ear.x, ear.y, ear.z] = [floats[0]!, floats[1]!, floats[2]!];
+    [ear.fx, ear.fz] = [floats[Car.vel]!, floats[Car.vel + 2]!];
+    hearing.hear(f, floats, words, ear, 1 / 60);
+    if (at < 0) continue;
+    graph.frame(f, ear.inside, at);
+    const now = (words[Word.cars]! >> 12) & 15;
+    if (now !== gear) graph.shift(at, now > gear);
+    gear = now;
+  }
+  if (!(f.own.rpm > 0) || floatsBad(sim.floats)) throw new Error("the sim fell silent");
+}
+const floatsBad = (floats: Float32Array): boolean =>
+  floats.subarray(0, CAR_STRIDE).some(Number.isNaN);
+
 export async function renderMoment(name: string) {
-  const { seconds, begin, frame, inside = false } = MOMENTS[name]!;
+  const moment = MOMENTS[name]!;
+  const { seconds, begin, frame, inside = false } = moment;
   const rate = 48_000;
   const ctx = new OfflineAudioContext(2, seconds * rate, rate);
   const t0 = performance.now();
@@ -157,6 +256,7 @@ export async function renderMoment(name: string) {
       graph.frame(f, inside, i / 60);
     }
   }
+  if (moment.driven) await drive(moment, graph, createFrame());
   const out = await ctx.startRendering();
   return { rate, made, channels: [0, 1].map((c) => Array.from(out.getChannelData(c))) };
 }

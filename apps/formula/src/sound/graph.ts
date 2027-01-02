@@ -4,7 +4,9 @@
  */
 import {
   buffer,
+  contactVoice,
   dial,
+  driveVoice,
   engineLoops,
   engineVoice,
   filter,
@@ -13,6 +15,7 @@ import {
   type Samples,
   SINGLE_SEATER,
   tyreVoice,
+  wallEcho,
 } from "@vektor/racing/sound";
 import { type Frame, VOICES } from "./hear";
 import * as made from "./synth";
@@ -41,6 +44,9 @@ export function ceiling(top = 0.93): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+/** The engine without what `driveVoice` says better. */
+const ENGINE = { ...SINGLE_SEATER, turbo: 0, electric: 0 };
+
 export function createGraph(ctx: BaseAudioContext) {
   const shaper = ctx.createWaveShaper();
   shaper.curve = ceiling();
@@ -63,11 +69,16 @@ export function createGraph(ctx: BaseAudioContext) {
   /** Under the helmet the outside is dull. */
   const helmet = filter(ctx, "lowpass", 16_000, 0.5, world);
 
-  const loops = engineLoops(ctx, SINGLE_SEATER);
-  const own = engineVoice(ctx, loops, cars, true);
+  /** All that the own car says: walls give it back. */
+  const mine = gain(ctx, 1, cars);
+  const loops = engineLoops(ctx, ENGINE);
+  const own = engineVoice(ctx, loops, mine, true);
+  const drive = driveVoice(ctx, mine);
   const others = Array.from({ length: VOICES }, () => engineVoice(ctx, loops, cars, false));
   const carOf = new Int16Array(VOICES).fill(-1);
-  const tyres = tyreVoice(ctx, cars);
+  const tyres = tyreVoice(ctx, mine);
+  const contact = contactVoice(ctx, mine);
+  const echo = wallEcho(ctx, mine, cars);
 
   const of = (data: Samples): AudioBuffer => buffer(ctx, data, made.RATE);
   const white = of(made.noise());
@@ -79,8 +90,9 @@ export function createGraph(ctx: BaseAudioContext) {
   const windShape = filter(ctx, "bandpass", 500, 0.45, cars);
   const wind = bed(white, windShape);
   const windHz = dial(windShape.frequency, 0.2);
+  const buffet = bed(of(made.buffet()), cars, 0.15);
   const spray = bed(white, filter(ctx, "highpass", 2400, 0.6, cars));
-  const scrape = bed(of(made.sparks()), cars, 0.02);
+  const scrape = bed(of(made.sparks()), mine, 0.02);
   const rain = bed(of(made.rain()), helmet, 0.6);
   const crowd = bed(of(made.crowd()), helmet, 0.35);
   const chopper = bed(of(made.helicopter()), helmet, 1.2);
@@ -171,7 +183,10 @@ export function createGraph(ctx: BaseAudioContext) {
           0.8 + Math.random() * 0.5,
         );
       }
+      drive.set(f.drive, at);
       tyres.set(f.tyres, at);
+      contact.set(f.contact, at);
+      echo.set(f.echo, at);
       for (let v = 0; v < VOICES; v++) {
         const other = f.others[v]!;
         // A voice that takes another car must not sweep across: it starts silent.
@@ -186,8 +201,9 @@ export function createGraph(ctx: BaseAudioContext) {
       }
       wind(0.28 * f.wind, at);
       windHz(300 + 900 * f.wind, at);
+      buffet(0.4 * f.buffet, at);
       spray(0.14 * f.spray, at);
-      scrape(0.3 * f.sparks, at);
+      scrape(0.22 * f.contact.floor * f.contact.level, at);
       rain(0.24 * f.rain, at);
       crowd(0.45 * f.crowd, at);
       level.helmet(inside ? 3200 : 16_000, at);

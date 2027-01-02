@@ -14,7 +14,10 @@ function race() {
     surfaces(car, Surface.asphalt);
     put(car, Car.rpm, 10_000);
     put(car, Car.speed, 60);
-    for (let w = 0; w < 4; w++) put(car, Car.spin + w, 60 / 0.36);
+    for (let w = 0; w < 4; w++) {
+      put(car, Car.spin + w, 60 / 0.36);
+      put(car, Car.load + w, 1900);
+    }
   }
   put(1, Car.pos, 5);
   floats[OWN_AT + Own.throttle] = 1;
@@ -55,11 +58,71 @@ describe("hearing a race", () => {
     hearing.hear(frame, floats, words, ear, 1 / 60);
     expect(frame.tyres.gravel).toBe(1);
     expect(frame.tyres.kerb).toBe(0);
-    expect(frame.tyres.locked).toBe(0);
+    // Loose ground takes the voice of a wheel that stands; the road gives it back.
     floats[OWN_AT + Own.brake] = 1;
     put(0, Car.spin, 0);
     hearing.hear(frame, floats, words, ear, 1 / 60);
-    expect(frame.tyres.locked).toBeGreaterThan(0);
+    expect(frame.contact.locked).toBe(0);
+    surfaces(0, Surface.asphalt);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect(frame.contact.locked).toBe(1);
+    put(0, Car.load, 0);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect(frame.contact.locked).toBe(0);
+  });
+
+  it("scrubs near the most grip, and sings only beyond it", () => {
+    const { floats, words, put } = race();
+    const hearing = createHearing();
+    const frame = createFrame();
+    const at = (slip: number): [scrub: number, sings: boolean] => {
+      for (let w = 0; w < 4; w++) put(0, Car.slip + w, slip);
+      hearing.hear(frame, floats, words, ear, 1 / 60);
+      // `tyreVoice` sings from 0.85 on.
+      return [frame.contact.scrub, frame.tyres.slip > 0.85];
+    };
+    expect(at(0.4)).toEqual([0, false]);
+    expect(at(1)).toEqual([1, false]);
+    const [scrub, sings] = at(1.8);
+    expect(scrub).toBeLessThan(0.6);
+    expect(sings).toBe(true);
+  });
+
+  it("knows the walls beside it, the tunnel over it, and the hole behind another car", () => {
+    const { floats, words, put } = race();
+    const hearing = createHearing(100, [], {
+      left: [30, 30, 8, 30],
+      right: [30, 30, 12, 30],
+      roof: { from: 70, to: 90 },
+    });
+    const frame = createFrame();
+    put(0, Car.s, 55);
+    put(0, Car.d, 3);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect([frame.echo.left, frame.echo.right, frame.echo.roof]).toEqual([11, 9, 0]);
+    const open = frame.wind;
+    put(0, Car.s, 80);
+    put(0, Car.draft, 1);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect(frame.echo.roof).toBe(1);
+    expect(frame.wind).toBeLessThan(open / 2);
+    expect(frame.buffet).toBeGreaterThan(0.2);
+  });
+
+  it("the turbo spools up on the throttle and down more slowly off it", () => {
+    const { floats, words } = race();
+    const hearing = createHearing();
+    const frame = createFrame();
+    const run = (ticks: number, throttle: number): number => {
+      floats[OWN_AT + Own.throttle] = throttle;
+      for (let i = 0; i < ticks; i++) hearing.hear(frame, floats, words, ear, 1 / 60);
+      return frame.drive.turbo;
+    };
+    const up = run(20, 1);
+    expect(up).toBeGreaterThan(0.3);
+    expect(up).toBeLessThan(0.7);
+    const full = run(200, 1);
+    expect(run(20, 0)).toBeGreaterThan(full * 0.5);
   });
 
   it("has wind with speed and spray only in the wet, and nothing breaks without a car", () => {

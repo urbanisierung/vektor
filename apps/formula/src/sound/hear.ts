@@ -1,10 +1,14 @@
 /** From the race as it stands to what is to be heard of it. No sound is made here, and nothing allocates. */
 import { Car, CAR_STRIDE, CARS, Own, OWN_AT, Surface, surfaceOf, Word } from "@vektor/formula-wasm";
 import {
+  type ContactState,
+  type DriveState,
+  type EchoState,
   type EngineState,
   falloff,
   heard,
   loudest,
+  spool,
   type TyreState,
   type Where,
 } from "@vektor/racing/sound";
@@ -29,13 +33,17 @@ export interface Other extends EngineState {
 
 export interface Frame {
   own: EngineState;
+  drive: DriveState;
   tyres: TyreState;
+  contact: ContactState;
+  echo: EchoState;
   others: Other[];
   /** 0..1 each. */
   wind: number;
+  /** The air that another car has torn up, in gusts. */
+  buffet: number;
   rain: number;
   spray: number;
-  sparks: number;
   crowd: number;
 }
 
@@ -51,28 +59,49 @@ const engine = (): EngineState => ({
 
 export const createFrame = (): Frame => ({
   own: engine(),
+  drive: { rpm: 4000, wheels: 0, load: 0, turbo: 0, flow: 0, level: 0, pitch: 1 },
   tyres: { speed: 0, slip: 0, locked: 0, kerb: 0, grass: 0, gravel: 0, level: 0 },
+  contact: { speed: 0, scrub: 0, locked: 0, flat: 0, turns: 0, floor: 0, level: 0 },
+  echo: { left: Infinity, right: Infinity, roof: 0 },
   others: Array.from({ length: VOICES }, () => ({ ...engine(), car: -1 })),
   wind: 0,
+  buffet: 0,
   rain: 0,
   spray: 0,
-  sparks: 0,
   crowd: 0,
 });
+
+/** What stands beside the road, as far as it gives back sound. */
+export interface Around {
+  /** Metres from the middle of the road to the wall on each side, evenly along the lap. */
+  readonly left: ArrayLike<number>;
+  readonly right: ArrayLike<number>;
+  /** Of a tunnel, metres along the road. */
+  readonly roof?: { readonly from: number; readonly to: number } | undefined;
+}
+
+const share = (v: number): number => Math.max(0, Math.min(1, v));
+const smooth = (from: number, to: number, v: number): number => {
+  const t = share((v - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+
+/** N on a wheel of a car that stands. */
+const STANDING = 1900;
 
 /** `lap`: metres round the track. */
 export function createHearing(
   lap = 4318,
   /** Places along the road (m) where people stand, and how many, 0..1: `crowdsOf` of the venue. */
   crowds: readonly (readonly [s: number, size: number])[] = [[0, 1]],
+  around?: Around,
 ) {
   const level = new Float32Array(CARS);
   const voices = new Int16Array(VOICES).fill(-1);
   const speeds = new Float32Array(CARS);
   const load = new Float32Array(CARS).fill(1);
   const where = { level: 0, pan: 0, far: 0, pitch: 1 };
-  let press = 0;
-  let sparks = 0;
+  let turbo = 0;
   let first = true;
 
   return {
@@ -126,37 +155,73 @@ export function createHearing(
       let grass = 0;
       let gravel = 0;
       let slip = 0;
+      let scrub = 0;
       let locked = 0;
-      let squash = 0;
-      const braking = player ? floats[OWN_AT + Own.brake]! : 1 - load[own]!;
       for (let w = 0; w < 4; w++) {
         const surface = surfaceOf(words[Word.cars + own]!, w);
-        squash += floats[o + Car.press + w]! / 4;
         if (surface < 0) continue;
         if (surface === Surface.kerb) kerb += 0.25;
         else if (surface === Surface.grass) grass += 0.25;
         else if (surface === Surface.gravel) gravel += 0.25;
-        slip = Math.max(slip, Math.abs(floats[o + Car.slip + w]!));
-        if (braking > 0.2 && speed > 8 && Math.abs(floats[o + Car.spin + w]!) * WHEEL < 0.6 * speed)
-          locked = Math.min(1, locked + 0.5);
+        // A wheel that hardly touches the road hardly says anything.
+        const weight = share(floats[o + Car.load + w]! / STANDING);
+        const works = Math.abs(floats[o + Car.slip + w]!);
+        slip = Math.max(slip, works * weight);
+        scrub += 0.5 * weight * smooth(0.62, 1, works) * (1 - 0.75 * smooth(1.15, 1.7, works));
+        // How much slower than the road it turns: all of it is a wheel that stands.
+        const behind = speed > 5 ? 1 - (Math.abs(floats[o + Car.spin + w]!) * WHEEL) / speed : 0;
+        locked = Math.max(locked, weight * smooth(0.18, 0.55, behind));
       }
+      const loose = Math.min(1, grass + gravel);
+      const near = count > 0 ? (ear.inside ? 0.9 : 0.75) * close : 0;
       const tyres = out.tyres;
       tyres.speed = speed;
-      tyres.slip = slip;
-      tyres.locked = locked;
+      // It sings only when it slides; until then it scrubs, and standing it has a voice of its own.
+      tyres.slip = (slip - 0.25) * (1 - locked);
+      tyres.locked = 0;
       tyres.kerb = kerb;
       tyres.grass = grass;
       tyres.gravel = gravel;
-      tyres.level = count > 0 ? (ear.inside ? 0.9 : 0.75) * close : 0;
+      tyres.level = near;
+      const contact = out.contact;
+      const dry = 1 - 0.8 * share(floats[o + Car.water]! * 3);
+      contact.speed = speed;
+      contact.scrub = share(scrub) * (1 - loose) * dry;
+      contact.locked = locked * (1 - loose) * dry;
+      contact.floor = Math.sqrt(share(floats[o + Car.floor]!)) * (1 - loose);
+      contact.level = near;
 
-      // The floor touches when a bump presses a fast car down.
-      sparks = Math.max(0, sparks - length * 4);
-      if (speed > 62 && squash - press > 0.007 && player) sparks = 1;
-      press = squash;
-      out.sparks = sparks * close;
+      const drive = out.drive;
+      turbo = spool(turbo, mine.load, mine.rpm / 12_100, length);
+      drive.rpm = mine.rpm;
+      drive.wheels =
+        0.5 * Math.abs(floats[o + Car.spin + 2]! + floats[o + Car.spin + 3]!) * (1 / (2 * Math.PI));
+      drive.load = mine.load;
+      drive.turbo = turbo;
+      drive.flow = mine.flow;
+      drive.pitch = mine.pitch;
+      // Gears and motor lie behind the driver's back.
+      drive.level = mine.level * (ear.inside ? 1.25 : ear.outside ? 0.5 : 0.8);
+
+      const s = floats[o + Car.s]!;
+      const echo = out.echo;
+      echo.left = echo.right = Infinity;
+      echo.roof = 0;
+      if (around && !ear.outside) {
+        const at = Math.floor((s / lap) * around.left.length) % around.left.length;
+        const d = floats[o + Car.d]!;
+        echo.left = Math.max(0.5, around.left[at]! + d);
+        echo.right = Math.max(0.5, around.right[at]! - d);
+        const { roof } = around;
+        if (roof) echo.roof = smooth(-6, 10, s - roof.from) * smooth(-6, 10, roof.to - s);
+      }
 
       const fast = Math.min(1, speed / 90);
-      out.wind = (ear.outside ? 0.08 : ear.inside ? 1 : 0.75) * fast * fast;
+      // Behind another car there is a hole in the air, and its edges beat.
+      const draft = share(floats[o + Car.draft]!);
+      const ears = ear.outside ? 0.08 : ear.inside ? 1 : 0.75;
+      out.wind = ears * fast * fast * (1 - 0.6 * draft);
+      out.buffet = ears * fast * fast * draft;
       out.rain = Math.min(1, wet * 1.2);
       // What the wheels throw up, own and ahead.
       out.spray = wet * Math.min(1, speed / 60);
@@ -203,7 +268,6 @@ export function createHearing(
       }
 
       // The crowd: near where people stand, and on its feet when cars come by.
-      const s = floats[o + Car.s]!;
       let people = 0;
       for (const [at, size] of crowds) {
         const away = Math.abs(s - at);

@@ -42,7 +42,11 @@ const ignore = (): void => {};
 
 export function createSound({ engine, sim, session, view, road, circuit, still }: Stage): Part {
   if (still) return { update: ignore };
-  const hearing = createHearing(road.length, crowdsOf(circuit.venue));
+  const hearing = createHearing(road.length, crowdsOf(circuit.venue), {
+    left: Float32Array.from(road.nodes, (node) => node.left.wall),
+    right: Float32Array.from(road.nodes, (node) => node.right.wall),
+    roof: circuit.tunnel,
+  });
   const frame = createFrame();
   const ear: Listening = { x: 0, y: 0, z: 0, fx: 0, fz: -1, own: 0, inside: false, outside: false };
   const where = { level: 0, pan: 0, far: 0, pitch: 1 };
