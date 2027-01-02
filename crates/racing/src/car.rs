@@ -1,6 +1,7 @@
 //! How a car moves: a rigid body on four springs, tyres that slip, an engine with gears, wings, an
 //! energy store. A tick is `begin`, then `SUBSTEPS` times `forces` and the contacts and `carry`.
 
+use crate::fine::More;
 use crate::maths::{atan2, sqrt, table};
 use crate::ribbon::{Ribbon, Surface};
 use crate::sheet::Sheet;
@@ -73,6 +74,20 @@ pub struct Wheel {
     pub grounded: bool,
     /// The rules of a game set it: wear, temperature, a puncture. 1 as new.
     pub grip: f32,
+    /// From here on for cars with a `Fine` only. Slip along and across as the tyre feels it, N along and across.
+    pub lag: [f32; 2],
+    pub force: [f32; 2],
+    /// Of the hub along the road's normal, m/s: by itself, and against the body.
+    pub hub: f32,
+    pub jolt: f32,
+    /// J of this tick: rubbed off on the road, and taken by the brake disc.
+    pub work: f32,
+    pub braked: f32,
+    /// Share of a turn.
+    pub turned: f32,
+    /// Flat spot 0..1, and air 1 full .. 0 none. The rules set both.
+    pub flat: f32,
+    pub air: f32,
 }
 
 /// Where a wheel meets the ground: from the centre of mass, and m/s into it.
@@ -118,6 +133,7 @@ pub struct Car {
     /// Hardest blow of this tick, m/s, and where it was.
     pub hit: f32,
     pub hit_at: Vec3,
+    pub more: More,
 }
 
 impl Car {
@@ -136,6 +152,15 @@ impl Car {
             surface: Surface::Asphalt,
             grounded: true,
             grip: 1.0,
+            lag: [0.0; 2],
+            force: [0.0; 2],
+            hub: 0.0,
+            jolt: 0.0,
+            work: 0.0,
+            braked: 0.0,
+            turned: 0.0,
+            flat: 0.0,
+            air: 1.0,
         }; 4],
         steer: 0.0,
         gear: 1,
@@ -154,6 +179,7 @@ impl Car {
         seg: 0,
         hit: 0.0,
         hit_at: Vec3::ZERO,
+        more: More::DEFAULT,
     };
 
     /// Standing on the road at `s`, `d` metres to the right of its line, looking ahead.
@@ -164,7 +190,12 @@ impl Car {
         let forward = Vec3::new(ahead.x, 0.0, ahead.y);
         let forward = (forward - up * forward.dot(up)).normalize();
         let right = forward.cross(up);
+        let mut more = More::DEFAULT;
+        if let Some(fine) = &sheet.fine {
+            (more.fuel, more.crank) = (fine.tank, sheet.idle_rpm / RPM);
+        }
         Self {
+            more,
             pos: ground + up * (sheet.wheel_radius - sheet.hub),
             rot: Quat::from_mat3(&Mat3::from_cols(right, up, -forward)).normalize(),
             store: sheet.store,
@@ -204,13 +235,17 @@ impl Car {
         let own = self.rot.inverse() * moment;
         self.rot * (own / sheet.inertia)
     }
+    /// With its fuel, kg.
+    pub fn mass(&self, sheet: &Sheet) -> f32 {
+        sheet.mass + self.more.fuel
+    }
     /// 1 / kg that a push along `n` at `r` from the centre meets.
     pub fn yields(&self, sheet: &Sheet, r: Vec3, n: Vec3) -> f32 {
         let arm = r.cross(n);
-        1.0 / sheet.mass + arm.dot(self.turn(sheet, arm))
+        1.0 / self.mass(sheet) + arm.dot(self.turn(sheet, arm))
     }
     pub fn push(&mut self, sheet: &Sheet, r: Vec3, impulse: Vec3) {
-        self.vel += impulse / sheet.mass;
+        self.vel += impulse / self.mass(sheet);
         self.spin += self.turn(sheet, r.cross(impulse));
     }
     /// A blow of `into` m/s at `r` from the centre.
@@ -227,6 +262,10 @@ impl Car {
     pub fn begin(&mut self, sheet: &Sheet, control: &Control) -> Control {
         self.hit = 0.0;
         self.flow = 0.0;
+        self.more.plank = 0.0;
+        for w in &mut self.wheels {
+            (w.work, w.braked) = (0.0, 0.0);
+        }
         let mut c = *control;
         let ahead = self.speed();
         self.shift = self.shift.saturating_sub(1);
@@ -317,6 +356,9 @@ impl Car {
 
     /// Speeds after `H` of gravity, air, springs and tyres. The contacts come after it, then `carry`.
     pub fn forces(&mut self, sheet: &Sheet, road: &Ribbon, c: &Control, weather: &Weather) {
+        if let Some(fine) = &sheet.fine {
+            return self.fine(sheet, fine, road, c, weather);
+        }
         let (up, right, nose) = (self.up(), self.right(), self.forward());
         let ahead = self.vel.dot(nose);
         self.vel.y -= GRAVITY * H;
@@ -565,7 +607,7 @@ impl Car {
         }
     }
 
-    fn standing(&self, c: &Control) -> bool {
+    pub(crate) fn standing(&self, c: &Control) -> bool {
         c.throttle < 0.02 && self.vel.length_squared() < 0.09
     }
 

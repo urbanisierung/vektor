@@ -489,7 +489,7 @@ impl Track {
     pub fn load(index: usize) -> Self {
         let facts = &FACTS[index];
         let road = Ribbon::read(facts.file).expect("checked by the test below");
-        let line = Line::new(&road, &FORMULA, FORMULA.half.x + 0.1);
+        let line = Line::in_air(&road, &FORMULA, FORMULA.half.x + 0.1, facts.air);
         let pit_wall = pit_wall(&road, &facts.pit);
         Self {
             facts,

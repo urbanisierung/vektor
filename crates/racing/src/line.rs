@@ -22,9 +22,13 @@ pub struct Line {
 impl Line {
     /// `margin`: room between the centre of the car and the edge of the road.
     pub fn new(road: &Ribbon, sheet: &Sheet, margin: f32) -> Self {
+        Self::in_air(road, sheet, margin, 1.0)
+    }
+    /// High up, where the air is `thin` (a share of that at the sea).
+    pub fn in_air(road: &Ribbon, sheet: &Sheet, margin: f32, thin: f32) -> Self {
         let d = shape(road, margin);
         let curve = curves(road, &d);
-        let (speed, limit, time) = speeds(road, sheet, &d, &curve);
+        let (speed, limit, time) = speeds(road, sheet, thin, &d, &curve);
         Self {
             d,
             speed,
@@ -137,19 +141,24 @@ fn curves(road: &Ribbon, d: &[f32]) -> Vec<f32> {
 fn speeds(
     road: &Ribbon,
     sheet: &Sheet,
+    thin: f32,
     d: &[f32],
     curve: &[f32],
 ) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
     let n = d.len();
     // The outer tyres carry more and hold less for it.
-    let mu = 0.95 * sheet.tyre.mu[0].min(sheet.tyre.mu[1]);
+    let [share, falloff] = sheet.fine.map_or([0.95, sheet.tyre.falloff], |f| f.holds);
+    let mu = share * sheet.tyre.mu[0].min(sheet.tyre.mu[1]);
     let m = sheet.mass;
-    let (q, drag) = (0.5 * AIR * sheet.lift[0] / m, 0.5 * AIR * sheet.drag[0] / m);
-    let open = 0.5 * AIR * sheet.drag[1] / m;
+    let (q, drag) = (
+        0.5 * AIR * thin * sheet.lift[0] / m,
+        0.5 * AIR * thin * sheet.drag[0] / m,
+    );
+    let open = 0.5 * AIR * thin * sheet.drag[1] / m;
     // m/s^2 that the tyres hold at a speed: friction falls with the load.
     let hold = |v: f32| {
         let load = GRAVITY + q * v * v;
-        let less = 1.0 - sheet.tyre.falloff * (load / GRAVITY - 1.0);
+        let less = 1.0 - falloff * (load / GRAVITY - 1.0);
         mu * load * less.max(sheet.tyre.floor)
     };
     let gears = &sheet.gears[..sheet.gear_count()];
@@ -159,7 +168,8 @@ fn speeds(
             best.max(table(sheet.torque, rpm) * g)
         });
         let [from, to] = sheet.push_fade;
-        let push = sheet.push * (1.0 - ((v - from) / (to - from)).clamp(0.0, 1.0));
+        let fade = 1.0 - ((v - from) / (to - from)).clamp(0.0, 1.0);
+        let push = sheet.push * sheet.fine.map_or(fade, |f| table(f.push, v));
         (best * sheet.efficiency / sheet.wheel_radius + push / v.max(12.0)) / m
     };
     let mut v: Vec<f32> = (0..n)

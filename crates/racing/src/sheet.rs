@@ -1,5 +1,6 @@
 //! Data sheets: everything that makes one car another one.
 
+use crate::fine::Fine;
 use crate::tyre::Tyre;
 use netplay::glam::Vec3;
 
@@ -84,6 +85,8 @@ pub struct Sheet {
     pub counter: [f32; 2],
     /// With help the front wheels pull less into the bend from this angle of slide on, and not at all this much later, rad.
     pub catch: [f32; 2],
+    /// Everything else that a car driven at its limit shows. None: the plain car.
+    pub fine: Option<Fine>,
 }
 
 impl Sheet {
@@ -109,9 +112,9 @@ pub const FORMULA: Sheet = Sheet {
     axle: [1.84, 1.56],
     wheel_radius: 0.355,
     wheel_inertia: 1.3,
-    spring: [150_000.0, 140_000.0],
-    damper: [6_600.0, 6_400.0],
-    anti_roll: [90_000.0, 35_000.0],
+    spring: [300_000.0, 190_000.0],
+    damper: [9_000.0, 7_500.0],
+    anti_roll: [75_000.0, 60_000.0],
     travel: 0.06,
     roll_lift: 0.3,
     torque: &[
@@ -136,15 +139,15 @@ pub const FORMULA: Sheet = Sheet {
     brake: [3_900.0, 2_700.0],
     tyre: Tyre {
         peak: [0.09, 0.115],
-        mu: [2.12, 2.20],
+        mu: [2.36, 2.32],
         falloff: 0.055,
         floor: 0.72,
         slide: 0.80,
     },
     rolling: 0.013,
     drag: [1.24, 0.84],
-    lift: [4.8, 2.9],
-    balance: 0.45,
+    lift: [5.4, 3.3],
+    balance: 0.47,
     draft: [0.32, 0.14],
     store: 4.0e6,
     push: 350_000.0,
@@ -157,6 +160,36 @@ pub const FORMULA: Sheet = Sheet {
     yaw_damping: 3.0,
     counter: [0.9, 0.05],
     catch: [0.07, 0.08],
+    fine: Some(Fine {
+        hub_mass: 24.0,
+        tyre_spring: 290_000.0,
+        tyre_damper: 700.0,
+        ride: [0.034, 0.066],
+        camber: [0.055, 0.028],
+        relax: [0.12, 0.30],
+        shape: [1.5, 1.4],
+        steep: [1.732_050_8, 2.076_521_4],
+        trail: [0.022, 0.011],
+        align: 260.0,
+        roll_centre: [0.03, 0.06],
+        anti: [0.045, 0.035],
+        floor: [0.45, 0.60],
+        best: [0.012, 0.026],
+        usual: [0.022, 0.044],
+        yaw: [4.0, 3.0],
+        wings: [0.10, 0.07, 0.01, 0.06],
+        crank: 0.05,
+        clutch: [175.0, 900.0, 200.0],
+        turbo: [0.55, 0.28, 0.18],
+        diff: [60.0, 0.22, 0.30],
+        fuel: [4.6e-8, 0.0008],
+        holds: [0.90, 0.075],
+        tank: 8.0,
+        push_from: 13.9,
+        push: &[(80.56, 1.0), (94.44, 0.286), (95.83, 0.0)],
+        coast: 0.15,
+        fill: 0.3,
+    }),
 };
 
 /// A sports car for the road, the measures of Deck 9's.
@@ -217,4 +250,5 @@ pub const ROAD: Sheet = Sheet {
     yaw_damping: 4.0,
     counter: [0.9, 0.05],
     catch: [0.14, 0.14],
+    fine: None,
 };
