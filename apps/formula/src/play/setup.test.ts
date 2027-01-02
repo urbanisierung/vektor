@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Car, LAYOUT, openDesk, Own, OWN_AT } from "@vektor/formula-wasm";
+import { Car, Help, LAYOUT, openDesk, Own, OWN_AT } from "@vektor/formula-wasm";
 import { loadSim } from "@vektor/shell";
 import { expect, test } from "vite-plus/test";
 import { fit, frontShare, MIDDLE, READY, readyOf, ROWS, type Setup, turned } from "./setup";
@@ -94,7 +94,10 @@ test.each([
 /** On a straight at `from` m/s the computer lets go: what these hands do within a second. */
 async function second(setup: Partial<Setup>, from: number, x: number, y: number) {
   const { sim, desk, floats } = await alone(2, 0, { ...MIDDLE, ...setup });
-  desk.help(0);
+  desk.help(Help.rack);
+  // Warm tyres, little fuel.
+  desk.trial();
+  desk.autopilot(true);
   for (let i = 0; i < 6000; i++) {
     sim.step();
     sim.view(1);
@@ -102,19 +105,22 @@ async function second(setup: Partial<Setup>, from: number, x: number, y: number)
     if (v > from && v < from + 1 && across < 0.02 && floats[OWN_AT + Own.throttle]! > 0.9) break;
   }
   desk.autopilot(false);
-  const way = () => Math.atan2(floats[Car.vel]!, -floats[Car.vel + 2]!);
-  const before = way();
+  const nose = () => {
+    const [a, b, c, d] = floats.subarray(Car.rot, Car.rot + 4) as unknown as number[];
+    return Math.atan2(2 * (a! * c! + d! * b!), 1 - 2 * (a! * a! + b! * b!));
+  };
+  const before = nose();
   /** Ticks until a rear wheel stands. */
   let holds = 60;
   let apart = 0;
   for (let i = 0; i < 60; i++) {
-    sim.setControls({ x, y, buttons: 0 });
+    sim.setControls({ x, y, buttons: 0, yaw: 0, pitch: 0 });
     sim.step();
     sim.view(1);
     if (floats[Car.along + 2]! < -4) holds = Math.min(holds, i);
     apart = Math.max(apart, Math.abs(floats[Car.spin + 2]! - floats[Car.spin + 3]!));
   }
-  return { holds, apart, turned: Math.abs(way() - before) };
+  return { holds, apart, turned: Math.abs(Math.sin(nose() - before)) };
 }
 
 test("brakes, differential and fuel do what their rows say", async () => {
