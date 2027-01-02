@@ -703,6 +703,7 @@ export function createFlow(deps: FlowDeps): Flow {
     const begin = (): void => {
       if (!wheel.here) return say("No wheel found. Plug it in and press one of its buttons.");
       asked = "steer";
+      view.toast(null);
       open(teachWheel);
       void wheel
         .teach((role) => {
@@ -814,7 +815,6 @@ export function createFlow(deps: FlowDeps): Flow {
           },
           { hint: "How much of your wheel's turn is all that the car's has." },
         ),
-        ...wheelRows(),
         pick("Phone steering", prefs.steerBy === "tilt" ? "Tilt" : "Thumb", () => {
           prefs.steerBy = prefs.steerBy === "tilt" ? "thumb" : "tilt";
           savePrefs();
@@ -839,6 +839,7 @@ export function createFlow(deps: FlowDeps): Flow {
         pick("Volume", `${Math.round(s.volume * 10)} of 10`, (n) =>
           set("volume", clamp(Math.round(s.volume * 10) + n, 0, 10) / 10),
         ),
+        ...wheelRows(),
         back(main),
       ],
     };

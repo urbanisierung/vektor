@@ -158,6 +158,8 @@ const MOMENTS: Record<string, Moment> = {
   },
   lap: { seconds: 30, inside: true, driven: { track: 0, after: 20 } },
   street: { seconds: 30, inside: true, driven: { track: 10, after: 45 } },
+  /** The clutch bites: lights out after 6.6 s. */
+  launch: { seconds: 6, inside: true, driven: { track: 0, after: 5, race: true } },
   pack: { seconds: 20, inside: true, driven: { track: 1, after: 22, race: true } },
   finish: {
     seconds: 6,

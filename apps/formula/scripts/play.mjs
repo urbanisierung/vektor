@@ -525,7 +525,7 @@ const PARTS = {
     await g.ok("Start");
     await g.drive("casual", { seconds: 6 });
     await g.picture("garage-after");
-    for (const name of ["cockpit", "nose", "pod"]) {
+    for (const name of ["cockpit", "pod", "nose"]) {
       await g.press("KeyC");
       await g.picture(`camera-${name}`);
     }
