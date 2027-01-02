@@ -86,6 +86,9 @@ test("the tasks are those of tasks.rs", async () => {
     "LORELEY",
     "COLOGNE",
     "AMSTERDAM",
+    "ILE_DE_FRANCE",
+    "ETRETAT",
+    "MONT_SAINT_MICHEL",
   ];
   const tasks = source.matchAll(
     /[ .]task\(\s*([A-Z_]+),\s*"([\w-]+)",\s*Kind::(\w+),\s*([KHW| ]+),/g,

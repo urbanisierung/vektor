@@ -36,6 +36,9 @@ const RIVIERA = 13;
 const LORELEY = 14;
 const COLOGNE = 15;
 const AMSTERDAM = 16;
+const ILE_DE_FRANCE = 17;
+const ETRETAT = 18;
+const MONT_SAINT_MICHEL = 19;
 
 export const TASKS: readonly Task[] = [
   /** Under the bridges of the East River, against the clock. */
@@ -156,4 +159,20 @@ export const TASKS: readonly Task[] = [
   task("land-schiphol", "landing", K, AMSTERDAM),
   task("land-ijmeer", "landing", H, AMSTERDAM),
   task("land-museumplein", "landing", W, AMSTERDAM),
+  /** From Karlsruhe west to Mont-Saint-Michel. */
+  task("montsaintmichel-1", "route", K | H | W, KARLSRUHE),
+  task("montsaintmichel-2", "route", K | H | W, ILE_DE_FRANCE),
+  task("montsaintmichel-3", "route", K | H | W, ETRETAT),
+  task("montsaintmichel-4", "route", K | W, MONT_SAINT_MICHEL),
+  task("montsaintmichel-4-water", "route", H, MONT_SAINT_MICHEL),
+  /** One landing each on this way. */
+  task("land-le-bourget", "landing", K, ILE_DE_FRANCE),
+  task("land-seine", "landing", H, ILE_DE_FRANCE),
+  task("land-issy", "landing", W, ILE_DE_FRANCE),
+  task("land-octeville", "landing", K, ETRETAT),
+  task("land-etretat", "landing", H, ETRETAT),
+  task("land-aval", "landing", W, ETRETAT),
+  task("land-granville", "landing", K, MONT_SAINT_MICHEL),
+  task("land-tombelaine", "landing", H, MONT_SAINT_MICHEL),
+  task("land-salt-meadow", "landing", W, MONT_SAINT_MICHEL),
 ];

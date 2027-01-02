@@ -36,6 +36,8 @@ Begin it in the menu, "Place", or open `?city=loreley&route=amsterdam&stage=2`.
 - Rock with the surface `lm-dolomite` looks red and green where a place has no `peaks`: that layer is loaded only for mountains. `places.test.ts` looks for it.
 - The map may hold a landmark in several buildings (the north tower of Cologne's cathedral, the towers of the Rijksmuseum): each needs its mark, or a tower block
   stands in the model. `landmarks/clear.test.ts` looks for it in every place.
+- Boats follow lines drawn by hand: `life/ways.test.ts` holds every line, with the width of the two lanes, against land, piers and models of its place.
+- The map has scraps of beach of a few corners that stand up as shards at a steep bank; with `river` the build drops sand below 1000 m².
 - A wall of rock in `kit/cliff.ts` takes `ribs` (slate, its beds on edge, cut finer) and `shrubs`. A runway that climbs with the land has a `climb` in `traffic.rs`.
 - A tile lies in a pack of four in the build but not in the repository: whoever reads tiles in the page does it through `tileAt` (`packages/newyork/src/pack.ts`).
 

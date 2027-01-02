@@ -65,7 +65,8 @@ export interface Walls {
 }
 
 export class Shape {
-  private readonly vertices: number[] = [];
+  /** Eight numbers each: place, normal, uv. Open to what works on them afterwards, as `soften` in Hudson's chalk. */
+  readonly vertices: number[] = [];
   private readonly indices: number[] = [];
   private flip = false;
   private readonly turn = { s: 0, c: 1, at: [0, 0, 0] as V3 };

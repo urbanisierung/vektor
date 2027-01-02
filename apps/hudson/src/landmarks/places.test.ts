@@ -21,7 +21,7 @@ describe.each(PLACES.filter((p) => p !== NEW_YORK).map((p) => [p.id, p] as const
       model.build(kit);
 
       it("is one of the sights and keeps the budget", () => {
-        expect(place.sights.some((s) => s.id === model.id)).toBe(true);
+        expect(place.sights.some((s) => s.id === model.id)).toBe(!model.scenery);
         const [near, far] = [kit.triangles("near"), kit.triangles("far")];
         expect(near).toBeLessThan(60_000);
         expect(far).toBeLessThan(5_000);

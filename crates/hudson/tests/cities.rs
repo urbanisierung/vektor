@@ -31,6 +31,9 @@ fn file(place: Place, path: &str) -> Vec<u8> {
         Place::Loreley => "cities/data/loreley/",
         Place::Cologne => "cities/data/cologne/",
         Place::Amsterdam => "cities/data/amsterdam/",
+        Place::IleDeFrance => "cities/data/iledefrance/",
+        Place::Etretat => "cities/data/etretat/",
+        Place::MontSaintMichel => "cities/data/montsaintmichel/",
     };
     let out = Run::new("gzip")
         .arg("-dc")
@@ -525,6 +528,7 @@ fn nobody_flies_into_the_hills() {
                         | Place::Riviera
                         | Place::Cologne
                         | Place::Amsterdam
+                        | Place::IleDeFrance
                 ) && o.pos.y < 210.0;
                 let least = if down { 0.0 } else { 150.0 };
                 assert!(

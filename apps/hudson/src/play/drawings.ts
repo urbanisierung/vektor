@@ -178,5 +178,12 @@ export function badge(award: Award): SVGSVGElement {
 }
 
 /** By the order of the ways. */
-export const WAY_COLOURS = ["#f3b765", "#8fc7de", "#ec9a86", "#a8d79f", "#c9b2ea"] as const;
+export const WAY_COLOURS = [
+  "#f3b765",
+  "#8fc7de",
+  "#ec9a86",
+  "#a8d79f",
+  "#c9b2ea",
+  "#e9e2c8",
+] as const;
 export const colourOf = (way: number): string => WAY_COLOURS[way % WAY_COLOURS.length]!;

@@ -5,7 +5,7 @@
 // `out/ http://host/hudson/play` plays on a running build instead.
 // `PART=city` plays only the part with the other city, chosen in the menu, and back again.
 // `PART=route` plays only the way from Karlsruhe to Venice: from stage to stage, the arrival, a short stay.
-// `PART=barcelona`, `PART=rome`, `PART=riviera` and `PART=amsterdam`: those ways, straight through.
+// `PART=barcelona`, `PART=rome`, `PART=riviera`, `PART=amsterdam` and `PART=montsaintmichel`: those ways, straight through.
 // `PART=photo`: the photo mode's row.
 // `PART=jobs`: a job from the board, the flight of the day, and a search flown to its card and into the logbook.
 // Drawing is off but for the pictures: software rendering cannot keep up. Needs Playwright, like shot.mjs.
@@ -184,6 +184,7 @@ try {
       rome: ["Rome", "Lake Como", "como", "cinqueterre", "latium"],
       riviera: ["the Riviera", "Jungfrau", "jungfrau", "matterhorn", "riviera"],
       amsterdam: ["Amsterdam", "Middle Rhine", "loreley", "cologne", "amsterdam"],
+      montsaintmichel: ["Mont-Saint-Michel", "Paris", "iledefrance", "etretat", "montsaintmichel"],
     }[to];
     const end = straight?.[0] ?? "Venice";
     // Its card first, then the flight.
@@ -236,7 +237,11 @@ try {
     await press("Look around");
     check(await crossing.isHidden(), "route: arrived, and free to fly");
   };
-  if (["route", "barcelona", "rome", "riviera", "amsterdam"].includes(process.env.PART)) {
+  if (
+    ["route", "barcelona", "rome", "riviera", "amsterdam", "montsaintmichel"].includes(
+      process.env.PART,
+    )
+  ) {
     await route(process.env.PART === "route" ? "venice" : process.env.PART);
     throw null;
   }

@@ -2,6 +2,7 @@
 import { ALLGAEU, DOLOMITES, JUNGFRAU, MATTERHORN, MONTBLANC } from "./alps";
 import { KARLSRUHE } from "./karlsruhe";
 import type { Life } from "./life";
+import { ETRETAT, ILE_DE_FRANCE, MONT_SAINT_MICHEL } from "./normandy";
 import { AMSTERDAM, COLOGNE, LORELEY } from "./rhine";
 import { BARCELONA, CINQUETERRE, COMO, COSTABRAVA, LATIUM, RIVIERA } from "./south";
 import { VENICE } from "./venice";
@@ -24,5 +25,8 @@ const LIVES: readonly (Life | undefined)[] = [
   LORELEY,
   COLOGNE,
   AMSTERDAM,
+  ILE_DE_FRANCE,
+  ETRETAT,
+  MONT_SAINT_MICHEL,
 ];
 export const lifeOf = (sim: number): Life | undefined => LIVES[sim];

@@ -41,7 +41,7 @@ const route = (
   id: string,
   places: readonly string[],
   words: Pick<Route, "character" | "about" | "minutes" | "onTheWay" | "arrived"> &
-    Partial<Pick<Route, "hours" | "title">>,
+    Partial<Pick<Route, "hours" | "title" | "name">>,
 ): Route => {
   const stages = places.map((p) => PLACES.find((place) => place.id === p)!);
   let far = 0;
@@ -49,11 +49,12 @@ const route = (
     if (i > 0) far += between(stages[i - 1]!, p);
     return Math.round(far / 10) * 10;
   });
-  const name = called(stages.at(-1)!);
+  const name = words.name ?? called(stages.at(-1)!);
   return { hours: DAY, title: `Arrived in ${name}`, ...words, id, name, stages, kilometres };
 };
 /** Names that want an article: "on to the Dolomites". */
 const REGIONS = new Set([
+  "etretat",
   "allgaeu",
   "dolomites",
   "costabrava",
@@ -134,6 +135,23 @@ export const ROUTES: readonly Route[] = [
     ],
     arrived:
       "down the Rhine, in a small aircraft. The canals are yours now, and so are the mills and the sea.",
+  }),
+  route("montsaintmichel", ["karlsruhe", "iledefrance", "etretat", "montsaintmichel"], {
+    character: "White cliffs and the tide",
+    about: "Round the Eiffel Tower, along the chalk arches of Étretat, to an abbey in the sea.",
+    minutes: 60,
+    // Noon over Paris; the cliffs look west and have the sun in the afternoon; the abbey in the last light.
+    hours: [10, 12.5, 17, 18],
+    onTheWay: [
+      "",
+      "Over the Vosges, Lorraine and the vineyards of Champagne, and then the Marne leads into the city.",
+      "Down the Seine in wide loops, past Rouen, to where the river becomes as wide as the sea.",
+      "Across the bay of the Seine and over the hedges of Normandy to a coast where the tide runs in faster than one can walk.",
+    ],
+    arrived:
+      "from the Rhine to the Atlantic tide, in a small aircraft. The Mont is yours now, and all the bay around it.",
+    title: "Arrived at Mont-Saint-Michel",
+    name: "Mont-Saint-Michel",
   }),
 ];
 /** Which stage of a way a place is, or -1. */

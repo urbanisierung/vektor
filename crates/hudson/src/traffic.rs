@@ -242,6 +242,9 @@ fn fleet(place: Place) -> &'static Fleet {
         Place::Loreley => LORELEY,
         Place::Cologne => COLOGNE,
         Place::Amsterdam => AMSTERDAM,
+        Place::IleDeFrance => ILE_DE_FRANCE,
+        Place::Etretat => ETRETAT,
+        Place::MontSaintMichel => MONT_SAINT_MICHEL,
     }
 }
 
@@ -881,6 +884,107 @@ static AMSTERDAM: &Fleet = {
         (Land(KAAGBAAN), 0.6),
     ]
 };
+/// Light aircraft: a wide round over the western suburbs of Paris, past La Défense.
+const SUBURBS: &[Point] = &[
+    [-4200.0, 620.0, -5200.0, 50.0],
+    [-8200.0, 620.0, -7600.0, 50.0],
+    [-12_500.0, 620.0, -5500.0, 50.0],
+    [-13_500.0, 620.0, -500.0, 50.0],
+    [-9500.0, 620.0, 3800.0, 50.0],
+    [-5200.0, 620.0, 4600.0, 50.0],
+    [-3600.0, 620.0, 600.0, 50.0],
+];
+/// Helicopters: along the Seine and back over the south of the city.
+const SEINE: &[Point] = &[
+    [-3900.0, 480.0, 2600.0, 42.0],
+    [-3000.0, 480.0, -300.0, 42.0],
+    [-700.0, 480.0, -900.0, 42.0],
+    [1800.0, 480.0, 500.0, 42.0],
+    [4300.0, 480.0, 2700.0, 42.0],
+    [2500.0, 480.0, 3600.0, 42.0],
+    [-800.0, 480.0, 3400.0, 42.0],
+];
+/// Orly 25, in over the Seine.
+const ORLY_25: Runway = Runway {
+    x: 5849.0,
+    elevation: 54.3,
+    climb: 0.0,
+    z: 14_911.0,
+    out: [0.963, -0.269],
+};
+static ILE_DE_FRANCE: &Fleet = {
+    use Way::{Land, Round};
+    &[
+        (Round(HELI, SEINE), 0.0),
+        (Round(HELI, SEINE), 0.5),
+        (Round(LIGHT, SUBURBS), 0.1),
+        (Round(LIGHT, SUBURBS), 0.45),
+        (Round(LIGHT, SUBURBS), 0.8),
+        (Land(ORLY_25), 0.1),
+        (Land(ORLY_25), 0.6),
+    ]
+};
+/// Light aircraft: along the white cliffs from Le Havre to Fécamp and back over the fields.
+const ALABASTER: &[Point] = &[
+    [-12_600.0, 430.0, 7500.0, 50.0],
+    [-9500.0, 430.0, -2500.0, 50.0],
+    [-6000.0, 430.0, -10_500.0, 50.0],
+    [-2200.0, 430.0, -14_300.0, 50.0],
+    [5000.0, 430.0, -17_300.0, 50.0],
+    [6500.0, 430.0, -13_000.0, 50.0],
+    [1000.0, 430.0, -7000.0, 50.0],
+    [-5500.0, 430.0, 2500.0, 50.0],
+];
+/// Helicopters: over the mouth of the Seine.
+const ESTUARY: &[Point] = &[
+    [-7500.0, 430.0, 14_500.0, 42.0],
+    [-1500.0, 430.0, 17_500.0, 42.0],
+    [4500.0, 430.0, 16_500.0, 42.0],
+    [5000.0, 430.0, 14_500.0, 42.0],
+    [0.0, 430.0, 13_300.0, 42.0],
+    [-5000.0, 430.0, 13_000.0, 42.0],
+];
+static ETRETAT: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, ALABASTER), 0.0),
+        (Round(LIGHT, ALABASTER), 0.35),
+        (Round(LIGHT, ALABASTER), 0.7),
+        (Round(HELI, ESTUARY), 0.1),
+        (Round(HELI, ESTUARY), 0.6),
+    ]
+};
+/// Light aircraft: around the whole bay.
+const BAY_OF_THE_MONT: &[Point] = &[
+    [-5800.0, 460.0, -8500.0, 50.0],
+    [-3200.0, 460.0, 1000.0, 50.0],
+    [-800.0, 460.0, 8000.0, 50.0],
+    [-1500.0, 460.0, 13_500.0, 50.0],
+    [3500.0, 460.0, 16_800.0, 50.0],
+    [8500.0, 460.0, 13_500.0, 50.0],
+    [6000.0, 460.0, 8000.0, 50.0],
+    [2500.0, 460.0, 2500.0, 50.0],
+    [-1000.0, 460.0, -6000.0, 50.0],
+];
+/// Helicopters: once around the Mont and the islet.
+const TIDE: &[Point] = &[
+    [1200.0, 430.0, 10_500.0, 42.0],
+    [900.0, 430.0, 13_800.0, 42.0],
+    [2600.0, 430.0, 15_300.0, 42.0],
+    [4600.0, 430.0, 14_000.0, 42.0],
+    [4500.0, 430.0, 11_300.0, 42.0],
+    [2900.0, 430.0, 9700.0, 42.0],
+];
+static MONT_SAINT_MICHEL: &Fleet = {
+    use Way::Round;
+    &[
+        (Round(LIGHT, BAY_OF_THE_MONT), 0.0),
+        (Round(LIGHT, BAY_OF_THE_MONT), 0.35),
+        (Round(LIGHT, BAY_OF_THE_MONT), 0.7),
+        (Round(HELI, TIDE), 0.1),
+        (Round(HELI, TIDE), 0.6),
+    ]
+};
 static MONT_BLANC: &Fleet = {
     use Way::Round;
     &[
@@ -1274,6 +1378,9 @@ mod tests {
             (Place::Loreley, [2, 3, 0, 0, 0]),
             (Place::Cologne, [2, 3, 2, 0, 0]),
             (Place::Amsterdam, [2, 3, 2, 0, 0]),
+            (Place::IleDeFrance, [2, 3, 2, 0, 0]),
+            (Place::Etretat, [2, 3, 0, 0, 0]),
+            (Place::MontSaintMichel, [2, 3, 0, 0, 0]),
         ] {
             assert!(fleet(place).len() <= COUNT);
             let mut seen = [None; COUNT];

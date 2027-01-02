@@ -14,6 +14,9 @@ import { MODELS as RIVIERA } from "./riviera/models";
 import { MODELS as LORELEY } from "./loreley/models";
 import { MODELS as COLOGNE } from "./cologne/models";
 import { MODELS as AMSTERDAM } from "./amsterdam/models";
+import { MODELS as ETRETAT } from "./etretat/models";
+import { MODELS as ILE_DE_FRANCE } from "./iledefrance/models";
+import { MODELS as MONT_SAINT_MICHEL } from "./montsaintmichel/models";
 import type { LandmarkSet } from "./index";
 import { MODELS as KARLSRUHE } from "./karlsruhe/models";
 import { NEW_YORK_LANDMARKS } from "./new-york";
@@ -87,6 +90,20 @@ const SETS: Readonly<Record<string, LandmarkSet>> = {
   amsterdam: {
     models: AMSTERDAM,
     worker: () => new Worker(new URL("./amsterdam/worker.ts", import.meta.url), { type: "module" }),
+  },
+  iledefrance: {
+    models: ILE_DE_FRANCE,
+    worker: () =>
+      new Worker(new URL("./iledefrance/worker.ts", import.meta.url), { type: "module" }),
+  },
+  etretat: {
+    models: ETRETAT,
+    worker: () => new Worker(new URL("./etretat/worker.ts", import.meta.url), { type: "module" }),
+  },
+  montsaintmichel: {
+    models: MONT_SAINT_MICHEL,
+    worker: () =>
+      new Worker(new URL("./montsaintmichel/worker.ts", import.meta.url), { type: "module" }),
   },
 };
 export const landmarksOf = (place: Place): LandmarkSet => SETS[place.id] ?? NEW_YORK_LANDMARKS;

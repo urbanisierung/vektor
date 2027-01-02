@@ -6,12 +6,15 @@ import { COLOGNE } from "./cologne";
 import { COMO } from "./como";
 import { COSTABRAVA } from "./costabrava";
 import { DOLOMITES } from "./dolomites";
+import { ETRETAT } from "./etretat";
+import { ILE_DE_FRANCE } from "./iledefrance";
 import { JUNGFRAU } from "./jungfrau";
 import { KARLSRUHE } from "./karlsruhe";
 import { LATIUM } from "./latium";
 import { LORELEY } from "./loreley";
 import { MATTERHORN } from "./matterhorn";
 import { MONTBLANC } from "./montblanc";
+import { MONT_SAINT_MICHEL } from "./montsaintmichel";
 import { NEW_YORK } from "./new-york";
 import type { Place } from "./place";
 import { RIVIERA } from "./riviera";
@@ -38,6 +41,9 @@ export const PLACES: readonly Place[] = [
   LORELEY,
   COLOGNE,
   AMSTERDAM,
+  ILE_DE_FRANCE,
+  ETRETAT,
+  MONT_SAINT_MICHEL,
 ];
 
 export const placeOf = (search: string): Place => {

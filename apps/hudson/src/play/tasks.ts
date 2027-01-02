@@ -248,6 +248,71 @@ export const TASK_TEXTS: Readonly<Record<string, { name: string; about: string }
     about:
       "Over the rings of canals and the mills on the Zaan, and down on the North Sea off the beach. It flies by itself; touch the stick to fly yourself.",
   },
+  "montsaintmichel-1": {
+    name: "To Mont-Saint-Michel, stage 1: Karlsruhe",
+    about:
+      "Over the palace and across the Rhine to the vineyards of the Palatinate. It flies by itself; touch the stick to fly yourself.",
+  },
+  "montsaintmichel-2": {
+    name: "To Mont-Saint-Michel, stage 2: Paris",
+    about:
+      "Over the castle of Vincennes to Notre-Dame, down the Seine, once around the Eiffel Tower and out by the Grande Arche. It flies by itself; touch the stick to fly yourself.",
+  },
+  "montsaintmichel-3": {
+    name: "To Mont-Saint-Michel, stage 3: Alabaster Coast",
+    about:
+      "Over the two bridges at the mouth of the Seine, past Le Havre and along the white cliffs to the arches of Étretat. It flies by itself; touch the stick to fly yourself.",
+  },
+  "montsaintmichel-4": {
+    name: "To Mont-Saint-Michel, stage 4: Bay of the Mont",
+    about:
+      "Past Granville and its cliffs into the bay, around the Mont at high tide, then down at Avranches. It flies by itself; touch the stick to fly yourself.",
+  },
+  "montsaintmichel-4-water": {
+    name: "To Mont-Saint-Michel, stage 4: on the water",
+    about:
+      "Past Granville and its cliffs into the bay, around the Mont at high tide, and down on the water before it. It flies by itself; touch the stick to fly yourself.",
+  },
+  "land-le-bourget": {
+    name: "Landing at Le Bourget",
+    about:
+      "Here a crowd waited for Charles Lindbergh in May 1927. The stadium goes by on the left.",
+  },
+  "land-seine": {
+    name: "Landing on the Seine",
+    about:
+      "Down between the bridges of Argenteuil, where the painters kept their boats. Mind the barges.",
+  },
+  "land-issy": {
+    name: "Landing at Issy",
+    about:
+      "The heliport of Paris, beside the river. Some of the first flights in Europe took off from this field.",
+  },
+  "land-octeville": {
+    name: "Landing at Octeville",
+    about:
+      "In from the sea and over the edge of the cliff. The runway lies ninety metres above the waves.",
+  },
+  "land-etretat": {
+    name: "Étretat landing",
+    about: "Down on the sea before the beach, with the arches on both sides.",
+  },
+  "land-aval": {
+    name: "On the cliff of Étretat",
+    about: "On the grass above the Porte d'Aval, with the whole Channel in front of you.",
+  },
+  "land-granville": {
+    name: "Landing at Granville",
+    about: "A short runway behind the beach, and it slopes down to the land.",
+  },
+  "land-tombelaine": {
+    name: "Landing on the bay",
+    about: "At high tide, past the islet of Tombelaine, with the Mont ahead.",
+  },
+  "land-salt-meadow": {
+    name: "In the salt meadows",
+    about: "Beside the causeway to the Mont, where the sheep graze between two tides.",
+  },
   "land-nannhausen": {
     name: "Landing at Nannhausen",
     about: "A short runway high on the Hunsrück, between fields and woods.",

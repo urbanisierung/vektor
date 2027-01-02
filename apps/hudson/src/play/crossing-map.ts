@@ -85,10 +85,11 @@ export const SEAS: readonly (readonly Degrees[])[] = [
     ] as const),
     [45.2, 13.6],
   ],
-  // The North Sea from Normandy to Jutland, and back along England.
+  // The North Sea from the mouth of the Seine to Jutland, back along England and through the Channel, and the ocean down to Spain.
   [
     ...([
-      [49.7, 0.2],
+      [49.42, 0.1],
+      [49.72, 0.2],
       [50.2, 1.55],
       [50.9, 1.7],
       [51.05, 2.4],
@@ -117,7 +118,37 @@ export const SEAS: readonly (readonly Degrees[])[] = [
       [51.3, 1.4],
       [50.85, 0.6],
       [50.6, -1],
-      [49.7, -1],
+      [50.55, -2.4],
+    ] as const),
+    ...([
+      [50.2, -3.7],
+      [50, -5.6],
+      [50, -12],
+      [43.5, -12],
+      [43.4, -1.8],
+      [44.6, -1.25],
+    ] as const),
+    ...([
+      [45.6, -1.1],
+      [46.2, -1.3],
+      [47.2, -2.3],
+      [47.7, -3.4],
+      [48.05, -4.7],
+      [48.6, -4.6],
+    ] as const),
+    ...([
+      [48.75, -3.5],
+      [48.55, -2.6],
+      [48.68, -1.95],
+      [48.62, -1.55],
+      [48.85, -1.6],
+      [49.35, -1.8],
+    ] as const),
+    ...([
+      [49.72, -1.9],
+      [49.7, -1.25],
+      [49.38, -1.1],
+      [49.3, -0.3],
     ] as const),
   ],
   // What is left of the Zuiderzee.

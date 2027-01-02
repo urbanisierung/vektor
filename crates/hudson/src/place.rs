@@ -29,10 +29,14 @@ pub enum Place {
     Loreley,
     Cologne,
     Amsterdam,
+    /// The next three are the way from Karlsruhe west to Mont-Saint-Michel.
+    IleDeFrance,
+    Etretat,
+    MontSaintMichel,
 }
 
 /// Where flights begin: place, heading in degrees clockwise from north. Each says in which city it lies.
-pub const STARTS: [(Place, Vec3, f32); 45] = [
+pub const STARTS: [(Place, Vec3, f32); 54] = [
     // Over the Upper Bay, the Statue of Liberty ahead on the left, Lower Manhattan behind it.
     (Place::NewYork, Vec3::new(-6000.0, 320.0, 8800.0), 12.0),
     // Down the Hudson, abeam the George Washington Bridge.
@@ -140,6 +144,34 @@ pub const STARTS: [(Place, Vec3, f32); 45] = [
     (Place::Amsterdam, Vec3::new(2400.0, 260.0, -6900.0), 330.0),
     // The beach of Zandvoort.
     (Place::Amsterdam, Vec3::new(-19_200.0, 300.0, 1500.0), 92.0),
+    // Over Vincennes, Notre-Dame ahead.
+    (
+        Place::IleDeFrance,
+        Vec3::new(10_200.0, 360.0, 2600.0),
+        276.0,
+    ),
+    // Out of the Bois de Boulogne.
+    (Place::IleDeFrance, Vec3::new(-5600.0, 330.0, 600.0), 94.0),
+    (Place::IleDeFrance, Vec3::new(2100.0, 400.0, -5800.0), 190.0),
+    // The Manneporte ahead, the chalk on the right.
+    (Place::Etretat, Vec3::new(-6600.0, 220.0, -10_700.0), 72.0),
+    (Place::Etretat, Vec3::new(9000.0, 330.0, 17_000.0), 260.0),
+    (Place::Etretat, Vec3::new(8300.0, 240.0, -18_900.0), 241.0),
+    (
+        Place::MontSaintMichel,
+        Vec3::new(-600.0, 260.0, 9200.0),
+        143.0,
+    ),
+    (
+        Place::MontSaintMichel,
+        Vec3::new(-5600.0, 280.0, -11_800.0),
+        172.0,
+    ),
+    (
+        Place::MontSaintMichel,
+        Vec3::new(2300.0, 240.0, 19_000.0),
+        5.0,
+    ),
 ];
 
 /// Karlsruhe/Baden-Baden 21/03. The grass of the glider fields is no runway.
@@ -196,9 +228,25 @@ const AMSTERDAM: [Runway; 6] = [
     ((-1539.0, 11_007.0), (-1348.0, 7626.0)),
     ((-1116.0, 9947.0), (205.0, 8438.0)),
 ];
+/// Orly 07/25, 02/20 and 06/24, Le Bourget 07/25, 09/27 and 03/21.
+const ILE_DE_FRANCE: [Runway; 6] = [
+    ((-387.0, 15_739.0), (2817.0, 14_020.0)),
+    ((3990.0, 16_009.0), (4742.0, 13_736.0)),
+    ((2666.0, 15_801.0), (5849.0, 14_911.0)),
+    ((7461.0, -11_456.0), (9130.0, -12_133.0)),
+    ((7272.0, -11_331.0), (9034.0, -11_477.0)),
+    ((7777.0, -9905.0), (8669.0, -11_835.0)),
+];
+/// Octeville 04/22.
+const ETRETAT: [Runway; 1] = [((-11_003.0, 7603.0), (-9430.0, 5928.0))];
+/// Avranches 03/21, Granville 07/25.
+const MONT_SAINT_MICHEL: [Runway; 2] = [
+    ((10_490.0, 11_190.0), (10_977.0, 10_460.0)),
+    ((-1571.0, -13_383.0), (-826.0, -13_734.0)),
+];
 
 impl Place {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 20] = [
         Self::NewYork,
         Self::Karlsruhe,
         Self::Allgaeu,
@@ -216,6 +264,9 @@ impl Place {
         Self::Loreley,
         Self::Cologne,
         Self::Amsterdam,
+        Self::IleDeFrance,
+        Self::Etretat,
+        Self::MontSaintMichel,
     ];
     /// Anything unknown is New York.
     pub fn from_raw(place: u32) -> Self {
@@ -239,6 +290,9 @@ impl Place {
             Self::Loreley => &LORELEY,
             Self::Cologne => &COLOGNE,
             Self::Amsterdam => &AMSTERDAM,
+            Self::IleDeFrance => &ILE_DE_FRANCE,
+            Self::Etretat => &ETRETAT,
+            Self::MontSaintMichel => &MONT_SAINT_MICHEL,
         }
     }
     /// No sea all around it: beyond the map the land goes on, and lakes lie as high as their shores.
