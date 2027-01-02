@@ -453,7 +453,7 @@ test("the setup: a ready one or line by line, kept for its circuit, and on the c
   expect(t.screen()!.items[0]!.value).toBe("Straights");
   t.go("Brakes at the front");
   t.flow.nav("right");
-  expect(t.screen()!.items[5]!.value).toBe("58.0 %");
+  expect(t.screen()!.items[5]!.value).toBe("57.0 %");
   expect(t.screen()!.items[0]!.value).toBe("Your own");
   t.flow.nav("back");
   t.go("Circuit");
@@ -465,11 +465,11 @@ test("the setup: a ready one or line by line, kept for its circuit, and on the c
   t.flow.nav("left");
   t.fits.length = 0;
   t.choose("Start");
-  expect(t.calls.slice(-2)).toEqual(["setup 1 -0.5", "trial"]);
+  expect(t.calls.slice(-2)).toEqual(["setup 1 -1", "trial"]);
   expect(t.fits).toEqual([
-    "wings -0.5 -1",
-    "chassis -0.5 0.5",
-    "brakes 0.3",
+    "wings -1 -1",
+    "chassis 0 0.5",
+    "brakes 0.1",
     "differential 0 0",
     "fuel 0",
   ]);
@@ -569,4 +569,36 @@ test("the last lap: from the pause menu, walked through place by place", () => {
   t.flow.nav("back");
   expect(t.screen()!.id).toBe("pause");
   vi.unstubAllGlobals();
+});
+
+test("a steering wheel is asked for its three parts, and one can leave", async () => {
+  const held: { ask?(role: "steer" | "throttle" | "brake"): void; done?(known: boolean): void } =
+    {};
+  const wheel = {
+    here: false,
+    cancel: vi.fn(),
+    teach: (ask: NonNullable<typeof held.ask>) => {
+      held.ask = ask;
+      return new Promise<boolean>((done) => (held.done = done));
+    },
+  };
+  const it = set({ wheel });
+  it.flag();
+  it.flow.nav("ok");
+  it.choose("Garage");
+  it.choose("Show it your wheel");
+  expect(it.toasts.at(-1)).toContain("No wheel found");
+  wheel.here = true;
+  it.choose("Show it your wheel");
+  expect(it.screen()!.lines![0]).toContain("to the right");
+  held.ask!("brake");
+  expect(it.screen()!.kicker).toBe("3 of 3");
+  it.flow.nav("back");
+  expect(wheel.cancel).toHaveBeenCalledOnce();
+  it.choose("Show it your wheel");
+  held.done!(true);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(it.labels()).toContain("Show it your wheel");
+  expect(it.toasts.at(-1)).toContain("known now");
 });

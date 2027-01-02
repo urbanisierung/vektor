@@ -15,6 +15,8 @@ import { expect, test } from "vite-plus/test";
 
 const wasm = new URL("../../../../packages/formula-wasm/dist/sim.wasm", import.meta.url);
 
+const turn = (x: number): number => Math.atan2(Math.sin(x), Math.cos(x));
+
 /**
  * Somebody practised with wheel and pedals, or a controller, in "Simulation": no help, all damage, gears by hand. What they know is the
  * road ahead, the speed, and what the car tells them by sound and hands, a tenth of a second late: wheels that spin or lock, a tail
@@ -49,7 +51,6 @@ async function drive(track: number, nerve: number) {
     ];
     const nose = Math.atan2(-2 * (a * c + d * b), 1 - 2 * (a * a + b * b));
     const way = v > 3 ? Math.atan2(f[Car.vel]!, -f[Car.vel + 2]!) : nose;
-    const turn = (x: number): number => Math.atan2(Math.sin(x), Math.cos(x));
     const slide = turn(way - nose);
     seen.push({
       slide,
@@ -63,7 +64,7 @@ async function drive(track: number, nerve: number) {
     out.top = Math.max(out.top, v * 3.6);
 
     // A copy: the next question writes over the answer.
-    const line = [...road.ideal(AHEAD.map((d) => (s + d) % road.length))];
+    const line = [...road.ideal(AHEAD.map((far) => (s + far) % road.length))];
     const look = Math.max(1, Math.min(20, Math.round((7 + v * 0.32) / 5)));
     const aim = road.at([s + look * 5, line[look * 2]!]);
     const bearing = Math.atan2(aim[0]! - f[Car.pos]!, -(aim[2]! - f[Car.pos + 2]!));

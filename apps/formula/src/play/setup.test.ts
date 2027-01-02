@@ -123,6 +123,14 @@ async function second(setup: Partial<Setup>, from: number, x: number, y: number)
   return { holds, apart, turned: Math.abs(Math.sin(nose() - before)) };
 }
 
+/** kg at the start of a race. */
+const tank = async (fuel: number) => {
+  const { sim, floats } = await alone(0, 0, MIDDLE, fuel);
+  sim.step();
+  sim.view(1);
+  return floats[Car.fuel]!;
+};
+
 test("brakes, differential and fuel do what their rows say", async () => {
   // More at the front: the rear wheels lock later.
   const back = await second({ brakes: -1 }, 70, 0, -0.8);
@@ -140,11 +148,5 @@ test("brakes, differential and fuel do what their rows say", async () => {
     expect(locked.apart, key).toBeLessThan(open.apart * 0.5);
     expect(locked.turned, key).toBeLessThan(open.turned);
   }
-  const tank = async (fuel: number) => {
-    const { sim, floats } = await alone(0, 0, MIDDLE, fuel);
-    sim.step();
-    sim.view(1);
-    return floats[Car.fuel]!;
-  };
   expect((await tank(1)) / (await tank(-1))).toBeCloseTo(1.1 / 0.9, 2);
 });

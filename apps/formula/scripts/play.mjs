@@ -491,6 +491,35 @@ const PARTS = {
     check((await g.value("Damage and fuel")) === "Real", "garage: and damage is real");
     await g.picture("garage-simulation");
     await g.set("Kind of driving", "Usual help");
+    await g.ok("Show it your wheel");
+    await g.frames(3);
+    check((await g.text(".ps-toast")).includes("No wheel"), "garage: no wheel, and it says so");
+    // One with its steering on axis 3 and its pedals on 0 and 1.
+    await g.page.evaluate(() => {
+      const wheel = { id: "MOZA R9 Base", mapping: "", axes: [1, 1, 0, 0.01], buttons: [] };
+      globalThis.wheel = wheel;
+      navigator.getGamepads = () => [wheel];
+    });
+    await g.frames(3);
+    await g.ok("Show it your wheel");
+    await g.on("wheel", "garage: the wheel is asked for");
+    await g.picture("garage-wheel");
+    for (const [axis, there, rest] of [
+      [3, 0.5, 0.01],
+      [0, -1, 1],
+      [1, -1, 1],
+    ])
+      for (const to of [there, rest]) {
+        await g.page.evaluate(([i, v]) => (globalThis.wheel.axes[i] = v), [axis, to]);
+        await g.frames(3);
+      }
+    await g.on("garage", "garage: wheel and pedals shown, back again");
+    const saved = await g.page.evaluate(() => JSON.parse(localStorage["purple.feel"]).wheel);
+    check(
+      [saved?.steer.axis, saved?.throttle.axis, saved?.brake.axis].join() === "3,0,1",
+      "garage: and the axes are kept",
+    );
+    await g.page.evaluate(() => (navigator.getGamepads = () => []));
     await g.press("Escape");
     await g.ok("Quick race");
     await g.ok("Start");

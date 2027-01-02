@@ -16,6 +16,7 @@ import type { Theme } from "../sound";
 import type { Show } from "../part";
 import { clock } from "./clock";
 import { prefs, savePrefs } from "../feel/prefs";
+import type { Teacher } from "../feel/teach";
 import { createMenu, type Item, type MenuView, type Screen, type Table } from "./menu";
 import { addResult, isOver, newChampionship, ROUNDS, standings } from "./season";
 import {
@@ -33,6 +34,8 @@ import { CAMERA_NAMES, HELMETS, medalFor, type Store, TEXT_SIZES } from "./store
 import { type Compared, EVERY, most } from "./trace";
 import { drawTrace, readAt } from "./trace-view";
 import type { Finisher, Mode, Nav, Settings } from "./types";
+
+const TEACH = "Show it your wheel";
 
 export interface FlowDeps {
   desk: Desk;
@@ -61,6 +64,8 @@ export interface FlowDeps {
   /** The last whole lap against the best before it, and where the bends are, in metres. */
   trace?(): Compared | null;
   bends?: readonly number[];
+  /** For a steering wheel whose axes lie elsewhere. */
+  wheel?: Pick<Teacher, "here" | "teach" | "cancel">;
   /** What plays under the screen that is on, "off" on the road. */
   music?(theme: Theme): void;
 }
@@ -667,6 +672,58 @@ export function createFlow(deps: FlowDeps): Flow {
     };
   };
 
+  /** The wheel is moved, then the pedals: what is asked now. */
+  const WHEEL = {
+    steer: "Turn the wheel to the right, then let it come back.",
+    throttle: "Press the throttle all the way down, then let it go.",
+    brake: "Press the brake all the way down, then let it go.",
+  } as const;
+  let asked: keyof typeof WHEEL = "steer";
+  const teachWheel = (): Screen => ({
+    id: "wheel",
+    title: "Your steering wheel",
+    kicker: `${Object.keys(WHEEL).indexOf(asked) + 1} of 3`,
+    lines: [WHEEL[asked]],
+    back: leaveWheel,
+    items: [button("Stop, change nothing", leaveWheel)],
+  });
+  const fromWheel = (): void => {
+    open(garage);
+    const row = screen!().items.findIndex((it) => it.label === TEACH);
+    focus = Math.max(0, row);
+    draw();
+  };
+  const leaveWheel = (): void => {
+    deps.wheel?.cancel();
+    fromWheel();
+  };
+  const wheelRows = (): Item[] => {
+    const { wheel } = deps;
+    if (!wheel) return [];
+    const begin = (): void => {
+      if (!wheel.here) return say("No wheel found. Plug it in and press one of its buttons.");
+      asked = "steer";
+      open(teachWheel);
+      void wheel
+        .teach((role) => {
+          asked = role;
+          draw();
+        })
+        .then((known) => {
+          if (!known) return;
+          fromWheel();
+          say("Your wheel is known now.");
+        });
+    };
+    return [
+      {
+        ...button(TEACH, begin),
+        value: prefs.wheel ? "Known" : "",
+        hint: "Turn the wheel and press the pedals once, if the car takes them wrongly.",
+      },
+    ];
+  };
+
   const garage = (): Screen => {
     const s = settings;
     const team = TEAMS[s.team]!;
@@ -722,7 +779,7 @@ export function createFlow(deps: FlowDeps): Flow {
             group: "Driving help",
             hint:
               kind() === 2
-                ? "No help, all damage, and fuel that can run out."
+                ? "No help, all damage, gears by hand. Made for a controller or a wheel."
                 : "All of the lines below at once.",
           },
         ),
@@ -757,6 +814,7 @@ export function createFlow(deps: FlowDeps): Flow {
           },
           { hint: "How much of your wheel's turn is all that the car's has." },
         ),
+        ...wheelRows(),
         pick("Phone steering", prefs.steerBy === "tilt" ? "Tilt" : "Thumb", () => {
           prefs.steerBy = prefs.steerBy === "tilt" ? "thumb" : "tilt";
           savePrefs();

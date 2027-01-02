@@ -24,6 +24,7 @@ import {
 import { type Controls, Cue, CUE_STRIDE } from "@vektor/shell";
 import type { Stage } from "../part";
 import { loadPrefs, prefs } from "./prefs";
+import { teacher } from "./teach";
 import { createTouch } from "./touch";
 
 /** `KeyboardEvent.code`s of everything one can press on the road. play/ has those from `recover` on. */
@@ -53,7 +54,7 @@ export interface Inputs {
   update(out: Controls): void;
   /** The one used last. */
   readonly device: Device;
-  /** For the menu that teaches the pedals: `teach`, then keep the map in `prefs.wheel`. */
+  /** `teach.ts` teaches it, and keeps the map in `prefs.wheel`. */
   readonly wheel: Wheel;
   /** What the followed car runs over and into in this frame, 0..1 each. Written by `rumble`. */
   readonly felt: Readonly<Required<Feeling>>;
@@ -213,6 +214,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       if (prefs.wheel !== saved) wheel.use((saved = prefs.wheel));
       wheel.read(wheelPad);
     }
+    teacher.read(wheel, wheelPad);
   };
 
   let device: Device = touch?.shown ? "touch" : "keys";

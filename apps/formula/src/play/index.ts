@@ -1,4 +1,5 @@
 /** Everything around the race: the display and the menus. Cameras and driving are feel/, sound is sound/. */
+import { teacher } from "../feel/teach";
 import { createDevices } from "@vektor/engine";
 import {
   Car,
@@ -98,6 +99,7 @@ export function createPlay(stage: Stage): Part {
       show,
       keys: () => card!.show(true),
       trace: () => trace.last,
+      wheel: teacher,
       bends: bendsOf(stage.road.nodes).map(
         (node) => (node / stage.road.nodes.length) * stage.road.length,
       ),
