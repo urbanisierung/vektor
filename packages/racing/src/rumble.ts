@@ -79,7 +79,7 @@ export function createRumble(): Rumble {
       const grip = Math.max(feel.slip * 0.45, feel.lock * 0.6);
       const kerb = feel.kerb * (beat < 0.5 ? 0.7 : 0.15);
       const flat = Math.sqrt(feel.flat ?? 0) * (turn < 0.4 ? 0.55 : 0.05);
-      const pull = Math.max(0, (feel.front ?? 0) - 0.25) * 0.16;
+      const pull = Math.max(0, (feel.front ?? 0) - 0.35) * 0.25;
       const strong =
         k *
         Math.min(

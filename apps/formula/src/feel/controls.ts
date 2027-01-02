@@ -318,7 +318,10 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
         return;
       }
       const o = view.car * CAR_STRIDE;
+      // The floor strikes for a tick, a motor needs longer.
+      const struck = memory.car === view.car ? feel.floor * Math.exp(-dt * 12) : 0;
       feelOf(sim.floats, o, sim.words[Word.cars + view.car]!, view.car, memory, feel);
+      feel.floor = Math.max(struck, feel.floor);
       feel.hit = hitOf(sim.cues, cues, view.car);
       rumble.update(dt, at, feel, prefs.rumble);
       // A phone has one motor and no shades: only hits.

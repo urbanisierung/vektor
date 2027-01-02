@@ -32,6 +32,8 @@ export interface DriveState {
   flow: number;
   level: number;
   pitch: number;
+  /** 0 closed .. 1 it slips: plates that rub while the car gets going. */
+  clutch?: number;
 }
 
 export interface DriveVoice {
@@ -76,6 +78,11 @@ export function driveVoice(
   loop(ctx, air, throat);
   const sigh = dial(sighs.gain, 0.03);
   const throatHz = dial(throat.frequency, 0.04);
+  const plates = gain(ctx, 0, master);
+  const rubbing = filter(ctx, "bandpass", 420, 3, plates);
+  loop(ctx, air, rubbing);
+  const rub = dial(plates.gain, 0.05);
+  const rubHz = dial(rubbing.frequency, 0.05);
   const level = dial(master.gain, 0.06);
   return {
     set(s, at) {
@@ -101,6 +108,10 @@ export function driveVoice(
       // Out of a wheel that still turns while nobody wants its air.
       sigh(0.3 * s.turbo ** 1.5 * (1 - s.load) ** 2, at);
       throatHz(900 + 2600 * s.turbo, at);
+      // Held open it is still: it rubs when the wheels begin to turn, and its tone falls as the two come together.
+      const slips = s.clutch ?? 0;
+      rub(0.16 * slips * s.load * Math.min(1, s.wheels), at);
+      rubHz(260 + 420 * slips, at);
     },
   };
 }

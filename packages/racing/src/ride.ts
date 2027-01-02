@@ -49,6 +49,8 @@ export interface Ride extends Shake {
 
 /** 1/s: what the four dampers of a car do to its body for a metre a second at the hubs, 2 c / m. */
 const DAMPERS = 32;
+/** Nobody in front of a screen has the jolts in the back: the picture moves this much more than the body (guess, by eye: a good road trembles by a pixel). */
+const SEEN = 4;
 /** m/s that the floor gives back when it strikes at its hardest; rad/s about the view for a blow. */
 const STRIKE = 0.55;
 /** Metres and radians: whatever comes, the picture can still be read. */
@@ -71,7 +73,7 @@ export function createRide(shape: RideShape): Omit<Ride, "update"> {
     pitch: 0,
     ride(dt, hubs, floor, hit, strength) {
       const [a, b, c, d] = [hubs[0]!, hubs[1]!, hubs[2]!, hubs[3]!];
-      const push = DAMPERS * shape.gain;
+      const push = DAMPERS * SEEN * shape.gain;
       // A strike is a blow from below at the moment it lands; lying on the ground is none.
       if (floor > low) {
         heave.way += STRIKE * shape.gain * (floor - low);

@@ -88,23 +88,23 @@ export const ROWS: readonly Row[] = [
   {
     key: "exit",
     label: "Differential, throttle",
-    hint: "Tighter pulls better out of the bend. Costs rear tyres.",
+    hint: "Tighter drives both rear wheels as one. Looser turns more easily.",
     step: 0.5,
     says: LOCK,
   },
 ];
 
 export const READY: readonly (readonly [name: string, hint: string, setup: Readonly<Setup>])[] = [
-  ["Balanced", "Good everywhere, best nowhere.", MIDDLE],
+  ["Balanced", "Safe everywhere. The fastest where a long straight meets many bends.", MIDDLE],
   [
     "Straights",
-    "Small wings: fast where it goes straight, nervous in bends.",
-    { ...MIDDLE, front: -0.5, rear: -1, height: -0.5, springs: 0.5, brakes: 0.2 },
+    "Small wings: the fastest on most dry circuits. Slow in the rain, and it slides more.",
+    { ...MIDDLE, front: -1, rear: -1, springs: 0.5 },
   ],
   [
     "Corners",
-    "Big wings and soft springs: for walls, kerbs and slow bends.",
-    { ...MIDDLE, front: 0.5, rear: 1, height: 0.5, springs: -0.5, exit: 0.5 },
+    "Big wings, low and soft: the fastest in the rain and between walls.",
+    { ...MIDDLE, front: 0.5, rear: 1, height: -0.5, springs: -1, exit: -0.5 },
   ],
 ];
 

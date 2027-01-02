@@ -7,6 +7,8 @@ export interface Tip {
   says: string;
   /** Seconds that it has to last. */
   lasts: number;
+  /** Moments count together: for what comes and goes within a tick. */
+  adds?: boolean;
   felt(floats: Float32Array, words: Uint32Array, o: number, help: number): boolean;
 }
 const highest = (f: Float32Array, at: number): number =>
@@ -56,8 +58,11 @@ export const TIPS: readonly Tip[] = [
   {
     id: "floor",
     says: "The floor hit the road: raise the car in its setup",
-    lasts: 0.3,
-    felt: (f, _, o) => f[o + Car.speed]! > 30 && f[o + Car.floor]! > 0.6,
+    // A car set low strikes so often in a lap or two, one in the middle hardly in a race.
+    lasts: 1,
+    adds: true,
+    felt: (f, _, o) =>
+      f[o + Car.speed]! > 30 && f[o + Car.floor]! > 0.6 && f[OWN_AT + Own.height]! < 1,
   },
   {
     id: "dirt",
@@ -82,7 +87,8 @@ export function createTips(
     const o = words[Word.own]! * CAR_STRIDE;
     for (let i = 0; i < tips.length; i++) {
       const tip = tips[i]!;
-      since[i] = tip.felt(floats, words, o, help) ? since[i]! + dt : 0;
+      if (tip.felt(floats, words, o, help)) since[i]! += dt;
+      else if (!tip.adds) since[i] = 0;
       if (since[i]! < tip.lasts || rest > 0 || told.has(tip.id)) continue;
       told.add(tip.id);
       rest = REST;
