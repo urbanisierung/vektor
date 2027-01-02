@@ -142,7 +142,7 @@ function rock(kit: Kit, level: Level, n: number, rings: number): void {
   const rows = Array.from({ length: rings + 2 }, (_, k) =>
     Array.from({ length: n + 1 }, (__, i): V3 => {
       const a = ((i % n) / n) * Math.PI * 2 - Math.PI;
-      const wall = wallAt(a) - 2;
+      const wall = wallAt(a) - 6;
       const [h, s] = [reach(ABBEY, a) - 8, Math.min(wall, reach(SHORE, a))];
       const t = k / rings;
       const wild = (1 - east(a)) * (level === "near" ? 1 : 0.4);

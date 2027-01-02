@@ -2,7 +2,7 @@
 import type { V3 } from "@vektor/shell";
 import { noise } from "../dolomites/rock";
 import { type Kit, type Level, STAND } from "./model";
-import type { P2 } from "./shape";
+import type { P2, Shape } from "./shape";
 import type { StuffName } from "./stuffs";
 
 /** x, z, metres of the land behind; inland lies on the right of the way. */
@@ -71,6 +71,31 @@ function columnsOf(edge: Edge, cut: number, ends = 1): Column[] {
     along: c.along + side * 95,
   });
   return [turn(list[0]!, 1), ...list, turn(list.at(-1)!, -1)];
+}
+
+/** Rounds what was drawn into these shapes since `from`: corners blunter than 62 degrees share their light, as weathered rock has no facets. */
+function soften(shapes: readonly Shape[], from: readonly number[]): void {
+  const SHARP = Math.cos((62 * Math.PI) / 180);
+  const meeting = new Map<string, V3[]>();
+  const all: { v: number[]; i: number; key: string; n: V3 }[] = [];
+  shapes.forEach(({ vertices: v }, k) => {
+    for (let i = from[k]!; i < v.length; i += 8) {
+      const key = `${Math.round(v[i]! * 20)} ${Math.round(v[i + 1]! * 20)} ${Math.round(v[i + 2]! * 20)}`;
+      const n: V3 = [v[i + 3]!, v[i + 4]!, v[i + 5]!];
+      all.push({ v, i, key, n });
+      const list = meeting.get(key);
+      if (list) list.push(n);
+      else meeting.set(key, [n]);
+    }
+  });
+  for (const { v, i, key, n } of all) {
+    const sum: [number, number, number] = [0, 0, 0];
+    for (const o of meeting.get(key)!)
+      if (o[0] * n[0] + o[1] * n[1] + o[2] * n[2] > SHARP)
+        for (const q of [0, 1, 2] as const) sum[q] += o[q];
+    const long = Math.hypot(...sum) || 1;
+    for (const q of [0, 1, 2] as const) v[i + 3 + q] = sum[q] / long;
+  }
 }
 
 /** Metres from a point on the edge inland to where the sea is again. */
@@ -152,6 +177,8 @@ function face(
       top: [wall.at(-1)!, back([22, lip + 0.9]), back([80, lip + 0.7]), back([122, lip - 9])],
     };
   });
+  const rock = [kit[level](c.stuff), ...(band ? [kit[level](band)] : [])];
+  const from = rock.map((shape) => shape.vertices.length);
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1]!, points[i]!];
     const o = columns[i]!.out;
@@ -168,6 +195,7 @@ function face(
     if (i === 1 || i === points.length - 1) continue;
     for (let j = 0; j < 3; j++) quad(kit[level](c.cap), a.top, b.top, j, [0, 1, 0]);
   }
+  soften(rock, from);
 }
 
 export function coast(kit: Kit, at: V3, edge: Edge, c: Coast): void {
@@ -328,7 +356,10 @@ export function gate(kit: Kit, at: V3, g: Gate): void {
         },
       );
   };
+  const rock = [kit.near(g.stuff), ...(g.band ? [kit.near(g.band)] : [])];
+  const from = rock.map((shape) => shape.vertices.length);
   draw("near", 30, 6);
+  soften(rock, from);
   draw("far", 12, 1);
   const spot = (x: number, y: number): V3 => [
     g.from[0] + ux * x - at[0],
