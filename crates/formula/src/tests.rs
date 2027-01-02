@@ -91,7 +91,7 @@ fn help_drives_a_beginner_round() {
     let tracks = World::level();
     let mut world = World::new(1, 0);
     world.command(&tracks, Command::Trial);
-    world.command(&tracks, Command::Help(255));
+    world.command(&tracks, Command::Help(511));
     let full = Input {
         y: 127,
         ..Input::default()
@@ -117,7 +117,7 @@ fn the_same_inputs_give_the_same_race() {
         world
     };
     assert_eq!(play(), play());
-    assert!(size_of::<World>() < 12_000, "{}", size_of::<World>());
+    assert!(size_of::<World>() < 20_000, "{}", size_of::<World>());
 }
 
 #[test]

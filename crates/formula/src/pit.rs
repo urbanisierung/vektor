@@ -138,7 +138,7 @@ impl World {
                 let luck = dice(self.seed ^ self.racers[i].age as u32, 700 + i as u32);
                 // Now and then a wheel does not go on.
                 let slow = if luck > 0.95 { 2.5 } else { 0.0 };
-                let wing = if self.racers[i].car.aero < 0.97 {
+                let wing = if self.racers[i].car.aero < 0.97 || self.racers[i].bent != 0.0 {
                     4.0
                 } else {
                     0.0
@@ -156,6 +156,8 @@ impl World {
                 me.stood += DT;
                 if me.stood >= work && !traffic {
                     (me.compound, me.wear, me.age) = (me.next, 0.0, 0);
+                    (me.worn, me.flat, me.dirt) = ([0.0; 4], [0.0; 4], [0.0; 4]);
+                    (me.air, me.bent) = ([1.5; 4], 0.0);
                     (me.heat, me.car.aero, me.harm) = ([75.0; 4], 1.0, 0.0);
                     (me.penalty, me.pit) = (0.0, Pit::Out);
                     me.stops += 1;

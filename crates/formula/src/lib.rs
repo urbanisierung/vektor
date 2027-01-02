@@ -4,6 +4,8 @@
 pub mod clock;
 pub mod command;
 pub mod draw;
+pub mod garage;
+pub mod ground;
 pub mod pit;
 mod rules;
 pub mod sky;
@@ -12,6 +14,8 @@ pub mod tyres;
 
 use clock::Clock;
 use command::{Command, help, prop};
+use garage::Garage;
+use ground::Ground;
 use netplay::glam::Vec3;
 use netplay::{Cue, Cues, DT, Game, Input, MAX_SEATS, Reader, Turn, Who, Writer};
 use racing::car::{Control, Help};
@@ -66,6 +70,9 @@ pub mod cue {
     pub const FASTEST: u32 = 21;
     /// It begins to rain.
     pub const RAIN: u32 = 22;
+    /// A tyre loses its air; an arm is bent.
+    pub const PUNCTURE: u32 = 23;
+    pub const BENT: u32 = 24;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,6 +127,20 @@ pub struct Racer {
     pub skill: Skill,
     /// 0 new .. 1 done.
     pub wear: f32,
+    /// Of each tyre; `wear` is their mean.
+    pub worn: [f32; 4],
+    pub flat: [f32; 4],
+    /// Bar; a puncture lets it out.
+    pub air: [f32; 4],
+    /// Degrees of the tread; `heat` is the core.
+    pub skin: [f32; 4],
+    /// Crumbs and dust that stick to it, 0..1.
+    pub dirt: [f32; 4],
+    /// kg.
+    pub fuel: f32,
+    /// What is left of the floor, and where a bent arm pulls, -1..1.
+    pub under: f32,
+    pub bent: f32,
     pub compound: Compound,
     /// The set for the next stop.
     pub next: Compound,
@@ -196,6 +217,14 @@ impl Racer {
             nerve: 0.5,
         },
         wear: 0.0,
+        worn: [0.0; 4],
+        flat: [0.0; 4],
+        air: [1.5; 4],
+        skin: [80.0; 4],
+        dirt: [0.0; 4],
+        fuel: 0.0,
+        under: 1.0,
+        bent: 0.0,
         compound: Compound::Medium,
         next: Compound::Medium,
         age: 0,
@@ -239,7 +268,7 @@ pub struct World {
     pub count: u8,
     /// Which car the player drives.
     pub own: u8,
-    pub help: u8,
+    pub help: u16,
     pub autopilot: bool,
     pub session: Session,
     pub plan: Plan,
@@ -248,6 +277,11 @@ pub struct World {
     pub hold_on: bool,
     /// The player's front wing, -1 little .. 1 much.
     pub wing: f32,
+    pub garage: Garage,
+    /// How much damage the player's car takes, 0 kind .. 1 as the others.
+    pub strict: f32,
+    /// Rubber and crumbs.
+    pub ground: Ground,
     /// Marshal posts, a bit each: yellow, twice yellow, green.
     pub yellow: u16,
     pub double: u16,
@@ -496,6 +530,16 @@ impl World {
                     };
                 }
             }
+            Command::Brakes(v) => self.garage.brakes = v,
+            Command::Differential { entry, exit } => {
+                (self.garage.entry, self.garage.exit) = (entry, exit);
+            }
+            Command::Wings { front, rear } => (self.wing, self.garage.rear) = (front, rear),
+            Command::Chassis { height, springs } => {
+                (self.garage.height, self.garage.springs) = (height, springs);
+            }
+            Command::Fuel(v) => self.garage.fuel = v,
+            Command::Strict(v) => self.strict = v,
             Command::Hold(on) => self.hold_on = on,
             Command::Settle => self.settle(track),
             Command::Prop { kind, value } => self.prop(kind, value),
@@ -525,12 +569,27 @@ impl World {
     fn prop(&mut self, kind: u8, value: f32) {
         let own = usize::from(self.own);
         match kind {
-            prop::WEAR => self.racers.iter_mut().for_each(|r| r.wear = value),
+            prop::WEAR => {
+                for r in &mut self.racers {
+                    (r.wear, r.worn) = (value, [value; 4]);
+                }
+            }
             prop::WING => self.racers[own].car.aero = value,
             prop::YELLOW => self.shown ^= 1 << (value as u16).min(15),
             prop::PENALTY => self.racers[own].penalty = value,
             prop::BLUE => self.racers[own].blue = value > 0.0,
             prop::OUT => self.racers[(value as usize).min(CARS - 1)].out = true,
+            prop::FLAT => self.racers[own].flat = [value.clamp(0.0, 1.0); 4],
+            prop::PUNCTURE => self.racers[own].air[(value as usize).min(3)] = 0.0,
+            prop::RUBBER => {
+                let v = value.clamp(0.0, 1.0);
+                self.ground = Ground {
+                    rubber: [v; draw::CELLS],
+                    crumbs: [0.6 * v; draw::CELLS],
+                };
+            }
+            prop::UNDER => self.racers[own].under = value.clamp(0.0, 1.0),
+            prop::BENT => self.racers[own].bent = value.clamp(-1.0, 1.0),
             _ => {}
         }
     }
@@ -642,6 +701,7 @@ impl World {
             traction: on(help::TRACTION),
             brakes: on(help::BRAKES),
             balance: on(help::BALANCE),
+            rack: on(help::RACK),
         };
         let car = self.racers[i].car;
         if car.speed() < 1.0 && c.brake > 0.0 && c.throttle == 0.0 {
@@ -718,6 +778,9 @@ impl Game for World {
             sky: Sky::DRY,
             hold_on: false,
             wing: 0.0,
+            garage: Garage::default(),
+            strict: 0.0,
+            ground: Ground::START,
             yellow: 0,
             double: 0,
             green: 0,
@@ -963,6 +1026,12 @@ impl Game for World {
             }
             if b.car.aero < 0.86 && a.car.aero >= 0.86 {
                 push(cue::BREAK, i, 0.0);
+            }
+            if b.air.iter().zip(a.air).any(|(b, a)| *b < 0.3 && a >= 0.3) {
+                push(cue::PUNCTURE, i, 0.0);
+            }
+            if b.bent != 0.0 && a.bent == 0.0 {
+                push(cue::BENT, i, b.bent);
             }
             if b.out && !a.out {
                 push(cue::OUT, i, 0.0);
