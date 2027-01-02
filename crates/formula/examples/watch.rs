@@ -42,7 +42,10 @@ fn main() {
         let crossed = r.progress.lap != lap;
         if crossed || every > 0 && w.tick.is_multiple_of(every) {
             if crossed {
-                print!("lap {lap} {:.2} s, skin {:.0}..{:.0}, discs {:.0}..{:.0} {:.0}..{:.0} ", r.clock.last, low[0], high[0], low[1], high[1], low[2], high[2]);
+                print!(
+                    "lap {lap} {:.2} s, skin {:.0}..{:.0}, discs {:.0}..{:.0} {:.0}..{:.0} ",
+                    r.clock.last, low[0], high[0], low[1], high[1], low[2], high[2]
+                );
                 (lap, low, high) = (r.progress.lap, [999.0; 3], [0.0; 3]);
             }
             println!(

@@ -1088,6 +1088,8 @@ impl Game for World {
 const _: () = assert!(World::SEATS <= MAX_SEATS);
 
 #[cfg(test)]
+mod facts;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod weekend;

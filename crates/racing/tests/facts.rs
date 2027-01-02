@@ -1,9 +1,10 @@
 //! The single-seater in detail against published numbers, and whether it can be lost and caught. `-- --nocapture` prints
 //! ours. Sources: read as summaries of a web search, not on the pages themselves; "from memory" means that.
 
-use racing::car::{ALL_HELP, Help, SUBSTEPS};
+use racing::car::{ALL_HELP, Help};
 use racing::contact;
 use racing::glam::Vec3;
+use racing::laps::dirty;
 use racing::{Car, Control, DT, Edge, FORMULA, Node, Ribbon, Surface, Weather};
 
 const G: f32 = 9.81;
@@ -132,17 +133,13 @@ fn brake(road: &Ribbon, from: f32, to: f32, help: Help, foot: f32) -> (f32, f32,
     (car.s - start, time, most)
 }
 
-#[test]
-fn it_goes_and_stops_like_a_real_one() {
-    let road = plain();
-    let mut car = Car::place(&FORMULA, &road, 20.0, 0.0);
+/// Seconds from standing to 100, 200 and 300 km/h, wings open as soon as they help.
+fn sprint(road: &Ribbon) -> [f32; 3] {
+    let mut car = rolling(road, 0.0, ALL_HELP);
     let (mut time, mut at) = (0.0, [0.0; 3]);
-    while car.speed() * 3.6 < 300.0 && time < 30.0 {
-        let c = Control {
-            open: car.speed() > 40.0,
-            ..FULL
-        };
-        step(&mut car, &road, c);
+    while at[2] == 0.0 && time < 30.0 {
+        let open = car.speed() > 40.0;
+        step(&mut car, road, Control { open, ..FULL });
         time += DT;
         for (at, kmh) in at.iter_mut().zip([100.0, 200.0, 300.0]) {
             if *at == 0.0 && car.speed() * 3.6 >= kmh {
@@ -150,178 +147,256 @@ fn it_goes_and_stops_like_a_real_one() {
             }
         }
     }
+    at
+}
+
+#[test]
+fn it_goes_like_a_real_one() {
+    let road = plain();
+    let at = sprint(&road);
     println!("0 to 100, 200, 300 km/h in {at:.2?} s");
+    // "About 2.6 s, under 5 s, 10.6 s" one reads of the cars before 2026 (from memory). Those of 2026 have 350 kW of
+    // electric power instead of 120 and open their wings: 750 kW on 776 kg are 7.3 s to 300. No published time found.
+    assert!(
+        (2.4..2.8).contains(&at[0]) && (4.0..5.0).contains(&at[1]) && (6.5..10.6).contains(&at[2]),
+        "{at:?}"
+    );
+}
+
+#[test]
+fn its_top_speed_depends_on_wings_and_battery() {
+    let road = plain();
+    let top = |open: bool, push: bool| {
+        let mut car = rolling(&road, 290.0, ALL_HELP);
+        for _ in 0..60 * 30 {
+            (car.store, car.more.fuel) = (4e6, 20.0);
+            step(&mut car, &road, Control { open, push, ..FULL });
+        }
+        3.6 * car.speed()
+    };
+    let (closed, open, all) = (top(false, false), top(true, false), top(true, true));
+    println!("top {closed:.0} km/h closed, {open:.0} open, {all:.0} with the battery");
+    // 2026: the battery fades from 290 km/h on and is silent at 345, 340 to 350 on the longest straights.
+    assert!(
+        (265.0..300.0).contains(&closed)
+            && (315.0..340.0).contains(&open)
+            && (330.0..350.0).contains(&all)
+    );
+}
+
+#[test]
+fn it_brakes_like_a_real_one() {
+    let road = plain();
+    let (way, _, most) = brake(&road, 300.0, 100.0, ALL_HELP, 1.0);
+    let (_, _, slow) = brake(&road, 100.0, 1.0, ALL_HELP, 1.0);
+    println!("from 300 km/h {most:.1} g, {way:.0} m to 100; from 100 km/h {slow:.1} g");
+    // Brembo: 4.7 to 6 g at the end of the long straights; slowly about 2 to 3 g, for there is no air to press it down.
+    assert!((4.5..6.0).contains(&most) && (1.8..3.0).contains(&slow));
+    // And the ways it gives for circuits, km/h and m. Ours are those of a foot that stamps at once and stays at the limit
+    // on a straight road: shorter, by up to 45 %.
     for (from, to, m) in [
         (312.0, 139.0, 102.0),
         (328.0, 80.0, 131.0),
         (304.0, 96.0, 105.0),
-        (314.0, 204.0, 72.0),
-        (300.0, 0.0, 0.0),
-        (200.0, 0.0, 65.0),
-        (100.0, 0.0, 17.0),
     ] {
-        let (way, time, most) = brake(&road, from, to, ALL_HELP, 1.0);
-        println!("{from:.0} to {to:.0}: {way:.0} m ({m:.0}), {time:.2} s, {most:.1} g");
-    }
-    for open in [false, true] {
-        for push in [false, true] {
-            let mut car = rolling(&road, 290.0, ALL_HELP);
-            for _ in 0..60 * 30 {
-                car.store = 4e6;
-                car.more.fuel = 20.0;
-                step(&mut car, &road, Control { open, push, ..FULL });
-            }
-            println!(
-                "top, open {open}, push {push}: {:.0} km/h",
-                car.speed() * 3.6
-            );
-        }
+        let (way, time, _) = brake(&road, from, to, ALL_HELP, 1.0);
+        println!("{from:.0} to {to:.0}: {way:.0} m in {time:.2} s, published {m:.0} m");
+        assert!((0.55 * m..1.05 * m).contains(&way), "{way}");
     }
 }
 
 #[test]
-fn it_holds_in_bends_like_a_real_one() {
+fn it_holds_more_the_faster_it_goes() {
     let road = plain();
-    for kmh in [70.0, 100.0, 150.0, 200.0, 250.0, 290.0] {
-        let car = {
-            let mut car = rolling(&road, kmh, ALL_HELP);
-            for _ in 0..40 {
-                let c = keep(&car, kmh, IDLE);
-                step(&mut car, &road, c);
-            }
-            car
-        };
-        let load: f32 = car.wheels.iter().map(|w| w.load).sum::<f32>();
-        let weight = car.mass(&FORMULA) * G;
-        println!(
-            "{kmh:.0} km/h: {:.2} g across, downforce {:.0} N = {:.2} weights, front {:.3}, ride {:.3?}",
-            across(&road, kmh),
-            load - weight,
-            load / weight - 1.0,
-            (car.wheels[0].load + car.wheels[1].load - weight * 0.4588) / (load - weight),
-            car.more.ride,
-        );
+    let g = [100.0, 150.0, 200.0, 250.0, 290.0].map(|kmh| across(&road, kmh));
+    println!("{g:.1?} g at 100, 150, 200, 250, 290 km/h");
+    // "2 to 3 g in slow bends, 5 to 6 in the fastest" is said of the cars of these years (from memory).
+    assert!(
+        (2.2..3.0).contains(&g[0]) && (5.0..6.2).contains(&g[3]) && g[4] < 6.5,
+        "{g:?}"
+    );
+    assert!(g.windows(2).all(|w| w[1] > w[0]));
+    // Line and drivers reckon with this (`Fine::holds`): it has to stay what the car does.
+    let [share, falloff] = FORMULA.fine.expect("a detailed sheet").holds;
+    for (g, kmh) in g.iter().zip([100.0_f32, 150.0, 200.0, 250.0, 290.0]) {
+        let v = kmh / 3.6;
+        let load = 1.0 + 0.5 * 1.2 * FORMULA.lift[0] * v * v / FORMULA.mass / G;
+        let knows = 0.97
+            * share
+            * FORMULA.tyre.mu[1]
+            * load
+            * (1.0 - falloff * (load - 1.0)).max(FORMULA.tyre.floor);
+        assert!((0.90..1.08).contains(&(knows / g)), "{kmh}: {knows} {g}");
     }
-    let _ = SUBSTEPS;
 }
 
-/// A driver who steers by hand: towards a turning of `want` rad/s, and against a slide as fast as hands can.
+#[test]
+fn the_air_presses_it_down_and_dirty_air_less() {
+    let road = plain();
+    let load = |kmh: f32, wake: f32| {
+        let mut car = rolling(&road, kmh, ALL_HELP);
+        let mut mean = 0.0;
+        for i in 0..90 {
+            car.more.wake = [1.25 * wake, 0.8 * wake];
+            let c = keep(&car, kmh, IDLE);
+            step(&mut car, &road, c);
+            if i >= 30 {
+                mean += car.wheels.iter().map(|w| w.load).sum::<f32>() / 60.0;
+            }
+        }
+        mean / car.mass(&FORMULA) / G - 1.0
+    };
+    let (slow, fast) = (load(150.0, 0.0), load(250.0, 0.0));
+    println!("downforce {slow:.2} of its weight at 150 km/h, {fast:.2} at 250");
+    // "It could drive on a ceiling from about 150 to 200 km/h on" (from memory); the rules of 2026 took up to 30 %.
+    assert!((0.6..1.0).contains(&slow) && (1.8..2.6).contains(&fast));
+    // Left behind another car, by the targets of the rules of 2026: 90 % at 20 m, 80 % at 10 m (2025: about 65 and 50).
+    let long = 2.0 * FORMULA.half.z;
+    for (gap, left) in [(10.0, 0.8), (20.0, 0.9)] {
+        let ours = load(250.0, dirty(gap + long)) / fast;
+        println!("{gap:.0} m behind another car {ours:.2} of it is left");
+        assert!((ours - left).abs() < 0.04, "{gap}: {ours}");
+    }
+}
+
+/// A driver who steers by hand: towards a turning of `want` rad/s, and against a slide.
 fn hands(car: &Car, want: f32) -> f32 {
     let v = car.speed().max(8.0);
     let arc = want * FORMULA.wheelbase() / v;
-    (arc + 1.0 * car.slide() + 0.12 * (want - turning(car))) / FORMULA.max_steer
+    ((arc + car.slide() + 0.12 * (want - turning(car))) / FORMULA.max_steer).clamp(-1.0, 1.0)
 }
 
-/// Largest slide, and how it is at the end, of a car that gets `c` for some ticks and then hands that catch it.
-fn lose(
-    road: &Ribbon,
-    kmh: f32,
-    help: Help,
-    c: impl Fn(u32, &Car) -> Control,
-    caught: u32,
-) -> (f32, f32) {
-    let mut car = rolling(road, kmh, help);
-    let mut most = 0.0_f32;
+/// Out of a slow bend at 80 km/h with this foot from one second on; after `slides` rad the driver lifts and catches it,
+/// 0.15 s late. The largest slide and the one at the end.
+fn out_of_a_bend(road: &Ribbon, help: Help, foot: f32, slides: f32) -> (f32, f32) {
+    let mut car = rolling(road, 80.0, help);
+    let (mut most, mut late) = (0.0_f32, None);
     for i in 0..60 * 6 {
-        let control = if i < caught {
-            c(i, &car)
-        } else {
+        if late.is_none() && i > 60 && car.slide().abs() > slides {
+            late = Some(i + 9);
+        }
+        let c = if late.is_some_and(|l| i > l) {
             Control {
-                steer: hands(&car, 0.0).clamp(-1.0, 1.0),
-                throttle: 0.15,
+                steer: hands(&car, 0.0),
+                throttle: 0.1,
                 ..IDLE
             }
+        } else {
+            Control {
+                steer: hands(&car, 1.0).min(i as f32 / 20.0),
+                throttle: if i < 60 { 0.2 } else { foot },
+                push: false,
+                ..FULL
+            }
         };
-        step(&mut car, road, control);
-        if car.speed() < 5.0 && most > 1.0 {
+        step(&mut car, road, c);
+        most = most.max(car.slide().abs());
+        if car.speed() < 5.0 {
             break;
         }
-        most = most.max(car.slide().abs());
     }
     (most, car.slide().abs())
 }
 
 #[test]
-fn it_can_be_lost_and_caught() {
+fn too_much_throttle_turns_it_round_and_a_small_slide_can_be_caught() {
     let road = plain();
-    let out = |foot: f32| {
-        move |i: u32, car: &Car| Control {
-            steer: hands(car, 1.0).clamp(-1.0, 1.0).min(i as f32 / 20.0),
-            throttle: if i < 60 { 0.2 } else { foot },
-            push: false,
-            ..FULL
-        }
-    };
-    for foot in [0.3, 0.5, 0.7, 1.0] {
-        println!(
-            "foot {foot} out of a slow bend: {:.2?}",
-            lose(&road, 80.0, NO_HELP, out(foot), 400)
-        );
-    }
+    let never = f32::MAX;
+    let (gentle, _) = out_of_a_bend(&road, NO_HELP, 0.3, never);
+    let (stamped, _) = out_of_a_bend(&road, NO_HELP, 1.0, never);
+    let (helped, _) = out_of_a_bend(&road, ALL_HELP, 1.0, never);
     println!(
-        "with help {:.2?}",
-        lose(&road, 80.0, ALL_HELP, out(1.0), 400)
+        "slides {gentle:.2} rad with a third of the throttle, {stamped:.2} with all, {helped:.2} with help"
     );
-    for after in [66, 70, 74, 78, 82, 86, 90, 100] {
-        println!(
-            "caught {after}: {:.2?}",
-            lose(&road, 80.0, NO_HELP, out(1.0), after)
-        );
+    assert!(gentle < 0.1 && stamped > 1.0 && helped < 0.15);
+    let small = out_of_a_bend(&road, NO_HELP, 1.0, 0.10);
+    let big = out_of_a_bend(&road, NO_HELP, 1.0, 0.45);
+    println!("caught from 0.10 rad on: {small:.2?}; from 0.45 on: {big:.2?}");
+    assert!(small.0 < 0.5 && small.1 < 0.05, "{small:?}");
+    assert!(big.0 > 1.0, "{big:?}");
+}
+
+/// In a fast bend with a still wheel, then these pedals: how far the rear comes round, rad.
+fn in_a_fast_bend(road: &Ribbon, help: Help, throttle: f32, brake: f32) -> f32 {
+    let mut car = rolling(road, 230.0, help);
+    let mut most = 0.0_f32;
+    for i in 0..150 {
+        let c = Control {
+            steer: (i as f32 / 60.0).min(0.9) * 0.24,
+            throttle: if i < 90 { 0.6 } else { throttle },
+            brake: if i < 90 { 0.0 } else { brake },
+            ..IDLE
+        };
+        step(&mut car, road, c);
+        if i >= 90 {
+            most = most.max(car.slide().abs());
+        }
     }
-    for (name, foot, brake) in [
-        ("lifts", 0.0, 0.0),
-        ("stays", 0.6, 0.0),
-        ("brakes", 0.0, 0.25),
-    ] {
-        let mut car = rolling(&road, 230.0, NO_HELP);
-        let mut seen = (0.0_f32, 0.0_f32);
-        for i in 0..150 {
-            // The wheel stays where it is.
-            let c = Control {
-                steer: (i as f32 / 60.0).min(0.9) * 0.24,
-                throttle: if i < 90 { 0.6 } else { foot },
-                brake: if i < 90 { 0.0 } else { brake },
-                ..IDLE
-            };
-            step(&mut car, &road, c);
-            if i == 89 {
-                seen.0 = turning(&car) * car.speed() / G;
-                println!(
-                    "before: {:.2} g, slide {:.3}, slips {:.2} {:.2}",
-                    seen.0,
-                    car.slide(),
-                    car.wheels[0].across,
-                    car.wheels[2].across
-                );
-            }
-            if i >= 90 {
-                seen.1 = seen.1.max(car.slide().abs());
+    most
+}
+
+#[test]
+fn lifting_in_a_fast_bend_loosens_the_rear_and_trail_braking_turns_it_in() {
+    let road = plain();
+    let [stays, lifts, brakes] =
+        [(0.6, 0.0), (0.0, 0.0), (0.0, 0.2)].map(|(t, b)| in_a_fast_bend(&road, NO_HELP, t, b));
+    println!("slides {stays:.2} rad on the throttle, {lifts:.2} off it, {brakes:.2} on the brake");
+    assert!(stays < 0.1 && lifts > 2.0 * stays && brakes > lifts);
+}
+
+/// Ticks until each wheel stands, when the foot goes down slowly in a wide right bend.
+fn locks(road: &Ribbon, front: f32) -> [u32; 4] {
+    let mut first = [999; 4];
+    let mut car = rolling(road, 160.0, NO_HELP);
+    car.more.setup.front = front;
+    for i in 1..120 {
+        let c = Control {
+            steer: 0.10,
+            brake: (i as f32 / 70.0).min(1.0),
+            ..IDLE
+        };
+        step(&mut car, road, c);
+        for (f, w) in first.iter_mut().zip(&car.wheels) {
+            if *f == 999 && w.along < -4.0 {
+                *f = i;
             }
         }
-        println!(
-            "fast bend, {name}: slide {:.3}, turning {:.2} at {:.0} km/h",
-            seen.1,
-            turning(&car),
-            car.speed() * 3.6
-        );
     }
-    for front in [0.52, 0.55, 0.575, 0.60, 0.63, 0.66] {
-        let mut first = [0; 4];
-        let mut car = rolling(&road, 160.0, NO_HELP);
-        car.more.setup.front = front;
-        for i in 1..120 {
-            let c = Control {
-                steer: 0.10,
-                brake: (i as f32 / 70.0).min(1.0),
+    first
+}
+
+#[test]
+fn too_much_brake_locks_the_wheel_without_load_first() {
+    let road = plain();
+    let [front, rear] = [0.66, 0.52].map(|share| locks(&road, share));
+    println!("ticks until they stand: {front:?} with much in front, {rear:?} with little");
+    // Left and right of the front, then of the rear; the right ones are the inner ones.
+    assert!(
+        front[1] < front[0] && front[1] < front[2] && front[1] <= front[3],
+        "{front:?}"
+    );
+    assert!(rear[3] < rear[1] && rear[2] < rear[0], "{rear:?}");
+}
+
+/// The brief: with all aids off no hidden hand remains.
+#[test]
+fn without_help_the_wheel_goes_where_the_hands_want_and_nothing_else_brakes() {
+    let road = plain();
+    let mut car = rolling(&road, 200.0, NO_HELP);
+    let (mut held, mut braked) = (0.0_f32, 0.0_f32);
+    for _ in 0..40 {
+        step(
+            &mut car,
+            &road,
+            Control {
+                steer: 1.0,
+                throttle: 0.5,
                 ..IDLE
-            };
-            step(&mut car, &road, c);
-            for (f, w) in first.iter_mut().zip(&car.wheels) {
-                if *f == 0 && w.along < -4.0 {
-                    *f = i;
-                }
-            }
-        }
-        println!("front {front}: locks at ticks {first:?}");
+            },
+        );
+        held = held.max(car.steer);
+        braked += car.wheels.iter().map(|w| w.braked).sum::<f32>();
     }
+    assert!((held - FORMULA.max_steer).abs() < 1e-3, "{held}");
+    assert_eq!((braked, car.more.excess), (0.0, 0.0));
 }

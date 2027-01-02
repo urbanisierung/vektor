@@ -305,7 +305,7 @@ impl Car {
         if self.help.balance && ahead > 8.0 {
             let air = 0.5 * AIR * sheet.lift[0] * ahead * ahead / sheet.mass;
             let most =
-                1.1 * sheet.tyre.mu[1] * self.wheels[2].grip * (GRAVITY + 0.85 * air) / ahead;
+                0.95 * sheet.tyre.mu[1] * self.wheels[2].grip * (GRAVITY + 0.85 * air) / ahead;
             let turn = self.spin.dot(up);
             self.more.excess = turn - turn.clamp(-most, most);
         }
@@ -545,7 +545,7 @@ impl Car {
         }
         // Help against a spin: one brake, on the outer front wheel, as road cars do it.
         let save = self.more.excess;
-        all[if save > 0.0 { 1 } else { 0 }].brake += (save.abs() * 9_000.0).min(2_500.0);
+        all[if save > 0.0 { 1 } else { 0 }].brake += (save.abs() * 20_000.0).min(4_000.0);
     }
 
     /// The force of a tyre from what it does to the ground, after Pacejka (ch. 4 for the curve, ch. 7 and 8 for the lag).

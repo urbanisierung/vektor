@@ -156,11 +156,22 @@ fn speeds(
     );
     let open = 0.5 * AIR * thin * sheet.drag[1] / m;
     // m/s^2 that the tyres hold at a speed: friction falls with the load.
-    let hold = |v: f32| {
-        let load = GRAVITY + q * v * v;
+    let hold = |v: f32, dip: f32| {
+        let load = (GRAVITY + (q + dip) * v * v).max(0.3 * GRAVITY);
         let less = 1.0 - falloff * (load / GRAVITY - 1.0);
         mu * load * less.max(sheet.tyre.floor)
     };
+    // 1/m that the road bends upwards here: over a crest the car gets light. Only where the sheet is that exact.
+    let dips: Vec<f32> = (0..n)
+        .map(|i| {
+            if sheet.fine.is_none() {
+                return 0.0;
+            }
+            let at = |k: usize| road.rise((i + n + k - 5) % n);
+            let more = at(7) + at(8) + at(9) - at(1) - at(2) - at(3);
+            (more / 3.0 / (6.0 * road.length() / n as f32)).clamp(-0.004, 0.004)
+        })
+        .collect();
     let gears = &sheet.gears[..sheet.gear_count()];
     let pull = |v: f32| {
         let best = gears.iter().fold(0.0_f32, |best, g| {
@@ -186,7 +197,7 @@ fn speeds(
             let (mut low, mut high) = (4.0, 105.0);
             for _ in 0..24 {
                 let mid = 0.5 * (low + high);
-                if mid * mid * k <= hold(mid) + lean {
+                if mid * mid * k <= hold(mid, dips[i]) + lean {
                     low = mid;
                 } else {
                     high = mid;
@@ -201,8 +212,8 @@ fn speeds(
             point(road, i, d[i]).distance(point(road, j, d[j])).max(0.1)
         })
         .collect();
-    let spare = |v: f32, k: f32| {
-        let (all, across) = (hold(v), v * v * k.abs());
+    let spare = |v: f32, k: f32, i: usize| {
+        let (all, across) = (hold(v, dips[i]), v * v * k.abs());
         sqrt((all * all - across * across).max(0.0))
     };
     let rounds = if road.closed { 2 } else { 1 };
@@ -211,7 +222,8 @@ fn speeds(
         for i in (0..last).rev() {
             let j = (i + 1) % n;
             // Not all that the tyres have: a driver is never exactly on the line.
-            let slow = 0.82 * spare(v[j], curve[j]) + drag * v[j] * v[j] + GRAVITY * road.rise(i);
+            let slow =
+                0.82 * spare(v[j], curve[j], j) + drag * v[j] * v[j] + GRAVITY * road.rise(i);
             v[i] = v[i].min(sqrt(v[j] * v[j] + 2.0 * slow.max(1.0) * run[i]));
         }
     }
@@ -219,7 +231,7 @@ fn speeds(
     for _ in 0..rounds {
         for i in 0..last {
             let j = (i + 1) % n;
-            let grip = 0.55 * spare(v[i], curve[i]);
+            let grip = 0.55 * spare(v[i], curve[i], i);
             let air = if curve[i].abs() < 0.0015 { open } else { drag };
             let go = pull(v[i]).min(grip) - air * v[i] * v[i] - GRAVITY * road.rise(i);
             v[j] = v[j].min(sqrt((v[i] * v[i] + 2.0 * go * run[i]).max(16.0)));
