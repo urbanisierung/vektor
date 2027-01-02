@@ -4,7 +4,7 @@
 use racing::car::{ALL_HELP, Help};
 use racing::contact;
 use racing::glam::Vec3;
-use racing::laps::dirty;
+use racing::laps::{dirty, drafts};
 use racing::{Car, Control, DT, Edge, FORMULA, Node, Ribbon, Surface, Weather};
 
 const G: f32 = 9.81;
@@ -399,4 +399,61 @@ fn without_help_the_wheel_goes_where_the_hands_want_and_nothing_else_brakes() {
     }
     assert!((held - FORMULA.max_steer).abs() < 1e-3, "{held}");
     assert_eq!((braked, car.more.excess), (0.0, 0.0));
+}
+
+/// Two cars, the second this far behind: what it holds across at 250 km/h in a wake like that, and its speed on a straight.
+#[test]
+fn half_a_second_behind_costs_in_a_fast_bend_and_gives_on_a_straight() {
+    let road = plain();
+    let behind = |gap: f32| {
+        let mut two = [rolling(&road, 290.0, ALL_HELP); 2];
+        two[0].pos += two[0].forward() * gap;
+        drafts(&mut two);
+        two[1]
+    };
+    let held = |car: &Car| {
+        let mut me = rolling(&road, 250.0, ALL_HELP);
+        let (mut best, mut mean) = (0.0_f32, 0.0_f32);
+        for i in 0..240 {
+            me.more.wake = car.more.wake;
+            let steer = (i as f32 / 200.0).min(1.0);
+            let c = keep(&me, 250.0, Control { steer, ..IDLE });
+            let (before, right) = (me.vel, me.right());
+            step(&mut me, &road, c);
+            mean += ((me.vel - before).dot(right) / DT / G - mean) * 0.08;
+            if (me.speed() * 3.6 - 250.0).abs() < 15.0 {
+                best = best.max(mean);
+            }
+        }
+        best
+    };
+    let goes = |car: &Car| {
+        let mut me = rolling(&road, 290.0, ALL_HELP);
+        for _ in 0..60 * 8 {
+            (me.draft, me.more.wake) = (car.draft, car.more.wake);
+            (me.store, me.more.fuel) = (4e6, 20.0);
+            step(
+                &mut me,
+                &road,
+                Control {
+                    open: true,
+                    push: false,
+                    ..FULL
+                },
+            );
+        }
+        3.6 * me.speed()
+    };
+    let alone = behind(500.0);
+    for (gap, tow) in [(40.0, 7.0..17.0), (20.0, 10.0..26.0)] {
+        let car = behind(gap);
+        let (lost, won) = (1.0 - held(&car) / held(&alone), goes(&car) - goes(&alone));
+        println!(
+            "{gap:.0} m behind: {:.1} % less across at 250 km/h, {won:.0} km/h more on a straight",
+            100.0 * lost
+        );
+        // "A tow is worth 10 to 15 km/h", about half a second behind, that is 40 m (from memory); closer by nobody knows, the
+        // bounds for 20 m only hold what it does today. The loss in the bend follows from the downforce.
+        assert!((0.01..0.12).contains(&lost) && tow.contains(&won));
+    }
 }
