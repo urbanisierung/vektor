@@ -450,9 +450,10 @@ const PARTS = {
     await g.ok("Your last lap");
     await g.on("lap", "trial: the last lap as lines");
     const place = await g.text(".ps-pick .ps-value");
-    await g.ok("Where you lost most");
+    // The quick lap after the casual one: won somewhere for sure, and maybe lost nowhere.
+    await g.ok("Where you won most");
     const there = await g.text(".ps-pick .ps-value");
-    check(place !== there, `trial: most lost at ${there}`);
+    check(place !== there, `trial: most won at ${there}`);
     await g.picture("lap");
     await g.press("Escape");
     await g.on("pause", "trial: back from the lap");

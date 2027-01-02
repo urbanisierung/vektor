@@ -99,6 +99,8 @@ async function inPage() {
     await page.addInitScript(prepare, true);
     await page.goto(`${server.resolvedUrls.local[0]}?texels=16&scale=0.5&${query}`);
     await page.waitForFunction(() => document.querySelector("#hud > *"), null, { polling: 200 });
+    // As play.mjs: the sim's memory still grows before the first frames, and the pilot would read the old one.
+    await page.evaluate(() => window.frames(5));
     return await page.evaluate(pilot, orders);
   } finally {
     await browser.close();
