@@ -1,6 +1,6 @@
 //! Whole races between computers: `cargo run --release -p formula --example races [races] [laps] [level] [weather 0..3] [place]`.
 //! `place`: where car 0 starts (the computer drives it, too); `OWN` is its pace, 0.76..1.12; `TRACE=1` names every hard touch of the first race.
-//! `TRACK=0..4`: which circuit.
+//! `TRACK=0..14`: which circuit; `TRACK=all`: a line for each of them. A level of -1: a line for each of six levels.
 
 use formula::command::Command;
 use formula::sky::Plan;
@@ -43,46 +43,28 @@ fn main() {
     let plan = [Plan::Dry, Plan::Shower, Plan::Rain, Plan::Drying][get(3, 0.0) as usize];
     let place = get(4, 9.0) as u8;
     let trace = std::env::var("TRACE").is_ok();
-    let next = std::sync::atomic::AtomicU32::new(0);
-    let all = std::sync::Mutex::new(Tally {
-        best: f32::MAX,
-        ..Tally::default()
-    });
-    let clock = std::time::Instant::now();
-    std::thread::scope(|scope| {
-        for _ in 0..4 {
-            scope.spawn(|| {
-                loop {
-                    let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if seed >= races {
-                        return;
-                    }
-                    let t = race(seed + 1, laps, level, plan, place, trace);
-                    let mut a = all.lock().expect("no panic");
-                    a.races += 1.0;
-                    a.touches += t.touches;
-                    a.hard += t.hard;
-                    a.walls += t.walls;
-                    a.off += t.off;
-                    a.slow += t.slow;
-                    a.passes += t.passes;
-                    a.lead += t.lead;
-                    a.out += t.out;
-                    a.stops += t.stops;
-                    a.late += t.late;
-                    a.penalties += t.penalties;
-                    a.best = a.best.min(t.best);
-                    a.winner += t.winner;
-                    a.spread += t.spread;
-                    a.moved += t.moved;
-                    a.own += t.own;
-                    a.wins.iter_mut().zip(t.wins).for_each(|(a, b)| *a += b);
-                    a.sets.iter_mut().zip(t.sets).for_each(|(a, b)| *a += b);
+    let circuit = std::env::var("TRACK").unwrap_or_default();
+    let every = circuit == "all";
+    if every || level < 0.0 {
+        let tracks = if every { 0..15 } else { 0..1 };
+        let one = circuit.parse().unwrap_or(0);
+        for track in tracks.map(|t| if every { t } else { one }) {
+            for l in [0.0, 0.3, 0.5, 0.7, 0.9, 1.0] {
+                if level < 0.0 || l == 0.7 {
+                    let level = if level < 0.0 { l } else { level };
+                    short(
+                        &many(races, laps, level, plan, place, false, track),
+                        track,
+                        level,
+                    );
                 }
-            });
+            }
         }
-    });
-    let t = all.into_inner().expect("no panic");
+        return;
+    }
+    let clock = std::time::Instant::now();
+    let track = circuit.parse().unwrap_or(0);
+    let t = many(races, laps, level, plan, place, trace, track);
     let n = t.races;
     let each = |v: u32| v as f32 / n;
     println!(
@@ -121,9 +103,79 @@ fn main() {
     );
 }
 
-fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> Tally {
+/// One line for a circuit or a level.
+fn short(t: &Tally, track: u32, level: f32) {
+    let n = t.races;
+    println!(
+        "{track:2} {:14} level {level:.1}: best {:6.2}, winner {:6.1} s, spread {:4.1}; touches {:5.1}, hard {:4.1}, walls {:4.1}, off {:5.1} s, out {:.2}, not in {:.1}; passes {:5.1}, moved {:.1}, stops {:.1}",
+        formula::track::FACTS[track as usize].name,
+        t.best,
+        t.winner / n,
+        t.spread / n,
+        t.touches as f32 / n,
+        t.hard as f32 / n,
+        t.walls as f32 / n,
+        t.off as f32 / 60.0 / n,
+        t.out as f32 / n,
+        t.late as f32 / n,
+        t.passes as f32 / n,
+        t.moved as f32 / n / CARS as f32,
+        t.stops as f32 / n,
+    );
+}
+
+fn many(races: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool, track: u32) -> Tally {
+    let next = std::sync::atomic::AtomicU32::new(0);
+    let all = std::sync::Mutex::new(Tally {
+        best: f32::MAX,
+        ..Tally::default()
+    });
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                loop {
+                    let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if seed >= races {
+                        return;
+                    }
+                    let t = race(seed + 1, laps, level, plan, place, trace, track);
+                    let mut a = all.lock().expect("no panic");
+                    a.races += 1.0;
+                    a.touches += t.touches;
+                    a.hard += t.hard;
+                    a.walls += t.walls;
+                    a.off += t.off;
+                    a.slow += t.slow;
+                    a.passes += t.passes;
+                    a.lead += t.lead;
+                    a.out += t.out;
+                    a.stops += t.stops;
+                    a.late += t.late;
+                    a.penalties += t.penalties;
+                    a.best = a.best.min(t.best);
+                    a.winner += t.winner;
+                    a.spread += t.spread;
+                    a.moved += t.moved;
+                    a.own += t.own;
+                    a.wins.iter_mut().zip(t.wins).for_each(|(a, b)| *a += b);
+                    a.sets.iter_mut().zip(t.sets).for_each(|(a, b)| *a += b);
+                }
+            });
+        }
+    });
+    all.into_inner().expect("no panic")
+}
+
+fn race(
+    seed: u32,
+    laps: u8,
+    level: f32,
+    plan: Plan,
+    place: u8,
+    trace: bool,
+    circuit: u32,
+) -> Tally {
     let tracks = World::level();
-    let circuit = std::env::var("TRACK").map_or(0, |v| v.parse().expect("a number"));
     let mut w = World::new(seed, circuit);
     w.command(&tracks, Command::Sky(plan));
     let start = Command::Race {
@@ -195,7 +247,7 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
                             car.speed() * 3.6,
                             car.hit,
                             other.1,
-                            tracks[0].road.gap(car.s, o.s),
+                            tracks[circuit as usize].road.gap(car.s, o.s),
                             o.d,
                             o.speed() * 3.6
                         );
@@ -235,7 +287,7 @@ fn race(seed: u32, laps: u8, level: f32, plan: Plan, place: u8, trace: bool) -> 
                 w.time,
                 r.place + 1,
                 r.car.s,
-                tracks[0].road.gap(r.car.s, next.car.s),
+                tracks[circuit as usize].road.gap(r.car.s, next.car.s),
                 w.order[usize::from(r.place.max(1)) - 1],
                 r.mind.side,
                 r.clock.last,
