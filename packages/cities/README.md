@@ -27,6 +27,10 @@ node tall.ts
 pnpm --filter @vektor/greenwave course paris        # the course out of the map
 ```
 
+Houseboats, pontoons and river baths are houses in the map's data. `afloat` in `build.py` finds them (in the water, off the piers, called a houseboat or without a height) and makes them
+3.5 m high; `packages/newyork/src/afloat.test.ts` counts in every place what stands higher in the water. Made again with it: `iledefrance`, `amsterdam`, `cologne`, `etretat`,
+`montsaintmichel`, `venice`, `paris`, `london`. Marks set by `mark.py` are lost when a map is made anew: set them again.
+
 Heights: the map has one for 95 % of the buildings in the centre of San Francisco, 65 % in Paris, 50 % in London, 19 % in Tokyo. The others get the height of
 measured neighbours of their size.
 
