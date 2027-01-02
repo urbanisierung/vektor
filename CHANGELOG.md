@@ -33,6 +33,8 @@
 - Hudson: short jobs in every place, a logbook with ranks, a flight of the day to share, air that rises over slopes and bumps in clouds, landings you can hear, a photo row, keys of your own, and nights that glow.
 - Hudson: a fourth long flight from Karlsruhe, to the Riviera, in four stages past the Eiger and round the Matterhorn to Monte Carlo and Nice. All long flights stand on a map in the menu, with their length and time.
 - Hudson teaches you to fly: a first flight in three minutes, an instructor who lets go as you get better, a landing trainer, and a licence for each aircraft. Lost? Press G anywhere and be talked down.
+- Hudson flies down the Rhine: past the Loreley and its castles, around Cologne's cathedral, to the canals, windmills and beaches of Amsterdam.
+- Hudson: trees, cars and trains are back in every place outside New York, and snow lies softly on rock.
 - Hudson: living water, a soft horizon, clouds without steps, lit windows at night, a new menu and a display readable on snow and at night.
 - Hue and Cry, a city caper seen from above: a port in the shape of a hand, witnesses who tell only what they could see, 25 jobs, and an errand of the day.
 - Thaw, a jump-and-run with weight: twelve halls of ice that melt minute by minute, duels, seven endings, halls against the clock and a new tower each day.
