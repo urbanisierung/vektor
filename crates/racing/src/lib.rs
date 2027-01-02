@@ -7,6 +7,7 @@
 pub mod car;
 pub mod contact;
 pub mod driver;
+pub mod fine;
 pub mod laps;
 pub mod line;
 pub mod maths;

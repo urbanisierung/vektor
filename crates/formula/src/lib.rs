@@ -213,14 +213,14 @@ impl Racer {
             calm: false,
         },
         skill: Skill {
-            pace: 0.97,
+            pace: 0.99,
             nerve: 0.5,
         },
         wear: 0.0,
         worn: [0.0; 4],
         flat: [0.0; 4],
         air: [1.5; 4],
-        skin: [80.0; 4],
+        skin: [pit::BLANKET; 4],
         dirt: [0.0; 4],
         fuel: 0.0,
         under: 1.0,
@@ -228,8 +228,8 @@ impl Racer {
         compound: Compound::Medium,
         next: Compound::Medium,
         age: 0,
-        heat: [80.0; 4],
-        discs: [250.0; 2],
+        heat: [pit::BLANKET; 4],
+        discs: [350.0; 2],
         pit: Pit::None,
         stops: 0,
         stood: 0.0,
@@ -350,7 +350,8 @@ impl World {
             let (first, side) = track.facts.pole;
             let side = if slot % 2 == 0 { side } else { -side };
             let s = track.road.length() - first - 8.0 * slot as f32;
-            let car = Car::place(&FORMULA, &track.road, s, side * 2.9);
+            let mut car = Car::place(&FORMULA, &track.road, s, side * 2.9);
+            self.prepare(track, i, &mut car);
             let compound = if i == 0 {
                 self.racers[0].next
             } else {
@@ -372,6 +373,23 @@ impl World {
         self.hold = 40 + (dice(self.seed, 99) * 110.0) as u32;
     }
 
+    /// Wings, springs, height and fuel, which nobody can change on the road.
+    fn prepare(&self, track: &Track, i: usize, car: &mut Car) {
+        let laps = match self.session {
+            Session::Race => f32::from(self.laps) + 0.6,
+            _ => 3.0,
+        };
+        let more = &mut car.more;
+        more.setup.front = garage::front_brakes(0.0);
+        more.fuel = 1.05 * laps * track.fuel_of_lap();
+        if i == usize::from(self.own) {
+            let g = &self.garage;
+            more.fuel *= 1.0 + 0.1 * g.fuel;
+            more.setup.wings = [self.wing, g.rear];
+            (more.setup.height, more.setup.springs) = (g.height, g.springs);
+        }
+    }
+
     /// How the computer drives car `i`, at a level 0..1.
     fn skill(&self, i: usize, level: f32) -> Skill {
         let luck = dice(self.seed, i as u32) - 0.5;
@@ -381,9 +399,9 @@ impl World {
             &[
                 (0.0, 0.62),
                 (0.25, 0.74),
-                (0.5, 0.88),
-                (0.75, 1.0),
-                (1.0, 1.08),
+                (0.5, 0.89),
+                (0.75, 1.02),
+                (1.0, 1.09),
             ],
             level,
         );
@@ -426,17 +444,25 @@ impl World {
         for i in 1..usize::from(self.count) {
             let skill = self.skill(i, level);
             let luck = 0.004 * dice(self.seed, 400 + i as u32);
-            // What such a driver's best lap in a race is (`examples/races.rs`).
+            // What such a driver's qualifying lap is, and where bends are slow the best and the weakest gain more on the ideal
+            // one;
+            // measured, see the test `on_paper_a_driver_is_as_fast_as_on_the_road`.
             let share = racing::maths::table(
                 &[
-                    (0.62, 1.455),
-                    (0.74, 1.247),
-                    (0.88, 1.137),
-                    (1.0, 1.086),
-                    (1.1, 1.068),
+                    (0.58, 1.480),
+                    (0.657, 1.372),
+                    (0.807, 1.184),
+                    (0.927, 1.120),
+                    (1.031, 1.086),
+                    (1.099, 1.077),
+                    (1.127, 1.071),
                 ],
                 skill.pace,
             );
+            let slow = (65.0 - track.road.length() / track.line.lap_time()) / 12.0;
+            let gain = (0.045 * ((skill.pace - 0.85) / 0.25).clamp(0.0, 1.0))
+                .max(0.035 * ((0.8 - skill.pace) / 0.14).clamp(0.0, 1.0));
+            let share = share - slow.clamp(0.0, 1.0) * gain;
             let best = track.line.lap_time() * (share + luck)
                 / racing::maths::sqrt(racing::maths::sqrt(friction));
             self.racers[i] = Racer {
@@ -460,14 +486,20 @@ impl World {
         self.begin(track, Session::Trial);
         (self.since, self.time) = (0, 0.0);
         let mut car = Car::place(&FORMULA, &track.road, track.road.length() - 160.0, 0.0);
+        self.prepare(track, 0, &mut car);
         car.vel = car.forward() * 55.0;
         car.gear = 4;
         for w in &mut car.wheels {
             w.spin = 55.0 / FORMULA.wheel_radius;
         }
+        car.more.crank = 55.0 / FORMULA.wheel_radius * FORMULA.gears[3];
         let next = self.racers[0].next;
+        // As after a lap to warm them.
+        let warm = [next.ideal() - 8.0; 4];
         self.racers[0] = Racer {
             car,
+            heat: warm,
+            skin: warm,
             compound: next,
             next,
             progress: Progress::begin(&car, &track.road, 0.0),
@@ -580,7 +612,10 @@ impl World {
             prop::BLUE => self.racers[own].blue = value > 0.0,
             prop::OUT => self.racers[(value as usize).min(CARS - 1)].out = true,
             prop::FLAT => self.racers[own].flat = [value.clamp(0.0, 1.0); 4],
-            prop::PUNCTURE => self.racers[own].air[(value as usize).min(3)] = 0.0,
+            prop::PUNCTURE => {
+                let k = (value as usize).min(3);
+                (self.racers[own].air[k], self.racers[own].car.wheels[k].air) = (0.0, 0.0);
+            }
             prop::RUBBER => {
                 let v = value.clamp(0.0, 1.0);
                 self.ground = Ground {
@@ -595,12 +630,15 @@ impl World {
     }
 
     /// Onto the road where it left it, standing.
-    fn recover(&mut self, track: &Track, i: usize) {
+    pub(crate) fn recover(&mut self, track: &Track, i: usize) {
         let racer = &mut self.racers[i];
         let (left, right) = track.road.edges(usize::from(racer.car.seg), 0.5);
         let d = racer.car.d.clamp(1.5 - left.width, right.width - 1.5);
         let old = racer.car;
+        let mut more = racer.car.more;
+        (more.crank, more.clutch, more.turbo) = (0.0, 0.0, 0.0);
         racer.car = Car {
+            more,
             store: old.store,
             aero: old.aero,
             power: old.power,
@@ -608,6 +646,9 @@ impl World {
             help: old.help,
             ..Car::place(&FORMULA, &track.road, old.s, d)
         };
+        for (w, old) in racer.car.wheels.iter_mut().zip(old.wheels) {
+            (w.grip, w.air, w.flat) = (old.grip, old.air, old.flat);
+        }
         racer.mind = Racer::EMPTY.mind;
     }
 
@@ -626,8 +667,11 @@ impl World {
     fn mind(&mut self, track: &Track, i: usize, blind: bool) -> Control {
         let me = self.racers[i];
         // What the tyres hold here, wear, heat and water included.
-        let hold = me.car.wheels.iter().map(|w| w.grip).sum::<f32>() / 4.0;
-        let friction = self.friction() * hold;
+        let hold = |w: &racing::car::Wheel| w.grip * (0.35 + 0.65 * w.air) * (1.0 - 0.03 * w.flat);
+        let hold = me.car.wheels.iter().map(hold).sum::<f32>() / 4.0;
+        // On a flat tyre nobody hurries.
+        let limp = me.car.wheels.iter().any(|w| w.air < 0.5);
+        let friction = self.friction() * hold * if limp { 0.75 } else { 1.0 };
         let others = if blind { 0 } else { usize::from(self.count) };
         let rivals = self.racers[..others]
             .iter()
@@ -639,11 +683,11 @@ impl World {
                 speed: o.car.speed(),
             });
         // After the finish everybody rolls out.
-        let limit = if me.done { 45.0 } else { f32::MAX };
+        let limit = if me.done || limp { 45.0 } else { f32::MAX };
         let mut mind = me.mind;
         let post = 1 << track.post(me.car.s);
         mind.calm = (self.yellow | self.double) & post != 0;
-        mind.yields = me.blue || me.done;
+        mind.yields = me.blue || me.done || limp;
         let mut skill = me.skill;
         if me.slip > 0 {
             skill.pace *= 1.09;
@@ -880,6 +924,7 @@ impl Game for World {
             }
         }
         let who = &who[..active];
+        who.iter().for_each(|i| self.outfit(track, *i));
         let mut cars = [Car::DEFAULT; CARS];
         let mut feet = [Control::default(); CARS];
         for (k, i) in who.iter().enumerate() {
@@ -1050,6 +1095,8 @@ impl Game for World {
 
 const _: () = assert!(World::SEATS <= MAX_SEATS);
 
+#[cfg(test)]
+mod facts;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

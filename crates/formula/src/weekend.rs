@@ -235,21 +235,28 @@ fn twenty_cars_share_the_road() {
 
 #[test]
 fn on_paper_a_driver_is_as_fast_as_on_the_road() {
-    let rivals = 19;
-    let fastest = |w: &World| {
-        let laps = w.racers[1..].iter().map(|r| r.clock.best);
-        laps.filter(|t| *t > 0.0).fold(999.0, f32::min)
-    };
-    for level in [0.0, 0.5] {
-        let (tracks, mut w) = start(3, Plan::Dry, 3, rivals, level);
-        while w.time < 200.0 {
-            step(&mut w, &tracks);
+    let tracks = World::level();
+    let (rivals, mut worst) = (19, 0.0_f32);
+    for track in [0, 2, 4, 7, 10, 13] {
+        for level in [0.0, 0.3, 0.5, 0.7, 0.9, 1.0] {
+            let mut w = World::new(3, track);
+            w.command(&tracks, Command::Qualify { rivals, level });
+            w.command(&tracks, Command::Autopilot(true));
+            let (paper, who) = (1..CARS)
+                .map(|i| (w.racers[i].clock.best, i))
+                .fold((999.0, 0), |a, b| if b.0 < a.0 { b } else { a });
+            // The same driver, really at the wheel.
+            w.racers[0].skill = w.skill(who, level);
+            while w.racers[0].clock.best == 0.0 && w.time < 300.0 {
+                step(&mut w, &tracks);
+            }
+            let road = w.racers[0].clock.best;
+            let off = paper / road - 1.0;
+            println!("{track:2} at level {level}: {road:.2} s, on paper {paper:.2}");
+            worst = worst.max(off.abs());
         }
-        let road = fastest(&w);
-        w.command(&tracks, Command::Qualify { rivals, level });
-        let paper = fastest(&w);
-        assert!((road - paper).abs() < 1.2, "{level}: {road} {paper}");
     }
+    assert!(worst < 0.018, "{worst}");
 }
 
 #[test]

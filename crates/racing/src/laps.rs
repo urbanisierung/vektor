@@ -76,12 +76,19 @@ impl Progress {
     }
 }
 
+/// Share of the downforce that is gone behind another car, `ahead` metres from middle to middle: of the rules of 2026 one
+/// reads 80 % left at 10 m behind it and 90 % at 20 m.
+pub fn dirty(ahead: f32) -> f32 {
+    let gap = (ahead - 5.3).max(4.0);
+    (2.0 / gap).min(0.3) * (1.0 - smooth(45.0, 70.0, ahead))
+}
+
 /// Sets how deep every car is in the slipstream of others.
 pub fn drafts(cars: &mut [Car]) {
     for i in 0..cars.len() {
         let me = cars[i];
         let nose = me.forward();
-        let mut deepest = 0.0_f32;
+        let (mut deepest, mut lost) = (0.0_f32, 0.0_f32);
         for other in cars.iter().enumerate().filter(|(j, _)| *j != i) {
             let to = other.1.pos - me.pos;
             let ahead = to.dot(nose);
@@ -92,8 +99,12 @@ pub fn drafts(cars: &mut [Car]) {
             // The wake gets wider and weaker.
             let wide = 1.1 + 0.03 * ahead;
             let near = 1.0 - smooth(8.0, 70.0, ahead);
-            deepest = deepest.max(near * (1.0 - smooth(0.5 * wide, 1.6 * wide, aside)));
+            let inside = 1.0 - smooth(0.5 * wide, 1.6 * wide, aside);
+            deepest = deepest.max(near * inside);
+            lost = lost.max(dirty(ahead) * inside);
         }
         cars[i].draft = deepest;
+        // The wing in front stands in the worst of it.
+        cars[i].more.wake = [1.25 * lost, 0.8 * lost];
     }
 }

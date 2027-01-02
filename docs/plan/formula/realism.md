@@ -107,3 +107,52 @@ Guesses, no published value behind them: gains of the cameras' mounts, the neck'
 
 Open: to be tuned once the physics is whole: gains of the cameras, `turbo` and clutch in the sound, fuel and damage on the page, the numbers behind
 the three ready setups (so far only words: nobody has timed them). Steering wheels push back in no browser. The pedals and axes of a wheel can be taught (`feel.inputs.wheel.teach`), but no menu does.
+
+## Notes: physics
+
+**How it works.** A `Sheet` may have a part `fine`. `FORMULA` has one, `ROAD` has none and runs the old code to the last bit. With it each of the 6 steps of a tick goes through
+`crates/racing/src/fine.rs`, in this order: wheels on the ground with bumps and kerb teeth; hubs between spring and tyre (solved implicitly: light mass, hard springs); air (wings, floor by
+its height, yaw, wind, wake, damage, plank); engine, clutch, turbo, battery; brakes; four tyres; the speed of the wheels, the rear two together with crank and differential. What a tyre
+remembers sits in `Wheel`, what the car remembers in `Car::more`.
+
+- **Tyres**: force by the combined slip with one curve along and one across (Pacejka's form), 0.12 m and 0.30 m late; load raises the grip less than its share. The steering's torque is the
+  side force times a trail that shrinks as the front slides.
+- **Heat** is the game's part (`rules.rs`, `tyres.rs`): sliding warms the tread, rolling the core, air and road cool. Wear, flat spot, crumbs and air are kept for each tyre.
+- **Battery**: up to 350 kW, less from 290 km/h on, nothing at 355. It fills under braking, on part throttle and from what the tyres cannot use; below a fifth the engine fills it at the end
+  of the straights.
+- **Help** acts on steering, throttle and brakes only. `help::RACK` (256) limits the angle of the front wheels. All off: nothing is left but the rack's own stop; a test holds that.
+- **Strict** (`Command::Strict`): 0 only wings and blows; 1 floor, punctures, bent arms and an empty tank, too.
+- **The line** knows of the detail only what `Fine::holds` says, and crests. `it_holds_more_the_faster_it_goes` compares both: after a change to grip or downforce set `holds` until it passes.
+- **Computer drivers** slow down by fuel, wake, floor, wing and by what each tyre holds; with a hole they stop at once and keep out of the way until then.
+- **On its side or roof** and standing: a computer's race is over, the player's car is set back on its wheels. A car that fails slows down along the edge and leaves the road only when slow.
+
+**Where to tune**: the car in `sheet.rs` (`FORMULA`), heat and compounds in `tyres.rs`, wear, discs and damage in `rules.rs`, roughness of a circuit in `track.rs` (`ROUGH`), pace by level in
+`World::skill`. `World::qualify` has a table of laps on paper: after a change of pace `on_paper_a_driver_is_as_fast_as_on_the_road` prints both.
+
+```bash
+cargo test --release -p racing --test facts -- --nocapture --test-threads 1   # the car against published numbers
+cargo test --release -p formula facts -- --nocapture --test-threads 1         # laps, fuel, wear, garage, damage
+cargo run --release -p formula --example watch -- 0 5 0.9 0 15 20             # tyres, discs, fuel: track laps level weather seconds cars
+TRACE=30 cargo run --release -p racing --example lap -- crates/formula/tracks/spielberg.bin   # a lap with its energies
+TRACK=all cargo run --release -p formula --example races -- 6 4 0.7           # every circuit
+```
+
+**Traps.**
+
+- A tyre force that fades by the speed along the wheel is at full strength in a car that slides sideways. That tripped cars and threw them 70 m high. Fade by the speed over the ground.
+- The differential drags the inner wheel over the road in a hairpin. A traction help that looks at the worse wheel then gives no throttle at all, and the field jams behind it.
+- A broken front wing that costs the front too much makes every beginner leave the road after the first bump. Trials do not show it: drive races with `drive.mjs`, several seeds.
+- The line is not a fixed measure: `pace` 1.0 means another speed after every change of `holds`.
+- A spring without its own loss at the end of its way throws a car back as fast as it came. `it_lands_without_bouncing_like_a_ball` holds that.
+- One bad race among twelve hides in no mean but spoils it: when `nearly standing` or `hard` jumps, print the seeds one by one.
+- A world is nearly 20 kB now; the module asks for 2 MiB of stack in `crates/formula-wasm/build.rs`, or it ends with "memory access out of bounds".
+
+**Guesses** (the word stands beside each): mass of the discs, heat of rubber, roughness of circuits, teeth of kerbs, what a broken floor or wing costs, what a blow breaks, camber thrust,
+the loss in a tyre pressed flat and in the stop of the spring, how fast a flat spot comes, wind.
+
+**Open.**
+
+- Riviera and Saint Lawrence are 5 to 6 % quicker than real poles, North Sea and Port Phillip 5 % slower. Probably width and kerbs of the maps; not looked into.
+- 10 kg of fuel cost 0.17 s at Styria; the rule of thumb for a longer lap is 0.3.
+- Braking distances are those of a foot that stamps at once: 33 to 40 % shorter than published ones for circuits.
+- Published numbers were read as summaries of web searches, some are from memory; nobody has compared them with the sources.

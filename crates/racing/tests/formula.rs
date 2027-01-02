@@ -50,6 +50,8 @@ fn rolling(road: &Ribbon, kmh: f32, gear: i8, help: Help) -> Car {
     car.vel = car.forward() * (kmh / 3.6);
     car.gear = gear;
     for w in &mut car.wheels {
+        // A medium tyre in its window; 1 would be a soft one on a road full of rubber.
+        w.grip = 0.97;
         w.spin = kmh / 3.6 / FORMULA.wheel_radius;
     }
     car
@@ -68,7 +70,7 @@ fn step(car: &mut Car, road: &Ribbon, control: Control) {
 #[test]
 fn from_0_to_100_in_2_6_s_and_to_200_in_5() {
     let road = plain();
-    let mut car = Car::place(&FORMULA, &road, 20.0, 0.0);
+    let mut car = rolling(&road, 0.0, 1, ALL_HELP);
     let (mut tick, mut hundred) = (0.0, 0.0);
     while car.speed() < 200.0 / 3.6 {
         step(&mut car, &road, FULL);

@@ -6,6 +6,12 @@ pub fn sqrt(v: f32) -> f32 {
 pub fn atan2(y: f32, x: f32) -> f32 {
     libm::atan2f(y, x)
 }
+pub fn atan(v: f32) -> f32 {
+    libm::atanf(v)
+}
+pub fn sin(v: f32) -> f32 {
+    libm::sinf(v)
+}
 pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }

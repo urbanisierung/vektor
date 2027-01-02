@@ -247,15 +247,10 @@ impl Host for World {
             for w in 0..4 {
                 o[at::LOAD + w] = b.wheels[w].load;
             }
-            // The springs that far in: the floor is on the ground.
-            let low = [0, 2].map(|w| 0.5 * (o[at::PRESS + w] + o[at::PRESS + w + 1]));
-            o[at::FLOOR] = racing::maths::smooth(0.036, 0.056, low[0].max(low[1]));
-            // Stand-ins where the car does not know it yet.
-            let (left, right) = (b.wheels[0].across, b.wheels[1].across);
-            let bend = 0.5 * (left + right);
-            o[at::ALIGN] = -bend * (1.0 - bend.abs()).max(-0.1) * 4.0;
-            o[at::RIDE] = 0.030 - low[0];
-            o[at::RIDE + 1] = 0.050 - low[1];
+            o[at::FLOOR] = (b.more.plank / 15_000.0).min(1.0);
+            o[at::ALIGN] = b.more.align;
+            o[at::RIDE] = mix(a.more.ride[0], b.more.ride[0]);
+            o[at::RIDE + 1] = mix(a.more.ride[1], b.more.ride[1]);
             o[at::SKIN..at::SKIN + 4].copy_from_slice(&r.skin);
             o[at::WORN..at::WORN + 4].copy_from_slice(&r.worn);
             o[at::FLAT..at::FLAT + 4].copy_from_slice(&r.flat);
@@ -266,13 +261,13 @@ impl Host for World {
                 o[at::ALONG + w] = b.wheels[w].along;
                 o[at::ACROSS + w] = b.wheels[w].across;
             }
-            o[at::TURBO] = r.pedals[0];
-            o[at::CLUTCH] = 0.0;
+            o[at::TURBO] = b.more.turbo;
+            o[at::CLUTCH] = b.more.clutch;
             o[at::FUEL] = r.fuel;
             o[at::BENT] = r.bent;
             o[at::UNDER] = r.under;
-            o[at::WAKE] = FORMULA.draft[1] * b.draft;
-            o[at::HEADWIND] = 0.0;
+            o[at::WAKE] = b.more.wake[0];
+            o[at::HEADWIND] = mix(a.more.headwind, b.more.headwind);
             let bit = |on: bool, at: u32| u32::from(on) << at;
             words[word::STATUS + i] = (r.compound as u32) << status::COMPOUND
                 | u32::from(r.age.min(127)) << status::AGE
@@ -321,9 +316,8 @@ impl Host for World {
         for (k, rain) in o[own::FORECAST..own::ROAD_HEAT].iter_mut().enumerate() {
             *rain = new.sky.rain(new.time + 120.0 * (k + 1) as f32);
         }
-        let cool = new.sky.mean();
-        o[own::ROAD_HEAT] = 38.0 - 18.0 * cool;
-        o[own::AIR_HEAT] = 24.0 - 7.0 * cool;
+        o[own::ROAD_HEAT] = new.sky.road_heat();
+        o[own::AIR_HEAT] = new.sky.air_heat();
         o[own::FASTEST] = new.fastest;
         o[own::FASTEST_SECTORS..own::PIT_LOSS].copy_from_slice(&new.fastest_sectors);
         o[own::PIT_LOSS] = track.pit_loss();
@@ -336,8 +330,8 @@ impl Host for World {
         o[own::HEIGHT] = new.garage.height;
         o[own::SPRINGS] = new.garage.springs;
         o[own::FUEL_SET] = new.garage.fuel;
-        o[own::WIND..own::FUEL_LAP].copy_from_slice(&[0.0; 2]);
-        o[own::FUEL_LAP] = 1.6;
+        o[own::WIND..own::FUEL_LAP].copy_from_slice(&new.wind().to_array());
+        o[own::FUEL_LAP] = track.fuel_of_lap();
         let lists = [
             &new.sky.water,
             &new.sky.line,
