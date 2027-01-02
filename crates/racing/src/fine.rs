@@ -362,16 +362,21 @@ impl Car {
             let spring = sheet.spring[axle] * hard;
             let lean = (pressed[i] - pressed[i ^ 1]) * sheet.anti_roll[axle];
             let end = 0.75 * sheet.travel;
-            let stop = 6.0 * spring * ((w.press - end).max(0.0) + (w.press + end).min(0.0));
-            let own =
-                spring * (w.press - H * body) - sheet.damper[axle] * body + lean + stop + arms;
+            // The rubber at the end of the way gives a part of what it took, and the damper is hard there: no trampoline.
+            let beyond = (w.press - end).max(0.0) + (w.press + end).min(0.0);
+            let back = w.press * w.jolt < 0.0;
+            let stop = 6.0 * spring * beyond * if back { 0.2 } else { 1.0 };
+            let damper = sheet.damper[axle] * (1.0 + (200.0 * beyond.abs()).min(2.0));
+            let own = spring * (w.press - H * body) - damper * body + lean + stop + arms;
             let tyre = fine.tyre_spring * (0.3 + 0.7 * w.air);
             let free = tyre * (H * body - m.gap - w.press) + rest;
+            // Pressed far beyond its usual the tyre stands on its shoulders, and those swallow the blow (guess).
+            let deep = ((-m.gap - w.press) / 0.02).clamp(0.0, 1.0);
+            let rubber = fine.tyre_damper * (1.0 + 12.0 * deep);
             let heavy = fine.hub_mass / H;
-            let most = heavy + sheet.damper[axle] + H * spring;
-            let mut hub =
-                (heavy * w.hub + free - rest - own) / (most + fine.tyre_damper + H * tyre);
-            let mut load = free - (H * tyre + fine.tyre_damper) * hub;
+            let most = heavy + damper + H * spring;
+            let mut hub = (heavy * w.hub + free - rest - own) / (most + rubber + H * tyre);
+            let mut load = free - (H * tyre + rubber) * hub;
             if load <= 0.0 || !m.grounded {
                 (load, m.grounded) = (0.0, false);
                 hub = (heavy * w.hub - rest - own) / most;
@@ -385,7 +390,7 @@ impl Car {
             (w.hub, w.press, w.load, w.grounded) = (hub, press, load, m.grounded);
             w.jolt = hub - body;
             // What the spring gives the body: never a pull longer than the hub is heavy.
-            pushes[i] = (rest + own + (sheet.damper[axle] + H * spring) * hub).max(-2_000.0);
+            pushes[i] = (rest + own + (damper + H * spring) * hub).max(-2_000.0);
         }
         for (m, push) in all.iter().zip(pushes) {
             self.push(sheet, m.r, m.normal * (push * H));
@@ -429,7 +434,7 @@ impl Car {
                 // The plank: wood on asphalt.
                 let low = at - up * (sheet.wheel_radius - sheet.hub);
                 let into = -self.speed_at(low).dot(up);
-                let stand = (9.0e5 * (0.003 - ride).min(0.05) + 9_000.0 * into).max(0.0);
+                let stand = (9.0e5 * (0.003 - ride).min(0.05) + 25_000.0 * into).max(0.0);
                 let way = self.vel.normalize_or_zero();
                 self.push(sheet, low, (up - way * 0.3) * (stand * H));
                 plank = plank.max(stand);

@@ -33,6 +33,15 @@ impl World {
             }
             self.tyres(track, i);
             self.damage(i);
+            let car = &self.racers[i].car;
+            if car.up().y < 0.3 && car.vel.length() < 3.0 && !self.racers[i].out {
+                // It lies on its side or on its roof. Marshals turn the player's round; for the others it is over.
+                if i == usize::from(self.own) && !self.autopilot || self.session != Session::Race {
+                    self.recover(track, i);
+                } else {
+                    self.racers[i].out = true;
+                }
+            }
             let (left, right) = track.road.edges(usize::from(self.racers[i].car.seg), 0.5);
             let racer = &mut self.racers[i];
             let car = &racer.car;
@@ -357,13 +366,18 @@ impl World {
         let me = &mut self.racers[i];
         let (left, right) = track.road.edges(usize::from(me.car.seg), 0.5);
         // To the side with more room behind the edge.
-        let near = |e: &racing::Edge| (e.width + 5.0).min(e.wall - 1.8);
+        // Fast along the edge of the road, and off it only when slow: on grass at 200 km/h it would slide back across.
+        let slow = 1.0 - smooth(16.0, 32.0, me.car.vel.length());
+        let near = |e: &racing::Edge| {
+            let edge = e.width - 1.2;
+            edge + slow * ((e.width + 5.0).min(e.wall - 1.8) - edge)
+        };
         let d = if left.wall - left.width > right.wall - right.width {
             -near(&left)
         } else {
             near(&right)
         };
-        let there = (me.car.d - d).abs() < 2.0 || me.stands > 60 * 9;
+        let there = slow > 0.9 && (me.car.d - d).abs() < 2.0 || me.stands > 60 * 9;
         let speed = if there { 0.0 } else { 14.0 };
         let mut mind = me.mind;
         let look = 6.0 + 0.4 * me.car.speed().max(0.0);

@@ -96,6 +96,7 @@ remembers sits in `Wheel`, what the car remembers in `Car::more`.
 - **Strict** (`Command::Strict`): 0 only wings and blows; 1 floor, punctures, bent arms and an empty tank, too.
 - **The line** knows of the detail only what `Fine::holds` says, and crests. `it_holds_more_the_faster_it_goes` compares both: after a change to grip or downforce set `holds` until it passes.
 - **Computer drivers** slow down by fuel, wake, floor, wing and by what each tyre holds; with a hole they stop at once and keep out of the way until then.
+- **On its side or roof** and standing: a computer's race is over, the player's car is set back on its wheels. A car that fails slows down along the edge and leaves the road only when slow.
 
 **Where to tune**: the car in `sheet.rs` (`FORMULA`), heat and compounds in `tyres.rs`, wear, discs and damage in `rules.rs`, roughness of a circuit in `track.rs` (`ROUGH`), pace by level in
 `World::skill`. `World::qualify` has a table of laps on paper: after a change of pace `on_paper_a_driver_is_as_fast_as_on_the_road` prints both.
@@ -114,10 +115,12 @@ TRACK=all cargo run --release -p formula --example races -- 6 4 0.7           # 
 - The differential drags the inner wheel over the road in a hairpin. A traction help that looks at the worse wheel then gives no throttle at all, and the field jams behind it.
 - A broken front wing that costs the front too much makes every beginner leave the road after the first bump. Trials do not show it: drive races with `drive.mjs`, several seeds.
 - The line is not a fixed measure: `pace` 1.0 means another speed after every change of `holds`.
+- A spring without its own loss at the end of its way throws a car back as fast as it came. `it_lands_without_bouncing_like_a_ball` holds that.
+- One bad race among twelve hides in no mean but spoils it: when `nearly standing` or `hard` jumps, print the seeds one by one.
 - A world is nearly 20 kB now; the module asks for 2 MiB of stack in `crates/formula-wasm/build.rs`, or it ends with "memory access out of bounds".
 
 **Guesses** (the word stands beside each): mass of the discs, heat of rubber, roughness of circuits, teeth of kerbs, what a broken floor or wing costs, what a blow breaks, camber thrust,
-how fast a flat spot comes, wind.
+the loss in a tyre pressed flat and in the stop of the spring, how fast a flat spot comes, wind.
 
 **Open.**
 

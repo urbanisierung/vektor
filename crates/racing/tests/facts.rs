@@ -553,3 +553,32 @@ fn on_its_roof_it_scrapes_along_the_ground_and_stops() {
         assert!(car.vel.length() < 25.0);
     }
 }
+
+#[test]
+fn it_lands_without_bouncing_like_a_ball() {
+    use racing::glam::Quat;
+    let road = plain();
+    for (roll, name) in [(0.0, "flat"), (0.25, "on two wheels")] {
+        let mut car = rolling(&road, 100.0, ALL_HELP);
+        let rest = car.pos.y;
+        car.rot *= Quat::from_rotation_z(roll);
+        car.pos.y += 0.5 + 0.8 * roll;
+        let (mut down, mut up) = (false, 0.0_f32);
+        for _ in 0..180 {
+            step(&mut car, &road, IDLE);
+            down |= car.wheels.iter().any(|w| w.load > 3_000.0);
+            if down {
+                up = up.max(car.vel.y);
+            }
+        }
+        // It falls half a metre: 3.1 m/s.
+        println!(
+            "{name}: back up at {up:.2} m/s, at rest {:.3} m from it",
+            car.pos.y - rest
+        );
+        assert!(
+            up < 1.0 && (car.pos.y - rest).abs() < 0.02 && car.up().y > 0.99,
+            "{name}: {up}"
+        );
+    }
+}

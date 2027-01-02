@@ -326,3 +326,28 @@ fn every_setting_of_the_garage_does_something_to_the_car() {
         }
     }
 }
+
+#[test]
+fn who_lies_on_the_roof_goes_on_or_is_out() {
+    use racing::glam::Quat;
+    for computer in [false, true] {
+        let tracks = World::level();
+        let mut w = World::new(3, 0);
+        let race = Command::Race {
+            laps: 3,
+            place: 0,
+            rivals: 1,
+            level: 0.5,
+        };
+        w.command(&tracks, race);
+        go(&tracks, &mut w, 60 * 12, 0);
+        let i = usize::from(computer);
+        let car = &mut w.racers[i].car;
+        car.pos.y += 1.5;
+        car.rot *= Quat::from_rotation_z(3.0);
+        go(&tracks, &mut w, 60 * 12, 0);
+        let r = &w.racers[i];
+        assert_eq!(r.out, computer);
+        assert!(computer || r.car.up().y > 0.9);
+    }
+}

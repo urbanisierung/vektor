@@ -630,7 +630,7 @@ impl World {
     }
 
     /// Onto the road where it left it, standing.
-    fn recover(&mut self, track: &Track, i: usize) {
+    pub(crate) fn recover(&mut self, track: &Track, i: usize) {
         let racer = &mut self.racers[i];
         let (left, right) = track.road.edges(usize::from(racer.car.seg), 0.5);
         let d = racer.car.d.clamp(1.5 - left.width, right.width - 1.5);
