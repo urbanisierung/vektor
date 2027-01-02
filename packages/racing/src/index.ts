@@ -3,6 +3,7 @@ export * from "./camera";
 export * from "./gamepad";
 export * from "./hands";
 export * from "./minimap";
+export * from "./ride";
 export * from "./rotate";
 export * from "./shake";
 export * from "./rumble";

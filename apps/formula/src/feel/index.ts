@@ -7,6 +7,7 @@ import type { Part, Stage, View } from "../part";
 import { createControls, type Inputs } from "./controls";
 import { createLane } from "./lane";
 import { createHeat } from "./heat";
+import { createHubs } from "./hubs";
 import { prefs } from "./prefs";
 import { createThrower } from "./thrown";
 
@@ -24,13 +25,42 @@ export interface Feel extends Part {
 
 export function createFeel(stage: Stage): Feel {
   const { engine, sim, view, road, session, still } = stage;
+  const hubs = createHubs();
   const cameras: Record<Ours, Watch> = {
-    chase: chaseCamera({ back: 5.2, up: 1.55, fov: 50, fovFast: 70, fast: 90 }),
+    chase: chaseCamera({
+      back: 5.2,
+      up: 1.55,
+      fov: 50,
+      fovFast: 66,
+      fast: 90,
+      weight: true,
+      ride: { hz: 5, damping: 0.5, gain: 0.35 },
+    }),
     // z is back there, ahead here.
-    cockpit: cockpitCamera({ eye: [EYE[0], EYE[1], -EYE[2]], fov: 66 }),
-    pod: mountCamera({ eye: [0, 0.86, -0.35], fov: 58, fovFast: 68, fast: 90, down: 0.12 }),
+    cockpit: cockpitCamera({
+      eye: [EYE[0], EYE[1], -EYE[2]],
+      fov: 64,
+      neck: true,
+      ride: { hz: 6, damping: 0.35, gain: 0.5 },
+    }),
+    // Lenses as television has them: one angle at any speed, on a bracket that rings.
+    pod: mountCamera({
+      eye: [0, 0.86, -0.35],
+      fov: 58,
+      fovFast: 58,
+      fast: 90,
+      down: 0.12,
+      ride: { hz: 12, damping: 0.14, gain: 0.8 },
+    }),
     // A hand above the skin, between the front wheels.
-    nose: mountCamera({ eye: [0, 0.42, 1.35], fov: 60, fovFast: 74, fast: 90, down: 0.05 }),
+    nose: mountCamera({
+      eye: [0, 0.42, 1.35],
+      fov: 64,
+      fovFast: 64,
+      fast: 90,
+      down: 0.05,
+      ride: { hz: 14, damping: 0.12, gain: 1 },
+    }),
   };
   const car: Required<Followed> = {
     pos: new Float32Array(3),
@@ -41,6 +71,8 @@ export function createFeel(stage: Stage): Feel {
     hit: 0,
     gaze: 0,
     shake: 1,
+    hubs: hubs.speed,
+    floor: 0,
   };
   const nextCamera = (): void => {
     if (view.air !== "own") return;
@@ -72,7 +104,10 @@ export function createFeel(stage: Stage): Feel {
       // Of the others, and on the tape, only the wheels are known.
       const live = view.air === "own";
       car.steer = live ? floats[OWN_AT + Own.steer]! : floats[o + Car.steer]!;
-      car.rough = live ? Math.max(0.6 * felt.kerb, 0.5 * felt.floor, felt.rough) : 0;
+      // Kerbs and the floor come through the springs. Grass and gravel are smooth to the sim: for them it is said here.
+      hubs.update(floats, view.car, dt);
+      car.floor = floats[o + Car.floor]!;
+      car.rough = live ? felt.rough : 0;
       car.hit = live ? felt.hit : 0;
       car.shake = prefs.shake;
       const s = floats[o + Car.s]!;
