@@ -101,6 +101,16 @@ export function feelOf(
     else if (surface === Surface.gravel) rough = 1;
     else if (surface === Surface.grass) rough = Math.max(rough, 0.7);
   }
+  let flat = 0;
+  for (let i = 0; i < 4; i++) {
+    const side = floats[o + Car.air + i]! < 0.3 ? 1 : floats[o + Car.flat + i]!;
+    if (side <= flat) continue;
+    flat = side;
+    out.turns = Math.abs(floats[o + Car.spin + i]!) / (2 * Math.PI);
+  }
+  out.flat = flat;
+  // Standing, nothing pulls.
+  out.front = Math.abs(floats[o + Car.align]!) * share(speed / 15);
   const gear = gearOf(word);
   out.speed = speed;
   out.slip = slip;
@@ -152,6 +162,9 @@ const still = (): Required<Feeling> => ({
   shift: 0,
   floor: 0,
   speed: 0,
+  flat: 0,
+  turns: 0,
+  front: 0,
 });
 
 const on = (pad: Gamepad | null, i: number): number => (pad?.buttons[i]?.pressed ? 1 : 0);
@@ -297,6 +310,7 @@ export function createControls(stage: Stage, nextCamera: () => void): Inputs {
       if (session.paused && !stage.still) {
         memory.car = -1;
         feel.kerb = feel.slip = feel.lock = feel.rough = feel.hit = feel.shift = feel.floor = 0;
+        feel.flat = feel.front = 0;
         rumble.update(dt, gamepad ?? wheelPad, feel, 0);
         return;
       }

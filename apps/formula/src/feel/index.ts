@@ -105,7 +105,7 @@ export function createFeel(stage: Stage): Feel {
       const live = view.air === "own";
       car.steer = live ? floats[OWN_AT + Own.steer]! : floats[o + Car.steer]!;
       // Kerbs and the floor come through the springs. Grass and gravel are smooth to the sim: for them it is said here.
-      hubs.update(floats, view.car, dt);
+      hubs.update(floats, view.car, dt, live);
       car.floor = floats[o + Car.floor]!;
       car.rough = live ? felt.rough : 0;
       car.hit = live ? felt.hit : 0;

@@ -8,7 +8,6 @@ import {
   falloff,
   heard,
   loudest,
-  spool,
   type TyreState,
   type Where,
 } from "@vektor/racing/sound";
@@ -101,7 +100,6 @@ export function createHearing(
   const speeds = new Float32Array(CARS);
   const load = new Float32Array(CARS).fill(1);
   const where = { level: 0, pan: 0, far: 0, pitch: 1 };
-  let turbo = 0;
   let first = true;
 
   return {
@@ -157,12 +155,20 @@ export function createHearing(
       let slip = 0;
       let scrub = 0;
       let locked = 0;
+      let flat = 0;
+      let turns = 0;
       for (let w = 0; w < 4; w++) {
         const surface = surfaceOf(words[Word.cars + own]!, w);
         if (surface < 0) continue;
         if (surface === Surface.kerb) kerb += 0.25;
         else if (surface === Surface.grass) grass += 0.25;
         else if (surface === Surface.gravel) gravel += 0.25;
+        // A tyre without air flaps like the flattest one.
+        const side = floats[o + Car.air + w]! < 0.3 ? 1 : floats[o + Car.flat + w]!;
+        if (side > flat) {
+          flat = side;
+          turns = Math.abs(floats[o + Car.spin + w]!) / (2 * Math.PI);
+        }
         // A wheel that hardly touches the road hardly says anything.
         const weight = share(floats[o + Car.load + w]! / STANDING);
         const works = Math.abs(floats[o + Car.slip + w]!);
@@ -188,16 +194,17 @@ export function createHearing(
       contact.speed = speed;
       contact.scrub = share(scrub) * (1 - loose) * dry;
       contact.locked = locked * (1 - loose) * dry;
+      contact.flat = flat * (1 - 0.7 * loose);
+      contact.turns = turns;
       contact.floor = Math.sqrt(share(floats[o + Car.floor]!)) * (1 - loose);
       contact.level = near;
 
       const drive = out.drive;
-      turbo = spool(turbo, mine.load, mine.rpm / 12_100, length);
       drive.rpm = mine.rpm;
       drive.wheels =
         0.5 * Math.abs(floats[o + Car.spin + 2]! + floats[o + Car.spin + 3]!) * (1 / (2 * Math.PI));
       drive.load = mine.load;
-      drive.turbo = turbo;
+      drive.turbo = share(floats[o + Car.turbo]!);
       drive.flow = mine.flow;
       drive.pitch = mine.pitch;
       // Gears and motor lie behind the driver's back.
@@ -216,12 +223,12 @@ export function createHearing(
         if (roof) echo.roof = smooth(-6, 10, s - roof.from) * smooth(-6, 10, roof.to - s);
       }
 
-      const fast = Math.min(1, speed / 90);
-      // Behind another car there is a hole in the air, and its edges beat.
-      const draft = share(floats[o + Car.draft]!);
+      // The wind and its gusts are in what blows against the car; the hole behind another one is, too. Its edges beat.
+      const fast = Math.min(1.1, Math.max(0, floats[o + Car.headwind]!) / 90);
       const ears = ear.outside ? 0.08 : ear.inside ? 1 : 0.75;
-      out.wind = ears * fast * fast * (1 - 0.6 * draft);
-      out.buffet = ears * fast * fast * draft;
+      const torn = share(Math.max(floats[o + Car.wake]! * 2.2, 0.5 * floats[o + Car.draft]!));
+      out.wind = count > 0 ? ears * fast * fast : 0;
+      out.buffet = out.wind * torn;
       out.rain = Math.min(1, wet * 1.2);
       // What the wheels throw up, own and ahead.
       out.spray = wet * Math.min(1, speed / 60);

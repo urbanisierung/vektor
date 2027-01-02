@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createFrame, createHearing, type Listening } from "./hear";
 
 function race() {
-  const floats = new Float32Array(OWN_AT + 16);
+  const floats = new Float32Array(OWN_AT + 42);
   const words = new Uint32Array(Word.cars + CARS);
   words[Word.count] = 2;
   const put = (car: number, at: number, value: number) => (floats[car * CAR_STRIDE + at] = value);
@@ -14,9 +14,11 @@ function race() {
     surfaces(car, Surface.asphalt);
     put(car, Car.rpm, 10_000);
     put(car, Car.speed, 60);
+    put(car, Car.headwind, 60);
     for (let w = 0; w < 4; w++) {
       put(car, Car.spin + w, 60 / 0.36);
       put(car, Car.load + w, 1900);
+      put(car, Car.air + w, 1.6);
     }
   }
   put(1, Car.pos, 5);
@@ -101,28 +103,28 @@ describe("hearing a race", () => {
     hearing.hear(frame, floats, words, ear, 1 / 60);
     expect([frame.echo.left, frame.echo.right, frame.echo.roof]).toEqual([11, 9, 0]);
     const open = frame.wind;
+    expect(frame.buffet).toBe(0);
     put(0, Car.s, 80);
-    put(0, Car.draft, 1);
+    put(0, Car.headwind, 40);
+    put(0, Car.wake, 0.4);
     hearing.hear(frame, floats, words, ear, 1 / 60);
     expect(frame.echo.roof).toBe(1);
     expect(frame.wind).toBeLessThan(open / 2);
-    expect(frame.buffet).toBeGreaterThan(0.2);
+    expect(frame.buffet).toBeGreaterThan(0.1);
   });
 
-  it("the turbo spools up on the throttle and down more slowly off it", () => {
-    const { floats, words } = race();
+  it("a flat side comes round with its own wheel, and so does a tyre without air", () => {
+    const { floats, words, put } = race();
     const hearing = createHearing();
     const frame = createFrame();
-    const run = (ticks: number, throttle: number): number => {
-      floats[OWN_AT + Own.throttle] = throttle;
-      for (let i = 0; i < ticks; i++) hearing.hear(frame, floats, words, ear, 1 / 60);
-      return frame.drive.turbo;
-    };
-    const up = run(20, 1);
-    expect(up).toBeGreaterThan(0.3);
-    expect(up).toBeLessThan(0.7);
-    const full = run(200, 1);
-    expect(run(20, 0)).toBeGreaterThan(full * 0.5);
+    put(0, Car.flat + 1, 0.4);
+    put(0, Car.spin + 1, 20 * Math.PI);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect(frame.contact.flat).toBeCloseTo(0.4);
+    expect(frame.contact.turns).toBeCloseTo(10);
+    put(0, Car.air + 3, 0);
+    hearing.hear(frame, floats, words, ear, 1 / 60);
+    expect(frame.contact.flat).toBe(1);
   });
 
   it("has wind with speed and spray only in the wet, and nothing breaks without a car", () => {
@@ -133,6 +135,7 @@ describe("hearing a race", () => {
     const fast = frame.wind;
     expect(frame.spray).toBe(0);
     put(0, Car.speed, 10);
+    put(0, Car.headwind, 10);
     floats[OWN_AT + Own.wet] = 1;
     hearing.hear(frame, floats, words, ear, 1 / 60);
     expect(frame.wind).toBeLessThan(fast / 4);

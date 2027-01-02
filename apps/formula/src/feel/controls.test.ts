@@ -16,10 +16,23 @@ const rolling = (speed: number): Float32Array => {
   f.fill(speed / 0.355, Car.spin, Car.spin + 4);
   f.fill(0.5, Car.slip, Car.slip + 4);
   f.fill(1900, Car.load, Car.load + 4);
+  f.fill(1.6, Car.air, Car.air + 4);
   return f;
 };
 const memory = (): Memory => ({ car: -1, gear: 0 });
-const feel = () => ({ kerb: 0, slip: 0, lock: 0, rough: 0, hit: 0, shift: 0, floor: 0, speed: 0 });
+const feel = () => ({
+  kerb: 0,
+  slip: 0,
+  lock: 0,
+  rough: 0,
+  hit: 0,
+  shift: 0,
+  floor: 0,
+  speed: 0,
+  flat: 0,
+  turns: 0,
+  front: 0,
+});
 
 test("a car that only rolls gives nothing to feel", () => {
   const [was, out] = [memory(), feel()];
@@ -49,6 +62,19 @@ test("tells lock-up from wheelspin, kerbs from grass, and feels shifts and the f
   f[Car.floor] = 0.25;
   feelOf(f, 0, word(4, Surface.kerb), 0, was, out);
   expect([out.slip, out.kerb, out.floor]).toEqual([0, 0, 0.5]);
+});
+
+test("the wheel pulls by what the front tyres do, and a flat side comes with its turns", () => {
+  const [was, out] = [memory(), feel()];
+  const f = rolling(40);
+  f[Car.align] = -0.8;
+  f[Car.flat + 2] = 0.5;
+  feelOf(f, 0, word(5, Surface.asphalt), 0, was, out);
+  expect(out.front).toBeCloseTo(0.8);
+  expect([out.flat, out.turns]).toEqual([0.5, expect.closeTo(40 / 0.355 / (2 * Math.PI))]);
+  f[Car.air] = 0.1;
+  feelOf(f, 0, word(5, Surface.asphalt), 0, was, out);
+  expect(out.flat).toBe(1);
 });
 
 test("following another car is not a shift", () => {
